@@ -134,7 +134,7 @@ func (f *fixture) startPod(t *testing.T, name string) *pod {
 	p.sig.PeerMap().SetDirectory(dir, name)
 	t.Cleanup(p.sig.PeerMap().Close)
 	p.sig.SetCluster(mesh, kv)
-	p.sig.EventBus().Join(ctx, name, cluster.NewEventLinkOn(f.client, f.prefix))
+	p.sig.EventBus().Join(ctx, name, cluster.NewEventLink(v))
 	p.relay.SetCluster(mesh, kv)
 	if err := p.sig.Start(ctx); err != nil {
 		t.Fatal(err)
@@ -184,21 +184,11 @@ func (p *fakePeer) send(t *testing.T, msg *pb.RendezvousMessage) {
 // await reads until a message match accepts or the time is up.
 func (p *fakePeer) await(t *testing.T, what string, match func(*pb.RendezvousMessage) bool) *pb.RendezvousMessage {
 	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
-	buf := make([]byte, 65535)
-	for time.Now().Before(deadline) {
-		_ = p.conn.SetReadDeadline(deadline)
-		n, _, err := p.conn.ReadFromUDP(buf)
-		if err != nil {
-			break
-		}
-		msg := &pb.RendezvousMessage{}
-		if proto.Unmarshal(buf[:n], msg) == nil && match(msg) {
-			return msg
-		}
+	msg := p.awaitOrNil(match)
+	if msg == nil {
+		t.Fatalf("%s never received %s", p.id, what)
 	}
-	t.Fatalf("%s never received %s", p.id, what)
-	return nil
+	return msg
 }
 
 func (p *fakePeer) register(t *testing.T) {
@@ -298,7 +288,7 @@ func relayedSession(t *testing.T, a, b *pod) error {
 
 // awaitOrNil is await that returns nil instead of failing.
 func (p *fakePeer) awaitOrNil(match func(*pb.RendezvousMessage) bool) *pb.RendezvousMessage {
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	buf := make([]byte, 65535)
 	for time.Now().Before(deadline) {
 		_ = p.conn.SetReadDeadline(deadline)
@@ -385,7 +375,7 @@ func TestADeviceOnlineOnOnePodShowsLiveOnAnother(t *testing.T) {
 	a, b := f.startPod(t, "pod-a"), f.startPod(t, "pod-b")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := cluster.NewEventLinkOn(f.client, f.prefix).Ready(ctx, 2); err != nil {
+	if err := cluster.NewEventLink(cluster.NewForTest(f.client, f.prefix)).Ready(ctx, 2); err != nil {
 		t.Fatal(err)
 	}
 	sub := b.sig.EventBus().Subscribe(events.EventPeerOnline)

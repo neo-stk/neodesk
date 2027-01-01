@@ -65,7 +65,7 @@ func TestWorkflowMessageNeedsTheTokensOwnPermission(t *testing.T) {
 // messagesQueued counts the queued response.message commands of MSGDEV1.
 func messagesQueued(t *testing.T, gdb db.Database) int {
 	t.Helper()
-	cmds, err := gdb.GetPendingTelemetryCommands("MSGDEV1", 50)
+	cmds, err := gdb.PendingTelemetryCommandsAfter("MSGDEV1", 0, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

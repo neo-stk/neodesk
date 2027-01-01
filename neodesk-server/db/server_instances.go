@@ -34,15 +34,11 @@ const serverInstancesPostgres = `CREATE TABLE IF NOT EXISTS server_instances (
 func (s *SQLiteDB) TouchServerInstance(inst ServerInstance) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	clustered := 0
-	if inst.Clustered {
-		clustered = 1
-	}
 	_, err := s.db.Exec(`INSERT INTO server_instances (name, host, clustered, started_at, last_seen)
 		VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT(name) DO UPDATE SET host = excluded.host, clustered = excluded.clustered,
 			started_at = excluded.started_at, last_seen = excluded.last_seen`,
-		inst.Name, inst.Host, clustered, inst.StartedAt.UnixMilli(), inst.LastSeen.UnixMilli())
+		inst.Name, inst.Host, inst.Clustered, inst.StartedAt.UnixMilli(), inst.LastSeen.UnixMilli())
 	return err
 }
 
@@ -55,12 +51,10 @@ func (s *SQLiteDB) ListServerInstances(since time.Time) ([]ServerInstance, error
 	var out []ServerInstance
 	for rows.Next() {
 		var inst ServerInstance
-		var clustered int
 		var started, seen int64
-		if err := rows.Scan(&inst.Name, &inst.Host, &clustered, &started, &seen); err != nil {
+		if err := rows.Scan(&inst.Name, &inst.Host, &inst.Clustered, &started, &seen); err != nil {
 			return nil, err
 		}
-		inst.Clustered = clustered != 0
 		inst.StartedAt = time.UnixMilli(started)
 		inst.LastSeen = time.UnixMilli(seen)
 		out = append(out, inst)

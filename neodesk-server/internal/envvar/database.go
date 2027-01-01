@@ -44,9 +44,9 @@ func DatabaseFrom(getenv func(string) string) Database {
 	dbType := strings.ToLower(strings.TrimSpace(getenv("DB_TYPE")))
 	var db Database
 	switch {
-	case url != "" && isPostgresURL(url) && dbType == "sqlite":
+	case url != "" && IsPostgresURL(url) && dbType == "sqlite":
 		db.Warnings = append(db.Warnings, "DATABASE_URL names a PostgreSQL database but DB_TYPE=sqlite: the server stays on SQLite. Remove DB_TYPE to use DATABASE_URL")
-		if legacy != "" && !isPostgresURL(legacy) {
+		if legacy != "" && !IsPostgresURL(legacy) {
 			db.DSN = sqlitePath(legacy)
 		}
 	case url != "":
@@ -67,13 +67,15 @@ func DatabaseFrom(getenv func(string) string) Database {
 // databaseDSN is the DSN of a database address and whether it is
 // PostgreSQL.
 func databaseDSN(address string) (string, bool) {
-	if isPostgresURL(address) {
+	if IsPostgresURL(address) {
 		return address, true
 	}
 	return sqlitePath(address), false
 }
 
-func isPostgresURL(address string) bool {
+// IsPostgresURL reports whether a database address is a postgres:// or
+// postgresql:// one.
+func IsPostgresURL(address string) bool {
 	lower := strings.ToLower(address)
 	return strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://")
 }

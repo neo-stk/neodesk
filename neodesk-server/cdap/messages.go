@@ -39,10 +39,6 @@ type AuthResult struct {
 	Role         string `json:"role,omitempty"`
 	DeviceID     string `json:"device_id,omitempty"`
 	SessionToken string `json:"session_token,omitempty"`
-	Requires2FA  bool   `json:"requires_2fa,omitempty"`
-	TFAType      string `json:"tfa_type,omitempty"`
-	PartialToken string `json:"partial_token,omitempty"`
-	Error        string `json:"error,omitempty"`
 }
 
 // RegisterPayload is sent by client in the "register" message.
@@ -234,16 +230,6 @@ func (dc *DeviceConn) ReadAny(ctx context.Context) (typ websocket.MessageType, r
 		return typ, nil, nil, fmt.Errorf("invalid JSON: %w", jErr)
 	}
 	return typ, data, &m, nil
-}
-
-// WriteBinary sends a raw binary WebSocket frame on the connection.
-// Used for high-throughput media (e.g. desktop JPEG frames) to avoid the
-// per-frame base64+JSON overhead. The first bytes of the payload should
-// encode any framing the recipient needs (e.g. session ID prefix).
-func (dc *DeviceConn) WriteBinary(ctx context.Context, data []byte) error {
-	dc.mu.Lock()
-	defer dc.mu.Unlock()
-	return dc.conn.Write(ctx, websocket.MessageBinary, data)
 }
 
 // WriteMessage encodes and sends a CDAP JSON message on the WebSocket.

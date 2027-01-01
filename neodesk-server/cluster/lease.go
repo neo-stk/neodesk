@@ -171,27 +171,6 @@ func leaseKey(name string) int32 {
 	return int32(h.Sum32())
 }
 
-// WithMigrationLock runs fn while holding the installation's migration
-// lock, so instances that start together migrate one after the other.
-// pool nil (SQLite) runs fn at once.
-func WithMigrationLock(ctx context.Context, pool *pgxpool.Pool, fn func() error) error {
-	if pool == nil {
-		return fn()
-	}
-	conn, err := pool.Acquire(ctx)
-	if err != nil {
-		return err
-	}
-	defer conn.Release()
-	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock($1, 0)`, migrateLockClass); err != nil {
-		return err
-	}
-	defer func() {
-		_, _ = conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock($1, 0)`, migrateLockClass)
-	}()
-	return fn()
-}
-
 // LockInstallation takes the installation's migration lock and returns the
 // function that releases it, for a start whose one-time steps span more
 // than one call: instances that start together make the key pair, the

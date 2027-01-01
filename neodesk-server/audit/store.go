@@ -17,6 +17,7 @@ type Store interface {
 	CountServerEvents(view *db.AuditView, action string) (int64, error)
 	PruneServerEvents(cutoff time.Time) (int64, error)
 	UpdateServerEvent(action, device string, since time.Time, change func(details map[string]string) map[string]string) (bool, error)
+	GetConfig(key string) (string, error)
 }
 
 // RetentionDays is how long the store keeps an event where no retention
@@ -25,36 +26,33 @@ type Store interface {
 const RetentionDays = 90
 
 // RetentionKey is the server_config key of the days the server events and
-// the console's audit log are kept (console/auditlog.RetentionKey): a
-// whole number from 0 to MaxRetentionDays, 0 for keeping them until
-// someone deletes them.
+// the console's audit log are kept: a whole number from 0 to
+// MaxRetentionDays, 0 for keeping them until someone deletes them.
 const RetentionKey = "activity_retention_days"
 
-// MaxRetentionDays is the longest retention the setting takes.
+// MaxRetentionDays is the longest retention the setting takes (ten years).
 const MaxRetentionDays = 3650
-
-// configReader is a store that has the server's settings; db.Database is
-// one.
-type configReader interface {
-	GetConfig(key string) (string, error)
-}
 
 // retentionOf is the retention the store's settings hold, RetentionDays
 // when none is set or it can't be read.
 func retentionOf(store Store) int {
-	c, ok := store.(configReader)
-	if !ok {
-		return RetentionDays
-	}
-	value, err := c.GetConfig(RetentionKey)
+	value, err := store.GetConfig(RetentionKey)
 	if err != nil {
 		return RetentionDays
 	}
+	if days, ok := ParseRetention(value); ok {
+		return days
+	}
+	return RetentionDays
+}
+
+// ParseRetention reads a saved retention.
+func ParseRetention(value string) (int, bool) {
 	days, err := strconv.Atoi(strings.TrimSpace(value))
 	if err != nil || days < 0 || days > MaxRetentionDays {
-		return RetentionDays
+		return 0, false
 	}
-	return days
+	return days, true
 }
 
 const (

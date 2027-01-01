@@ -148,9 +148,6 @@ func NewValkeyKV(v *Valkey) *ValkeyKV { return &ValkeyKV{rdb: v.Client, prefix: 
 const kvTimeout = 2 * time.Second
 
 func withKVTimeout(ctx context.Context) (context.Context, context.CancelFunc) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	return context.WithTimeout(ctx, kvTimeout)
 }
 

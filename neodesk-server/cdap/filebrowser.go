@@ -29,81 +29,8 @@ type FileSession struct {
 	// pending tracks in-flight requests awaiting device response.
 	pending sync.Map // requestID → chan *Message
 
-	createdAt time.Time
-	mu        sync.Mutex
-	closed    atomic.Bool
-}
-
-// FileListRequest asks the device to list a directory.
-type FileListRequest struct {
-	SessionID string `json:"session_id"`
-	RequestID string `json:"request_id"`
-	Path      string `json:"path"`
-}
-
-// FileListResponse is sent from the device with directory contents.
-type FileListResponse struct {
-	SessionID string      `json:"session_id"`
-	RequestID string      `json:"request_id"`
-	Path      string      `json:"path"`
-	Entries   []FileEntry `json:"entries"`
-	Error     string      `json:"error,omitempty"`
-}
-
-// FileEntry represents a single file or directory.
-type FileEntry struct {
-	Name     string `json:"name"`
-	IsDir    bool   `json:"is_dir"`
-	Size     int64  `json:"size"`
-	Modified string `json:"modified"` // RFC3339
-	Mode     string `json:"mode,omitempty"`
-}
-
-// FileReadRequest asks the device to read (download) a file.
-type FileReadRequest struct {
-	SessionID string `json:"session_id"`
-	RequestID string `json:"request_id"`
-	Path      string `json:"path"`
-	Offset    int64  `json:"offset,omitempty"`
-	Length    int64  `json:"length,omitempty"` // 0 = entire file
-}
-
-// FileReadResponse is sent from the device with file data.
-type FileReadResponse struct {
-	SessionID string `json:"session_id"`
-	RequestID string `json:"request_id"`
-	Path      string `json:"path"`
-	Data      string `json:"data"` // base64-encoded content
-	Size      int64  `json:"size"` // total file size
-	Offset    int64  `json:"offset"`
-	Done      bool   `json:"done"`
-	Error     string `json:"error,omitempty"`
-}
-
-// FileWriteRequest asks the device to create/write a file.
-type FileWriteRequest struct {
-	SessionID string `json:"session_id"`
-	RequestID string `json:"request_id"`
-	Path      string `json:"path"`
-	Data      string `json:"data"` // base64-encoded content
-	Offset    int64  `json:"offset,omitempty"`
-	Done      bool   `json:"done"` // true = last chunk
-}
-
-// FileWriteResponse confirms write status.
-type FileWriteResponse struct {
-	SessionID string `json:"session_id"`
-	RequestID string `json:"request_id"`
-	Path      string `json:"path"`
-	Written   int64  `json:"written"`
-	Error     string `json:"error,omitempty"`
-}
-
-// FileDeleteRequest asks the device to delete a file or directory.
-type FileDeleteRequest struct {
-	SessionID string `json:"session_id"`
-	RequestID string `json:"request_id"`
-	Path      string `json:"path"`
+	mu     sync.Mutex
+	closed atomic.Bool
 }
 
 // FileEndPayload is sent when a file browser session ends.
@@ -142,7 +69,6 @@ func (g *Gateway) StartFileSession(ctx context.Context, browserConn *websocket.C
 		Role:       role,
 		browser:    browserConn,
 		deviceConn: dc,
-		createdAt:  time.Now(),
 	}
 
 	// Notify device that a file browser session is starting.

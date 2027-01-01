@@ -200,10 +200,9 @@ func LeftOutRoutes() ([]LeftOut, error) {
 }
 
 var served struct {
-	once    sync.Once
-	version string
-	data    []byte
-	err     error
+	once sync.Once
+	data []byte
+	err  error
 }
 
 // JSON is the description as the console serves it: compact, with
@@ -211,7 +210,6 @@ var served struct {
 // version holds for the process.
 func JSON(version string) ([]byte, error) {
 	served.once.Do(func() {
-		served.version = version
 		served.data, served.err = withVersion(raw, version)
 	})
 	return served.data, served.err

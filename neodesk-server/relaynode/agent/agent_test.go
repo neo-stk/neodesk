@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/relay"
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/hub"
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/internal/fakestore"
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
@@ -221,7 +222,7 @@ func TestARevokedNodeIsClosedDropsItsTicketsAndIsRefused(t *testing.T) {
 	}()
 	waitFor(t, "node online", func() bool { return a.NodeID() != "" && e.hub.Online(a.NodeID()) })
 	id := a.NodeID()
-	if err := e.hub.Tickets(id).AuthorizePair(context.Background(), "u-unclaimed", "111", "222", 0, "", time.Now().Add(30*time.Second)); err != nil {
+	if err := e.hub.Tickets(id).Authorize(context.Background(), relay.Ticket{UUID: "u-unclaimed", Initiator: "111", Target: "222", Expires: time.Now().Add(30 * time.Second)}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -272,7 +273,7 @@ func TestAPushedTicketLetsTheNodesRelayPairTheSession(t *testing.T) {
 	if a.Registry().Claim("u-1") {
 		t.Fatal("claimed before any ticket")
 	}
-	if err := store.AuthorizePair(context.Background(), "u-1", "111", "222", 9, "handle", time.Now().Add(30*time.Second)); err != nil {
+	if err := store.Authorize(context.Background(), relay.Ticket{UUID: "u-1", Initiator: "111", Target: "222", Account: 9, ConsoleSession: "handle", Expires: time.Now().Add(30 * time.Second)}); err != nil {
 		t.Fatalf("Authorize: %v", err)
 	}
 	if !a.Registry().Admitted("u-1", "111", "222") {
@@ -282,7 +283,7 @@ func TestAPushedTicketLetsTheNodesRelayPairTheSession(t *testing.T) {
 		t.Fatal("the ticket does not admit exactly the two sides")
 	}
 	// The same uuid for another pair: the node says no
-	if err := store.AuthorizePair(context.Background(), "u-1", "111", "333", 0, "", time.Now().Add(30*time.Second)); !errors.Is(err, hub.ErrRejected) {
+	if err := store.Authorize(context.Background(), relay.Ticket{UUID: "u-1", Initiator: "111", Target: "333", Expires: time.Now().Add(30 * time.Second)}); !errors.Is(err, hub.ErrRejected) {
 		t.Fatalf("conflicting ticket: got %v, want ErrRejected", err)
 	}
 

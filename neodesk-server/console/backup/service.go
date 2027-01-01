@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
@@ -191,8 +192,7 @@ func (s *Service) serverDBFile() string {
 	if s.o.ServerDB == "" {
 		return s.o.DBPath
 	}
-	lower := strings.ToLower(s.o.ServerDB)
-	if strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://") {
+	if envvar.IsPostgresURL(s.o.ServerDB) {
 		return ""
 	}
 	return s.o.ServerDB

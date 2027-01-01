@@ -2,7 +2,6 @@ package humanize
 
 import (
 	"math"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -35,14 +34,6 @@ var bitRateUnits = []scaled{
 	{"Gbit/s", 1e9, 1, true},
 }
 
-// File transfer speed goes with file sizes: bytes per second.
-var byteRateUnits = []scaled{
-	{"B/s", 1, 0, true},
-	{"kB/s", 1e3, 0, true},
-	{"MB/s", 1e6, 1, true},
-	{"GB/s", 1e9, 1, true},
-}
-
 // Bytes is a size in bytes with decimal units: "512 B", "742 kB",
 // "1.5 GB" (en), "1,5 Go" (fr). Negative sizes give "".
 func (r Reader) Bytes(n int64) string {
@@ -53,12 +44,6 @@ func (r Reader) Bytes(n int64) string {
 // "12.5 Mbit/s".
 func (r Reader) BitRate(bitsPerSecond float64) string {
 	return r.scale(bitsPerSecond, bitRateUnits)
-}
-
-// ByteRate is a file transfer speed in bytes per second: "740 kB/s",
-// "3.2 MB/s".
-func (r Reader) ByteRate(bytesPerSecond float64) string {
-	return r.scale(bytesPerSecond, byteRateUnits)
 }
 
 func (r Reader) scale(v float64, ladder []scaled) string {
@@ -146,59 +131,6 @@ func (r Reader) Millis(d time.Duration) string {
 		return r.unit("millisecond", float64(ms), 0)
 	}
 	return r.Duration(d)
-}
-
-// Clock is a running time as a clock: "1:02:03", or "4:07" under an hour.
-// Negative durations give "".
-func (r Reader) Clock(d time.Duration) string {
-	if d < 0 {
-		return ""
-	}
-	s := int64(d / time.Second)
-	h, m, sec := s/3600, s%3600/60, s%60
-	two := func(n int64) string {
-		if n < 10 {
-			return "0" + strconv.FormatInt(n, 10)
-		}
-		return strconv.FormatInt(n, 10)
-	}
-	var text string
-	if h > 0 {
-		text = strconv.FormatInt(h, 10) + ":" + two(m) + ":" + two(sec)
-	} else {
-		text = strconv.FormatInt(m, 10) + ":" + two(sec)
-	}
-	return r.loc.localDigits(text)
-}
-
-// spanishE is where Spanish writes "e" for "y": before a word starting
-// with an i sound (ICU's rule).
-var spanishE = regexp.MustCompile(`^(?i)(i.*|hi|hi[^ae].*)$`)
-
-// List joins words with the locale's "and": "A, B and C" (en-GB),
-// "A, B, and C" (en-US), "A、B和C" (zh).
-func (r Reader) List(items []string) string {
-	l := r.loc.List
-	join := func(pattern, a, b string) string {
-		if r.loc.lang == "es" && spanishE.MatchString(b) {
-			pattern = strings.Replace(pattern, " y ", " e ", 1)
-		}
-		return strings.Replace(strings.Replace(pattern, "{0}", a, 1), "{1}", b, 1)
-	}
-	switch len(items) {
-	case 0:
-		return ""
-	case 1:
-		return items[0]
-	case 2:
-		return join(l["2"], items[0], items[1])
-	}
-	n := len(items)
-	text := join(l["end"], items[n-2], items[n-1])
-	for i := n - 3; i >= 1; i-- {
-		text = join(l["middle"], items[i], text)
-	}
-	return join(l["start"], items[0], text)
 }
 
 // ZoneLabel is the name of t's zone, for a time shown in a zone the

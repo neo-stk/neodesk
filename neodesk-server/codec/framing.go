@@ -29,10 +29,6 @@ const (
 	// (video / clipboard). Matches relay MaxWSRelayMessage and the Companion's
 	// MaxPeerFrameSize (16 MiB). Used by TCP↔WS mixed relay bridging.
 	MaxPeerFrameSize = 16 * 1024 * 1024
-
-	// HeaderSize is the size of the legacy TCP frame header (2 bytes).
-	// Used only by internal framed communication, not RustDesk protocol.
-	HeaderSize = 2
 )
 
 // ---- RustDesk Variable-Length Frame Codec ----
@@ -83,42 +79,20 @@ func (e noFrame) Unwrap() []error { return []error{e.err, ErrClosedBeforeFrame} 
 // readHeader reads the variable-length header from a TCP connection and returns
 // the header length and payload length.
 func readHeader(conn net.Conn) (headerLen int, payloadLen int, err error) {
-	// Read first byte to determine header size
-	var first [1]byte
-	if _, err := io.ReadFull(conn, first[:]); err != nil {
+	// The low bits of the first byte say how long the header is
+	var header [4]byte
+	if _, err := io.ReadFull(conn, header[:1]); err != nil {
 		if errors.Is(err, io.EOF) {
 			err = noFrame{err}
 		}
 		return 0, 0, fmt.Errorf("codec: read first byte: %w", err)
 	}
 
-	headLen := int(first[0]&0x03) + 1
-	var n uint32
-
-	switch headLen {
-	case 1:
-		n = uint32(first[0])
-	case 2:
-		var second [1]byte
-		if _, err := io.ReadFull(conn, second[:]); err != nil {
-			return 0, 0, fmt.Errorf("codec: read header byte 2: %w", err)
-		}
-		n = uint32(first[0]) | uint32(second[0])<<8
-	case 3:
-		var rest [2]byte
-		if _, err := io.ReadFull(conn, rest[:]); err != nil {
-			return 0, 0, fmt.Errorf("codec: read header bytes 2-3: %w", err)
-		}
-		n = uint32(first[0]) | uint32(rest[0])<<8 | uint32(rest[1])<<16
-	case 4:
-		var rest [3]byte
-		if _, err := io.ReadFull(conn, rest[:]); err != nil {
-			return 0, 0, fmt.Errorf("codec: read header bytes 2-4: %w", err)
-		}
-		n = uint32(first[0]) | uint32(rest[0])<<8 | uint32(rest[1])<<16 | uint32(rest[2])<<24
+	headLen := int(header[0]&0x03) + 1
+	if _, err := io.ReadFull(conn, header[1:headLen]); err != nil {
+		return 0, 0, fmt.Errorf("codec: read header bytes 2-%d: %w", headLen, err)
 	}
-
-	payloadLen = int(n >> 2)
+	payloadLen = int(binary.LittleEndian.Uint32(header[:]) >> 2)
 	return headLen, payloadLen, nil
 }
 
@@ -179,9 +153,6 @@ func WriteRawBytes(conn net.Conn, data []byte) error {
 // WriteRawBytesMax writes raw bytes with a variable-length header, enforcing maxLen.
 // Use MaxPeerFrameSize for mixed TCP↔WS peer relay bridging.
 func WriteRawBytesMax(conn net.Conn, data []byte, maxLen int) error {
-	if maxLen <= 0 {
-		maxLen = MaxFrameSize
-	}
 	if len(data) > maxLen {
 		return fmt.Errorf("codec: data too large (%d > %d)", len(data), maxLen)
 	}
@@ -202,9 +173,6 @@ func ReadRawBytes(conn net.Conn, timeout time.Duration) ([]byte, error) {
 // ReadRawBytesMax reads a variable-length-framed raw byte payload, enforcing maxLen.
 // Use MaxPeerFrameSize for mixed TCP↔WS peer relay bridging.
 func ReadRawBytesMax(conn net.Conn, timeout time.Duration, maxLen int) ([]byte, error) {
-	if maxLen <= 0 {
-		maxLen = MaxFrameSize
-	}
 	if timeout > 0 {
 		if err := conn.SetReadDeadline(time.Now().Add(timeout)); err != nil {
 			return nil, err
@@ -222,42 +190,10 @@ func ReadRawBytesMax(conn net.Conn, timeout time.Duration, maxLen int) ([]byte, 
 	}
 
 	payload := make([]byte, payloadLen)
-	if payloadLen == 0 {
-		return payload, nil
-	}
 	if _, err := io.ReadFull(conn, payload); err != nil {
 		return nil, err
 	}
 	return payload, nil
-}
-
-// WriteFrame writes a framed protobuf message using RustDesk variable-length codec.
-// Alias for WriteRawProto for backward compatibility in tests.
-func WriteFrame(conn net.Conn, msg *pb.RendezvousMessage) error {
-	return WriteRawProto(conn, msg)
-}
-
-// ReadFrame reads a framed protobuf message using RustDesk variable-length codec.
-// Alias for ReadRawProto for backward compatibility in tests.
-func ReadFrame(conn net.Conn, timeout time.Duration) (*pb.RendezvousMessage, error) {
-	return ReadRawProto(conn, timeout)
-}
-
-// WriteRawFrame writes raw bytes with variable-length header.
-// Alias for WriteRawBytes for backward compatibility.
-func WriteRawFrame(conn net.Conn, data []byte) error {
-	return WriteRawBytes(conn, data)
-}
-
-// ReadRawFrame reads a variable-length-framed raw byte payload.
-// Alias for ReadRawBytes for backward compatibility.
-func ReadRawFrame(conn net.Conn, timeout time.Duration) ([]byte, error) {
-	return ReadRawBytes(conn, timeout)
-}
-
-// EncodeUDP serializes a RendezvousMessage for UDP (no framing).
-func EncodeUDP(msg *pb.RendezvousMessage) ([]byte, error) {
-	return proto.Marshal(msg)
 }
 
 // DecodeUDP deserializes a RendezvousMessage from a UDP datagram.

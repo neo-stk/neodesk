@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
@@ -62,12 +63,12 @@ func (s *Server) handleUserGroupsPost(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
 		return
 	}
-	body.Name = truncStr(body.Name, maxHostnameLen)
+	body.Name = clientaudit.Cut(body.Name, maxHostnameLen)
 	if body.Name == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "name is required"})
 		return
 	}
-	g := &db.UserGroup{Name: body.Name, Note: truncStr(body.Note, 1024), TeamID: truncStr(body.TeamID, maxIDLen)}
+	g := &db.UserGroup{Name: body.Name, Note: clientaudit.Cut(body.Note, 1024), TeamID: clientaudit.Cut(body.TeamID, maxIDLen)}
 	if err := s.db.CreateUserGroup(g); err != nil {
 		writeInternalError(w, err, "CreateUserGroup")
 		return
@@ -90,17 +91,17 @@ func (s *Server) handleDeviceGroupsPost(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
 		return
 	}
-	body.Name = truncStr(body.Name, maxHostnameLen)
+	body.Name = clientaudit.Cut(body.Name, maxHostnameLen)
 	if body.Name == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "name is required"})
 		return
 	}
 	g := &db.DeviceGroup{
 		Name:       body.Name,
-		Note:       truncStr(body.Note, 1024),
-		TeamID:     truncStr(body.TeamID, maxIDLen),
+		Note:       clientaudit.Cut(body.Note, 1024),
+		TeamID:     clientaudit.Cut(body.TeamID, maxIDLen),
 		SourceType: body.SourceType,
-		TagFilter:  truncStr(body.TagFilter, 256),
+		TagFilter:  clientaudit.Cut(body.TagFilter, 256),
 	}
 	if err := s.db.CreateDeviceGroup(g); err != nil {
 		writeInternalError(w, err, "CreateDeviceGroup")
@@ -154,7 +155,7 @@ func (s *Server) handleStrategiesPost(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
 		return
 	}
-	body.Name = truncStr(body.Name, maxHostnameLen)
+	body.Name = clientaudit.Cut(body.Name, maxHostnameLen)
 	if body.Name == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "name is required"})
 		return
@@ -169,7 +170,7 @@ func (s *Server) handleStrategiesPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	guid := truncStr(body.GUID, maxGUIDLen)
+	guid := clientaudit.Cut(body.GUID, maxGUIDLen)
 	if guid != "" {
 		existing, err := s.db.GetStrategy(guid)
 		if err != nil {
@@ -182,8 +183,8 @@ func (s *Server) handleStrategiesPost(w http.ResponseWriter, r *http.Request) {
 		}
 		st := &db.Strategy{
 			Name:            body.Name,
-			UserGroupGUID:   truncStr(body.UserGroupGUID, maxGUIDLen),
-			DeviceGroupGUID: truncStr(body.DeviceGroupGUID, maxGUIDLen),
+			UserGroupGUID:   clientaudit.Cut(body.UserGroupGUID, maxGUIDLen),
+			DeviceGroupGUID: clientaudit.Cut(body.DeviceGroupGUID, maxGUIDLen),
 			Enabled:         enabled,
 			Permissions:     perms,
 		}
@@ -202,8 +203,8 @@ func (s *Server) handleStrategiesPost(w http.ResponseWriter, r *http.Request) {
 
 	st := &db.Strategy{
 		Name:            body.Name,
-		UserGroupGUID:   truncStr(body.UserGroupGUID, maxGUIDLen),
-		DeviceGroupGUID: truncStr(body.DeviceGroupGUID, maxGUIDLen),
+		UserGroupGUID:   clientaudit.Cut(body.UserGroupGUID, maxGUIDLen),
+		DeviceGroupGUID: clientaudit.Cut(body.DeviceGroupGUID, maxGUIDLen),
 		Enabled:         enabled,
 		Permissions:     perms,
 	}
@@ -216,7 +217,7 @@ func (s *Server) handleStrategiesPost(w http.ResponseWriter, r *http.Request) {
 
 // handleStrategiesDelete removes a strategy by GUID.
 func (s *Server) handleStrategiesDelete(w http.ResponseWriter, r *http.Request) {
-	guid := truncStr(r.PathValue("guid"), maxGUIDLen)
+	guid := clientaudit.Cut(r.PathValue("guid"), maxGUIDLen)
 	existing, err := s.db.GetStrategy(guid)
 	if err != nil {
 		writeInternalError(w, err, "GetStrategy")

@@ -40,9 +40,6 @@ func (s *SQLiteDB) IssueConnectionMode(issue *ConnectionModeIssue) (*ConnectionM
 			return nil, false, err
 		}
 		active = nil
-		if policy != nil {
-			policy.ActiveCommandID = ""
-		}
 	}
 	applied, err := sqliteLatestAppliedConnectionCommand(tx, issue.DeviceID)
 	if err != nil {
@@ -360,9 +357,6 @@ func sqliteExpireConnectionCommand(tx *sql.Tx, command *ConnectionModeCommand, p
 		ConnectionCommandQueued, ConnectionCommandDelivered,
 	); err != nil {
 		return err
-	}
-	if policy == nil {
-		return nil
 	}
 	_, err := tx.Exec(`
 		UPDATE device_connection_policies

@@ -115,28 +115,12 @@ func TestUserGroupCRUD(t *testing.T) {
 		t.Fatal("CreateUserGroup did not generate GUID")
 	}
 
-	got, err := db.GetUserGroup(g.GUID)
+	groups, err := db.ListUserGroups()
 	if err != nil {
-		t.Fatalf("GetUserGroup: %v", err)
+		t.Fatalf("ListUserGroups: %v", err)
 	}
-	if got == nil || got.Name != "Ops" {
-		t.Fatalf("GetUserGroup = %+v", got)
-	}
-
-	if err := db.UpdateUserGroup(g.GUID, &UserGroup{Name: "Ops2", Note: "x", TeamID: "t1"}); err != nil {
-		t.Fatalf("UpdateUserGroup: %v", err)
-	}
-	got, _ = db.GetUserGroup(g.GUID)
-	if got.Name != "Ops2" || got.TeamID != "t1" {
-		t.Errorf("UpdateUserGroup result = %+v", got)
-	}
-
-	if err := db.DeleteUserGroup(g.GUID); err != nil {
-		t.Fatalf("DeleteUserGroup: %v", err)
-	}
-	got, _ = db.GetUserGroup(g.GUID)
-	if got != nil {
-		t.Errorf("group still present after delete: %+v", got)
+	if len(groups) != 1 || groups[0].GUID != g.GUID || groups[0].Name != "Ops" {
+		t.Fatalf("ListUserGroups = %+v", groups)
 	}
 }
 

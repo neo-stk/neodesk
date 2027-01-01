@@ -11,10 +11,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
-// ---------------------------------------------------------------------------
-//  Organizations
-// ---------------------------------------------------------------------------
-
 func (pg *PostgresDB) CreateOrganization(o *Organization) error {
 	_, err := pg.pool.Exec(pg.ctx,
 		`INSERT INTO organizations (id, name, slug, logo_url, settings, created_at) VALUES ($1, $2, $3, $4, $5, $6)`,
@@ -60,6 +56,10 @@ func (pg *PostgresDB) ListOrganizations() ([]*Organization, error) {
 	}
 	defer rows.Close()
 
+	return scanOrganizations(rows)
+}
+
+func scanOrganizations(rows pgx.Rows) ([]*Organization, error) {
 	var orgs []*Organization
 	for rows.Next() {
 		var o Organization
@@ -100,10 +100,6 @@ func (pg *PostgresDB) DeleteOrganization(id string) error {
 	}
 	return tx.Commit(pg.ctx)
 }
-
-// ---------------------------------------------------------------------------
-//  Org Users
-// ---------------------------------------------------------------------------
 
 func (pg *PostgresDB) CreateOrgUser(u *OrgUser) error {
 	_, err := pg.pool.Exec(pg.ctx,
@@ -206,10 +202,6 @@ func (pg *PostgresDB) UpdateOrgUserLogin(id string) error {
 	return err
 }
 
-// ---------------------------------------------------------------------------
-//  Org Devices
-// ---------------------------------------------------------------------------
-
 func (pg *PostgresDB) AssignDeviceToOrg(d *OrgDevice) error {
 	tx, err := pg.pool.Begin(pg.ctx)
 	if err != nil {
@@ -304,19 +296,6 @@ func (pg *PostgresDB) ListOrgDevices(orgID string) ([]*OrgDevice, error) {
 	}
 	return devices, rows.Err()
 }
-
-func (pg *PostgresDB) UpdateOrgDevice(d *OrgDevice) error {
-	_, err := pg.pool.Exec(pg.ctx,
-		`UPDATE org_devices SET assigned_user_id = $1, department = $2, location = $3, building = $4, tags = $5
-		 WHERE org_id = $6 AND device_id = $7`,
-		d.AssignedUserID, d.Department, d.Location, d.Building, d.Tags, d.OrgID, d.DeviceID,
-	)
-	return err
-}
-
-// ---------------------------------------------------------------------------
-//  Org Invitations
-// ---------------------------------------------------------------------------
 
 func (pg *PostgresDB) CreateOrgInvitation(inv *OrgInvitation) error {
 	_, err := pg.pool.Exec(pg.ctx,
@@ -419,10 +398,6 @@ func (pg *PostgresDB) DeleteOrgInvitation(id string) error {
 	return err
 }
 
-// ---------------------------------------------------------------------------
-//  Org Settings
-// ---------------------------------------------------------------------------
-
 func (pg *PostgresDB) GetOrgSetting(orgID, key string) (string, error) {
 	var value string
 	err := pg.pool.QueryRow(pg.ctx,
@@ -439,13 +414,6 @@ func (pg *PostgresDB) SetOrgSetting(orgID, key, value string) error {
 		`INSERT INTO org_settings (org_id, key, value) VALUES ($1, $2, $3)
 		 ON CONFLICT (org_id, key) DO UPDATE SET value = EXCLUDED.value`,
 		orgID, key, value,
-	)
-	return err
-}
-
-func (pg *PostgresDB) DeleteOrgSetting(orgID, key string) error {
-	_, err := pg.pool.Exec(pg.ctx,
-		`DELETE FROM org_settings WHERE org_id = $1 AND key = $2`, orgID, key,
 	)
 	return err
 }
@@ -469,10 +437,6 @@ func (pg *PostgresDB) ListOrgSettings(orgID string) ([]*OrgSetting, error) {
 	}
 	return settings, rows.Err()
 }
-
-// ---------------------------------------------------------------------------
-//  User-Org Linking
-// ---------------------------------------------------------------------------
 
 // LinkUserToOrg links an existing server-level user to an organization.
 // Creates an OrgUser entry with server_user_id set and empty password_hash.
@@ -599,20 +563,8 @@ func (pg *PostgresDB) ListUserOrganizations(userID int64) ([]*Organization, erro
 	}
 	defer rows.Close()
 
-	var orgs []*Organization
-	for rows.Next() {
-		var org Organization
-		if err := rows.Scan(&org.ID, &org.Name, &org.Slug, &org.LogoURL, &org.Settings, &org.CreatedAt); err != nil {
-			return nil, err
-		}
-		orgs = append(orgs, &org)
-	}
-	return orgs, rows.Err()
+	return scanOrganizations(rows)
 }
-
-// ---------------------------------------------------------------------------
-//  Org Address Books (shared contacts)
-// ---------------------------------------------------------------------------
 
 func (pg *PostgresDB) GetOrgAddressBook(orgID, abType string) (string, error) {
 	var data string
@@ -638,10 +590,6 @@ func (pg *PostgresDB) SaveOrgAddressBook(orgID, abType, data, updatedBy string) 
 	)
 	return err
 }
-
-// ---------------------------------------------------------------------------
-//  Org peer credentials (encrypted at rest)
-// ---------------------------------------------------------------------------
 
 func (pg *PostgresDB) GetOrgPeerCredential(orgID, peerID string) (*OrgPeerCredential, error) {
 	var c OrgPeerCredential
@@ -684,9 +632,6 @@ func (pg *PostgresDB) ListOrgPeerCredentialFlags(orgID string) ([]*OrgPeerCreden
 }
 
 func (pg *PostgresDB) SaveOrgPeerCredential(c *OrgPeerCredential) error {
-	if c == nil {
-		return fmt.Errorf("nil org peer credential")
-	}
 	_, err := pg.pool.Exec(pg.ctx,
 		`INSERT INTO org_peer_credentials (org_id, peer_id, ciphertext, nonce, key_id, updated_at, updated_by)
 		 VALUES ($1, $2, $3, $4, $5, NOW(), $6)

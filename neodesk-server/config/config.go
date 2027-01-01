@@ -454,12 +454,18 @@ func readSwitch(name string, field *bool) {
 	*field = on
 }
 
+// readText sets *field from the variable name; an unset or empty one leaves
+// the field as it is.
+func readText(name string, field *string) {
+	if v := os.Getenv(name); v != "" {
+		*field = v
+	}
+}
+
 // LoadEnv overrides config values from environment variables.
 // Environment variables take precedence over CLI flags.
 func (c *Config) LoadEnv() {
-	if v := os.Getenv("DATA_DIR"); v != "" {
-		c.DataDir = v
-	}
+	readText("DATA_DIR", &c.DataDir)
 	connection := c.ConnectionSettings()
 
 	// The ID server's port is SIGNAL_PORT. PORT is the old console's port
@@ -503,34 +509,16 @@ func (c *Config) LoadEnv() {
 	for _, warning := range database.Warnings {
 		log.Printf("[config] %s", warning)
 	}
-	if v := os.Getenv("AUTH_DB_PATH"); v != "" {
-		c.AuthDBPath = v
-	}
-	if v := os.Getenv("KEY_FILE"); v != "" {
-		c.KeyFile = v
-	}
-	if v := os.Getenv("RELAY_SERVERS"); v != "" {
-		c.RelayServers = v
-	}
-	if v := os.Getenv("RENDEZVOUS_SERVERS"); v != "" {
-		c.RendezvousServers = v
-	}
-	if v := os.Getenv("MASK"); v != "" {
-		c.Mask = v
-	}
+	readText("AUTH_DB_PATH", &c.AuthDBPath)
+	readText("KEY_FILE", &c.KeyFile)
+	readText("RELAY_SERVERS", &c.RelayServers)
+	readText("RENDEZVOUS_SERVERS", &c.RendezvousServers)
+	readText("MASK", &c.Mask)
 	readSwitch("ALWAYS_USE_RELAY", &connection.AlwaysUseRelay)
-	if v := os.Getenv("BLOCKLIST_FILE"); v != "" {
-		c.BlocklistFile = v
-	}
-	if v := os.Getenv("AUDIT_LOG_FILE"); v != "" {
-		c.AuditLogFile = v
-	}
-	if v := os.Getenv("TLS_CERT"); v != "" {
-		c.TLSCertFile = v
-	}
-	if v := os.Getenv("TLS_KEY"); v != "" {
-		c.TLSKeyFile = v
-	}
+	readText("BLOCKLIST_FILE", &c.BlocklistFile)
+	readText("AUDIT_LOG_FILE", &c.AuditLogFile)
+	readText("TLS_CERT", &c.TLSCertFile)
+	readText("TLS_KEY", &c.TLSKeyFile)
 	if v := os.Getenv("LOG_FORMAT"); v != "" {
 		// GO-H6: validate against whitelist to prevent silent misconfiguration
 		lv := strings.ToLower(v)
@@ -549,18 +537,10 @@ func (c *Config) LoadEnv() {
 			c.AdminPort = n
 		}
 	}
-	if v := os.Getenv("JWT_SECRET"); v != "" {
-		c.JWTSecret = v
-	}
-	if v := os.Getenv("ORG_PEER_VAULT_KEY"); v != "" {
-		c.OrgPeerVaultKey = v
-	}
-	if v := os.Getenv("REMOTE_TARGET_VAULT_KEY"); v != "" {
-		c.RemoteTargetVaultKey = v
-	}
-	if v := os.Getenv("GUACD_ADDRESS"); v != "" {
-		c.GuacdAddress = v
-	}
+	readText("JWT_SECRET", &c.JWTSecret)
+	readText("ORG_PEER_VAULT_KEY", &c.OrgPeerVaultKey)
+	readText("REMOTE_TARGET_VAULT_KEY", &c.RemoteTargetVaultKey)
+	readText("GUACD_ADDRESS", &c.GuacdAddress)
 	if v := os.Getenv("JWT_EXPIRY_HOURS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			c.JWTExpiry = n
@@ -577,9 +557,7 @@ func (c *Config) LoadEnv() {
 			c.ClientSessionMaxDays = n
 		}
 	}
-	if v := os.Getenv("ADMIN_PASSWORD"); v != "" {
-		c.AdminPassword = v
-	}
+	readText("ADMIN_PASSWORD", &c.AdminPassword)
 	readSwitch("FORCE_HTTPS", &c.ForceHTTPS)
 	// TRUST_PROXY also holds the console's hop counts and address lists
 	// (console/httpx), which leave the server's switch as it is
@@ -665,21 +643,11 @@ func (c *Config) LoadEnv() {
 		connection.Mode = "p2p_first"
 	}
 	c.ApplyConnectionSettings(connection)
-	if v := os.Getenv("INIT_ADMIN_USER"); v != "" {
-		c.InitAdminUser = v
-	}
-	if v := os.Getenv("INIT_ADMIN_PASS"); v != "" {
-		c.InitAdminPass = v
-	}
-	if v := os.Getenv("WS_ALLOWED_ORIGINS"); v != "" {
-		c.AllowedWSOrigins = v
-	}
-	if v := os.Getenv("API_WS_ALLOWED_ORIGINS"); v != "" {
-		c.APIAllowedWSOrigins = v
-	}
-	if v := os.Getenv("METRICS_IP_ALLOWLIST"); v != "" {
-		c.MetricsAllowlist = v
-	}
+	readText("INIT_ADMIN_USER", &c.InitAdminUser)
+	readText("INIT_ADMIN_PASS", &c.InitAdminPass)
+	readText("WS_ALLOWED_ORIGINS", &c.AllowedWSOrigins)
+	readText("API_WS_ALLOWED_ORIGINS", &c.APIAllowedWSOrigins)
+	readText("METRICS_IP_ALLOWLIST", &c.MetricsAllowlist)
 	readSwitch("METRICS_PUBLIC", &c.MetricsPublic)
 	readSwitch("METRICS_ENABLED", &c.MetricsEnabled)
 	readSwitch("METRICS_RUNTIME", &c.MetricsRuntime)
@@ -731,26 +699,16 @@ func (c *Config) LoadEnv() {
 		}
 	}
 	readSwitch("MESH_ENABLED", &c.MeshCentralEnabled)
-	if v := os.Getenv("MESH_CORE_VERSION"); v != "" {
-		c.MeshCoreVersion = v
-	}
-	if v := os.Getenv("MESH_AGENT_CERT_FILE"); v != "" {
-		c.MeshAgentCertFile = v
-	}
-	if v := os.Getenv("MESH_WEB_CERT_FILE"); v != "" {
-		c.MeshWebCertFile = v
-	}
-	if v := os.Getenv("MESH_ASSETS_DIR"); v != "" {
-		c.MeshAssetsDir = v
-	}
+	readText("MESH_CORE_VERSION", &c.MeshCoreVersion)
+	readText("MESH_AGENT_CERT_FILE", &c.MeshAgentCertFile)
+	readText("MESH_WEB_CERT_FILE", &c.MeshWebCertFile)
+	readText("MESH_ASSETS_DIR", &c.MeshAssetsDir)
 	if v := os.Getenv("MESH_RATE_LIMIT"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			c.MeshRateLimit = n
 		}
 	}
-	if v := os.Getenv("NTP_SERVERS"); v != "" {
-		c.NTPServers = v
-	}
+	readText("NTP_SERVERS", &c.NTPServers)
 	if v := os.Getenv("BILLING_MAX_CLOCK_SKEW_MS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			c.BillingMaxClockSkewMS = n
@@ -939,7 +897,6 @@ func (c *Config) GetMetricsHTTPBuckets() []float64 {
 	buckets, err := ParseMetricsBuckets(c.MetricsHTTPBuckets)
 	if err != nil {
 		log.Printf("[config] METRICS_HTTP_BUCKETS=%q: %v; the default buckets apply", c.MetricsHTTPBuckets, err)
-		return append([]float64(nil), DefaultMetricsHTTPBuckets...)
 	}
 	if buckets == nil {
 		return append([]float64(nil), DefaultMetricsHTTPBuckets...)

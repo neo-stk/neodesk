@@ -48,10 +48,7 @@ func localCommands() map[string]ndcli.LocalCommand {
 		if name == "cli" {
 			continue
 		}
-		run := cmd.run
-		out[name] = ndcli.LocalCommand{Usage: cmd.usage, Run: func(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-			return run(args, stdin, stdout, stderr)
-		}}
+		out[name] = ndcli.LocalCommand{Usage: cmd.usage, Run: cmd.run}
 	}
 	return out
 }

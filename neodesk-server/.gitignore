@@ -4,9 +4,6 @@ neodesk-server-*
 *.exe
 *.test
 
-# Go temporary build directory (ESET workaround)
-.gotmp/
-
 # IDE
 .idea/
 .vscode/
@@ -23,8 +20,3 @@ Thumbs.db
 # Key files (runtime)
 id_ed25519
 id_ed25519.pub
-
-# Dev/test files (not for production)
-test_*.go
-_test_*.py
-_test_*.sh

@@ -43,9 +43,6 @@ const (
 // them; the message names what this one lacks. A row with this instance's
 // own name is its previous run (a restart) and doesn't count.
 func CheckStart(store InstanceStore, self Config, sqlite bool, now time.Time) error {
-	if store == nil {
-		return nil
-	}
 	others, err := ListOthers(store, self.Name, now)
 	if err != nil {
 		return fmt.Errorf("cannot read the running instances: %w", err)

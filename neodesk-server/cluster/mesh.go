@@ -237,16 +237,6 @@ func (m *Mesh) register(ctx context.Context) {
 	}
 }
 
-// Pods returns the names of the registered pods, this one included.
-func (m *Mesh) Pods(ctx context.Context) ([]string, error) {
-	var names []string
-	iter := m.rdb.Scan(ctx, 0, m.prefix+"pod:*", 100).Iterator()
-	for iter.Next(ctx) {
-		names = append(names, strings.TrimPrefix(iter.Val(), m.prefix+"pod:"))
-	}
-	return names, iter.Err()
-}
-
 func (m *Mesh) pod(ctx context.Context, pod string) (podEntry, error) {
 	m.addrMu.Lock()
 	if c, ok := m.addrCache[pod]; ok && time.Since(c.at) < addrCacheTTL {

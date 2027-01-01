@@ -88,13 +88,6 @@ func TestSharedAddressBooksStoreMembersAndData(t *testing.T) {
 			t.Errorf("memberships of account 2 %+v %v; want two", mine, err)
 		}
 
-		if err := store.DeleteSharedAddressBookMemberships(2); err != nil {
-			t.Fatal(err)
-		}
-		if mine, _ := store.ListSharedAddressBookMemberships(2); len(mine) != 0 {
-			t.Errorf("memberships of a deleted account: %+v", mine)
-		}
-
 		if err := store.SetSharedAddressBookMembers(team.GUID, []SharedAddressBookMember{{UserID: 4, Rule: SharedAddressBookRuleRead}}); err != nil {
 			t.Fatal(err)
 		}

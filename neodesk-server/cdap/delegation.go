@@ -117,21 +117,6 @@ func (ds *DelegationStore) GetEffectiveRole(username, deviceID, widgetID string)
 	return bestRole
 }
 
-// ListByGrantee returns all active (non-expired) delegations for a user.
-func (ds *DelegationStore) ListByGrantee(username string) []*Delegation {
-	ds.mu.RLock()
-	defer ds.mu.RUnlock()
-
-	now := time.Now()
-	var result []*Delegation
-	for _, d := range ds.byGrantee[username] {
-		if d.ExpiresAt.After(now) {
-			result = append(result, d)
-		}
-	}
-	return result
-}
-
 // ListAll returns all active (non-expired) delegations.
 func (ds *DelegationStore) ListAll() []*Delegation {
 	ds.mu.RLock()

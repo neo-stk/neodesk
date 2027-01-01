@@ -338,7 +338,8 @@ func runAPI(_ *Table, args []string, env *Env) int {
 		return ExitUsage
 	}
 	cmd := &Command{Name: "api call", Route: method + " " + path}
-	req, err := buildRequest(&Command{Name: "api call", Route: method + " /"}, o2(o), env.Stdin)
+	o.positional = nil // buildRequest takes them for the path's parameters
+	req, err := buildRequest(&Command{Name: "api call", Route: method + " /"}, o, env.Stdin)
 	if err != nil {
 		return reportConnError(env, err)
 	}
@@ -366,13 +367,6 @@ func runAPI(_ *Table, args []string, env *Env) int {
 		return reportConnError(env, err)
 	}
 	return show(env, cmd, o, res)
-}
-
-// o2 is o without positional arguments, for buildRequest.
-func o2(o *options) *options {
-	c := *o
-	c.positional = nil
-	return &c
 }
 
 // runLocal runs a command of the server binary.

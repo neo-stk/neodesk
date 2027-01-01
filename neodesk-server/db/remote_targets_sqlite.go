@@ -2,7 +2,6 @@ package db
 
 import (
 	"database/sql"
-	"fmt"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
@@ -35,9 +34,6 @@ const remoteTargetColumns = `
 	last_test_error, created_by, created_at, updated_at`
 
 func (s *SQLiteDB) CreateRemoteTarget(target *RemoteTarget) error {
-	if target == nil {
-		return fmt.Errorf("db: nil remote target")
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, err := s.db.Exec(`
@@ -90,9 +86,6 @@ func (s *SQLiteDB) ListRemoteTargets(orgID string, includeDisabled bool) ([]*Rem
 }
 
 func (s *SQLiteDB) UpdateRemoteTarget(target *RemoteTarget) error {
-	if target == nil {
-		return fmt.Errorf("db: nil remote target")
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, err := s.db.Exec(`

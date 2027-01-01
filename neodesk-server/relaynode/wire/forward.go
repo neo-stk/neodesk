@@ -3,7 +3,6 @@ package wire
 import (
 	"errors"
 	"fmt"
-	"net"
 	"net/netip"
 )
 
@@ -92,9 +91,3 @@ func ParseClientAddr(s string) (netip.AddrPort, error) {
 	}
 	return netip.AddrPortFrom(ip, ap.Port()), nil
 }
-
-// TCPAddr is ap as a *net.TCPAddr.
-func TCPAddr(ap netip.AddrPort) *net.TCPAddr { return net.TCPAddrFromAddrPort(ap) }
-
-// UDPAddr is ap as a *net.UDPAddr.
-func UDPAddr(ap netip.AddrPort) *net.UDPAddr { return net.UDPAddrFromAddrPort(ap) }

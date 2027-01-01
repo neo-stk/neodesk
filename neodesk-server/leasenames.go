@@ -6,11 +6,11 @@ package main
 // leases are in console/kit/leases.go.
 const (
 	// leaseAvailabilityCleanup: the hourly delete of expired
-	// peer_availability_events (runAvailabilityHistoryCleanup)
+	// peer_availability_events (cleanupAvailabilityHistory)
 	leaseAvailabilityCleanup = "availability-cleanup"
 	// leaseConnectionSessionCleanup: the hourly delete of old Metrics
 	// connection sessions, ended sign-ins of the desktop apps and
-	// finished commands (runConnectionSessionCleanup)
+	// finished commands (cleanupConnectionSessions)
 	leaseConnectionSessionCleanup = "connection-session-cleanup"
 	// leaseAuditPrune: the hourly delete of server events older than
 	// audit.RetentionDays; every instance still writes its own events

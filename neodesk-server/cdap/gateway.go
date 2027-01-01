@@ -7,6 +7,7 @@ package cdap
 import (
 	"context"
 	"crypto/ed25519"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -126,7 +127,6 @@ type PendingCommand struct {
 	CommandID string
 	DeviceID  string
 	SentAt    time.Time
-	ResultCh  chan *CommandResponsePayload // optional; nil if fire-and-forget
 }
 
 // New creates a new CDAP gateway.
@@ -220,7 +220,9 @@ func (g *Gateway) Start(ctx context.Context) error {
 			return fmt.Errorf("cdap: tls config: %w", tlsErr)
 		}
 		if g.cfg.CDAPTLSRequiredEnabled() {
-			ln = config.NewTLSOnlyListener(ln, tlsCfg)
+			// No plain text: the HTTP server runs the handshake on the first
+			// read, so its header timeout bounds incomplete handshakes
+			ln = tls.NewListener(ln, tlsCfg)
 			log.Printf("[cdap] TLS enabled (plaintext rejected)")
 		} else {
 			ln = config.NewDualModeListener(ln, tlsCfg)
@@ -308,7 +310,7 @@ func (g *Gateway) handleHealth(w http.ResponseWriter, r *http.Request) {
 // CDAP protocol state machine.
 func (g *Gateway) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	// Extract client IP for rate limiting and logging
-	clientIP := extractIP(r, g.cfg)
+	clientIP := g.cfg.ClientIP(r)
 
 	// Rate limit
 	if g.limiter != nil && !g.limiter.Allow(clientIP) {
@@ -522,9 +524,6 @@ func (g *Gateway) heartbeatMonitor() {
 					return true
 				}
 				if now.Sub(pc.SentAt) > 2*time.Minute {
-					if pc.ResultCh != nil {
-						close(pc.ResultCh)
-					}
 					g.pendingCommands.Delete(key)
 				}
 				return true
@@ -576,9 +575,6 @@ func (g *Gateway) removeDevice(dc *DeviceConn) {
 	// Clean up pending commands for this device
 	g.pendingCommands.Range(func(key, value any) bool {
 		if pc, ok := value.(*PendingCommand); ok && pc.DeviceID == dc.ID {
-			if pc.ResultCh != nil {
-				close(pc.ResultCh)
-			}
 			g.pendingCommands.Delete(key)
 		}
 		return true
@@ -728,12 +724,6 @@ func (g *Gateway) GetDeviceConn(deviceID string) *DeviceConn {
 		return nil
 	}
 	return val.(*DeviceConn)
-}
-
-// extractIP is the address the gateway counts a client by, for its limit,
-// the blocklist and the logs: the API's rule (config's ClientIP).
-func extractIP(r *http.Request, cfg *config.Config) string {
-	return cfg.ClientIP(r)
 }
 
 // Presence records which instance of the installation holds a device's

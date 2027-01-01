@@ -1,7 +1,6 @@
 package db
 
 import (
-	"reflect"
 	"testing"
 )
 
@@ -32,10 +31,6 @@ func TestHeadlessShellUserFollowsTheDevice(t *testing.T) {
 		}
 		if err := database.SetHeadlessShellUser("SHELL003", "web", "admin", "2026-11-29T10:00:00Z"); err != nil {
 			t.Fatal(err)
-		}
-		all, err := database.HeadlessShellUsers()
-		if want := map[string]string{"SHELL001": "deploy", "SHELL002": "root", "SHELL003": "web"}; err != nil || !reflect.DeepEqual(all, want) {
-			t.Fatalf("list: %v %v, want %v", all, err, want)
 		}
 		if err := database.SetHeadlessShellUser("SHELL001", "", "admin", "2026-11-29T11:00:00Z"); err != nil {
 			t.Fatal(err)

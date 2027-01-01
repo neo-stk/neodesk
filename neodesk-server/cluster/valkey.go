@@ -109,17 +109,11 @@ func (v *Valkey) watch(ctx context.Context, rawURL string) {
 // Healthy reports whether the last check of the connection succeeded.
 func (v *Valkey) Healthy() bool { return v != nil && v.healthy.Load() }
 
-// Key is the prefixed key of parts joined by ":".
-func (v *Valkey) Key(parts ...string) string { return v.prefix + strings.Join(parts, ":") }
-
 // Prefix is the prefix every key starts with.
 func (v *Valkey) Prefix() string { return v.prefix }
 
 // Close stops the checks and closes the connection.
 func (v *Valkey) Close() error {
-	if v == nil {
-		return nil
-	}
 	v.stop()
 	v.wg.Wait()
 	return v.Client.Close()
@@ -127,9 +121,6 @@ func (v *Valkey) Close() error {
 
 // scrub keeps an error from carrying the URL's password.
 func scrub(err error, rawURL string) error {
-	if err == nil {
-		return nil
-	}
 	msg := err.Error()
 	if opts, perr := redisOptions(rawURL); perr == nil && opts.Password != "" {
 		msg = strings.ReplaceAll(msg, opts.Password, "xxxxx")

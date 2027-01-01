@@ -19,8 +19,6 @@ func TestConnectionPolicyNamesItsMinutes(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() {
-			_ = database.DeleteOrgSetting(id, "policy_connection")
-			_ = database.DeleteOrgSetting(id, "policy_security")
 			_ = database.DeleteOrganization(id)
 		})
 		// PUT /api/org/{id}/settings stores the text as the caller sent it,

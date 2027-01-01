@@ -63,10 +63,7 @@ func (s *SQLiteDB) EndDeviceTokensExcept(peerID string, keep int64) error {
 	return tx.Commit()
 }
 
-// EndDeviceTokensExcept ends every device token of the device but the
-// device_tokens row keep, in one transaction: its other credentials in
-// device_tokens and the console's device tokens. A new token for a device
-// calls it after storing the token.
+// EndDeviceTokensExcept is the PostgreSQL side.
 func (pg *PostgresDB) EndDeviceTokensExcept(peerID string, keep int64) error {
 	tx, err := pg.pool.Begin(pg.ctx)
 	if err != nil {

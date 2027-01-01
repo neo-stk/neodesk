@@ -37,18 +37,12 @@ func (h *Hub) Pair(spec PairSpec) *PairTickets {
 	return &PairTickets{h: h, spec: spec}
 }
 
-// Spec is the pair the store pushes to.
-func (t *PairTickets) Spec() PairSpec { return t.spec }
-
 // Authorize pushes both tickets at once and waits for both acks until
 // ctx's deadline, AuthorizeBudget when ctx has none.
 func (t *PairTickets) Authorize(ctx context.Context, tk relay.Ticket) error {
 	h, sp := t.h, t.spec
 	if sp.Dialer == "" || sp.Acceptor == "" || sp.Dial == "" || sp.DialerKey == "" || sp.AcceptorKey == "" {
 		return fmt.Errorf("%w: incomplete pair of nodes", ErrUnavailable)
-	}
-	if ctx == nil {
-		ctx = context.Background()
 	}
 	if _, ok := ctx.Deadline(); !ok {
 		var cancel context.CancelFunc
@@ -127,7 +121,7 @@ func (t *PairTickets) End(uuid string) {
 
 // LegAddrs is where other nodes reach the node's leg listener, as its
 // hello said: on the LAN (or a VPN) and from outside. "" while the node is
-// offline or has no leg listener there (sites.NodeLegs).
+// offline or has no leg listener there (sites.NodeLiveness).
 func (h *Hub) LegAddrs(nodeID string) (lan, public string) {
 	if nc := h.conn(nodeID); nc != nil {
 		return nc.hello.LegLanAddr, nc.hello.LegPublicAddr

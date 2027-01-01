@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"log"
 	"net"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -125,5 +126,37 @@ func TestTrustProxyWithoutListSaysWhatItMeans(t *testing.T) {
 	cfg.WarnProxyTrustMisconfig()
 	if buf.Len() != 0 {
 		t.Errorf("logged with TRUSTED_PROXIES set: %q", buf.String())
+	}
+}
+
+// TestClientIPTakesTheRightmostUntrustedForwardedAddress: behind a trusted
+// proxy the API and the gateways count a client by one rule (L139): the rightmost
+// X-Forwarded-For entry that is not a trusted proxy, before X-Real-IP, so
+// an address the client wrote into a header itself is never taken.
+func TestClientIPTakesTheRightmostUntrustedForwardedAddress(t *testing.T) {
+	proxies, err := ParseTrustedProxies("10.0.0.0/8")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := &Config{TrustProxy: true, TrustedProxies: proxies}
+	cases := []struct{ name, remote, xff, realIP, want string }{
+		{"client wrote its own entry", "10.0.0.2:5000", "6.6.6.6, 203.0.113.7", "", "203.0.113.7"},
+		{"two trusted hops", "10.0.0.2:5000", "6.6.6.6, 203.0.113.7, 10.0.0.9", "", "203.0.113.7"},
+		{"X-Forwarded-For wins over X-Real-IP", "10.0.0.2:5000", "203.0.113.7", "6.6.6.6", "203.0.113.7"},
+		{"X-Real-IP without X-Forwarded-For", "10.0.0.2:5000", "", "203.0.113.8", "203.0.113.8"},
+		{"socket not a trusted proxy", "198.51.100.9:5000", "203.0.113.7", "", "198.51.100.9"},
+	}
+	for _, c := range cases {
+		req := httptest.NewRequest("GET", "/", nil)
+		req.RemoteAddr = c.remote
+		if c.xff != "" {
+			req.Header.Set("X-Forwarded-For", c.xff)
+		}
+		if c.realIP != "" {
+			req.Header.Set("X-Real-IP", c.realIP)
+		}
+		if got := cfg.ClientIP(req); got != c.want {
+			t.Errorf("%s: ClientIP = %q, want %q", c.name, got, c.want)
+		}
 	}
 }

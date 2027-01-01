@@ -103,11 +103,9 @@ func (t *Table) Describe(version string) Description {
 		Usage:       "neodesk <group> <action> [arguments] [flags]",
 		Environment: environmentHelp,
 		GlobalFlags: globalFlagHelp,
+		ExitCodes:   exitCodes,
 		Excluded:    t.Excluded,
 		Counts:      map[string]int{},
-	}
-	for _, e := range exitCodes {
-		d.ExitCodes = append(d.ExitCodes, ExitCode{e.Code, e.Meaning})
 	}
 	for _, name := range metaNames() {
 		d.Meta = append(d.Meta, NameHelp{name, metaCommands[name].summary})

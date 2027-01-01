@@ -76,7 +76,7 @@ func WriteReportsCSV(rows []ReportExportRow, more bool) ([]byte, error) {
 		lines = append(lines, []string{
 			exportfile.Text(r.SessionID), exportfile.Text(r.DeviceID), exportfile.Text(r.OrgID), exportfile.Text(r.OperatorID),
 			exportfile.Text(r.Summary), exportfile.Text(r.Category), exportfile.Text(r.TicketRef),
-			exportfile.Int(int64(r.BilledMin)), exportfile.Amount(r.AmountMinor, r.Currency), exportfile.Text(r.Currency), exportfile.Time(r.CreatedAt),
+			exportfile.Int(int64(r.BilledMin)), money.Format(r.AmountMinor, r.Currency), exportfile.Text(r.Currency), exportfile.Time(r.CreatedAt),
 		})
 	}
 	return exportfile.CSV(ReportsCSVHeader, cut(lines, len(ReportsCSVHeader), more))
@@ -90,7 +90,7 @@ func WriteSessionsCSV(rows []SessionExportRow, more bool) ([]byte, error) {
 	for _, r := range rows {
 		lines = append(lines, []string{
 			exportfile.Text(r.ID), exportfile.Text(r.OrgID), exportfile.Text(r.DeviceID), exportfile.Text(r.OperatorID), exportfile.Text(r.Status), exportfile.Text(r.BillingPhase),
-			exportfile.Int(int64(r.BilledMinutes)), exportfile.Amount(r.AmountOverageMinor, r.Currency), exportfile.Text(r.Currency),
+			exportfile.Int(int64(r.BilledMinutes)), money.Format(r.AmountOverageMinor, r.Currency), exportfile.Text(r.Currency),
 			exportfile.Time(r.StartedAt), exportfile.TimeOf(r.EndedAt),
 		})
 	}

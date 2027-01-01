@@ -363,7 +363,7 @@ func TestALinuxDesktopLocksWithoutAServiceReport(t *testing.T) {
 
 	// The lock reaches the app: the app's heartbeat is signed by the device's
 	// pinned key, and the command comes back on it.
-	queued, err := d.srv.db.GetPendingTelemetryCommands(d.id, 10)
+	queued, err := d.srv.db.PendingTelemetryCommandsAfter(d.id, 0, 10)
 	if err != nil || len(queued) != 1 {
 		t.Fatalf("queued %v (%v)", queued, err)
 	}

@@ -87,21 +87,3 @@ func DecodeAddr(b []byte) (*net.UDPAddr, error) {
 	binary.LittleEndian.PutUint32(ip, ipValue)
 	return &net.UDPAddr{IP: ip, Port: int(port)}, nil
 }
-
-// EncodeAddrFromString encodes a host:port string into the mangled byte format.
-func EncodeAddrFromString(address string) ([]byte, error) {
-	addr, err := net.ResolveUDPAddr("udp", address)
-	if err != nil {
-		return nil, fmt.Errorf("addr_mangle: failed to resolve %q: %w", address, err)
-	}
-	return EncodeAddr(addr), nil
-}
-
-// DecodeAddrToString decodes mangled bytes and returns a "host:port" string.
-func DecodeAddrToString(b []byte) (string, error) {
-	addr, err := DecodeAddr(b)
-	if err != nil {
-		return "", err
-	}
-	return addr.String(), nil
-}

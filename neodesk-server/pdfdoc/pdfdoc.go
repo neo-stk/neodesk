@@ -12,6 +12,9 @@ import (
 	"compress/zlib"
 	"encoding/binary"
 	"fmt"
+	"hash/fnv"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf16"
@@ -66,7 +69,6 @@ type Doc struct {
 	segmenter shaping.Segmenter
 	wrapper   shaping.LineWrapper
 	bidi      bidi.Paragraph
-	missing   map[rune]bool
 }
 
 // New starts a document.
@@ -82,7 +84,7 @@ func New(opts Options) (*Doc, error) {
 	d := &Doc{
 		opts: opts, fonts: fonts, width: size[0], height: size[1], margin: 56,
 		used: make([]map[uint16]bool, len(fonts)), toUnicode: make([]map[uint16]string, len(fonts)),
-		lang: language.NewLanguage(opts.Language), missing: map[rune]bool{},
+		lang: language.NewLanguage(opts.Language),
 	}
 	for i := range fonts {
 		d.used[i], d.toUnicode[i] = map[uint16]bool{}, map[uint16]string{}
@@ -234,17 +236,6 @@ func visualOrder(logical shaping.Line, levels []bidi.Level) []shaping.Output {
 	return runs
 }
 
-// Missing are the characters the document asked for that no font has;
-// they show as empty boxes.
-func (d *Doc) Missing() []rune {
-	out := make([]rune, 0, len(d.missing))
-	for r := range d.missing {
-		out = append(out, r)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
-	return out
-}
-
 // leading is the distance of two lines of text in size.
 func leading(size float64) float64 { return size * 1.4 }
 
@@ -303,9 +294,6 @@ func (d *Doc) Rule(gap float64) {
 	d.y -= gap
 }
 
-// Space leaves points of space.
-func (d *Doc) Space(points float64) { d.y -= points }
-
 // drawLine draws l in a column from x, width wide, with its top at top:
 // at the column's left, or its right in a right-to-left document.
 func (d *Doc) drawLine(l line, x, width, top, size, gray float64) {
@@ -332,9 +320,6 @@ func (d *Doc) drawLine(l line, x, width, top, size, gray float64) {
 		for _, g := range run.Glyphs {
 			gid := uint16(g.GlyphID)
 			d.used[f][gid] = true
-			if gid == 0 && g.ClusterIndex < len(l.text) {
-				d.missing[l.text[g.ClusterIndex]] = true
-			}
 			// the first glyph of a cluster stands for its text
 			if g.ClusterIndex != cluster && g.RuneCount > 0 && g.ClusterIndex+g.RuneCount <= len(l.text) {
 				if _, known := d.toUnicode[f][gid]; !known {
@@ -385,13 +370,8 @@ func (d *Doc) Bytes() ([]byte, error) {
 		name := subsetTag(t.name, d.used[i]) + "+" + t.name
 		descriptor := add([]byte(fmt.Sprintf("<< /Type /FontDescriptor /FontName /%s /Flags 4 /FontBBox [%s] /ItalicAngle 0 /Ascent %.0f /Descent %.0f /CapHeight %.0f /StemV 80 /FontFile2 %d 0 R >>",
 			name, bbox, ascent, descent, ascent, file)))
-		gids := make([]int, 0, len(d.used[i]))
-		for gid := range d.used[i] {
-			gids = append(gids, int(gid))
-		}
-		sort.Ints(gids)
 		var widths strings.Builder
-		for _, gid := range gids {
+		for _, gid := range slices.Sorted(maps.Keys(d.used[i])) {
 			fmt.Fprintf(&widths, "%d [%.0f] ", gid, float64(t.face.HorizontalAdvance(font.GID(gid)))*scale)
 		}
 		cid := add([]byte(fmt.Sprintf("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /%s /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor %d 0 R /CIDToGIDMap /Identity /DW 0 /W [%s] >>",
@@ -452,9 +432,6 @@ func hheaMetrics(data []byte, scale float64) (ascent, descent float64) {
 	return float64(int16(binary.BigEndian.Uint16(hhea[4:]))) * scale, float64(int16(binary.BigEndian.Uint16(hhea[6:]))) * scale
 }
 
-// Pages is how many pages the document has.
-func (d *Doc) Pages() int { return len(d.pages) }
-
 // textString is s as a PDF text string: UTF-16BE with its byte order
 // mark, in hex.
 func textString(s string) string {
@@ -470,11 +447,7 @@ func textString(s string) string {
 // toUnicodeCMap maps glyph ids back to the text they show, so text can be
 // searched and copied.
 func toUnicodeCMap(m map[uint16]string) []byte {
-	gids := make([]int, 0, len(m))
-	for gid := range m {
-		gids = append(gids, int(gid))
-	}
-	sort.Ints(gids)
+	gids := slices.Sorted(maps.Keys(m))
 	var b strings.Builder
 	b.WriteString("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n")
 	for start := 0; start < len(gids); start += 100 {
@@ -482,7 +455,7 @@ func toUnicodeCMap(m map[uint16]string) []byte {
 		fmt.Fprintf(&b, "%d beginbfchar\n", end-start)
 		for _, gid := range gids[start:end] {
 			fmt.Fprintf(&b, "<%04X> <", gid)
-			for _, u := range utf16.Encode([]rune(m[uint16(gid)])) {
+			for _, u := range utf16.Encode([]rune(m[gid])) {
 				fmt.Fprintf(&b, "%04X", u)
 			}
 			b.WriteString(">\n")
@@ -496,20 +469,12 @@ func toUnicodeCMap(m map[uint16]string) []byte {
 // subsetTag is the six capital letters a subset font's name starts with,
 // from the glyphs it holds.
 func subsetTag(name string, gids map[uint16]bool) string {
-	h := uint32(2166136261)
-	mix := func(b byte) { h = (h ^ uint32(b)) * 16777619 }
-	for i := 0; i < len(name); i++ {
-		mix(name[i])
+	sum := fnv.New32a()
+	sum.Write([]byte(name))
+	for _, gid := range slices.Sorted(maps.Keys(gids)) {
+		sum.Write([]byte{byte(gid >> 8), byte(gid)})
 	}
-	sorted := make([]int, 0, len(gids))
-	for gid := range gids {
-		sorted = append(sorted, int(gid))
-	}
-	sort.Ints(sorted)
-	for _, gid := range sorted {
-		mix(byte(gid >> 8))
-		mix(byte(gid))
-	}
+	h := sum.Sum32()
 	tag := make([]byte, 6)
 	for i := range tag {
 		tag[i] = 'A' + byte(h%26)

@@ -1,7 +1,6 @@
 package cdap
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -261,18 +260,6 @@ func CheckWidgetPermission(role, action string, w *Widget) bool {
 	}
 
 	return RoleLevel(role) >= RoleLevel(requiredRole)
-}
-
-// ParseManifest parses and validates a CDAP device manifest from raw JSON.
-func ParseManifest(data json.RawMessage) (*Manifest, error) {
-	var m Manifest
-	if err := json.Unmarshal(data, &m); err != nil {
-		return nil, fmt.Errorf("parse manifest: %w", err)
-	}
-	if err := ValidateManifest(&m); err != nil {
-		return nil, err
-	}
-	return &m, nil
 }
 
 // ValidateManifest checks that a manifest is well-formed.

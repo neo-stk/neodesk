@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 	"github.com/neodeskapp/neodesk/neodesk-server/ratelimit"
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
 )
@@ -53,12 +54,9 @@ type Config struct {
 	// Forwarder takes the streams nodes forward for the computers at
 	// their sites (phase 3); nil refuses them.
 	Forwarder Forwarder
-	// Limits of forwarded traffic (D20); the Default* values when 0.
-	ForwardPerMinute     int
-	ForwardOpenMax       int
-	ForwardPerIPMinute   int
-	DatagramsPerMinute   int
-	DatagramsPerIPMinute int
+	// ForwardPerIPMinute limits the forward connections per node, client
+	// IP and minute; DefaultForwardPerIPMinute when 0.
+	ForwardPerIPMinute int
 }
 
 // Hub accepts relay node connections and keeps the connected ones.
@@ -82,7 +80,6 @@ type Hub struct {
 }
 
 type nodeState struct {
-	id     string
 	siteID string
 	conn   *nodeConn // nil while offline
 	active int
@@ -249,17 +246,9 @@ func (h *Hub) audit(event string, fields map[string]string) {
 	}
 }
 
-func remoteIP(c net.Conn) string {
-	host, _, err := net.SplitHostPort(c.RemoteAddr().String())
-	if err != nil {
-		return c.RemoteAddr().String()
-	}
-	return host
-}
-
 // serve runs one connection: handshake, hello, welcome, then messages.
 func (h *Hub) serve(raw net.Conn) {
-	ip := remoteIP(raw)
+	ip := clientaddr.Host(raw.RemoteAddr().String())
 	tc := tls.Server(raw, h.tls)
 	_ = tc.SetDeadline(time.Now().Add(handshakeTimeout))
 	if err := tc.HandshakeContext(h.ctx); err != nil {
@@ -295,7 +284,7 @@ func (h *Hub) serve(raw net.Conn) {
 	}
 	// Online before the welcome: the node may open its forwards as soon as
 	// it reads it, and central would refuse them as not online
-	nc := &nodeConn{h: h, nodeID: node.ID, c: c, ip: ip, key: wire.PublicKeyBase64(key), hello: hello, acks: make(map[uint64]chan wire.Ack),
+	nc := &nodeConn{h: h, nodeID: node.ID, c: c, key: wire.PublicKeyBase64(key), hello: hello, acks: make(map[uint64]chan wire.Ack),
 		welcomed: make(chan struct{}), done: make(chan struct{})}
 	h.register(nc, node.SiteID)
 	err = c.Write(wire.Welcome{NodeID: node.ID, SiteID: site.ID, OrgID: site.OrgID, Name: node.Name, ServerPK: h.cfg.ServerPK}, writeTimeout)
@@ -438,7 +427,7 @@ func (h *Hub) allowEnroll(ip string) bool {
 func (h *Hub) state(nodeID string) *nodeState {
 	n := h.nodes[nodeID]
 	if n == nil {
-		n = &nodeState{id: nodeID, tickets: make(map[string]*ticket)}
+		n = &nodeState{tickets: make(map[string]*ticket)}
 		h.nodes[nodeID] = n
 	}
 	return n
@@ -524,21 +513,6 @@ func (h *Hub) Disconnect(nodeID string) {
 	h.cfg.Logf("[nodes] Node %s revoked", nodeID)
 	if nc != nil {
 		nc.closeWith(wire.Error{Code: wire.CodeRevoked, Msg: "this node was revoked"})
-	}
-}
-
-// DisconnectSite is Disconnect for every connected node of the site.
-func (h *Hub) DisconnectSite(siteID string) {
-	h.mu.Lock()
-	var ids []string
-	for id, n := range h.nodes {
-		if n.siteID == siteID && n.conn != nil {
-			ids = append(ids, id)
-		}
-	}
-	h.mu.Unlock()
-	for _, id := range ids {
-		h.Disconnect(id)
 	}
 }
 

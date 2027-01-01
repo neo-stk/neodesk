@@ -149,9 +149,6 @@ func TestForwardFromAnOnlineNodeCarriesTheClientAddress(t *testing.T) {
 	if s.node != id || s.service != wire.ServiceSignal || s.remote != "10.3.0.5:51000" {
 		t.Fatalf("forwarder got node %q service %q remote %q", s.node, s.service, s.remote)
 	}
-	if fn, ok := s.conn.(interface{ ForwardNode() string }); !ok || fn.ForwardNode() != id {
-		t.Fatalf("stream does not name its node %s", id)
-	}
 	msg := []byte("raw signal bytes \x00\x01")
 	if _, err := c.Net().Write(msg); err != nil {
 		t.Fatal(err)
@@ -314,7 +311,7 @@ func TestUDPForwardCarriesEachDatagramsAddress(t *testing.T) {
 	h, pin := startHub(t, st, func(c *hub.Config) { c.Forwarder = fw })
 	t.Cleanup(func() { close(fw.stop) }) // before the hub stops
 	cert := nodeCert(t)
-	_, id := enrollCert(t, h, st, pin, "tok-udp", cert)
+	enrollCert(t, h, st, pin, "tok-udp", cert)
 	c := dialHub(t, h, pin, cert)
 	if err := c.Write(wire.ForwardUDP{}, time.Second); err != nil {
 		t.Fatal(err)
@@ -323,9 +320,6 @@ func TestUDPForwardCarriesEachDatagramsAddress(t *testing.T) {
 		t.Fatalf("got %v %v, want forward_ok", f.Type, err)
 	}
 	ch := <-fw.udp
-	if ch.Node() != id {
-		t.Fatalf("channel of node %q, want %q", ch.Node(), id)
-	}
 	_ = c.Write(wire.Datagram{Addr: "127.0.0.1:4000", Data: []byte("spoofed")}, time.Second)
 	_ = c.Write(wire.Datagram{Addr: "10.3.0.5:40000", Data: []byte("register")}, time.Second)
 	from, data, err := ch.ReadPacket()

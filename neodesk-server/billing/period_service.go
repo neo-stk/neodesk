@@ -18,24 +18,11 @@ func (s *Service) nowUTC() time.Time {
 	return time.Now().UTC()
 }
 
-// billingLocation is the zone billing months begin and end in: the
-// server's time zone.
-func (s *Service) billingLocation() *time.Location {
-	return serverzone.Location()
-}
-
-func (s *Service) billingTimezoneName() string {
-	return s.billingLocation().String()
-}
-
 // EnsureContractPeriod resets remaining_minutes at month start while keeping history
 // in billing_period_totals. Limit edits only affect the current period pool,
 // and a pool changed by hand counts in the month it was changed in.
 func (s *Service) EnsureContractPeriod(contract *db.BillingContract) error {
-	if contract == nil {
-		return nil
-	}
-	loc := s.billingLocation()
+	loc := serverzone.Location()
 	now := s.nowUTC()
 	period := string(PeriodYMAt(now, loc))
 	if contract.CurrentPeriodYM == period {
@@ -47,7 +34,7 @@ func (s *Service) EnsureContractPeriod(contract *db.BillingContract) error {
 	if pkg != nil {
 		included = pkg.IncludedMinutes
 	}
-	rolled, err := s.db.RollBillingPeriod(contract.ID, contract.CurrentPeriodYM, period, s.billingTimezoneName(), included)
+	rolled, err := s.db.RollBillingPeriod(contract.ID, contract.CurrentPeriodYM, period, serverzone.Name(), included)
 	if err != nil {
 		return err
 	}
@@ -66,16 +53,16 @@ func (s *Service) EnsureContractPeriod(contract *db.BillingContract) error {
 // applyUsageToPeriod adds a stretch of a session that began at from to the
 // total of its billing month, in the session's currency.
 func (s *Service) applyUsageToPeriod(contractID, packageID, currency string, from time.Time, includedUsed, overageMin int, amountOverageMinor int64, limitSnapshot int) {
-	loc := s.billingLocation()
+	loc := serverzone.Location()
 	period := string(PeriodYMAt(from, loc))
-	_ = s.db.AddBillingPeriodUsage(contractID, packageID, period, s.billingTimezoneName(), currency, includedUsed, overageMin, amountOverageMinor, limitSnapshot)
+	_ = s.db.AddBillingPeriodUsage(contractID, packageID, period, serverzone.Name(), currency, includedUsed, overageMin, amountOverageMinor, limitSnapshot)
 }
 
 // enterMonth starts a running session's part in a new billing month, for
 // the phase it is shown in, and notes the boundary in its ledger. It rolls
 // the contract into the month; the minutes are billed at the session's end.
 func (s *Service) enterMonth(a *activeSession) {
-	loc := s.billingLocation()
+	loc := serverzone.Location()
 	for {
 		boundary, ok := SplitAtMonthBoundary(a.MonthStartedAt, s.nowUTC(), loc)
 		if !ok {
@@ -86,14 +73,14 @@ func (s *Service) enterMonth(a *activeSession) {
 			EventType: "month_boundary",
 			Details:   string(PeriodYMAt(a.MonthStartedAt, loc)) + "->" + string(PeriodYMAt(boundary, loc)),
 		})
-		a.MonthStartedAt, a.RemainingAtStart, a.LastBilledMin, a.Phase = boundary, 0, 0, PhaseIncluded
+		a.MonthStartedAt, a.RemainingAtStart, a.Phase = boundary, 0, PhaseIncluded
 		if contract, err := s.db.GetBillingContract(a.ContractID); err == nil && contract != nil {
 			_ = s.EnsureContractPeriod(contract)
 			a.RemainingAtStart = contract.RemainingMinutes
 		}
 		s.mu.Lock()
 		if cur, ok := s.active[a.RelayUUID]; ok {
-			cur.MonthStartedAt, cur.RemainingAtStart, cur.LastBilledMin, cur.Phase = a.MonthStartedAt, a.RemainingAtStart, 0, PhaseIncluded
+			cur.MonthStartedAt, cur.RemainingAtStart, cur.Phase = a.MonthStartedAt, a.RemainingAtStart, PhaseIncluded
 		}
 		s.mu.Unlock()
 	}

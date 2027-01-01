@@ -31,9 +31,6 @@ func (h *Hub) Tickets(nodeID string) *NodeTickets {
 	return &NodeTickets{h: h, nodeID: nodeID}
 }
 
-// NodeID is the node the store pushes to.
-func (t *NodeTickets) NodeID() string { return t.nodeID }
-
 // Authorize pushes a ticket to the node and waits for its ack until ctx's
 // deadline, AuthorizeBudget when ctx has none. The account and console
 // session stay on central (for Admitted and Live); the node gets the pair.
@@ -41,19 +38,11 @@ func (t *NodeTickets) Authorize(ctx context.Context, tk relay.Ticket) error {
 	return t.h.push(ctx, t.nodeID, tk.UUID, tk.Initiator, tk.Target, tk.Account, tk.ConsoleSession, tk.CallerSecretHash, tk.Expires, nil)
 }
 
-// AuthorizePair is Authorize with the ticket's fields.
-func (t *NodeTickets) AuthorizePair(ctx context.Context, uuid, initiator, target string, account int64, session string, expires time.Time) error {
-	return t.h.push(ctx, t.nodeID, uuid, initiator, target, account, session, "", expires, nil)
-}
-
 // push sends a ticket, with a leg for a session over two nodes, to the
 // node and waits for its ack.
 func (h *Hub) push(ctx context.Context, nodeID, uuid, initiator, target string, account int64, session, secretHash string, expires time.Time, leg *wire.Leg) error {
 	if uuid == "" || initiator == "" || target == "" {
 		return fmt.Errorf("%w: incomplete ticket", ErrRejected)
-	}
-	if ctx == nil {
-		ctx = context.Background()
 	}
 	if _, ok := ctx.Deadline(); !ok {
 		var cancel context.CancelFunc

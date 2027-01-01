@@ -7,13 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 )
@@ -123,13 +122,7 @@ func settingsNaming(role string, value func(key string) (string, error)) ([]stri
 
 // sortCustomRoles puts roles in label order.
 func sortCustomRoles(list []*CustomRole) {
-	sort.Slice(list, func(i, j int) bool {
-		a, b := strings.ToLower(list[i].Label), strings.ToLower(list[j].Label)
-		if a != b {
-			return a < b
-		}
-		return list[i].Name < list[j].Name
-	})
+	slices.SortFunc(list, func(a, b *CustomRole) int { return auth.CompareCustomRoles(a.Label, a.Name, b.Label, b.Name) })
 }
 
 // permissionsInOrder are the permissions in the order of
@@ -201,11 +194,6 @@ func (s *SQLiteDB) ListCustomRoles() ([]*CustomRole, error) {
 
 func sqliteNow() string { return time.Now().UTC().Format("2006-01-02 15:04:05") }
 
-// sqliteTaken reports a unique constraint failure.
-func sqliteTaken(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed")
-}
-
 func (s *SQLiteDB) CreateCustomRole(r *CustomRole) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -217,7 +205,7 @@ func (s *SQLiteDB) CreateCustomRole(r *CustomRole) error {
 	now := sqliteNow()
 	if _, err := tx.Exec(`INSERT INTO custom_roles (name, label, description, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		r.Name, r.Label, r.Description, now, r.CreatedBy, now, r.CreatedBy); err != nil {
-		if sqliteTaken(err) {
+		if isUniqueViolation(err) {
 			return ErrCustomRoleExists
 		}
 		return fmt.Errorf("db: create custom role: %w", err)
@@ -251,7 +239,7 @@ func (s *SQLiteDB) UpdateCustomRole(r *CustomRole) error {
 	res, err := tx.Exec(`UPDATE custom_roles SET label = ?, description = ?, updated_at = ?, updated_by = ? WHERE name = ?`,
 		r.Label, r.Description, sqliteNow(), r.UpdatedBy, r.Name)
 	if err != nil {
-		if sqliteTaken(err) {
+		if isUniqueViolation(err) {
 			return ErrCustomRoleExists
 		}
 		return fmt.Errorf("db: update custom role: %w", err)
@@ -298,14 +286,7 @@ func (s *SQLiteDB) CustomRoleUses(name string) (CustomRoleUses, error) {
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM api_keys WHERE role = ?`, name).Scan(&u.APIKeys); err != nil {
 		return u, fmt.Errorf("db: custom role uses: %w", err)
 	}
-	settings, err := settingsNaming(name, func(key string) (string, error) {
-		var v string
-		err := s.db.QueryRow(`SELECT value FROM server_config WHERE key = ?`, key).Scan(&v)
-		if errors.Is(err, sql.ErrNoRows) {
-			return "", nil
-		}
-		return v, err
-	})
+	settings, err := settingsNaming(name, s.configLocked)
 	if err != nil {
 		return u, fmt.Errorf("db: custom role uses: %w", err)
 	}
@@ -359,12 +340,6 @@ func (pg *PostgresDB) ListCustomRoles() ([]*CustomRole, error) {
 	return out, nil
 }
 
-// pgTaken reports a unique constraint failure.
-func pgTaken(err error) bool {
-	var e *pgconn.PgError
-	return errors.As(err, &e) && e.Code == "23505"
-}
-
 func pgReplacePermissions(ctx context.Context, tx pgx.Tx, role string, permissions []string) error {
 	if _, err := tx.Exec(ctx, `DELETE FROM role_permissions WHERE role = $1`, role); err != nil {
 		return fmt.Errorf("db: replace custom role permissions: %w", err)
@@ -386,7 +361,7 @@ func (pg *PostgresDB) CreateCustomRole(r *CustomRole) error {
 	defer tx.Rollback(ctx)
 	if _, err := tx.Exec(ctx, `INSERT INTO custom_roles (name, label, description, created_by, updated_by) VALUES ($1, $2, $3, $4, $4)`,
 		r.Name, r.Label, r.Description, r.CreatedBy); err != nil {
-		if pgTaken(err) {
+		if isUniqueViolation(err) {
 			return ErrCustomRoleExists
 		}
 		return fmt.Errorf("db: create custom role: %w", err)
@@ -407,7 +382,7 @@ func (pg *PostgresDB) UpdateCustomRole(r *CustomRole) error {
 	tag, err := tx.Exec(ctx, `UPDATE custom_roles SET label = $1, description = $2, updated_at = NOW(), updated_by = $3 WHERE name = $4`,
 		r.Label, r.Description, r.UpdatedBy, r.Name)
 	if err != nil {
-		if pgTaken(err) {
+		if isUniqueViolation(err) {
 			return ErrCustomRoleExists
 		}
 		return fmt.Errorf("db: update custom role: %w", err)
@@ -451,14 +426,7 @@ func (pg *PostgresDB) CustomRoleUses(name string) (CustomRoleUses, error) {
 	if err := pg.pool.QueryRow(pg.ctx, `SELECT COUNT(*) FROM api_keys WHERE role = $1`, name).Scan(&u.APIKeys); err != nil {
 		return u, fmt.Errorf("db: custom role uses: %w", err)
 	}
-	settings, err := settingsNaming(name, func(key string) (string, error) {
-		var v string
-		err := pg.pool.QueryRow(pg.ctx, `SELECT value FROM server_config WHERE key = $1`, key).Scan(&v)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return "", nil
-		}
-		return v, err
-	})
+	settings, err := settingsNaming(name, pg.GetConfig)
 	if err != nil {
 		return u, fmt.Errorf("db: custom role uses: %w", err)
 	}
@@ -490,10 +458,10 @@ const CustomRoleSyncInterval = 2 * time.Second
 
 var syncLogOnce sync.Map
 
-// SyncCustomRoles loads the custom roles now and then every interval
-// until ctx ends. A failed read is logged once per message and keeps the
-// roles known before.
-func SyncCustomRoles(ctx context.Context, store CustomRoleStore, interval time.Duration) {
+// SyncCustomRoles loads the custom roles now and then every
+// CustomRoleSyncInterval until ctx ends. A failed read is logged once per
+// message and keeps the roles known before.
+func SyncCustomRoles(ctx context.Context, store CustomRoleStore) {
 	load := func() {
 		if err := LoadCustomRoles(store); err != nil {
 			if _, seen := syncLogOnce.LoadOrStore(err.Error(), true); !seen {
@@ -503,7 +471,7 @@ func SyncCustomRoles(ctx context.Context, store CustomRoleStore, interval time.D
 	}
 	load()
 	go func() {
-		t := time.NewTicker(interval)
+		t := time.NewTicker(CustomRoleSyncInterval)
 		defer t.Stop()
 		for {
 			select {

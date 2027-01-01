@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"os"
 	"path/filepath"
@@ -31,9 +32,6 @@ type Config struct {
 	// organization dial for sessions between two sites (0: off).
 	// ConfigFromEnv sets wire.DefaultLegPort when it is unset.
 	LegPort int
-	// LegListen overrides the leg listener's address (tests); ":LegPort"
-	// when empty.
-	LegListen string
 	// LegLanAddr and LegPublicAddr are where other nodes reach the leg
 	// listener (NODE_LEG_LAN_ADDR, NODE_LEG_PUBLIC_ADDR): the host of
 	// LanAddr or PublicAddr with LegPort when empty, none when "none".
@@ -41,9 +39,8 @@ type Config struct {
 	LegPublicAddr string
 	// Limits of the leg listener per remote address and minute:
 	// connections (DefaultLegsPerMinute) and refused legs
-	// (DefaultLegRefusalsLimit); past either the address is refused
+	// (DefaultLegRefusalsLimit when 0); past either the address is refused
 	// until the minute is over.
-	LegsPerMinute    int
 	LegRefusalsLimit int
 	// Forward is NODE_FORWARD=Y: the node forwards the ID server's ports
 	// (signal, NAT test, WebSocket signal, API) of the computers at its
@@ -90,10 +87,16 @@ func ConfigFromEnv(getenv func(string) string, relayCfg *config.Config) Config {
 	}
 	legPort, err := wire.LegPort(getenv)
 	if err != nil {
-		legPort = wire.DefaultLegPort
+		log.Printf("[node] %v; other nodes reach this one on port %d", err, legPort)
 	}
-	fwdSignal, _ := strconv.Atoi(getenv("NODE_FORWARD_SIGNAL_PORT"))
-	fwdAPI, _ := strconv.Atoi(getenv("NODE_FORWARD_API_PORT"))
+	fwdSignal, err := wire.Port(getenv, "NODE_FORWARD_SIGNAL_PORT", 0)
+	if err != nil {
+		log.Printf("[node] %v; the default port is used", err)
+	}
+	fwdAPI, err := wire.Port(getenv, "NODE_FORWARD_API_PORT", 0)
+	if err != nil {
+		log.Printf("[node] %v; the default port is used", err)
+	}
 	return Config{
 		Forward:           envOn(getenv("NODE_FORWARD")),
 		NoWake:            envOff(getenv("NODE_WAKE")),
@@ -192,7 +195,3 @@ func legAddrFor(set, relayAddr string, port int) string {
 	}
 	return net.JoinHostPort(host, strconv.Itoa(port))
 }
-
-// listenAddr is where a listener on port listens: every address, or
-// 127.0.0.1 in tests.
-func listenAddr(port int) string { return config.ListenAddr(port) }

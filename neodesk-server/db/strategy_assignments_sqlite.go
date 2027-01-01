@@ -4,10 +4,8 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 func (s *SQLiteDB) AssignStrategy(strategyGUID string, peerKeys, userKeys, groupKeys []string) error {
@@ -245,53 +243,7 @@ func (s *SQLiteDB) SetStrategyEnabled(guid string, enabled bool) error {
 		return fmt.Errorf("strategy not found")
 	}
 	st.Enabled = enabled
-	st.UpdatedAt = httpx.TimeOf(time.Now())
 	return s.UpdateStrategy(guid, st)
-}
-
-func (s *SQLiteDB) backfillPeerGUIDsLocked() error {
-	rows, err := s.db.Query(`SELECT id, COALESCE(uuid, ''), COALESCE(guid, '') FROM peers WHERE COALESCE(guid, '') = ''`)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, peerUUID, peerGUID string
-		if err := rows.Scan(&id, &peerUUID, &peerGUID); err != nil {
-			return err
-		}
-		if peerGUID != "" {
-			continue
-		}
-		if isUUIDLike(peerUUID) {
-			peerGUID = strings.ToLower(peerUUID)
-		} else {
-			peerGUID = uuid.NewString()
-		}
-		if _, err := s.db.Exec(`UPDATE peers SET guid = ? WHERE id = ?`, peerGUID, id); err != nil {
-			return err
-		}
-	}
-	return rows.Err()
-}
-
-func (s *SQLiteDB) backfillUserGUIDsLocked() error {
-	rows, err := s.db.Query(`SELECT id FROM users WHERE COALESCE(guid, '') = ''`)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return err
-		}
-		guid := uuid.NewString()
-		if _, err := s.db.Exec(`UPDATE users SET guid = ? WHERE id = ?`, guid, id); err != nil {
-			return err
-		}
-	}
-	return rows.Err()
 }
 
 func (s *SQLiteDB) ListProDeviceRefs(idFilter string, limit, offset int) ([]ProDeviceRef, int, error) {
@@ -299,12 +251,8 @@ func (s *SQLiteDB) ListProDeviceRefs(idFilter string, limit, offset int) ([]ProD
 	if limit <= 0 {
 		limit = 50
 	}
-	if limit > 1000 {
-		limit = 1000
-	}
-	if offset < 0 {
-		offset = 0
-	}
+	limit = min(limit, 1000)
+	offset = max(offset, 0)
 
 	s.mu.RLock()
 	countQuery := `SELECT COUNT(*) FROM peers WHERE soft_deleted = 0`

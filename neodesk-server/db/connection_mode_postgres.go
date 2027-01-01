@@ -38,9 +38,6 @@ func (pg *PostgresDB) IssueConnectionMode(issue *ConnectionModeIssue) (*Connecti
 			return nil, false, err
 		}
 		active = nil
-		if policy != nil {
-			policy.ActiveCommandID = ""
-		}
 	}
 	applied, err := pgLatestAppliedConnectionCommand(ctx, tx, issue.DeviceID)
 	if err != nil {
@@ -369,9 +366,6 @@ func pgExpireConnectionCommand(ctx context.Context, tx pgx.Tx, command *Connecti
 		ConnectionCommandQueued, ConnectionCommandDelivered,
 	); err != nil {
 		return err
-	}
-	if policy == nil {
-		return nil
 	}
 	_, err := tx.Exec(ctx, `
 		UPDATE device_connection_policies

@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 	"github.com/neodeskapp/neodesk/neodesk-server/meshcentral"
 	"github.com/neodeskapp/neodesk/neodesk-server/relay"
 	"github.com/neodeskapp/neodesk/neodesk-server/security"
@@ -86,8 +87,7 @@ func postgresPool(database db.Database) *pgxpool.Pool {
 
 // isSQLiteDSN reports whether dsn names a SQLite file.
 func isSQLiteDSN(dsn string) bool {
-	lower := strings.ToLower(strings.TrimSpace(dsn))
-	return !strings.HasPrefix(lower, "postgres://") && !strings.HasPrefix(lower, "postgresql://")
+	return !envvar.IsPostgresURL(strings.TrimSpace(dsn))
 }
 
 // join records this instance in the database and checks it may run next

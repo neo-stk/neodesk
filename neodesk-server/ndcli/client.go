@@ -15,7 +15,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -301,8 +300,6 @@ type apiError struct {
 	code   string
 }
 
-func (e *apiError) Error() string { return e.msg }
-
 // exitFor is the exit status for an HTTP status.
 func exitFor(status int) int {
 	switch {
@@ -318,8 +315,6 @@ func exitFor(status int) int {
 		return ExitRateLimited
 	case status >= 500:
 		return ExitServer
-	case status >= 300 && status < 400:
-		return ExitFailed
 	}
 	return ExitFailed
 }
@@ -378,5 +373,3 @@ func (r *response) ok() bool {
 	}
 	return true
 }
-
-func statusText(status int) string { return strconv.Itoa(status) + " " + http.StatusText(status) }

@@ -3,7 +3,8 @@ package pdfdoc
 import (
 	"encoding/binary"
 	"errors"
-	"sort"
+	"maps"
+	"slices"
 )
 
 // subsetTables are the tables a TrueType font embedded in a PDF keeps;
@@ -188,11 +189,7 @@ func components(g []byte) []int {
 // writeFont writes tables as a TrueType file, with their checksums and the
 // file's in head.
 func writeFont(tables map[string][]byte) []byte {
-	tags := make([]string, 0, len(tables))
-	for tag := range tables {
-		tags = append(tags, tag)
-	}
-	sort.Strings(tags)
+	tags := slices.Sorted(maps.Keys(tables))
 	n := len(tags)
 	searchRange, selector := 1, 0
 	for searchRange*2 <= n {

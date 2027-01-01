@@ -65,22 +65,6 @@ func TestDecodeInvalidLength(t *testing.T) {
 	}
 }
 
-func TestEncodeDecodeString(t *testing.T) {
-	encoded, err := EncodeAddrFromString("10.0.0.1:5000")
-	if err != nil {
-		t.Fatalf("encode error: %v", err)
-	}
-
-	s, err := DecodeAddrToString(encoded)
-	if err != nil {
-		t.Fatalf("decode error: %v", err)
-	}
-
-	if s != "10.0.0.1:5000" {
-		t.Errorf("got %q, want %q", s, "10.0.0.1:5000")
-	}
-}
-
 func TestEncodeDecodePort0(t *testing.T) {
 	addr := &net.UDPAddr{IP: net.ParseIP("0.0.0.0"), Port: 0}
 	encoded := EncodeAddr(addr)

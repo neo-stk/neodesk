@@ -36,10 +36,7 @@ func (b *Bus) Join(ctx context.Context, origin string, link Link) {
 	b.out = out
 	b.mu.Unlock()
 
-	var wg sync.WaitGroup
-	wg.Add(2)
 	go func() {
-		defer wg.Done()
 		for {
 			select {
 			case <-ctx.Done():
@@ -52,7 +49,6 @@ func (b *Bus) Join(ctx context.Context, origin string, link Link) {
 		}
 	}()
 	go func() {
-		defer wg.Done()
 		link.Run(ctx, func(p []byte) {
 			var env envelope
 			if err := json.Unmarshal(p, &env); err != nil || env.Origin == origin {
@@ -67,7 +63,6 @@ func (b *Bus) Join(ctx context.Context, origin string, link Link) {
 		b.mu.Lock()
 		b.out = nil
 		b.mu.Unlock()
-		wg.Wait()
 	}()
 }
 

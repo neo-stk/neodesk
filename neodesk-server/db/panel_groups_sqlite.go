@@ -260,21 +260,10 @@ func (s *SQLiteDB) ListPanelFolders() ([]*Folder, error) {
 		`SELECT id, name, COALESCE(color,''), COALESCE(icon,''), COALESCE(sort_order,0), COALESCE(created_at,'')
 		 FROM folders ORDER BY sort_order ASC, name ASC`)
 	if err != nil {
-		if strings.Contains(err.Error(), "no such table") {
-			return nil, nil
-		}
 		return nil, err
 	}
 	defer rows.Close()
-	var out []*Folder
-	for rows.Next() {
-		f := &Folder{}
-		if err := rows.Scan(&f.ID, &f.Name, &f.Color, &f.Icon, &f.SortOrder, &f.CreatedAt); err != nil {
-			return nil, err
-		}
-		out = append(out, f)
-	}
-	return out, rows.Err()
+	return scanFolders(rows)
 }
 
 // CreateFolder inserts a folder and reports the new id.
@@ -346,9 +335,6 @@ func (s *SQLiteDB) ListPanelDeviceFolderAssignments() (map[string]int64, error) 
 	out := make(map[string]int64)
 	rows, err := s.db.Query(`SELECT device_id, folder_id FROM device_folder_assignments`)
 	if err != nil {
-		if strings.Contains(err.Error(), "no such table") {
-			return out, nil
-		}
 		return nil, err
 	}
 	defer rows.Close()

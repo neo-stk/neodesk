@@ -54,10 +54,10 @@ func TestEveryLanguageHasADefault(t *testing.T) {
 
 func TestLocalesJSON(t *testing.T) {
 	var l localeList
-	if err := json.Unmarshal(LocalesJSON(), &l); err != nil {
+	if err := json.Unmarshal(localesJSON, &l); err != nil {
 		t.Fatal(err)
 	}
-	if l.CLDR != CLDRVersion() || len(l.Locales) != len(Locales()) {
+	if l.CLDR != cldrVersion || len(l.Locales) != len(Locales()) {
 		t.Fatalf("locales.json: CLDR %s, %d locales", l.CLDR, len(l.Locales))
 	}
 	if n := len(Locales()); n < 60 || n > 100 {
@@ -78,14 +78,14 @@ func TestLocalesJSON(t *testing.T) {
 func TestClockSetting(t *testing.T) {
 	at := time.Date(2026, 12, 2, 8, 5, 0, 0, time.UTC)
 	cases := []struct{ formats, clock, want string }{
-		{"en-GB", "auto", "08:05"},
-		{"en-GB", "12h", "08:05 am"},
-		{"en-US", "auto", "8:05 AM"},
-		{"en-US", "24h", "08:05"},
-		{"de-DE", "bogus", "08:05"},
+		{"en-GB", "auto", "2 Dec 2026, 08:05"},
+		{"en-GB", "12h", "2 Dec 2026, 08:05 am"},
+		{"en-US", "auto", "Dec 2, 2026, 8:05 AM"},
+		{"en-US", "24h", "Dec 2, 2026, 08:05"},
+		{"de-DE", "bogus", "02.12.2026, 08:05"},
 	}
 	for _, c := range cases {
-		if got := New(Prefs{Formats: c.formats, Clock: c.clock}).Time(at); got != c.want {
+		if got := New(Prefs{Formats: c.formats, Clock: c.clock}).DateTime(at); got != c.want {
 			t.Errorf("%s %s: %q, want %q", c.formats, c.clock, got, c.want)
 		}
 	}
@@ -118,21 +118,6 @@ func TestSystem(t *testing.T) {
 	}
 	if got := r.DateTime(at) + " " + r.ZoneLabel(at); got != "1 Jul 2026, 14:04 EDT" {
 		t.Errorf("System: %q", got)
-	}
-}
-
-func TestWallClock(t *testing.T) {
-	r := New(Prefs{Formats: "en-US"})
-	if got, ok := r.WallClock("08:00"); !ok || got != "8:00 AM" {
-		t.Errorf("08:00 = %q %v", got, ok)
-	}
-	if got, ok := New(Prefs{Formats: "de-DE"}).WallClock("23:15"); !ok || got != "23:15" {
-		t.Errorf("23:15 = %q %v", got, ok)
-	}
-	for _, bad := range []string{"", "8:00", "24:00", "08:60", "08:00:00", "ab:cd"} {
-		if got, ok := r.WallClock(bad); ok {
-			t.Errorf("%q accepted as %q", bad, got)
-		}
 	}
 }
 
@@ -174,15 +159,12 @@ func TestEdges(t *testing.T) {
 	cases := []struct{ name, got, want string }{
 		{"negative size", r.Bytes(-1), ""},
 		{"negative duration", r.Duration(-time.Second), ""},
-		{"negative clock", r.Clock(-time.Second), ""},
-		{"sub-second clock", r.Clock(999 * time.Millisecond), "0:00"},
 		{"duration rounds to seconds", r.Duration(1500 * time.Millisecond), "2 secs"},
 		{"skips a zero next unit", r.Duration(2*24*time.Hour + 5*time.Minute), "2 days"},
 		{"money without minor digits", r.Money(-5, "jpy", 0), "-JP¥5"},
 		{"money below one", r.Money(5, "EUR", 2), "€0.05"},
 		{"unknown currency is its code", r.Money(100, "XYZ", 2), "XYZ 1.00"},
 		{"negative zero", r.Number(-0.4, 0), "-0"},
-		{"empty list", r.List(nil), ""},
 	}
 	for _, c := range cases {
 		if c.got != c.want {

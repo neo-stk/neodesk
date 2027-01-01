@@ -34,8 +34,8 @@ func loadVectors(t *testing.T) []vector {
 	if err := json.Unmarshal(raw, &file); err != nil {
 		t.Fatal(err)
 	}
-	if file.Meta.Data != CLDRVersion() {
-		t.Fatalf("vectors are for CLDR %s, the data is %s: run testdata/intl-vectors.ts", file.Meta.Data, CLDRVersion())
+	if file.Meta.Data != cldrVersion {
+		t.Fatalf("vectors are for CLDR %s, the data is %s: run testdata/intl-vectors.ts", file.Meta.Data, cldrVersion)
 	}
 	return file.Vectors
 }
@@ -72,18 +72,10 @@ func run(t *testing.T, v vector) string {
 		return r.Date(instant())
 	case "longDate":
 		return r.LongDate(instant())
-	case "month":
-		return r.Month(instant())
-	case "time":
-		return r.Time(instant())
-	case "timeSec":
-		return r.TimeWithSeconds(instant())
 	case "dateTime":
 		return r.DateTime(instant())
 	case "number":
 		return r.Number(arg[float64](t, v, 0), arg[int](t, v, 1))
-	case "fixed":
-		return r.Fixed(arg[float64](t, v, 0), arg[int](t, v, 1))
 	case "int":
 		return r.Int(arg[int64](t, v, 0))
 	case "percent":
@@ -94,22 +86,16 @@ func run(t *testing.T, v vector) string {
 		return r.Bytes(arg[int64](t, v, 0))
 	case "bitRate":
 		return r.BitRate(arg[float64](t, v, 0))
-	case "byteRate":
-		return r.ByteRate(arg[float64](t, v, 0))
 	case "duration":
 		return r.Duration(time.Duration(arg[float64](t, v, 0) * float64(time.Second)))
 	case "millis":
 		return r.Millis(time.Duration(arg[float64](t, v, 0) * float64(time.Millisecond)))
-	case "clock":
-		return r.Clock(time.Duration(arg[int64](t, v, 0)) * time.Second)
-	case "list":
-		return r.List(arg[[]string](t, v, 0))
 	}
 	t.Fatalf("unknown function %q", v.Func)
 	return ""
 }
 
-// TestIntlVectors checks every formatter in every Formats locale against
+// TestIntlVectors checks every formatter of the server in every Formats locale against
 // what Node's Intl wrote (testdata/intl-vectors.ts). A vector with "go"
 // is an accepted difference: Go must give exactly that.
 func TestIntlVectors(t *testing.T) {
@@ -119,6 +105,9 @@ func TestIntlVectors(t *testing.T) {
 	}
 	failed := 0
 	for _, v := range vectors {
+		if consoleOnly[v.Func] {
+			continue
+		}
 		want := v.Want
 		if v.Go != nil {
 			want = *v.Go
@@ -141,7 +130,11 @@ func TestIntlVectors(t *testing.T) {
 	}
 }
 
-var dateFuncs = map[string]bool{"date": true, "longDate": true, "month": true, "time": true, "timeSec": true, "dateTime": true}
+var dateFuncs = map[string]bool{"date": true, "longDate": true, "dateTime": true}
+
+// consoleOnly are the formatters only the console has, which reads the same
+// vectors (web-ui/tests/unit/format-vectors.test.ts).
+var consoleOnly = map[string]bool{"month": true, "time": true, "timeSec": true, "fixed": true, "byteRate": true, "clock": true, "list": true}
 
 func args(v vector) string {
 	s := "("

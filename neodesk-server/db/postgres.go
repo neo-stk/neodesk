@@ -3,8 +3,8 @@ package db
 import (
 	"context"
 	"fmt"
-	"log"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,16 +18,13 @@ import (
 )
 
 // PostgresDB implements the Database interface using PostgreSQL via pgx/v5.
-// Unlike SQLite, PostgreSQL supports concurrent writes, row-level locking,
-// and LISTEN/NOTIFY for real-time event push between server instances.
+// Unlike SQLite, PostgreSQL supports concurrent writes and row-level
+// locking.
 type PostgresDB struct {
 	pool *pgxpool.Pool
 	ctx  context.Context
 
 	queryTimeout time.Duration
-
-	// LISTEN/NOTIFY callback (nil = disabled). Set via OnNotify().
-	notifyFunc func(channel, payload string)
 
 	gate *availabilityGate
 
@@ -1443,7 +1440,7 @@ func (pg *PostgresDB) batchPeerStatus(ids []string, status, source, set string, 
 	defer cancel()
 
 	prevByID := map[string]string{}
-	if pg.gateEnabled() {
+	if pg.IsAvailabilityHistoryEnabled() {
 		rows, err := pg.pool.Query(ctx,
 			`SELECT id, status FROM peers WHERE soft_deleted = FALSE AND id = ANY($1)`, ids)
 		if err == nil {
@@ -1471,23 +1468,13 @@ func (pg *PostgresDB) batchPeerStatus(ids []string, status, source, set string, 
 	return nil
 }
 
-func (pg *PostgresDB) gateEnabled() bool {
-	if pg.gate == nil {
-		return false
-	}
-	enabled, _ := pg.gate.refresh(func(key string) (string, error) {
-		var v string
-		err := pg.pool.QueryRow(pg.ctx, `SELECT value FROM server_config WHERE key = $1`, key).Scan(&v)
-		if err == pgx.ErrNoRows {
-			return "", nil
-		}
-		return v, err
-	})
+func (pg *PostgresDB) IsAvailabilityHistoryEnabled() bool {
+	enabled, _ := pg.gate.refresh(pg.GetConfig)
 	return enabled
 }
 
 func (pg *PostgresDB) recordAvailabilityEvent(ctx context.Context, peerID, fromStatus, toStatus, source string) {
-	if !pg.gateEnabled() {
+	if !pg.IsAvailabilityHistoryEnabled() {
 		return
 	}
 	if source == "" {
@@ -1500,29 +1487,9 @@ func (pg *PostgresDB) recordAvailabilityEvent(ctx context.Context, peerID, fromS
 	)
 }
 
-func (pg *PostgresDB) IsAvailabilityHistoryEnabled() bool {
-	return pg.gateEnabled()
-}
-
 func (pg *PostgresDB) AvailabilityHistoryRetentionDays() int {
-	if pg.gate == nil {
-		return DefaultAvailabilityHistoryRetention
-	}
-	_, days := pg.gate.refresh(func(key string) (string, error) {
-		var v string
-		err := pg.pool.QueryRow(pg.ctx, `SELECT value FROM server_config WHERE key = $1`, key).Scan(&v)
-		if err == pgx.ErrNoRows {
-			return "", nil
-		}
-		return v, err
-	})
+	_, days := pg.gate.refresh(pg.GetConfig)
 	return days
-}
-
-func (pg *PostgresDB) InvalidateAvailabilityHistoryCache() {
-	if pg.gate != nil {
-		pg.gate.invalidate()
-	}
 }
 
 func (pg *PostgresDB) GetPeerAvailabilityEvents(peerID string, from, to time.Time) ([]*PeerAvailabilityEvent, error) {
@@ -1732,9 +1699,7 @@ func (pg *PostgresDB) ListPeerConnectionSessions(hostID string, limit int) ([]*P
 	if limit <= 0 {
 		limit = 50
 	}
-	if limit > 500 {
-		limit = 500
-	}
+	limit = min(limit, 500)
 	ctx, cancel := pg.opCtx()
 	defer cancel()
 
@@ -2112,13 +2077,6 @@ func (pg *PostgresDB) GetLatestRenameTarget(oldID string) (string, error) {
 		return "", err
 	}
 	return newID, nil
-}
-
-// ReleasePeerID clears id_change_history rows involving id.
-func (pg *PostgresDB) ReleasePeerID(id string) error {
-	_, err := pg.pool.Exec(pg.ctx,
-		`DELETE FROM id_change_history WHERE old_id = $1 OR new_id = $1`, id)
-	return err
 }
 
 // GetLinkedPeers returns all non-deleted peers that have linked_peer_id matching the given ID.
@@ -2918,17 +2876,6 @@ func (pg *PostgresDB) ValidateToken(tokenHash string) (*DeviceToken, error) {
 	return t, nil
 }
 
-// CleanupExpiredTokens marks expired tokens as expired.
-func (pg *PostgresDB) CleanupExpiredTokens() (int64, error) {
-	tag, err := pg.pool.Exec(pg.ctx, `
-		UPDATE device_tokens SET status='expired' 
-		WHERE status='pending' AND expires_at IS NOT NULL AND expires_at < NOW()`)
-	if err != nil {
-		return 0, err
-	}
-	return tag.RowsAffected(), nil
-}
-
 // ── Address Book ──────────────────────────────────────────────────────
 
 // GetAddressBook retrieves the address book data for a user.
@@ -3138,14 +3085,6 @@ func (pg *PostgresDB) RaiseTelemetryCommandIDs(now time.Time) error {
 	return err
 }
 
-// GetPendingTelemetryCommands returns non-expired commands for heartbeat.
-func (pg *PostgresDB) GetPendingTelemetryCommands(deviceID string, limit int) ([]*TelemetryCommand, error) {
-	if limit <= 0 || limit > 20 {
-		limit = 10
-	}
-	return pg.PendingTelemetryCommandsAfter(deviceID, 0, limit)
-}
-
 // PendingTelemetryCommandsAfter returns the next limit of them with an id
 // above after.
 func (pg *PostgresDB) PendingTelemetryCommandsAfter(deviceID string, after int64, limit int) ([]*TelemetryCommand, error) {
@@ -3237,36 +3176,11 @@ func (pg *PostgresDB) SaveChatMessage(msg *ChatMessage) (int64, error) {
 }
 
 func (pg *PostgresDB) GetChatHistory(conversationID string, limit int) ([]*ChatMessage, error) {
-	if limit <= 0 || limit > 500 {
-		limit = 100
-	}
-	rows, err := pg.pool.Query(pg.ctx,
-		`SELECT id, conversation_id, from_id, from_name, to_id, text, read, created_at
-		 FROM chat_messages WHERE conversation_id = $1
-		 ORDER BY id DESC LIMIT $2`, conversationID, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var msgs []*ChatMessage
-	for rows.Next() {
-		var m ChatMessage
-		if err := rows.Scan(&m.ID, &m.ConversationID, &m.FromID, &m.FromName, &m.ToID, &m.Text, &m.Read, &m.CreatedAt); err != nil {
-			return nil, err
-		}
-		msgs = append(msgs, &m)
-	}
-	for i, j := 0, len(msgs)-1; i < j; i, j = i+1, j-1 {
-		msgs[i], msgs[j] = msgs[j], msgs[i]
-	}
-	return msgs, nil
+	return pg.GetChatHistoryBefore(conversationID, math.MaxInt64, limit)
 }
 
 func (pg *PostgresDB) GetChatHistoryBefore(conversationID string, beforeID int64, limit int) ([]*ChatMessage, error) {
-	if limit <= 0 || limit > 500 {
-		limit = 100
-	}
+	limit = limitOr(limit, 100, 500)
 	rows, err := pg.pool.Query(pg.ctx,
 		`SELECT id, conversation_id, from_id, from_name, to_id, text, read, created_at
 		 FROM chat_messages WHERE conversation_id = $1 AND id < $2
@@ -3397,93 +3311,11 @@ func (pg *PostgresDB) DeleteChatGroup(id string) error {
 	return err
 }
 
-// ── LISTEN/NOTIFY ─────────────────────────────────────────────────────
-
-// OnNotify registers a callback for PostgreSQL LISTEN/NOTIFY events.
-// This enables real-time event push between multiple server instances
-// sharing the same database.
-func (pg *PostgresDB) OnNotify(fn func(channel, payload string)) {
-	pg.notifyFunc = fn
-}
-
-// Notify sends a NOTIFY event on the given channel with the given payload.
-// Other server instances listening on the same channel will receive it.
-func (pg *PostgresDB) Notify(channel, payload string) error {
-	_, err := pg.pool.Exec(pg.ctx,
-		`SELECT pg_notify($1, $2)`, channel, payload)
-	return err
-}
-
-// ListenLoop starts listening for notifications on the given channels.
-// This blocks and should be called in a goroutine. It reconnects on error.
-// Call with context cancellation to stop.
-func (pg *PostgresDB) ListenLoop(ctx context.Context, channels ...string) {
-	for {
-		err := pg.listenOnce(ctx, channels...)
-		if ctx.Err() != nil {
-			return // context cancelled, clean exit
-		}
-		log.Printf("[db] PostgreSQL LISTEN error, reconnecting in 5s: %v", err)
-		select {
-		case <-time.After(5 * time.Second):
-		case <-ctx.Done():
-			return
-		}
-	}
-}
-
-// listenOnce acquires a dedicated connection and listens until error or cancel.
-func (pg *PostgresDB) listenOnce(ctx context.Context, channels ...string) error {
-	conn, err := pg.pool.Acquire(ctx)
-	if err != nil {
-		return fmt.Errorf("acquire conn for LISTEN: %w", err)
-	}
-	defer conn.Release()
-
-	for _, ch := range channels {
-		// LISTEN requires raw SQL (not parameterized).
-		// Channel names are validated to be simple identifiers.
-		if !isValidChannel(ch) {
-			return fmt.Errorf("invalid channel name: %q", ch)
-		}
-		if _, err := conn.Exec(ctx, "LISTEN "+ch); err != nil {
-			return fmt.Errorf("LISTEN %s: %w", ch, err)
-		}
-	}
-
-	log.Printf("[db] PostgreSQL LISTEN on channels: %s", strings.Join(channels, ", "))
-
-	for {
-		notification, err := conn.Conn().WaitForNotification(ctx)
-		if err != nil {
-			return err
-		}
-		if pg.notifyFunc != nil {
-			pg.notifyFunc(notification.Channel, notification.Payload)
-		}
-	}
-}
-
-// isValidChannel checks that a channel name is a safe SQL identifier.
-func isValidChannel(ch string) bool {
-	if len(ch) == 0 || len(ch) > 63 {
-		return false
-	}
-	for _, c := range ch {
-		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-			(c >= '0' && c <= '9') || c == '_') {
-			return false
-		}
-	}
-	return true
-}
-
 // Ensure PostgresDB implements the Database interface at compile time.
 var _ Database = (*PostgresDB)(nil)
 
-// scanPeerRows is used by collectRows helper to avoid code duplication.
-// Note: We intentionally don't use pgx.CollectRows here because scanPeer
-// handles our custom nullable-to-Peer-field mapping consistently.
+// scanPeerRows reads the rows with scanPeer, which maps the nullable columns,
+// so pgx.CollectRows has no place here.
 func scanPeerRows(rows pgx.Rows) ([]*Peer, error) {
 	var peers []*Peer
 	for rows.Next() {
@@ -3501,10 +3333,6 @@ func scanPeerRows(rows pgx.Rows) ([]*Peer, error) {
 func (pg *PostgresDB) Pool() *pgxpool.Pool {
 	return pg.pool
 }
-
-// ============================================================
-// Access Policies (unattended access management)
-// ============================================================
 
 // GetAccessPolicy retrieves the access policy for a peer device.
 func (pg *PostgresDB) GetAccessPolicy(peerID string) (*AccessPolicy, error) {
@@ -3603,17 +3431,6 @@ func (pg *PostgresDB) DeleteRolePermission(role, permission string) error {
 	_, err := pg.pool.Exec(pg.ctx,
 		`DELETE FROM role_permissions WHERE role = $1 AND permission = $2`, role, permission)
 	return err
-}
-
-func (pg *PostgresDB) HasRolePermission(role, permission string) (bool, error) {
-	var granted bool
-	err := pg.pool.QueryRow(pg.ctx,
-		`SELECT granted FROM role_permissions WHERE role = $1 AND permission = $2`,
-		role, permission).Scan(&granted)
-	if err == pgx.ErrNoRows {
-		return false, fmt.Errorf("no override")
-	}
-	return granted, err
 }
 
 func (pg *PostgresDB) ListPeersForOrg(orgID string, includeDeleted bool) ([]*Peer, error) {

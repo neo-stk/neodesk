@@ -163,8 +163,6 @@ type ResponseStore interface {
 	// DeleteFinishedResponseActions deletes the actions that ended before
 	// before, and answers how many.
 	DeleteFinishedResponseActions(before time.Time) (int64, error)
-	// SetResponseCommand notes the telemetry command of an action.
-	SetResponseCommand(actionID string, commandID int64) error
 	// MarkResponseSent notes that an old client's disconnect went out
 	// with conns (a JSON list).
 	MarkResponseSent(actionID, conns, at string) error
@@ -190,9 +188,6 @@ type ResponseStore interface {
 
 	// AddResponseAuto logs what a rule or workflow did on its own.
 	AddResponseAuto(e *ResponseAutoEntry) error
-	// CountResponseAuto counts the log's entries of kind and outcome
-	// since a time, of one source ("" for every source).
-	CountResponseAuto(kind, outcome, source string, since time.Time) (int, error)
 	// ListResponseAuto are the log's entries, newest first, of one source
 	// and outcome ("" for any), at most limit.
 	ListResponseAuto(source, outcome string, limit int) ([]*ResponseAutoEntry, error)
@@ -394,9 +389,7 @@ func (r *responseStore) GetResponseActionByCommand(deviceID string, commandID in
 }
 
 func (r *responseStore) ListResponseActions(deviceID string, limit int) ([]*ResponseAction, error) {
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
+	limit = limitOr(limit, 50, 200)
 	return r.actions(`WHERE device_id = ? ORDER BY id DESC LIMIT ?`, deviceID, limit)
 }
 
@@ -410,20 +403,13 @@ func (r *responseStore) ListExpiredResponseActions(now time.Time) ([]*ResponseAc
 }
 
 func (r *responseStore) ListAllOpenResponseActions(limit int) ([]*ResponseAction, error) {
-	if limit <= 0 || limit > 5000 {
-		limit = 1000
-	}
+	limit = limitOr(limit, 1000, 5000)
 	return r.actions(`WHERE status IN ('pending', 'running') ORDER BY id LIMIT ?`, limit)
 }
 
 func (r *responseStore) DeleteFinishedResponseActions(before time.Time) (int64, error) {
 	return r.b.exec(`DELETE FROM device_response_actions WHERE status NOT IN ('pending', 'running')
 		AND finished_at <> '' AND finished_at < ?`, before.UTC().Format(time.RFC3339Nano))
-}
-
-func (r *responseStore) SetResponseCommand(actionID string, commandID int64) error {
-	_, err := r.b.exec(`UPDATE device_response_actions SET command_id = ? WHERE action_id = ?`, commandID, actionID)
-	return err
 }
 
 func (r *responseStore) MarkResponseSent(actionID, conns, at string) error {

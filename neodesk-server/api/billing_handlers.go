@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/neodeskapp/neodesk/neodesk-server/billing"
+	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/exportfile"
@@ -906,7 +907,7 @@ func (s *Server) handleBillingActivity(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
 		return
 	}
-	hostID := truncStr(coerceStr(body["id"]), maxIDLen)
+	hostID := clientaudit.Cut(coerceStr(body["id"]), maxIDLen)
 	if hostID == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "id is required"})
 		return
@@ -928,8 +929,8 @@ func (s *Server) handleBillingActivity(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"billed": false})
 		return
 	}
-	billed, err := s.billing.RecordActivity(hostID, truncStr(coerceStr(body["peer_id"]), maxIDLen),
-		truncStr(coerceStr(body["relay_uuid"]), 64), state, int(secs))
+	billed, err := s.billing.RecordActivity(hostID, clientaudit.Cut(coerceStr(body["peer_id"]), maxIDLen),
+		clientaudit.Cut(coerceStr(body["relay_uuid"]), 64), state, int(secs))
 	if err != nil {
 		writeInternalError(w, err, "RecordActivity")
 		return

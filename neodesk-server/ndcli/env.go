@@ -25,10 +25,7 @@ const (
 )
 
 // exitCodes describes the exit codes for --help and describe.
-var exitCodes = []struct {
-	Code    int    `json:"code"`
-	Meaning string `json:"meaning"`
-}{
+var exitCodes = []ExitCode{
 	{ExitOK, "done"},
 	{ExitFailed, "the server said no for another reason, or something unexpected went wrong"},
 	{ExitUsage, "wrong command, argument or flag"},

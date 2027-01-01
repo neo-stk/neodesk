@@ -97,9 +97,6 @@ func New(cfg Config) (*Agent, error) {
 	if cfg.BackoffMax <= 0 {
 		cfg.BackoffMax = 60 * time.Second
 	}
-	if cfg.LegsPerMinute <= 0 {
-		cfg.LegsPerMinute = DefaultLegsPerMinute
-	}
 	if cfg.LegRefusalsLimit <= 0 {
 		cfg.LegRefusalsLimit = DefaultLegRefusalsLimit
 	}

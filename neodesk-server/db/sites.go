@@ -226,12 +226,6 @@ var postgresSitesSchema = []string{
 	)`,
 }
 
-// sqliteSiteTime is how the site tables keep a time in SQLite: UTC text
-// that sorts and compares in time order.
-func sqliteSiteTime(t time.Time) string {
-	return t.UTC().Format("2006-01-02 15:04:05")
-}
-
 // orNow is t, or the current time when t is zero.
 func orNow(t time.Time) time.Time {
 	if t.IsZero() {

@@ -1518,8 +1518,7 @@ type RelayResponse struct {
 	// The one-time caller secret of the relay session (NeoDesk): signal sets
 	// it only on the RelayResponse it sends the controller over a secure
 	// channel and clears any value a device put in. The controller copies it
-	// into LoginRequest.nd_caller_secret. The Go server reads and writes it
-	// as an unknown field (signal/caller_secret.go).
+	// into LoginRequest.nd_caller_secret.
 	NdCallerSecret string `protobuf:"bytes,1001,opt,name=nd_caller_secret,json=ndCallerSecret,proto3" json:"nd_caller_secret,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache

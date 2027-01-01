@@ -108,20 +108,12 @@ func (pg *PostgresDB) CreateBillingContract(c *BillingContract) error {
 	return err
 }
 
-func (pg *PostgresDB) CreateBillingOrgContract(c *BillingOrgContract) error {
-	return pg.CreateBillingContract(c)
-}
-
 func (pg *PostgresDB) GetBillingContract(id string) (*BillingContract, error) {
 	c, err := pg.queryBillingContract(`WHERE c.id = $1`, id)
 	if err != nil && strings.Contains(err.Error(), "no rows") {
 		return nil, nil
 	}
 	return c, err
-}
-
-func (pg *PostgresDB) GetBillingOrgContract(id string) (*BillingOrgContract, error) {
-	return pg.GetBillingContract(id)
 }
 
 func (pg *PostgresDB) GetActiveBillingContract(targetType, targetKey string) (*BillingContract, error) {
@@ -135,10 +127,6 @@ func (pg *PostgresDB) GetActiveBillingContract(targetType, targetKey string) (*B
 	return c, err
 }
 
-func (pg *PostgresDB) GetActiveBillingOrgContract(orgID string) (*BillingOrgContract, error) {
-	return pg.GetActiveBillingContract(BillingTargetOrg, orgID)
-}
-
 const pgBillingContractTargetNameSQL = `
 	COALESCE(
 		CASE c.target_type
@@ -149,12 +137,14 @@ const pgBillingContractTargetNameSQL = `
 			ELSE c.target_key
 		END, c.target_key)`
 
-func (pg *PostgresDB) queryBillingContract(where string, args ...any) (*BillingContract, error) {
-	query := `SELECT c.id, c.target_type, c.target_key, c.package_id, c.status, c.remaining_minutes, c.overage_rate_minor,
+const pgBillingContractSelect = `SELECT c.id, c.target_type, c.target_key, c.package_id, c.status, c.remaining_minutes, c.overage_rate_minor,
 		c.hourly_rate_minor, COALESCE(p.currency, ''), c.valid_from, c.valid_until, c.created_at, c.updated_at,
 		COALESCE(c.current_period_ym, ''), COALESCE(p.name, ''), ` + pgBillingContractTargetNameSQL + `
 		FROM billing_contracts c
-		LEFT JOIN billing_packages p ON p.id = c.package_id ` + where
+		LEFT JOIN billing_packages p ON p.id = c.package_id `
+
+func (pg *PostgresDB) queryBillingContract(where string, args ...any) (*BillingContract, error) {
+	query := pgBillingContractSelect + where
 
 	var c BillingContract
 	var overage *int64
@@ -205,13 +195,9 @@ func (pg *PostgresDB) ListBillingContracts(filter BillingContractFilter) ([]*Bil
 		idx++
 	}
 
-	query := `SELECT c.id, c.target_type, c.target_key, c.package_id, c.status, c.remaining_minutes, c.overage_rate_minor,
-		c.hourly_rate_minor, COALESCE(p.currency, ''), c.valid_from, c.valid_until, c.created_at, c.updated_at,
-		COALESCE(c.current_period_ym, ''), COALESCE(p.name, ''), ` + pgBillingContractTargetNameSQL + `
-		FROM billing_contracts c
-		LEFT JOIN billing_packages p ON p.id = c.package_id`
+	query := pgBillingContractSelect
 	if len(conds) > 0 {
-		query += " WHERE " + strings.Join(conds, " AND ")
+		query += "WHERE " + strings.Join(conds, " AND ")
 	}
 	query += " ORDER BY c.updated_at DESC"
 
@@ -242,10 +228,6 @@ func (pg *PostgresDB) ListBillingContracts(filter BillingContractFilter) ([]*Bil
 	return out, rows.Err()
 }
 
-func (pg *PostgresDB) ListBillingOrgContracts(filter BillingContractFilter) ([]*BillingOrgContract, error) {
-	return pg.ListBillingContracts(filter)
-}
-
 func (pg *PostgresDB) UpdateBillingContract(c *BillingContract) error {
 	_, err := pg.pool.Exec(pg.ctx,
 		`UPDATE billing_contracts SET status = $1, remaining_minutes = $2, overage_rate_minor = $3, hourly_rate_minor = $4,
@@ -254,10 +236,6 @@ func (pg *PostgresDB) UpdateBillingContract(c *BillingContract) error {
 		c.ValidFrom, c.ValidUntil, c.CurrentPeriodYM, c.ID,
 	)
 	return err
-}
-
-func (pg *PostgresDB) UpdateBillingOrgContract(c *BillingOrgContract) error {
-	return pg.UpdateBillingContract(c)
 }
 
 func (pg *PostgresDB) DeleteBillingContract(id string) error {
@@ -340,10 +318,7 @@ func (pg *PostgresDB) TakeLostBillingSession(before, now time.Time) (*BillingSes
 }
 
 func (pg *PostgresDB) ListBillingSessions(filter BillingSessionFilter) ([]*BillingSession, error) {
-	limit := filter.Limit
-	if limit <= 0 || limit > 500 {
-		limit = 100
-	}
+	limit := limitOr(filter.Limit, 100, 500)
 	offset := filter.Offset
 	if offset < 0 {
 		offset = 0
@@ -450,10 +425,7 @@ func (pg *PostgresDB) GetBillingWorkReportBySession(sessionID string) (*BillingW
 }
 
 func (pg *PostgresDB) ListBillingWorkReports(filter BillingReportFilter) ([]*BillingWorkReport, error) {
-	limit := filter.Limit
-	if limit <= 0 || limit > 500 {
-		limit = 100
-	}
+	limit := limitOr(filter.Limit, 100, 500)
 
 	query := `SELECT w.id, w.session_id, w.operator_id, w.summary, w.category, w.ticket_ref, w.created_at
 		FROM billing_work_reports w`
@@ -608,17 +580,6 @@ func (pg *PostgresDB) ListBillingPeriodTotalsByPackage(packageID string) ([]*Bil
 	rows, err := pg.pool.Query(pg.ctx,
 		`SELECT id, contract_id, package_id, period_ym, timezone, included_minutes_used, overage_minutes, amount_overage_minor, currency, included_limit_snapshot, updated_at
 		 FROM billing_period_totals WHERE package_id = $1 ORDER BY period_ym DESC`, packageID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return scanBillingPeriodTotalsPG(rows)
-}
-
-func (pg *PostgresDB) ListBillingPeriodTotalsByContract(contractID string) ([]*BillingPeriodTotal, error) {
-	rows, err := pg.pool.Query(pg.ctx,
-		`SELECT id, contract_id, package_id, period_ym, timezone, included_minutes_used, overage_minutes, amount_overage_minor, currency, included_limit_snapshot, updated_at
-		 FROM billing_period_totals WHERE contract_id = $1 ORDER BY period_ym DESC`, contractID)
 	if err != nil {
 		return nil, err
 	}

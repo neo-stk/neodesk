@@ -92,7 +92,7 @@ func buildRequest(cmd *Command, o *options, stdin io.Reader) (request, error) {
 			continue
 		}
 		value := values[len(values)-1]
-		if len(f.Enum) > 0 && !contains(f.Enum, value) {
+		if len(f.Enum) > 0 && !slices.Contains(f.Enum, value) {
 			return req, usagef("--%s takes one of: %s", f.Name, strings.Join(f.Enum, ", "))
 		}
 		if f.In == "query" {
@@ -207,26 +207,11 @@ func typedValue(f Flag, values []string) (any, error) {
 	return value, nil
 }
 
-func contains(list []string, s string) bool {
-	for _, v := range list {
-		if v == s {
-			return true
-		}
-	}
-	return false
-}
-
 // callCommand runs a command of the table.
 func callCommand(cmd *Command, o *options, env *Env) int {
 	req, err := buildRequest(cmd, o, env.Stdin)
 	if err != nil {
-		var u *usageError
-		if errors.As(err, &u) {
-			fmt.Fprintln(env.Stderr, "neodesk:", u.msg)
-			return ExitUsage
-		}
-		fmt.Fprintln(env.Stderr, "neodesk:", err)
-		return ExitFailed
+		return reportConnError(env, err)
 	}
 	c, err := connect(o, env, true)
 	if err != nil {
@@ -263,7 +248,7 @@ var followEvery = 2 * time.Second
 func follow(env *Env, cmd *Command, o *options, c *conn, started *response) int {
 	f := cmd.Follow
 	if f.Busy != "" {
-		return followBusy(env, cmd, o, c, started)
+		return followBusy(env, cmd, o, c)
 	}
 	var first any
 	_ = json.Unmarshal(started.body, &first)
@@ -279,97 +264,84 @@ func follow(env *Env, cmd *Command, o *options, c *conn, started *response) int 
 			path = strings.Replace(path, paramRe.FindString(path), url.PathEscape(o.positional[i]), 1)
 		}
 	}
-	deadline := time.Now().Add(time.Duration(f.Seconds) * time.Second)
-	last := started
+	again := strings.Join(append([]string{followCommand(cmd)}, o.positional...), " ")
+	return poll(env, cmd, o, c, path, again, func(res *response, answer any) (int, bool) {
+		run, _ := valueAt(answer, f.Run).(map[string]any)
+		if run == nil || run["id"] != id {
+			return 0, false
+		}
+		stopped, _ := valueAt(answer, f.Interrupted).(bool)
+		result, _ := run["result"].(string)
+		switch {
+		case stopped:
+			show(env, cmd, o, res)
+			fmt.Fprintf(env.Stderr, "neodesk: %s stopped half way; NeoDesk puts back the files of before (see neodesk %s)\n", cmd.Name, again)
+			return ExitFailed, true
+		case run["state"] == "done":
+			return showEnd(env, cmd, o, res, result), true
+		}
+		return 0, false
+	})
+}
+
+// poll reads the state at path until ended answers true with the exit
+// status, the server refuses or the wait is over; again is the command that
+// looks again.
+func poll(env *Env, cmd *Command, o *options, c *conn, path, again string, ended func(res *response, answer any) (int, bool)) int {
+	deadline := time.Now().Add(time.Duration(cmd.Follow.Seconds) * time.Second)
 	for {
 		time.Sleep(followEvery)
 		res, err := c.do(context.Background(), request{method: "GET", path: path, query: url.Values{}})
 		if err != nil {
 			return reportConnError(env, err)
 		}
-		if !res.ok() {
-			return show(env, cmd, o, res)
-		}
-		last = res
 		var answer any
-		if json.Unmarshal(res.body, &answer) != nil {
+		if !res.ok() || json.Unmarshal(res.body, &answer) != nil {
 			return show(env, cmd, o, res)
 		}
-		run, _ := valueAt(answer, f.Run).(map[string]any)
-		if run != nil && run["id"] == id {
-			stopped, _ := valueAt(answer, f.Interrupted).(bool)
-			result, _ := run["result"].(string)
-			switch {
-			case stopped:
-				show(env, cmd, o, res)
-				fmt.Fprintf(env.Stderr, "neodesk: %s stopped half way; NeoDesk puts back the files of before (see neodesk %s)\n",
-					cmd.Name, strings.Join(append([]string{followCommand(cmd)}, o.positional...), " "))
-				return ExitFailed
-			case run["state"] == "done" && slices.Contains(f.Failures, result):
-				show(env, cmd, o, res)
-				fmt.Fprintf(env.Stderr, "neodesk: %s ended %s\n", cmd.Name, result)
-				return ExitFailed
-			case run["state"] == "done":
-				return show(env, cmd, o, res)
-			}
+		if code, done := ended(res, answer); done {
+			return code
 		}
 		if time.Now().After(deadline) {
-			show(env, cmd, o, last)
+			show(env, cmd, o, res)
 			fmt.Fprintf(env.Stderr, "neodesk: %s is still working after %d s; it goes on in the server, follow it with: neodesk %s\n",
-				cmd.Name, f.Seconds, strings.Join(append([]string{followCommand(cmd)}, o.positional...), " "))
+				cmd.Name, cmd.Follow.Seconds, again)
 			return ExitFailed
 		}
 	}
+}
+
+// showEnd shows the last answer of work that ended with result: one of the
+// command's failures ends it with a failure.
+func showEnd(env *Env, cmd *Command, o *options, res *response, result string) int {
+	code := show(env, cmd, o, res)
+	if slices.Contains(cmd.Follow.Failures, result) {
+		fmt.Fprintf(env.Stderr, "neodesk: %s ended %s\n", cmd.Name, result)
+		return ExitFailed
+	}
+	return code
 }
 
 // followBusy reads the state of work the server runs one at a time
 // (Follow.Busy) until it no longer runs or the wait is over, and shows
 // that last answer. A result among the failures and a wait that ran out
 // end the command with a failure; the last says how to look again.
-func followBusy(env *Env, cmd *Command, o *options, c *conn, started *response) int {
+func followBusy(env *Env, cmd *Command, o *options, c *conn) int {
 	f := cmd.Follow
 	_, path, _ := strings.Cut(f.Route, " ")
-	deadline := time.Now().Add(time.Duration(f.Seconds) * time.Second)
-	last := started
-	for {
-		time.Sleep(followEvery)
-		res, err := c.do(context.Background(), request{method: "GET", path: path, query: url.Values{}})
-		if err != nil {
-			return reportConnError(env, err)
+	return poll(env, cmd, o, c, path, followCommand(cmd), func(res *response, answer any) (int, bool) {
+		if busy, _ := valueAt(answer, f.Busy).(bool); busy {
+			return 0, false
 		}
-		if !res.ok() {
-			return show(env, cmd, o, res)
-		}
-		last = res
-		var answer any
-		if json.Unmarshal(res.body, &answer) != nil {
-			return show(env, cmd, o, res)
-		}
-		if busy, _ := valueAt(answer, f.Busy).(bool); !busy {
-			result, _ := valueAt(answer, f.Result).(string)
-			if slices.Contains(f.Failures, result) {
-				show(env, cmd, o, res)
-				fmt.Fprintf(env.Stderr, "neodesk: %s ended %s\n", cmd.Name, result)
-				return ExitFailed
-			}
-			return show(env, cmd, o, res)
-		}
-		if time.Now().After(deadline) {
-			show(env, cmd, o, last)
-			fmt.Fprintf(env.Stderr, "neodesk: %s is still working after %d s; it goes on in the server, follow it with: neodesk %s\n",
-				cmd.Name, f.Seconds, followCommand(cmd))
-			return ExitFailed
-		}
-	}
+		result, _ := valueAt(answer, f.Result).(string)
+		return showEnd(env, cmd, o, res, result), true
+	})
 }
 
 // valueAt is the value at a dotted path of a JSON answer, nil when there is
 // none.
 func valueAt(v any, path string) any {
-	for _, key := range strings.Split(path, ".") {
-		obj, _ := v.(map[string]any)
-		v = obj[key]
-	}
+	v, _ = at(v, path)
 	return v
 }
 
@@ -406,11 +378,7 @@ func (c *conn) mergeCurrent(ctx context.Context, cmd *Command, req *request) (*r
 	if err := json.Unmarshal(res.body, &answer); err != nil {
 		return nil, fmt.Errorf("reading the current settings of %s: %w", cmd.Name, err)
 	}
-	for _, key := range strings.Split(cmd.Merge, ".") {
-		obj, _ := answer.(map[string]any)
-		answer = obj[key]
-	}
-	current, ok := answer.(map[string]any)
+	current, ok := valueAt(answer, cmd.Merge).(map[string]any)
 	if !ok {
 		return nil, fmt.Errorf("reading the current settings of %s: the answer has no %s", cmd.Name, cmd.Merge)
 	}

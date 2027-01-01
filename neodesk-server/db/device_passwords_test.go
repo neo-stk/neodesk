@@ -88,9 +88,6 @@ func TestDevicePasswordRowsFollowWhatTheDeviceReports(t *testing.T) {
 		if got, _ := database.GetDevicePassword("PWDEV2"); got == nil || got.DeliveredAt != "2026-11-29T12:00:00Z" {
 			t.Fatalf("delivered: %+v", got)
 		}
-		if list, err := database.ListDevicePasswords(); err != nil || len(list) != 1 || list[0].DeviceID != "PWDEV2" {
-			t.Fatalf("list: %+v %v", list, err)
-		}
 		if err := database.HardDeletePeer("PWDEV2"); err != nil {
 			t.Fatal(err)
 		}

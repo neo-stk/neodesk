@@ -52,6 +52,13 @@ func exists(path string) bool {
 	return err == nil
 }
 
+// tableExists checks if a table exists in a SQLite database.
+func tableExists(db *sql.DB, name string) bool {
+	var n string
+	err := db.QueryRow("SELECT name FROM sqlite_master WHERE type='table' AND name=?", name).Scan(&n)
+	return err == nil
+}
+
 // tableExistsIn reports whether the SQLite file at path has the table.
 func tableExistsIn(t *testing.T, path, table string) bool {
 	t.Helper()

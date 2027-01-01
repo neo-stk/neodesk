@@ -109,9 +109,6 @@ type BillingContract struct {
 
 // FillLegacyOrgFields sets org_id/org_name when the target is an organization.
 func (c *BillingContract) FillLegacyOrgFields() {
-	if c == nil {
-		return
-	}
 	if c.TargetType == BillingTargetOrg {
 		c.OrgID = c.TargetKey
 		if c.TargetName != "" {
@@ -119,9 +116,6 @@ func (c *BillingContract) FillLegacyOrgFields() {
 		}
 	}
 }
-
-// BillingOrgContract is kept as a type alias for backward-compatible internal references.
-type BillingOrgContract = BillingContract
 
 // BillingSession is the authoritative billable remote session record.
 type BillingSession struct {

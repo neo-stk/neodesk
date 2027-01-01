@@ -2,7 +2,6 @@ package db
 
 import (
 	"strings"
-	"time"
 )
 
 // ── Help Requests ─────────────────────────────────────────────────────
@@ -40,10 +39,7 @@ func (pg *PostgresDB) GetHelpRequest(id int64) (*HelpRequest, error) {
 
 // ListHelpRequests returns help requests matching the filter, newest first.
 func (pg *PostgresDB) ListHelpRequests(filter HelpRequestFilter) ([]*HelpRequest, error) {
-	limit := filter.Limit
-	if limit <= 0 || limit > 500 {
-		limit = 100
-	}
+	limit := limitOr(filter.Limit, 100, 500)
 
 	var (
 		conds []string
@@ -101,20 +97,6 @@ func (pg *PostgresDB) UpdateHelpRequestStatus(id int64, status, handledBy string
 		status, handledBy, id,
 	)
 	return err
-}
-
-// PruneHelpRequests deletes resolved/cancelled requests older than maxAge.
-func (pg *PostgresDB) PruneHelpRequests(maxAge time.Duration) (int64, error) {
-	cutoff := time.Now().Add(-maxAge)
-	result, err := pg.pool.Exec(pg.ctx,
-		`DELETE FROM help_requests
-		 WHERE status IN ($1, $2) AND updated_at < $3`,
-		HelpStatusResolved, HelpStatusCancelled, cutoff,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 // DeviceOrgIDs returns the organizations a device is in, by id.

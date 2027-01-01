@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
@@ -371,10 +372,10 @@ func TestConcurrentWritersMakeOneChain(t *testing.T) {
 func TestRetentionSettingRange(t *testing.T) {
 	eachChained(t, func(t *testing.T, db *store.DB, l *Log) {
 		ctx := context.Background()
-		if d := RetentionDays(ctx, db); d != DefaultRetentionDays {
+		if d := RetentionDays(ctx, db); d != audit.RetentionDays {
 			t.Fatalf("default %d", d)
 		}
-		for _, bad := range []int{-1, MaxRetentionDays + 1} {
+		for _, bad := range []int{-1, audit.MaxRetentionDays + 1} {
 			if err := SetRetentionDays(ctx, db, bad); err == nil {
 				t.Fatalf("%d taken", bad)
 			}
@@ -385,8 +386,8 @@ func TestRetentionSettingRange(t *testing.T) {
 		if d := RetentionDays(ctx, db); d != 0 {
 			t.Fatalf("0 read back as %d", d)
 		}
-		mustExec(t, db, `UPDATE server_config SET value = 'lots' WHERE key = ?`, RetentionKey)
-		if d := RetentionDays(ctx, db); d != DefaultRetentionDays {
+		mustExec(t, db, `UPDATE server_config SET value = 'lots' WHERE key = ?`, audit.RetentionKey)
+		if d := RetentionDays(ctx, db); d != audit.RetentionDays {
 			t.Fatalf("a damaged value read as %d", d)
 		}
 	})

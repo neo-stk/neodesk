@@ -1,7 +1,9 @@
 // Package db — convenience constructors.
 package db
 
-import "strings"
+import (
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
+)
 
 // Open opens a database at the given DSN.
 //
@@ -14,8 +16,7 @@ import "strings"
 //	db.Open("db_v2.sqlite3")                            // SQLite (default)
 //	db.Open("postgres://user:pass@localhost/neodesk") // PostgreSQL
 func Open(dsn string) (Database, error) {
-	lower := strings.ToLower(dsn)
-	if strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://") {
+	if envvar.IsPostgresURL(dsn) {
 		return OpenPostgres(dsn)
 	}
 	return OpenSQLite(dsn)

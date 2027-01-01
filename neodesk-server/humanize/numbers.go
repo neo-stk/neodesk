@@ -20,16 +20,6 @@ func (r Reader) Number(v float64, maxFraction int) string {
 	return r.loc.formatDecimal(&r.loc.decimal, dec, neg, 0, maxFraction, numberSymbols{})
 }
 
-// Fixed is v with exactly fraction fraction digits, Intl
-// {minimumFractionDigits, maximumFractionDigits}: "12.50".
-func (r Reader) Fixed(v float64, fraction int) string {
-	dec, neg, ok := floatDecimal(v)
-	if !ok {
-		return ""
-	}
-	return r.loc.formatDecimal(&r.loc.decimal, dec, neg, fraction, fraction, numberSymbols{})
-}
-
 // Int is n with the locale's digit grouping: "12,345".
 func (r Reader) Int(n int64) string {
 	dec, neg := intDecimal(n)

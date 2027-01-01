@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strings"
 	"syscall"
 	"time"
 
@@ -84,7 +83,7 @@ func backupOffsite(ctx context.Context, options offsiteConfig, dsn string) (stri
 			dsn = cfg.DBPath
 		}
 	}
-	postgres := recoveryPostgres(dsn)
+	postgres := envvar.IsPostgresURL(dsn)
 	cfg.DBPath = dsn
 	cfg.AuthDBPath = resolveAuthDBPath(cfg.AuthDBPath, dsn)
 	base := console.RecordingsDir(panel.DataDir, panel.DBPath, dsn, postgres)
@@ -195,7 +194,7 @@ func restoreOffsite(ctx context.Context, options offsiteConfig, target, snapshot
 		return "", errors.New("snapshot format or installation does not match the recovery configuration")
 	}
 	postgres := m.Database == "postgres"
-	if postgres && !recoveryPostgres(dsn) {
+	if postgres && !envvar.IsPostgresURL(dsn) {
 		return "", errors.New("supply a PostgreSQL URL for a new, empty destination database")
 	}
 	if !postgres && (m.Database != "sqlite" || dsn != "") {
@@ -246,9 +245,4 @@ func restoreOffsite(ctx context.Context, options offsiteConfig, target, snapshot
 		return "", err
 	}
 	return filepath.Join(target, "console", ".env"), nil
-}
-
-func recoveryPostgres(dsn string) bool {
-	lower := strings.ToLower(dsn)
-	return strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://")
 }

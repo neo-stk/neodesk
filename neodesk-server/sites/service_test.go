@@ -45,6 +45,16 @@ type testLiveness struct {
 	mu       sync.Mutex
 	online   map[string]bool
 	sessions map[string]int
+	store    *testStore
+}
+
+// LegAddrs stands in for the leg addresses with the relay's.
+func (l *testLiveness) LegAddrs(id string) (string, string) {
+	n, err := l.store.GetRelayNode(id)
+	if err != nil || n == nil {
+		return "", ""
+	}
+	return n.LANAddr, n.PublicAddr
 }
 
 func (l *testLiveness) Online(id string) bool {
@@ -80,10 +90,11 @@ func newFixture(t *testing.T) *fixture {
 	if err := sq.Migrate(); err != nil {
 		t.Fatal(err)
 	}
+	store := &testStore{Database: sq, orgs: map[string]string{}, folders: map[string]int64{}}
 	f := &fixture{
 		t:     t,
-		store: &testStore{Database: sq, orgs: map[string]string{}, folders: map[string]int64{}},
-		live:  &testLiveness{online: map[string]bool{}, sessions: map[string]int{}},
+		store: store,
+		live:  &testLiveness{online: map[string]bool{}, sessions: map[string]int{}, store: store},
 		clock: time.Date(2026, 5, 1, 9, 0, 0, 0, time.UTC),
 	}
 	f.svc = New(f.store)

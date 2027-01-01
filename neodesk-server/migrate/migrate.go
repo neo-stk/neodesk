@@ -36,6 +36,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -44,11 +45,10 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	serverdb "github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
-
-// ── Types ─────────────────────────────────────────────────────────────
 
 // rustPeer represents a row from the Rust hbbs-patch-v2 database.
 type rustPeer struct {
@@ -75,8 +75,6 @@ type peerInfo struct {
 	Version  string `json:"version"`
 	Username string `json:"username"`
 }
-
-// ── Main / CLI ────────────────────────────────────────────────────────
 
 // Main runs the tool with the arguments after the command's name and
 // returns the exit status: 0 when the mode ran (and for -h, which prints
@@ -187,11 +185,8 @@ func printUsage(w io.Writer) {
 
 // isPG returns true if the DSN looks like a PostgreSQL connection string.
 func isPG(dsn string) bool {
-	lower := strings.ToLower(dsn)
-	return strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://")
+	return envvar.IsPostgresURL(dsn)
 }
-
-// ── Mode: rust2go ─────────────────────────────────────────────────────
 
 func runRust2Go(srcPath, dstPath string, overwrite bool) error {
 	if srcPath == "" {
@@ -251,11 +246,11 @@ func readRustDB(path string) ([]rustPeer, error) {
 	}
 
 	cols := getColumns(db, "peer")
-	hasPreviousIDs := contains(cols, "previous_ids")
-	hasIDChangedAt := contains(cols, "id_changed_at")
-	hasIsDeleted := contains(cols, "is_deleted")
-	hasIsBanned := contains(cols, "is_banned")
-	hasLastOnline := contains(cols, "last_online")
+	hasPreviousIDs := slices.Contains(cols, "previous_ids")
+	hasIDChangedAt := slices.Contains(cols, "id_changed_at")
+	hasIsDeleted := slices.Contains(cols, "is_deleted")
+	hasIsBanned := slices.Contains(cols, "is_banned")
+	hasLastOnline := slices.Contains(cols, "last_online")
 
 	query := "SELECT guid, id, uuid, pk, created_at, user, status, note, info"
 	if hasPreviousIDs {
@@ -363,15 +358,6 @@ func (c *insertCount) note(affected int64) {
 	}
 }
 
-// add counts the rows of another copy.
-func (c *insertCount) add(o insertCount) {
-	c.copied += o.copied
-	c.existed += o.existed
-}
-
-// read is how many rows were counted.
-func (c insertCount) read() int { return c.copied + c.existed }
-
 // writeRustPeersPG writes Rust peers to a NeoDesk Go PostgreSQL database.
 func writeRustPeersPG(dsn string, peers []rustPeer) (insertCount, error) {
 	ctx := context.Background()
@@ -433,8 +419,6 @@ func convertRustPeer(p rustPeer) (info peerInfo, uuid, status, user, lastOnline,
 	}
 	return
 }
-
-// ── Schema Definitions ────────────────────────────────────────────────
 
 // pgSchemaStatements returns PostgreSQL DDL for all NeoDesk Go tables.
 func pgSchemaStatements() []string {
@@ -575,8 +559,6 @@ func sqliteSchemaStatements() []string {
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_api_keys_hash ON api_keys(key_hash)`,
 	}
 }
-
-// ── Backup & Utilities ────────────────────────────────────────────────
 
 // createBackup writes a backup of the SQLite database at srcPath next to it,
 // named with a timestamp. The backup is one self-contained file made with
@@ -795,31 +777,8 @@ func requireFile(path string) error {
 	return nil
 }
 
-// tableExists checks if a table exists in a SQLite database.
-func tableExists(db *sql.DB, name string) bool {
-	var n string
-	err := db.QueryRow("SELECT name FROM sqlite_master WHERE type='table' AND name=?", name).Scan(&n)
-	return err == nil
-}
-
-// safeIdentifier validates that a string is a safe SQL identifier (letters, digits, underscores).
-func safeIdentifier(name string) bool {
-	if len(name) == 0 || len(name) > 64 {
-		return false
-	}
-	for _, c := range name {
-		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_') {
-			return false
-		}
-	}
-	return true
-}
-
 // getColumns returns column names for a table.
 func getColumns(db *sql.DB, table string) []string {
-	if !safeIdentifier(table) {
-		return nil
-	}
 	rows, err := db.Query(fmt.Sprintf("PRAGMA table_info(%s)", table))
 	if err != nil {
 		return nil
@@ -840,17 +799,6 @@ func getColumns(db *sql.DB, table string) []string {
 	return cols
 }
 
-func contains(s []string, e string) bool {
-	for _, a := range s {
-		if a == e {
-			return true
-		}
-	}
-	return false
-}
-
-// ── Time Conversion Helpers ───────────────────────────────────────────
-
 // parseTime converts a SQLite TEXT timestamp to *time.Time for PostgreSQL:
 // every form the console writes (store.ParseTime), or a bare date. Text
 // without a zone is UTC. Empty or unreadable text gives nil (NULL in PG).
@@ -865,36 +813,4 @@ func parseTime(s string) *time.Time {
 		return &t
 	}
 	return nil
-}
-
-// parseTimeDefault converts a SQLite TEXT to time.Time, defaulting to now().
-func parseTimeDefault(s string) time.Time {
-	t := parseTime(s)
-	if t == nil {
-		return time.Now()
-	}
-	return *t
-}
-
-// ── Nullable Pointer Helpers ──────────────────────────────────────────
-
-func ptrStr(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
-func ptrIntBool(i *int64) int {
-	if i != nil && *i == 1 {
-		return 1
-	}
-	return 0
-}
-
-func nullStr(ns sql.NullString) string {
-	if ns.Valid {
-		return ns.String
-	}
-	return ""
 }

@@ -32,6 +32,7 @@ const (
 	applianceBackupDir   = "/var/lib/neodesk-appliance/backups"
 	applianceBinary      = "/opt/neodesk/neodesk-server"
 	applianceService     = "neodesk-server.service"
+	applianceLibDir      = "/usr/lib/neodesk-appliance"
 	applianceKeepBackups = 3
 )
 
@@ -42,7 +43,7 @@ func runAppliance(args []string, _ io.Reader, stdout, stderr io.Writer) int {
 	}
 	sub := args[0]
 	switch sub {
-	case "update", "apply-request":
+	case "update":
 		if len(args) != 1 {
 			fmt.Fprintln(stderr, "neodesk-server: usage: neodesk-server appliance update")
 			return 2
@@ -115,15 +116,13 @@ func runApplianceUpdate(stdout, stderr io.Writer) int {
 	// The person accepted what this update's backup lacks
 	incompleteBackup := false
 	run := updater.ApplianceRun{
-		DataDir: cfg.DataDir,
-		WorkDir: applianceWorkDir,
-		Version: Version,
-		Arch:    runtime.GOARCH,
-		Keys:    svc.TrustedKeys(),
-		Logf:    logf,
-		Download: func(ctx context.Context, version, tag, dest string) error {
-			return svc.DownloadApplianceBundle(ctx, version, tag, dest)
-		},
+		DataDir:       cfg.DataDir,
+		WorkDir:       applianceWorkDir,
+		Version:       Version,
+		Arch:          runtime.GOARCH,
+		Keys:          svc.TrustedKeys(),
+		Logf:          logf,
+		Download:      svc.DownloadApplianceBundle,
 		DatabaseBytes: func() int64 { return applianceSQLiteBytes(dbPath) },
 		Backup: func(ctx context.Context, fromVersion string, accept []string) error {
 			if err := os.MkdirAll(applianceBackupDir, 0o700); err != nil {
@@ -229,12 +228,10 @@ func saveApplianceRollbackSnapshot(ctx context.Context, fromVersion, binPath, db
 		}
 	}
 	// Snapshot appliance rootfs scripts and units so Go back restores them too.
-	for _, rel := range []string{"/usr/lib/neodesk-appliance"} {
-		if info, err := os.Stat(rel); err == nil && info.IsDir() {
-			dst := filepath.Join(tmp, "rootfs", strings.TrimPrefix(rel, "/"))
-			_ = os.MkdirAll(filepath.Dir(dst), 0o755)
-			_ = os.CopyFS(dst, os.DirFS(rel))
-		}
+	if info, err := os.Stat(applianceLibDir); err == nil && info.IsDir() {
+		dst := filepath.Join(tmp, "rootfs", applianceLibDir)
+		_ = os.MkdirAll(filepath.Dir(dst), 0o755)
+		_ = os.CopyFS(dst, os.DirFS(applianceLibDir))
 	}
 	meta := rollbackSnapshotMeta{
 		PreviousVersion: fromVersion,
@@ -380,7 +377,7 @@ func restoreApplianceRollbackSnapshot(ctx context.Context, cfg *consoleconfig.Co
 				if strings.HasSuffix(e.Name(), ".sh") {
 					mode = 0o644
 				}
-				_ = copyFileExact(filepath.Join(snapLib, e.Name()), filepath.Join("/usr/lib/neodesk-appliance", e.Name()), mode)
+				_ = copyFileExact(filepath.Join(snapLib, e.Name()), filepath.Join(applianceLibDir, e.Name()), mode)
 			}
 		}
 	}

@@ -530,9 +530,6 @@ type PeerConnectionSession struct {
 
 // FillDerived sets Active and DurationSeconds from StartedAt/EndedAt.
 func (s *PeerConnectionSession) FillDerived() {
-	if s == nil {
-		return
-	}
 	s.Active = s.EndedAt == nil
 	if s.EndedAt != nil && !s.StartedAt.IsZero() {
 		sec := int64(s.EndedAt.Sub(s.StartedAt.Time).Seconds())

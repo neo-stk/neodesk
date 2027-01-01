@@ -15,8 +15,8 @@ func TestLogAndRecent(t *testing.T) {
 	l.Log(ActionConfigChanged, "admin", "api_key", map[string]string{"old": "x", "new": "y"})
 	l.Log(ActionBlocklistAdd, "api", "192.168.1.1", nil)
 
-	if l.Total() != 3 {
-		t.Fatalf("expected 3 total, got %d", l.Total())
+	if l.Logged() != 3 {
+		t.Fatalf("expected 3 total, got %d", l.Logged())
 	}
 
 	recent := l.Recent(10)
@@ -61,8 +61,8 @@ func TestRingBufferOverflow(t *testing.T) {
 		l.Log(ActionConfigChanged, "test", "key", map[string]string{"i": string(rune('0' + i))})
 	}
 
-	if l.Total() != 8 {
-		t.Fatalf("expected 8 total, got %d", l.Total())
+	if l.Logged() != 8 {
+		t.Fatalf("expected 8 total, got %d", l.Logged())
 	}
 
 	// Should only have last 5 events

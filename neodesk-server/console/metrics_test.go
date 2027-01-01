@@ -129,7 +129,7 @@ func TestWriteMonitoringMetricSamples(t *testing.T) {
 	serverMetrics.SetServerState(func() metrics.ServerState { return metrics.ServerState{} })
 	serverMetrics.SetEventSource(monitoringEventSource{})
 	// Labelled collectors emit samples once they have recorded an event.
-	serverMetrics.HTTP().Middleware(http.NotFoundHandler()).ServeHTTP(
+	serverMetrics.HTTP().MiddlewareWithLookup(http.NotFoundHandler(), nil).ServeHTTP(
 		httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
 	serverMetrics.Rendezvous().Request("relay", "tcp")()
 	serverMetrics.Rendezvous().Failure("relay", "timeout")

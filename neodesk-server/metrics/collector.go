@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -32,18 +33,10 @@ type Settings struct {
 	Events     bool // neodesk_events_*
 	Jobs       bool // neodesk_job_*
 	// HTTPBuckets are the bounds of the HTTP latency histogram (seconds);
-	// nil is DefaultHTTPBuckets.
+	// nil is prometheus.DefBuckets.
 	HTTPBuckets []float64
 	// Version is the build's version, the label of neodesk_build_info.
 	Version string
-}
-
-// DefaultHTTPBuckets are the HTTP latency buckets without a setting.
-var DefaultHTTPBuckets = prometheus.DefBuckets
-
-// AllOn are Settings with every group on: the default.
-func AllOn() Settings {
-	return Settings{Runtime: true, HTTP: true, Rendezvous: true, Relay: true, DB: true, Auth: true, Events: true, Jobs: true}
 }
 
 // Collector is the metrics of one target.
@@ -68,8 +61,8 @@ type Collector struct {
 	// ClientAPIDropsAddress and ClientAPIDropsDevice count client API
 	// calls (heartbeat, sysinfo) refused by the address's or the device's
 	// rate limit: neodesk_client_api_dropped_total.
-	ClientAPIDropsAddress atomicCounter
-	ClientAPIDropsDevice  atomicCounter
+	ClientAPIDropsAddress atomic.Int64
+	ClientAPIDropsDevice  atomic.Int64
 }
 
 // New returns a Collector with the groups that s switches on.
@@ -118,10 +111,9 @@ func New(s Settings) *Collector {
 }
 
 // NewCollector returns a Collector with every group on.
-func NewCollector() *Collector { return New(AllOn()) }
-
-// Settings returns the groups the Collector was made with.
-func (c *Collector) Settings() Settings { return c.settings }
+func NewCollector() *Collector {
+	return New(Settings{Runtime: true, HTTP: true, Rendezvous: true, Relay: true, DB: true, Auth: true, Events: true, Jobs: true})
+}
 
 // Registry is the Collector's registry, for collectors of other packages.
 func (c *Collector) Registry() *prometheus.Registry { return c.reg }

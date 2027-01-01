@@ -92,9 +92,6 @@ var alarmNames = map[int]string{
 	9: "session_scope_violation", 10: "id_not_allowed", 11: "ip_blocked",
 }
 
-// AlarmName is the name of an alarm type, "" for one no device reports.
-func AlarmName(t int) string { return alarmNames[t] }
-
 // Text is a JSON scalar as text, the way the listeners take IDs: a
 // number without a fraction it doesn't have.
 func Text(v any) string {
@@ -394,7 +391,7 @@ func happened(data map[string]string, at time.Time) map[string]string {
 func (a Alarm) Event() events.Event {
 	return events.Event{Type: events.EventSessionAlarm, Data: happened(map[string]string{
 		"host_id": a.HostID, "peer_id": a.PeerID, "ip": a.Address(),
-		"alarm": AlarmName(a.Type), "alarm_type": strconv.Itoa(a.Type), "details": Cut(a.Details, eventDetailsLen),
+		"alarm": alarmNames[a.Type], "alarm_type": strconv.Itoa(a.Type), "details": Cut(a.Details, eventDetailsLen),
 	}, a.At)}
 }
 

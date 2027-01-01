@@ -66,8 +66,8 @@ func TestWSConnCountsAcrossGoroutines(t *testing.T) {
 	}
 	<-written
 
-	_, reads, sent, readAny, sentAny := wsc.SessionSummary()
-	if reads != 1 || sent != writes || !readAny || !sentAny || wsc.FramesRead() != 1 {
-		t.Errorf("summary: %d read (%v), %d written (%v), FramesRead %d", reads, readAny, sent, sentAny, wsc.FramesRead())
+	_, reads, sent := wsc.SessionSummary()
+	if reads != 1 || sent != writes || wsc.FramesRead() != 1 {
+		t.Errorf("summary: %d read, %d written, FramesRead %d", reads, sent, wsc.FramesRead())
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -73,7 +74,7 @@ func splitFlag(arg string) (name, value string, hasValue bool) {
 // commandWords finds the words that name the command (up to two) and
 // returns them with the other arguments in order. Flags every command
 // has may come anywhere; the command's own flags come after its words.
-func commandWords(args []string) (words []string, rest []string, err error) {
+func commandWords(args []string) (words []string, rest []string) {
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		if arg == "--" {
@@ -109,7 +110,7 @@ func commandWords(args []string) (words []string, rest []string, err error) {
 		}
 		rest = append(rest, arg)
 	}
-	return words, rest, nil
+	return words, rest
 }
 
 // parseOptions parses the arguments after the command's words, with the
@@ -252,7 +253,7 @@ func Main(args []string, env *Env) int {
 }
 
 func run(t *Table, args []string, env *Env) int {
-	words, rest, _ := commandWords(args)
+	words, rest := commandWords(args)
 	fail := func(err error) int {
 		var u *usageError
 		if errors.As(err, &u) {
@@ -283,7 +284,7 @@ func run(t *Table, args []string, env *Env) int {
 			margs = append([]string{words[1]}, rest...)
 		}
 		// local hands its arguments to the server binary's commands
-		if words[0] != "local" && words[0] != "__complete" && (contains(margs, "--help") || contains(margs, "-h")) {
+		if words[0] != "local" && words[0] != "__complete" && (slices.Contains(margs, "--help") || slices.Contains(margs, "-h")) {
 			writeMetaHelp(env.Stdout, words[0])
 			return ExitOK
 		}

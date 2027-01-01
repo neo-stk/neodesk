@@ -202,14 +202,6 @@ func computeQualityAdjustment(report *QualityReportPayload) *QualityAdjustPayloa
 // Codec Negotiation
 // ──────────────────────────────────────────────────────────────────────
 
-// CodecOfferPayload is sent by the browser declaring supported codecs.
-type CodecOfferPayload struct {
-	SessionID string   `json:"session_id"`
-	Video     []string `json:"video"`     // e.g. ["jpeg","png","h264","vp8"]
-	Audio     []string `json:"audio"`     // e.g. ["opus","pcm"]
-	Preferred string   `json:"preferred"` // preferred video codec
-}
-
 // CodecAnswerPayload is the device's chosen codec from the offer list.
 type CodecAnswerPayload struct {
 	SessionID  string `json:"session_id"`
@@ -414,6 +406,13 @@ func (g *Gateway) RelayMonitorSelect(ctx context.Context, sessionID string, inde
 // ──────────────────────────────────────────────────────────────────────
 // Key Exchange Relay (E2E Crypto)
 // ──────────────────────────────────────────────────────────────────────
+
+// KeyExchangePayload is sent between viewer and device via control messages.
+type KeyExchangePayload struct {
+	Type      string `json:"type"`       // "key_exchange"
+	SessionID string `json:"session_id"` // media session ID
+	PublicKey string `json:"public_key"` // base64-encoded X25519 public key
+}
 
 // HandleKeyExchange relays an E2E key exchange message from the device
 // to the browser (or vice versa). The server is transparent — it cannot

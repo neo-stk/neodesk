@@ -27,9 +27,8 @@ type AudioSession struct {
 	browser    *websocket.Conn
 	deviceConn *DeviceConn
 
-	createdAt time.Time
-	mu        sync.Mutex
-	closed    atomic.Bool
+	mu     sync.Mutex
+	closed atomic.Bool
 }
 
 // AudioStartPayload is sent to the device to start an audio stream.
@@ -105,7 +104,6 @@ func (g *Gateway) StartAudioSession(ctx context.Context, browserConn *websocket.
 		Role:       role,
 		browser:    browserConn,
 		deviceConn: dc,
-		createdAt:  time.Now(),
 	}
 
 	startPayload := AudioStartPayload{

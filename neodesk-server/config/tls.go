@@ -13,9 +13,6 @@ import (
 	"time"
 )
 
-// TLSHandshakeTimeout is the maximum time allowed for a TLS handshake.
-const TLSHandshakeTimeout = 10 // seconds (used as time.Duration in callers)
-
 // LoadTLSConfig loads a TLS certificate/key pair and returns a *tls.Config
 // with secure defaults. This is the single source of truth for all TLS
 // configuration across signal, relay, and API servers.
@@ -66,13 +63,6 @@ func NewDualModeListener(ln net.Listener, cfg *tls.Config) net.Listener {
 		errs:   make(chan error),
 		done:   make(chan struct{}),
 	}
-}
-
-// NewTLSOnlyListener wraps a listener with TLS without the legacy plaintext
-// fallback. The HTTP server performs the handshake on first read, allowing
-// its existing header timeout to bound incomplete handshakes.
-func NewTLSOnlyListener(ln net.Listener, cfg *tls.Config) net.Listener {
-	return tls.NewListener(ln, cfg)
 }
 
 // dualModePeekTimeout is the maximum time to wait for the client's first byte

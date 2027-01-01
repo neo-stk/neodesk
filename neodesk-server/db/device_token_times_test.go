@@ -9,11 +9,9 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
-// TestDeviceTokenTimesAndCleanup: the device token list has the revoke and
-// last-use times the single read has, and the cleanup marks exactly the
-// pending tokens whose expiry has passed, also an expiry written in
-// another zone, on both databases (BUGS RV78).
-func TestDeviceTokenTimesAndCleanup(t *testing.T) {
+// TestDeviceTokenTimes: the device token list has the revoke and last-use
+// times the single read has, on both databases (BUGS RV78).
+func TestDeviceTokenTimes(t *testing.T) {
 	freshStores(t, func(t *testing.T, database Database) {
 		at := func(d time.Duration, zone *time.Location) *time.Time {
 			tm := time.Now().Add(d).In(zone).Truncate(time.Second)
@@ -45,13 +43,6 @@ func TestDeviceTokenTimesAndCleanup(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		marked, err := database.CleanupExpiredTokens()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if marked != 2 {
-			t.Errorf("cleanup marked %d tokens, want the two expired ones", marked)
-		}
 		list, err := database.ListDeviceTokens(true)
 		if err != nil {
 			t.Fatal(err)
@@ -73,7 +64,7 @@ func TestDeviceTokenTimesAndCleanup(t *testing.T) {
 			}
 		}
 		sort.Strings(statuses)
-		if got, want := strings.Join(statuses, " "), "expired-minus5=expired expired-utc=expired used=revoked valid-plus2=pending valid-utc=pending"; got != want {
+		if got, want := strings.Join(statuses, " "), "expired-minus5=pending expired-utc=pending used=revoked valid-plus2=pending valid-utc=pending"; got != want {
 			t.Errorf("statuses %q, want %q", got, want)
 		}
 	})

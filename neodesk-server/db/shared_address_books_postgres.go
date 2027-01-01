@@ -287,14 +287,3 @@ func (pg *PostgresDB) SetSharedAddressBookMembers(guid string, members []SharedA
 	}
 	return nil
 }
-
-// DeleteSharedAddressBookMemberships removes an account from every
-// shared address book, for an account that is deleted.
-func (pg *PostgresDB) DeleteSharedAddressBookMemberships(userID int64) error {
-	ctx, cancel := pg.opCtx()
-	defer cancel()
-	if _, err := pg.pool.Exec(ctx, `DELETE FROM shared_address_book_members WHERE user_id = $1`, userID); err != nil {
-		return fmt.Errorf("db: delete shared address book memberships: %w", err)
-	}
-	return nil
-}

@@ -82,7 +82,6 @@ func TestReportsOfAnOnlineComputerStall(t *testing.T) {
 		if err := srv.db.SetConfig("availability_history_enabled", on); err != nil {
 			t.Fatal(err)
 		}
-		srv.db.InvalidateAvailabilityHistoryCache()
 	}
 	history("0")
 	if got := reason(later); got != "" {

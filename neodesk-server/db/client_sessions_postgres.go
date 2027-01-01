@@ -38,8 +38,6 @@ func (pg *PostgresDB) EnsureClientSessionsSchema() error {
 	return nil
 }
 
-// createClientSessionReturning formats TIMESTAMPTZ as text so pgx can scan into
-// ClientSession.CreatedAt (string). Raw created_at fails with OID 1184.
 const createClientSessionReturning = `id, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`
 
 // CreateClientSession inserts a new RustDesk client session.

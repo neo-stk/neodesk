@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"os"
 	"strconv"
 )
 
@@ -21,16 +20,19 @@ const DefaultLegPort = 21125
 // listener off (the node then takes no sessions from other sites' nodes,
 // but still dials them).
 func LegPort(getenv func(string) string) (int, error) {
-	if getenv == nil {
-		getenv = os.Getenv
-	}
-	v := getenv("NODE_LEG_PORT")
+	return Port(getenv, "NODE_LEG_PORT", DefaultLegPort)
+}
+
+// Port reads the port number in the variable name: fallback when it is
+// unset, and with the error when it is no port.
+func Port(getenv func(string) string, name string, fallback int) (int, error) {
+	v := getenv(name)
 	if v == "" {
-		return DefaultLegPort, nil
+		return fallback, nil
 	}
 	n, err := strconv.Atoi(v)
 	if err != nil || n < 0 || n > 65535 {
-		return 0, fmt.Errorf("NODE_LEG_PORT=%q is not a port", v)
+		return fallback, fmt.Errorf("%s=%q is not a port", name, v)
 	}
 	return n, nil
 }

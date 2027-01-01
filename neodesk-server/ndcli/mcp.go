@@ -46,13 +46,6 @@ import (
 
 const mcpProtocol = "2025-06-18"
 
-type mcpRequest struct {
-	JSONRPC string          `json:"jsonrpc"`
-	ID      json.RawMessage `json:"id,omitempty"`
-	Method  string          `json:"method"`
-	Params  json.RawMessage `json:"params,omitempty"`
-}
-
 type mcpError struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
@@ -64,6 +57,7 @@ type mcpMessage struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      json.RawMessage `json:"id,omitempty"`
 	Method  string          `json:"method"`
+	Params  json.RawMessage `json:"params,omitempty"`
 	Result  json.RawMessage `json:"result,omitempty"`
 	Error   *mcpError       `json:"error,omitempty"`
 }
@@ -243,13 +237,11 @@ func (s *mcpServer) answer(line []byte) {
 	if msg.Method == "" && (msg.Result != nil || msg.Error != nil) {
 		return // an answer to a question nobody waits for any more
 	}
-	var req mcpRequest
-	json.Unmarshal(line, &req)
-	result, rpcErr := s.handle(req)
-	if len(req.ID) == 0 {
+	result, rpcErr := s.handle(msg)
+	if len(msg.ID) == 0 {
 		return // a notification gets no answer
 	}
-	resp := mcpResponse{JSONRPC: "2.0", ID: req.ID, Result: result, Error: rpcErr}
+	resp := mcpResponse{JSONRPC: "2.0", ID: msg.ID, Result: result, Error: rpcErr}
 	if rpcErr == nil && result == nil {
 		resp.Result = map[string]any{}
 	}
@@ -427,7 +419,7 @@ func (s *mcpServer) ask(cmd *Command, args []string, req request) string {
 	return "The client closed the connection before the person answered: nothing was done."
 }
 
-func (s *mcpServer) handle(req mcpRequest) (any, *mcpError) {
+func (s *mcpServer) handle(req mcpMessage) (any, *mcpError) {
 	switch req.Method {
 	case "initialize":
 		var p struct {

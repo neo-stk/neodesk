@@ -7,7 +7,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/coder/websocket"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 	"google.golang.org/protobuf/proto"
@@ -17,17 +16,6 @@ import (
 // Set env WS_DEBUG_FRAMES=1 to enable.
 func WSDebugFrames() bool {
 	return envvar.SwitchOr(os.Getenv("WS_DEBUG_FRAMES"), false)
-}
-
-func describeWSFrameType(typ websocket.MessageType) string {
-	switch typ {
-	case websocket.MessageBinary:
-		return "binary"
-	case websocket.MessageText:
-		return "text"
-	default:
-		return fmt.Sprintf("type=%v", typ)
-	}
 }
 
 func describeRendezvousPayload(data []byte) string {
@@ -66,12 +54,12 @@ func hexPrefix(data []byte, max int) string {
 	return hex.EncodeToString(data)
 }
 
-func (c *WSConn) logFirstReadFrame(typ websocket.MessageType, data []byte) {
+func (c *WSConn) logFirstReadFrame(data []byte) {
 	if !WSDebugFrames() || c.gotRead.Swap(true) {
 		return
 	}
-	log.Printf("[signal] WS debug first recv from %s: %s len=%d kind=%s hex=%s",
-		c.Addr, describeWSFrameType(typ), len(data), describeRendezvousPayload(data), hexPrefix(data, 32))
+	log.Printf("[signal] WS debug first recv from %s: binary len=%d kind=%s hex=%s",
+		c.Addr, len(data), describeRendezvousPayload(data), hexPrefix(data, 32))
 }
 
 func (c *WSConn) logFirstWriteFrame(data []byte) {
@@ -83,11 +71,10 @@ func (c *WSConn) logFirstWriteFrame(data []byte) {
 }
 
 // SessionSummary returns connection stats for EOF diagnostics.
-func (c *WSConn) SessionSummary() (since time.Duration, readFrames, writeFrames int, readAny, writeAny bool) {
+func (c *WSConn) SessionSummary() (since time.Duration, readFrames, writeFrames int) {
 	readFrames, writeFrames = int(c.framesRead.Load()), int(c.framesWrite.Load())
-	readAny, writeAny = readFrames > 0, writeFrames > 0
 	if !c.connectedAt.IsZero() {
 		since = time.Since(c.connectedAt)
 	}
-	return since, readFrames, writeFrames, readAny, writeAny
+	return since, readFrames, writeFrames
 }

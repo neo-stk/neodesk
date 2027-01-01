@@ -47,7 +47,7 @@ func TestCompleteTelemetryCommandOnlyForItsDevice(t *testing.T) {
 		}
 		pending := func() int {
 			t.Helper()
-			commands, err := store.GetPendingTelemetryCommands("TELOWN01", 10)
+			commands, err := store.PendingTelemetryCommandsAfter("TELOWN01", 0, 10)
 			if err != nil {
 				t.Fatal(err)
 			}

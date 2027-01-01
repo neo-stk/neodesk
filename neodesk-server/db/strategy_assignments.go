@@ -24,19 +24,6 @@ type ProDeviceRef struct {
 	GUID string `json:"guid"`
 }
 
-func normalizeStrategyTargetType(t string) string {
-	switch strings.ToLower(strings.TrimSpace(t)) {
-	case StrategyTargetPeer, "peers", "device", "devices":
-		return StrategyTargetPeer
-	case StrategyTargetUser, "users":
-		return StrategyTargetUser
-	case StrategyTargetDeviceGroup, "group", "groups", "device_groups":
-		return StrategyTargetDeviceGroup
-	default:
-		return ""
-	}
-}
-
 func isUUIDLike(s string) bool {
 	s = strings.TrimSpace(s)
 	return len(s) == 36 && strings.Count(s, "-") == 4

@@ -65,10 +65,7 @@ func (g *availabilityGate) refresh(getConfig func(key string) (string, error)) (
 	}
 	if v, err := getConfig(ConfigAvailabilityHistoryRetentionDays); err == nil && strings.TrimSpace(v) != "" {
 		if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n > 0 {
-			if n > 3650 {
-				n = 3650
-			}
-			retentionDays = n
+			retentionDays = min(n, 3650)
 		}
 	}
 

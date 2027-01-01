@@ -23,7 +23,7 @@ type HTTPMetrics struct {
 
 func newHTTPMetrics(reg prometheus.Registerer, buckets []float64) *HTTPMetrics {
 	if len(buckets) == 0 {
-		buckets = DefaultHTTPBuckets
+		buckets = prometheus.DefBuckets
 	}
 	h := &HTTPMetrics{
 		requests: prometheus.NewCounterVec(prometheus.CounterOpts{
@@ -110,16 +110,12 @@ func statusClass(code int) string {
 	return "1xx"
 }
 
-// Middleware counts and times every request next answers. Put it in
-// front of everything else, and RecordPattern (or a router that calls
-// SetRoute) around the route table. A nil recorder returns next.
-func (h *HTTPMetrics) Middleware(next http.Handler) http.Handler {
-	return h.MiddlewareWithLookup(next, nil)
-}
-
-// MiddlewareWithLookup is Middleware for a route table that a request
-// may not reach (a middleware in front of it answered, such as a refused
-// sign-in): lookup names the pattern that would have answered.
+// MiddlewareWithLookup counts and times every request next answers. Put it
+// in front of everything else, and RecordPattern (or a router that calls
+// SetRoute) around the route table. A nil recorder returns next. For a
+// request that doesn't reach the table (a middleware in front of it
+// answered, such as a refused sign-in) lookup, nil for none, names the
+// pattern that would have answered.
 func (h *HTTPMetrics) MiddlewareWithLookup(next http.Handler, lookup func(*http.Request) string) http.Handler {
 	if h == nil {
 		return next

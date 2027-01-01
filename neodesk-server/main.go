@@ -334,8 +334,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 	// restart the console asked for ends with updater.ExitRestart.
 
 	// Configure log format (must be before any log output)
-	logCleanup := logging.Setup(cfg.LogFormat, cfg.LogLevel)
-	defer logCleanup()
+	logging.Setup(cfg.LogFormat, cfg.LogLevel)
 
 	// A relay node runs the relay alone: no database, console or signal
 	if cfg.Mode == "node" {
@@ -491,8 +490,6 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 	}
 
 	// Load API key from .api_key file or API_KEY env var and sync to database.
-	// This ensures the Node.js console and Go server share the same API key
-	// even when the server is started without the ALL-IN-ONE install script.
 	loadAPIKey(cfg, database)
 
 	// Record this instance; a second one without PostgreSQL and Valkey
@@ -529,8 +526,8 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 	if ps, ok := database.(db.PoolStatser); ok {
 		mc.DB().AddPool(ps.PoolStats)
 	}
-	go runAvailabilityHistoryCleanup(database, clusterRT.leases, mc.Jobs())
-	go runConnectionSessionCleanup(database, clusterRT.leases, mc.Jobs())
+	go everyHour(func() { cleanupAvailabilityHistory(database, clusterRT.leases, mc.Jobs()) })
+	go everyHour(func() { cleanupConnectionSessions(database, clusterRT.leases, mc.Jobs()) })
 
 	log.Printf("Database initialized successfully")
 
@@ -726,7 +723,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 	defer cancel()
 	// Custom roles made or deleted on another cluster node, or by this
 	// process, reach the role checks within a few seconds
-	db.SyncCustomRoles(ctx, database, db.CustomRoleSyncInterval)
+	db.SyncCustomRoles(ctx, database)
 	// The console asks for a restart after a confirmed restart, an update
 	// or a restore, when a supervisor starts the process again (DECISIONS
 	// A30).
@@ -1096,12 +1093,6 @@ func reloadEnvConfig(cfg *config.Config, database db.Database) error {
 	return nil
 }
 
-// resolveEnrollmentMode is config.ResolveEnrollmentMode, which the API's
-// read of the mode shares.
-func resolveEnrollmentMode(configuredMode, storedMode string, envOverride bool) (string, string) {
-	return config.ResolveEnrollmentMode(configuredMode, storedMode, envOverride)
-}
-
 // applyEnrollmentMode sets cfg.EnrollmentMode from the mode the database
 // holds and the environment, and says where the mode came from:
 // "environment" (forced by ENROLLMENT_MODE_ENV_OVERRIDE=Y), "database" (the
@@ -1115,7 +1106,7 @@ func applyEnrollmentMode(cfg *config.Config, database db.Database) (string, erro
 		return "configuration", err
 	}
 
-	resolvedMode, source := resolveEnrollmentMode(
+	resolvedMode, source := config.ResolveEnrollmentMode(
 		cfg.EnrollmentMode,
 		storedMode,
 		cfg.EnrollmentModeEnvOverride,
@@ -1150,7 +1141,7 @@ func startEnrollmentMode(cfg *config.Config, database db.Database, keyExisted bo
 	if err != nil {
 		return applyEnrollmentMode(cfg, database)
 	}
-	if _, source := resolveEnrollmentMode(cfg.EnrollmentMode, stored, false); source != config.EnrollmentSourceConfiguration {
+	if _, source := config.ResolveEnrollmentMode(cfg.EnrollmentMode, stored, false); source != config.EnrollmentSourceConfiguration {
 		return applyEnrollmentMode(cfg, database)
 	}
 	if !freshInstall(database, keyExisted) {
@@ -1313,20 +1304,20 @@ func initialAdminPassword(given string) string {
 	return given
 }
 
-// runAvailabilityHistoryCleanup deletes expired peer_availability_events when
-// the optional feature is enabled, at the start and every hour.
-func runAvailabilityHistoryCleanup(database db.Database, leases cluster.Leases, jobs *metrics.JobMetrics) {
+// everyHour runs run at the start and every hour.
+func everyHour(run func()) {
 	ticker := time.NewTicker(1 * time.Hour)
 	defer ticker.Stop()
-	cleanupAvailabilityHistory(database, leases, jobs)
+	run()
 	for range ticker.C {
-		cleanupAvailabilityHistory(database, leases, jobs)
+		run()
 	}
 }
 
-// cleanupAvailabilityHistory is one run of runAvailabilityHistoryCleanup;
-// an instance that doesn't hold its lease skips it. A run that cleans up
-// is reported to jobs (availability_history_cleanup).
+// cleanupAvailabilityHistory deletes expired peer_availability_events when
+// the optional feature is enabled; an instance that doesn't hold its lease
+// skips it. A run that cleans up is reported to jobs
+// (availability_history_cleanup).
 func cleanupAvailabilityHistory(database db.Database, leases cluster.Leases, jobs *metrics.JobMetrics) {
 	if !leases.Held(leaseAvailabilityCleanup) {
 		return
@@ -1349,19 +1340,8 @@ func cleanupAvailabilityHistory(database db.Database, leases cluster.Leases, job
 	}
 }
 
-// runConnectionSessionCleanup deletes old Metrics connection-session rows,
-// ended sign-ins of the desktop apps and finished commands of devices, at
-// the start and every hour.
-func runConnectionSessionCleanup(database db.Database, leases cluster.Leases, jobs *metrics.JobMetrics) {
-	ticker := time.NewTicker(1 * time.Hour)
-	defer ticker.Stop()
-	cleanupConnectionSessions(database, leases, jobs)
-	for range ticker.C {
-		cleanupConnectionSessions(database, leases, jobs)
-	}
-}
-
-// cleanupConnectionSessions is one run of runConnectionSessionCleanup; an
+// cleanupConnectionSessions deletes old Metrics connection-session rows,
+// ended sign-ins of the desktop apps and finished commands of devices; an
 // instance that doesn't hold its lease skips it. A run is reported to jobs
 // (connection_session_cleanup).
 func cleanupConnectionSessions(database db.Database, leases cluster.Leases, jobs *metrics.JobMetrics) {
@@ -1412,13 +1392,6 @@ func ensureScopedAPIKey(database db.Database, apiKey string) error {
 	return database.CreateAPIKey(key)
 }
 
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
 // loadJWTSecret returns the secret that signs API tokens: the configured one,
 // else the one stored in server_config, so tokens survive restarts. The first
 // start makes one and stores it. A stored secret that cannot be read is an
@@ -1446,21 +1419,11 @@ func loadJWTSecret(database db.Database, configured string) (string, error) {
 	return generated, nil
 }
 
-// bootstrapCredentialsDir is the folder of .admin_credentials: the SQLite
-// file's folder, or with PostgreSQL DATA_DIR, else the key file's folder
-// (config.ServerDataDir).
-func bootstrapCredentialsDir(dbPath, keyFile string) string {
-	return (&config.Config{DBPath: dbPath, KeyFile: keyFile}).ServerDataDir()
-}
-
 // writeBootstrapAdminCredentials stores the first admin's generated password
 // in .admin_credentials. A file that already holds a password is never
 // changed; a file without a password line gets the credentials added at its
 // end. wrote reports whether the file now holds adminPass.
 func writeBootstrapAdminCredentials(dbDir, adminUser, adminPass string) (path string, wrote bool, err error) {
-	if dbDir == "" || dbDir == "." {
-		dbDir = "."
-	}
 	credsFile := filepath.Join(dbDir, ".admin_credentials")
 	credsContent := fmt.Sprintf(
 		"Admin Username: %s\nAdmin Password: %s\n\nChange this password immediately and delete this file!\n",
@@ -1498,9 +1461,6 @@ func writeBootstrapAdminCredentials(dbDir, adminUser, adminPass string) (path st
 }
 
 func readBootstrapAdminPassword(dbDir string) string {
-	if dbDir == "" || dbDir == "." {
-		dbDir = "."
-	}
 	contents, err := os.ReadFile(filepath.Join(dbDir, ".admin_credentials"))
 	if err != nil {
 		return ""
@@ -1539,17 +1499,13 @@ func logAPIKeySyncOutcome(source, outcome string, syncErr error) {
 	case "updated":
 		log.Printf("API key loaded from %s and updated in database", source)
 	case "failed":
-		if syncErr != nil {
-			log.Printf("WARN: Failed to sync API key to server_config: %v", syncErr)
-		} else {
-			log.Printf("WARN: Failed to sync API key to server_config")
-		}
+		log.Printf("WARN: Failed to sync API key to server_config: %v", syncErr)
 	}
 }
 
 // loadAPIKey reads the API key from API_KEY environment variable or .api_key file
 // in the key file directory (and DB directory as fallback), and syncs it to the
-// database's server_config table. This ensures the Node.js console and Go server
+// database's server_config table. This ensures the console and the API
 // share the same API key regardless of how the server was started.
 func loadAPIKey(cfg *config.Config, database db.Database) {
 	var apiKey string
@@ -1564,9 +1520,6 @@ func loadAPIKey(cfg *config.Config, database db.Database) {
 	// 2. Check .api_key file in key file directory
 	if apiKey == "" {
 		keyDir := filepath.Dir(cfg.KeyFile)
-		if keyDir == "" || keyDir == "." {
-			keyDir = "."
-		}
 		apiKeyFile := filepath.Join(keyDir, ".api_key")
 		if data, err := os.ReadFile(apiKeyFile); err == nil {
 			apiKey = strings.TrimSpace(string(data))
@@ -1607,11 +1560,8 @@ func loadAPIKey(cfg *config.Config, database db.Database) {
 		apiKey = hex.EncodeToString(b)
 		source = "auto-generated"
 
-		// Write to key file directory so Node.js console can read it
+		// Write to key file directory so the next start can read it
 		keyDir := filepath.Dir(cfg.KeyFile)
-		if keyDir == "" || keyDir == "." {
-			keyDir = "."
-		}
 		apiKeyFile := filepath.Join(keyDir, ".api_key")
 		if err := private.Replace(apiKeyFile, []byte(apiKey+"\n")); err != nil {
 			log.Printf("WARN: Auto-generated API key but failed to write .api_key file in key directory: %v", err)
@@ -1885,8 +1835,7 @@ func checkMode(mode string) error {
 // PostgreSQL DSN names no file, so there is nothing to swap. A failed swap
 // is logged and the server starts on the database it has.
 func swapRestoredDatabase(dsn string) {
-	lower := strings.ToLower(dsn)
-	if strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://") {
+	if envvar.IsPostgresURL(dsn) {
 		return
 	}
 	swapped, err := backup.SwapInRestoredDatabase(dsn)
@@ -1903,8 +1852,7 @@ func swapRestoredDatabase(dsn string) {
 // Backups page or with neodesk-server repair-database, before anything opens
 // the database. When it fails the server starts on the file as it is.
 func repairDamagedDatabase(dsn string) {
-	lower := strings.ToLower(dsn)
-	if strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://") {
+	if envvar.IsPostgresURL(dsn) {
 		return
 	}
 	state, err := backup.RepairDatabase(context.Background(), dsn, time.Now(), func(dir string) (int64, error) {

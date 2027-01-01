@@ -82,7 +82,7 @@ func TestFirstAdminOnPostgresWritesItsCredentials(t *testing.T) {
 	keys, data := t.TempDir(), t.TempDir()
 	keyFile := filepath.Join(keys, "id_ed25519")
 	for _, dsn := range []string{"postgres://bd:made-up@db:5432/neodesk?sslmode=disable", "POSTGRESQL://db/neodesk"} {
-		dir := bootstrapCredentialsDir(dsn, keyFile)
+		dir := (&config.Config{DBPath: dsn, KeyFile: keyFile}).ServerDataDir()
 		path, wrote, err := writeBootstrapAdminCredentials(dir, "admin", "made-up-first-pass")
 		if err != nil || !wrote || path != filepath.Join(keys, ".admin_credentials") {
 			t.Fatalf("credentials of %s: %q, wrote %v, %v", dsn, path, wrote, err)
@@ -91,7 +91,7 @@ func TestFirstAdminOnPostgresWritesItsCredentials(t *testing.T) {
 			t.Errorf("password read back for %s: %q", dsn, got)
 		}
 	}
-	if got := bootstrapCredentialsDir(filepath.Join(data, "db_v2.sqlite3"), keyFile); got != data {
+	if got := (&config.Config{DBPath: filepath.Join(data, "db_v2.sqlite3"), KeyFile: keyFile}).ServerDataDir(); got != data {
 		t.Errorf("folder on SQLite: %q, want %q", got, data)
 	}
 }
@@ -149,9 +149,9 @@ func TestAttachPanelSyncUsesTheMainFileWithoutAuthDB(t *testing.T) {
 }
 
 func TestResolveEnrollmentModeIgnoresInvalidDatabaseValue(t *testing.T) {
-	mode, source := resolveEnrollmentMode(config.EnrollmentModeManaged, "invalid", false)
+	mode, source := config.ResolveEnrollmentMode(config.EnrollmentModeManaged, "invalid", false)
 	if mode != config.EnrollmentModeManaged || source != "configuration" {
-		t.Fatalf("resolveEnrollmentMode() = (%q, %q), want (%q, configuration)",
+		t.Fatalf("ResolveEnrollmentMode() = (%q, %q), want (%q, configuration)",
 			mode, source, config.EnrollmentModeManaged)
 	}
 }

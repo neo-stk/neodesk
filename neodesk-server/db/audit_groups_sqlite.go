@@ -77,7 +77,7 @@ func (s *SQLiteDB) ListAuditConnections(f AuditFilter) ([]*AuditConnection, erro
 		args = append(args, f.Action)
 	}
 	q += " ORDER BY created_at DESC LIMIT ? OFFSET ?"
-	args = append(args, auditLimit(f.Limit), auditOffset(f.Offset))
+	args = append(args, auditLimit(f.Limit), max(f.Offset, 0))
 	rows, err := s.db.Query(q, args...)
 	if err != nil {
 		return nil, err
@@ -171,7 +171,7 @@ func (s *SQLiteDB) ListAuditFiles(f AuditFilter) ([]*AuditFile, error) {
 		args = append(args, f.PeerID)
 	}
 	q += " ORDER BY created_at DESC LIMIT ? OFFSET ?"
-	args = append(args, auditLimit(f.Limit), auditOffset(f.Offset))
+	args = append(args, auditLimit(f.Limit), max(f.Offset, 0))
 	rows, err := s.db.Query(q, args...)
 	if err != nil {
 		return nil, err
@@ -249,7 +249,7 @@ func (s *SQLiteDB) ListAuditAlarms(f AuditFilter) ([]*AuditAlarm, error) {
 		args = append(args, f.HostID)
 	}
 	q += " ORDER BY created_at DESC LIMIT ? OFFSET ?"
-	args = append(args, auditLimit(f.Limit), auditOffset(f.Offset))
+	args = append(args, auditLimit(f.Limit), max(f.Offset, 0))
 	rows, err := s.db.Query(q, args...)
 	if err != nil {
 		return nil, err
@@ -313,23 +313,6 @@ func (s *SQLiteDB) ListUserGroups() ([]*UserGroup, error) {
 	return out, rows.Err()
 }
 
-// GetUserGroup returns a single user group by GUID, or nil if not found.
-func (s *SQLiteDB) GetUserGroup(guid string) (*UserGroup, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	g := &UserGroup{}
-	err := s.db.QueryRow(
-		`SELECT id, guid, name, note, team_id, created_at FROM user_groups WHERE guid = ?`, guid).
-		Scan(&g.ID, &g.GUID, &g.Name, &g.Note, &g.TeamID, &g.CreatedAt)
-	if err == sql.ErrNoRows {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return g, nil
-}
-
 // CreateUserGroup inserts a new user group. Generates a GUID if empty.
 func (s *SQLiteDB) CreateUserGroup(g *UserGroup) error {
 	s.mu.Lock()
@@ -340,24 +323,6 @@ func (s *SQLiteDB) CreateUserGroup(g *UserGroup) error {
 	_, err := s.db.Exec(
 		`INSERT INTO user_groups (guid, name, note, team_id) VALUES (?, ?, ?, ?)`,
 		g.GUID, g.Name, g.Note, g.TeamID)
-	return err
-}
-
-// UpdateUserGroup updates name/note/team_id on an existing user group.
-func (s *SQLiteDB) UpdateUserGroup(guid string, g *UserGroup) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	_, err := s.db.Exec(
-		`UPDATE user_groups SET name = ?, note = ?, team_id = ? WHERE guid = ?`,
-		g.Name, g.Note, g.TeamID, guid)
-	return err
-}
-
-// DeleteUserGroup removes a user group by GUID.
-func (s *SQLiteDB) DeleteUserGroup(guid string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	_, err := s.db.Exec(`DELETE FROM user_groups WHERE guid = ?`, guid)
 	return err
 }
 
@@ -446,9 +411,6 @@ func (s *SQLiteDB) ListDeviceGroupMemberPeerIDs(deviceGroupID int64) ([]string, 
 		`SELECT peer_id FROM device_group_members WHERE device_group_id = ? ORDER BY peer_id ASC`,
 		deviceGroupID)
 	if err != nil {
-		if strings.Contains(err.Error(), "no such table") {
-			return nil, nil
-		}
 		return nil, err
 	}
 	defer rows.Close()
@@ -573,18 +535,7 @@ func auditLimit(limit int) int {
 	if limit <= 0 {
 		return 100
 	}
-	if limit > 1000 {
-		return 1000
-	}
-	return limit
-}
-
-// auditOffset returns a non-negative offset.
-func auditOffset(offset int) int {
-	if offset < 0 {
-		return 0
-	}
-	return offset
+	return min(limit, 1000)
 }
 
 // normalizeSourceType coerces a device group source type to "tag",

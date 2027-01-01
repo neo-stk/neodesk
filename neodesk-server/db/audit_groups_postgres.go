@@ -88,7 +88,7 @@ func (pg *PostgresDB) ListAuditConnections(f AuditFilter) ([]*AuditConnection, e
 		i++
 	}
 	q += " ORDER BY created_at DESC LIMIT $" + itoa(i) + " OFFSET $" + itoa(i+1)
-	args = append(args, auditLimit(f.Limit), auditOffset(f.Offset))
+	args = append(args, auditLimit(f.Limit), max(f.Offset, 0))
 	rows, err := pg.pool.Query(pg.ctx, q, args...)
 	if err != nil {
 		return nil, err
@@ -186,7 +186,7 @@ func (pg *PostgresDB) ListAuditFiles(f AuditFilter) ([]*AuditFile, error) {
 		i++
 	}
 	q += " ORDER BY created_at DESC LIMIT $" + itoa(i) + " OFFSET $" + itoa(i+1)
-	args = append(args, auditLimit(f.Limit), auditOffset(f.Offset))
+	args = append(args, auditLimit(f.Limit), max(f.Offset, 0))
 	rows, err := pg.pool.Query(pg.ctx, q, args...)
 	if err != nil {
 		return nil, err
@@ -266,7 +266,7 @@ func (pg *PostgresDB) ListAuditAlarms(f AuditFilter) ([]*AuditAlarm, error) {
 		i++
 	}
 	q += " ORDER BY created_at DESC LIMIT $" + itoa(i) + " OFFSET $" + itoa(i+1)
-	args = append(args, auditLimit(f.Limit), auditOffset(f.Offset))
+	args = append(args, auditLimit(f.Limit), max(f.Offset, 0))
 	rows, err := pg.pool.Query(pg.ctx, q, args...)
 	if err != nil {
 		return nil, err
@@ -331,21 +331,6 @@ func (pg *PostgresDB) ListUserGroups() ([]*UserGroup, error) {
 	return out, rows.Err()
 }
 
-// GetUserGroup returns a single user group by GUID, or nil if not found.
-func (pg *PostgresDB) GetUserGroup(guid string) (*UserGroup, error) {
-	g := &UserGroup{}
-	err := pg.pool.QueryRow(pg.ctx,
-		`SELECT id, guid, name, note, team_id, created_at::text FROM user_groups WHERE guid = $1`, guid).
-		Scan(&g.ID, &g.GUID, &g.Name, &g.Note, &g.TeamID, &g.CreatedAt)
-	if err == pgx.ErrNoRows {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return g, nil
-}
-
 // CreateUserGroup inserts a new user group. Generates a GUID if empty.
 func (pg *PostgresDB) CreateUserGroup(g *UserGroup) error {
 	if g.GUID == "" {
@@ -354,20 +339,6 @@ func (pg *PostgresDB) CreateUserGroup(g *UserGroup) error {
 	_, err := pg.pool.Exec(pg.ctx,
 		`INSERT INTO user_groups (guid, name, note, team_id) VALUES ($1, $2, $3, $4)`,
 		g.GUID, g.Name, g.Note, g.TeamID)
-	return err
-}
-
-// UpdateUserGroup updates name/note/team_id on an existing user group.
-func (pg *PostgresDB) UpdateUserGroup(guid string, g *UserGroup) error {
-	_, err := pg.pool.Exec(pg.ctx,
-		`UPDATE user_groups SET name = $1, note = $2, team_id = $3 WHERE guid = $4`,
-		g.Name, g.Note, g.TeamID, guid)
-	return err
-}
-
-// DeleteUserGroup removes a user group by GUID.
-func (pg *PostgresDB) DeleteUserGroup(guid string) error {
-	_, err := pg.pool.Exec(pg.ctx, `DELETE FROM user_groups WHERE guid = $1`, guid)
 	return err
 }
 

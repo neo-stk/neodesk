@@ -1,6 +1,9 @@
 package db
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // A device can be in several organizations. Whoever decides something
 // (access, a policy, an action) asks DeviceOrgIDs for all of them;
@@ -44,13 +47,5 @@ func (r *HelpRequest) SetDevice(database Database, deviceID string) error {
 // InOrg reports whether the request came from a device of the
 // organization.
 func (r *HelpRequest) InOrg(orgID string) bool {
-	if r.OrgID == orgID {
-		return true
-	}
-	for _, id := range r.OrgIDs {
-		if id == orgID {
-			return true
-		}
-	}
-	return false
+	return r.OrgID == orgID || slices.Contains(r.OrgIDs, orgID)
 }

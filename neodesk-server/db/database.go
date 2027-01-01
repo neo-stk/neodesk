@@ -684,7 +684,6 @@ type Database interface {
 	CleanupOldAvailabilityEvents(maxAge time.Duration) (int64, error)
 	IsAvailabilityHistoryEnabled() bool
 	AvailabilityHistoryRetentionDays() int
-	InvalidateAvailabilityHistoryCache()
 
 	// Connection sessions — server-observed PunchHole/RequestRelay + relay end.
 	StartPeerConnectionSession(sess *PeerConnectionSession) (int64, error)
@@ -751,8 +750,6 @@ type Database interface {
 	IsRenamedPeerID(id string) (bool, error)
 	// GetLatestRenameTarget returns the most recent new_id for a renamed old_id.
 	GetLatestRenameTarget(oldID string) (string, error)
-	// ReleasePeerID clears id_change_history rows involving id so the ID can be reused.
-	ReleasePeerID(id string) error
 
 	// CDAP: linked device queries
 	GetLinkedPeers(id string) ([]*Peer, error)
@@ -867,7 +864,6 @@ type Database interface {
 	ClaimRolloutJoin(id int64) (bool, error)
 	ReleaseRolloutJoin(id int64) error
 	ValidateToken(tokenHash string) (*DeviceToken, error) // Returns token if valid, nil if invalid/expired/revoked
-	CleanupExpiredTokens() (int64, error)
 
 	// Address Book
 	GetAddressBook(username, abType string) (string, error) // Returns JSON data string; abType: "legacy" or "personal"
@@ -892,7 +888,6 @@ type Database interface {
 	// it had, so no server may use one that another server, or this one
 	// before a backup was restored, has used on the device.
 	RaiseTelemetryCommandIDs(now time.Time) error
-	GetPendingTelemetryCommands(deviceID string, limit int) ([]*TelemetryCommand, error)
 	PendingTelemetryCommandsAfter(deviceID string, after int64, limit int) ([]*TelemetryCommand, error)
 	// CompleteTelemetryCommand completes command id only when it is pending
 	// or running for deviceID.
@@ -945,7 +940,6 @@ type Database interface {
 	GetHelpRequest(id int64) (*HelpRequest, error)
 	ListHelpRequests(filter HelpRequestFilter) ([]*HelpRequest, error)
 	UpdateHelpRequestStatus(id int64, status, handledBy string) error
-	PruneHelpRequests(maxAge time.Duration) (int64, error) // Delete requests older than maxAge
 
 	// DeviceOrgIDs are all organizations of a device, by id. A caller that
 	// decides access or an action takes these.
@@ -987,7 +981,6 @@ type Database interface {
 	UnassignDeviceFromOrg(orgID, deviceID string) error
 	GetOrgDevice(orgID, deviceID string) (*OrgDevice, error)
 	ListOrgDevices(orgID string) ([]*OrgDevice, error)
-	UpdateOrgDevice(d *OrgDevice) error
 
 	// Org Invitations
 	CreateOrgInvitation(inv *OrgInvitation) error
@@ -1004,7 +997,6 @@ type Database interface {
 	// Org Settings
 	GetOrgSetting(orgID, key string) (string, error)
 	SetOrgSetting(orgID, key, value string) error
-	DeleteOrgSetting(orgID, key string) error
 	ListOrgSettings(orgID string) ([]*OrgSetting, error)
 
 	// Org Address Books (shared contacts for organization members)
@@ -1034,7 +1026,6 @@ type Database interface {
 	GetDevicePassword(deviceID string) (*DevicePassword, error)
 	SaveDevicePassword(p *DevicePassword) error
 	DeleteDevicePassword(deviceID string) (bool, error)
-	ListDevicePasswords() ([]*DevicePassword, error)
 	MarkDevicePasswordDelivered(deviceID string, serial int64, at string) error
 	AckDevicePassword(deviceID string, serial int64, state, reason, at string) (*DevicePassword, bool, error)
 	// Device password policies of a device, group (guid), folder (id) or
@@ -1055,7 +1046,6 @@ type Database interface {
 	// them as device id to user, for the device list.
 	HeadlessShellUser(deviceID string) (string, error)
 	SetHeadlessShellUser(deviceID, user, by, at string) error
-	HeadlessShellUsers() (map[string]string, error)
 	// Resource control (resource_policies): the rules of a device
 	// (ResourceScopeDevice and its ID) or of the default
 	// (ResourceScopeDefault and ""), one per kind; every rule; one rule
@@ -1097,7 +1087,6 @@ type Database interface {
 	ListRolePermissions(role string) ([]*RolePermission, error)
 	SetRolePermission(role, permission string, granted bool) error
 	DeleteRolePermission(role, permission string) error
-	HasRolePermission(role, permission string) (bool, error)
 
 	// Custom roles (custom_roles, their permissions in role_permissions)
 	CustomRoleStore
@@ -1121,10 +1110,7 @@ type Database interface {
 
 	// User groups (operator/user grouping — API-port consolidation Phase A)
 	ListUserGroups() ([]*UserGroup, error)
-	GetUserGroup(guid string) (*UserGroup, error)
 	CreateUserGroup(g *UserGroup) error
-	UpdateUserGroup(guid string, g *UserGroup) error
-	DeleteUserGroup(guid string) error
 
 	// Device groups (device grouping — API-port consolidation Phase A)
 	ListDeviceGroups() ([]*DeviceGroup, error)
@@ -1161,12 +1147,6 @@ type Database interface {
 	ListBillingPackages() ([]*BillingPackage, error)
 	UpdateBillingPackage(p *BillingPackage) error
 	DeleteBillingPackage(id string) error
-
-	CreateBillingOrgContract(c *BillingOrgContract) error
-	GetBillingOrgContract(id string) (*BillingOrgContract, error)
-	GetActiveBillingOrgContract(orgID string) (*BillingOrgContract, error)
-	ListBillingOrgContracts(filter BillingContractFilter) ([]*BillingOrgContract, error)
-	UpdateBillingOrgContract(c *BillingOrgContract) error
 
 	CreateBillingContract(c *BillingContract) error
 	GetBillingContract(id string) (*BillingContract, error)
@@ -1227,7 +1207,6 @@ type Database interface {
 	AddBillingPeriodUsage(contractID, packageID, periodYM, timezone, currency string, includedUsed, overageMin int, amountOverageMinor int64, limitSnapshot int) error
 	GetBillingPeriodTotal(contractID, periodYM string) (*BillingPeriodTotal, error)
 	ListBillingPeriodTotalsByPackage(packageID string) ([]*BillingPeriodTotal, error)
-	ListBillingPeriodTotalsByContract(contractID string) ([]*BillingPeriodTotal, error)
 
 	// Sites and relay nodes (sites.go). Getters return nil or "" when
 	// there is no such row.
@@ -1274,5 +1253,4 @@ type Database interface {
 	ListSharedAddressBookMembers(guid string) ([]SharedAddressBookMember, error)
 	ListSharedAddressBookMemberships(userID int64) ([]SharedAddressBookMember, error)
 	SetSharedAddressBookMembers(guid string, members []SharedAddressBookMember) error
-	DeleteSharedAddressBookMemberships(userID int64) error
 }
