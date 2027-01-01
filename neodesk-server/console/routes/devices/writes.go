@@ -145,16 +145,6 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 			h.revokeDeviceTokens(r, jsreq.String(item))
 		}
 	}
-	// A soft-deleted device can come back and keeps what the console holds
-	// of it; after a hard delete there is nothing to come back to, also for
-	// the devices deleted with it
-	if opts.Hard {
-		for _, deviceID := range gone {
-			if err := clearDeletedDevice(ctx, h.d.Store, deviceID); err != nil {
-				h.log.Warn("Clean-up after a device delete failed:", err)
-			}
-		}
-	}
 	action, details := "device_deleted", "Device "+id+" deleted"
 	switch {
 	case opts.Revoke:

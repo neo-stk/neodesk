@@ -47,6 +47,10 @@ func ApplyActiveSessionOwner(database Database, peerID, peerUUID string) {
 	if err != nil {
 		return
 	}
+	if sess != nil && sess.ClientUUID != "" && peerUUID != "" && !SameUUID(peerUUID, sess.ClientUUID) {
+		// The sign-in was made on another computer
+		sess = nil
+	}
 	if sess == nil && peerUUID != "" {
 		// A sign-in found by the computer's uuid alone belongs to this
 		// device only when it names no other ID: NeoDesk Desktop and the

@@ -915,12 +915,6 @@
    ]
   }
  },
- "264 cleared": {
-  "bug": "DE1",
-  "answer": {
-   "rows": "[]"
-  }
- },
  "27 GET /api/devices?page=2&limit=1&sortBy=id as admin": {
   "bug": "RV25",
   "answer": {

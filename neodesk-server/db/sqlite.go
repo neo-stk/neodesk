@@ -81,7 +81,11 @@ func (s *SQLiteDB) Migrate() error {
 	}); err != nil {
 		return err
 	}
-	return s.lowerCaseDirectoryAccounts()
+	if err := s.lowerCaseDirectoryAccounts(); err != nil {
+		return err
+	}
+	s.clearFormerIDs()
+	return nil
 }
 
 // migrateSchema creates the tables, adds the columns later versions added
@@ -1244,6 +1248,18 @@ func (s *SQLiteDB) UpsertPeer(p *Peer) error {
 		SELECT id, ip, ? FROM peers WHERE id = ? AND soft_deleted = 0 AND ip <> '' AND ip <> ?
 		ON CONFLICT (device_id, ip) DO UPDATE SET last_seen = excluded.last_seen`, time.Now().UTC().Format(time.RFC3339), p.ID, p.IP)
 
+	// A device the server doesn't know: what one of before left under the ID
+	// isn't its own
+	var n int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM peers WHERE id = ?`, p.ID).Scan(&n); err != nil {
+		return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
+	}
+	if n == 0 {
+		if err := s.clearForNewDevice(p.ID); err != nil {
+			return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
+		}
+	}
+
 	_, err := s.db.Exec(`
 		INSERT INTO peers (id, uuid, pk, ip, user, hostname, os, version, 
 		                    status, nat_type, last_online, disabled, note, tags, heartbeat_seq,
@@ -1336,11 +1352,9 @@ func (s *SQLiteDB) DeletePeer(id string) error {
 	return tx.Commit()
 }
 
-// HardDeletePeer permanently removes a peer from the database, revokes its
-// device tokens, releases any id_change_history reservations for that
-// ID, removes what the server keeps of the install (hard_delete.go) and
-// its data loss prevention events (the console's dlp_events, when the
-// console made the table).
+// HardDeletePeer deletes a device for good, with everything the server and
+// the console keep of it (leftoverStatements). Its device tokens end, and
+// its ID is free. Its tickets, its chat and the like stay for people to read.
 func (s *SQLiteDB) HardDeletePeer(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1366,30 +1380,26 @@ func (s *SQLiteDB) HardDeletePeer(id string) error {
 		return err
 	}
 	keys := deviceConfigKeys(id)
+	var decision string
+	if err := tx.QueryRow(`SELECT value FROM server_config WHERE key = ?`, enrollmentDecisionPrefix+id).Scan(&decision); err != nil && err != sql.ErrNoRows {
+		return err
+	}
+	if _, approved := movedApproval(decision, id); approved {
+		keys = append(keys, enrollmentDecisionPrefix+id)
+	}
 	if _, err := tx.Exec(`DELETE FROM server_config WHERE key IN (?`+strings.Repeat(", ?", len(keys)-1)+`)`, keys...); err != nil {
 		return err
 	}
-	for _, t := range deviceRowTables {
-		if _, err := tx.Exec(`DELETE FROM `+t.table+` WHERE `+t.column+` = ?`, id); err != nil && !isMissingTable(err) {
+	for _, t := range []struct{ table, column string }{{"device_signin", "device_id"}, {"org_peer_credentials", "peer_id"}, {"device_passwords", "device_id"}} {
+		if _, err := tx.Exec(`DELETE FROM `+t.table+` WHERE `+t.column+` = ?`, id); err != nil {
 			return err
 		}
 	}
-	if _, err := tx.Exec(`DELETE FROM dlp_events WHERE device_id = ?`, id); err != nil && !isMissingTable(err) {
+	there, err := sqliteColumns(tx)
+	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM device_signin WHERE device_id = ?`, id); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`DELETE FROM device_sealed_signin WHERE device_id = ?`, id); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`DELETE FROM device_password_policies WHERE target_type = 'device' AND target_id = ?`, id); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`DELETE FROM headless_devices WHERE device_id = ?`, id); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`DELETE FROM resource_policies WHERE scope IN ('device', 'report', 'dlp_report') AND scope_id = ?`, id); err != nil {
+	if err := sqliteLeftovers(tx, there, id, idFreed); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -2117,13 +2127,7 @@ func (s *SQLiteDB) cascadePeerIDInTx(tx *sql.Tx, there map[string]bool, oldID, n
 			peerIDStatement{`DELETE FROM server_config WHERE key = ?`, []any{enrollmentDecisionPrefix + newID}},
 			peerIDStatement{`UPDATE server_config SET key = ?, value = ? WHERE key = ?`, []any{enrollmentDecisionPrefix + newID, moved, enrollmentDecisionPrefix + oldID}})
 	}
-	query, args := scopeQuery(oldID, there)
-	rows, err := tx.Query(query, args...)
-	if err != nil {
-		return fmt.Errorf("db: cascadePeerID %s→%s: %w", oldID, newID, err)
-	}
-	edits, err := scopeEdits(rows, oldID, newID)
-	rows.Close()
+	edits, err := sqliteScopeEdits(tx, there, oldID, newID)
 	if err != nil {
 		return fmt.Errorf("db: cascadePeerID %s→%s: %w", oldID, newID, err)
 	}
@@ -2183,11 +2187,15 @@ func (s *SQLiteDB) ChangePeerID(oldID, newID, reason string) error {
 		return ErrPeerNotFound
 	}
 
-	// Before the old row goes, which takes what refers to it along
 	there, err := sqliteColumns(tx)
 	if err != nil {
 		return fmt.Errorf("db: ChangePeerID columns: %w", err)
 	}
+	// What a device of before left under the new ID makes way first
+	if err := sqliteLeftovers(tx, there, newID, idTaken); err != nil {
+		return fmt.Errorf("db: ChangePeerID %s→%s: %w", oldID, newID, err)
+	}
+	// Before the old row goes, which takes what refers to it along
 	for _, st := range deviceIDStatements(there, oldID, newID) {
 		if _, err := tx.Exec(st.query, st.args...); err != nil {
 			return fmt.Errorf("db: ChangePeerID %s→%s: %w", oldID, newID, err)

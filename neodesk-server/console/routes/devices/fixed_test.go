@@ -22,9 +22,6 @@ import (
 // to the listed steps. Look at their diff before a commit: only what the
 // fixes change may differ from Node's answer.
 var fixedSteps = []fixedStep{
-	// The hard deletes of A1001 and D1004 clear their system information
-	// and metrics.
-	{"node", "264 cleared", "DE1"},
 	// s-one is stored switched off (0 on SQLite); a change that leaves
 	// enabled out keeps it off, where Node switched it on.
 	{"node_sqlite", "425 PATCH /api/panel/strategies/s-one {} as admin", "DE2"},
