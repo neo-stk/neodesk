@@ -75,6 +75,9 @@ func TestDeviceSelfServiceRequiresActiveBoundToken(t *testing.T) {
 	if !srv.hasBoundActiveDeviceToken("AGENT001", boundToken) {
 		t.Fatal("active token bound to its device was rejected")
 	}
+	if err := database.UpsertPeer(&db.Peer{ID: "OTHER001", Status: "ONLINE"}); err != nil {
+		t.Fatal(err)
+	}
 	if srv.hasBoundActiveDeviceToken("OTHER001", boundToken) {
 		t.Fatal("device token authenticated a different device")
 	}
