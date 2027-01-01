@@ -123,6 +123,9 @@ type Server struct {
 	// deviceTOTPMu keeps the changes of the devices' own two-factor codes
 	// apart (device_totp_handlers.go)
 	deviceTOTPMu sync.Mutex
+	// connectionConfigMu keeps the saves of the connection settings apart
+	// (connection_config_handlers.go)
+	connectionConfigMu sync.Mutex
 	// outside decides what callers outside this machine get on the API
 	// port (outside.go)
 	outside   outsideAPI

@@ -62958,7 +62958,7 @@
    "put": {
     "operationId": "settingsEnrollmentSet",
     "summary": "Set how new devices join",
-    "description": "Every field is optional. require_approval true sets managed; false sets open unless another mode than managed is given. Logs the change in the audit log.",
+    "description": "Every field is optional. require_approval true sets managed unless locked is given; false sets open unless another mode than managed is given. Logs the change in the audit log.",
     "tags": [
      "settings"
     ],

@@ -9002,7 +9002,7 @@
      "name": "require-approval",
      "in": "body",
      "type": "bool",
-     "help": "true sets managed, false open",
+     "help": "true sets managed, false open; --mode locked stays locked",
      "field": "require_approval"
     },
     {
