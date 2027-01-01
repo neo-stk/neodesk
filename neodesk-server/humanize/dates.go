@@ -18,24 +18,6 @@ func (r Reader) LongDate(t time.Time) string {
 	return r.format(r.loc.Patterns.LongDate, t)
 }
 
-// Month is the month of t with its year, Intl {year: numeric, month:
-// long}: "December 2026".
-func (r Reader) Month(t time.Time) string {
-	return r.format(r.loc.Patterns.Month, t)
-}
-
-// Time is the time of day of t, Intl timeStyle short with the reader's
-// clock: "14:03", "2:03 PM".
-func (r Reader) Time(t time.Time) string {
-	return r.format(r.loc.Patterns.Time[r.cycle], t)
-}
-
-// TimeWithSeconds is Time with seconds (Intl timeStyle medium), for logs
-// and live views only: "14:03:05".
-func (r Reader) TimeWithSeconds(t time.Time) string {
-	return r.format(r.loc.Patterns.TimeSec[r.cycle], t)
-}
-
 // DateTime is Date and Time together, Intl dateStyle medium with
 // timeStyle short: "2 Dec 2026, 14:03".
 func (r Reader) DateTime(t time.Time) string {
@@ -47,18 +29,6 @@ func (r Reader) DateTime(t time.Time) string {
 // "02.12.2026, 14:03 CET". The name is the same in every language.
 func (r Reader) DateTimeZone(t time.Time) string {
 	return r.DateTime(t) + " " + r.ZoneLabel(t)
-}
-
-// WallClock is a wall clock value stored as "HH:MM" (quiet hours, a
-// maintenance start) written the way Time writes a time of day: "8:00 AM"
-// for a 12-hour reader. It is no instant, so no zone applies. ok is false
-// when hhmm isn't a valid "HH:MM".
-func (r Reader) WallClock(hhmm string) (text string, ok bool) {
-	t, err := time.Parse("15:04", hhmm)
-	if err != nil || len(hhmm) != 5 {
-		return "", false
-	}
-	return r.formatIn(r.loc.Patterns.Time[r.cycle], t), true
 }
 
 func (r Reader) format(pattern string, t time.Time) string {

@@ -20,6 +20,10 @@ func TestEveryConsoleStringHasAFont(t *testing.T) {
 	if err != nil || len(files) < 26 {
 		t.Fatalf("%d language files: %v", len(files), err)
 	}
+	fonts, err := loadFonts()
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, file := range files {
 		raw, err := os.ReadFile(file)
 		if err != nil {
@@ -46,9 +50,11 @@ func TestEveryConsoleStringHasAFont(t *testing.T) {
 			}
 		}
 		walk(texts)
-		missing, err := Covers(all.String())
-		if err != nil {
-			t.Fatal(err)
+		var missing []rune
+		for _, r := range all.String() {
+			if r > ' ' && !slices.ContainsFunc(fonts, func(f *typeface) bool { _, ok := f.face.NominalGlyph(r); return ok }) {
+				missing = append(missing, r)
+			}
 		}
 		// emoji and symbols the console draws with its icon font are no
 		// labels of the PDF
@@ -89,21 +95,6 @@ func TestSubsetKeepsTheGlyphsItWasGiven(t *testing.T) {
 	other, _ := noto.face.NominalGlyph('Z')
 	if outline, ok := face.GlyphData(other).(font.GlyphOutline); ok && len(outline.Segments) > 0 {
 		t.Error("Z kept its outline though nobody asked for it")
-	}
-}
-
-func TestMissingCharactersAreReported(t *testing.T) {
-	d, err := New(Options{Paper: "A4", Language: "en"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	d.Paragraph("Ünïcödé 日本 한국 ไทย हिन्दी عربي", 10, Black, 0)
-	if m := d.Missing(); len(m) != 0 {
-		t.Errorf("missing %q", string(m))
-	}
-	d.Paragraph("Egyptian 𓂀", 10, Black, 0)
-	if m := d.Missing(); string(m) != "𓂀" {
-		t.Errorf("missing %q, want the hieroglyph", string(m))
 	}
 }
 

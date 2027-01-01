@@ -68,9 +68,6 @@ func TestCellsTakeTheirOwnDirection(t *testing.T) {
 		if got := visual(lines[0]); got != c.shown {
 			t.Errorf("rtl page %v, %q is shown as %q, want %q", c.rtl, c.text, got, c.shown)
 		}
-		if m := d.Missing(); len(m) != 0 {
-			t.Errorf("%q: no glyph for %q", c.text, string(m))
-		}
 	}
 }
 

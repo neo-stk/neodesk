@@ -88,28 +88,3 @@ func (m fontmap) index(face *font.Face) int {
 	}
 	return 0
 }
-
-// Covers reports whether one of the fonts has every character of s that
-// is not a space or a control character.
-func Covers(s string) (missing []rune, err error) {
-	fonts, err := loadFonts()
-	if err != nil {
-		return nil, err
-	}
-	for _, r := range s {
-		if r <= ' ' {
-			continue
-		}
-		found := false
-		for _, t := range fonts {
-			if _, ok := t.face.NominalGlyph(r); ok {
-				found = true
-				break
-			}
-		}
-		if !found {
-			missing = append(missing, r)
-		}
-	}
-	return missing, nil
-}

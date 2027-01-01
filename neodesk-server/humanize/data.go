@@ -22,9 +22,6 @@ type localeData struct {
 	Patterns struct {
 		Date     string            `json:"date"`
 		LongDate string            `json:"longDate"`
-		Month    string            `json:"month"`
-		Time     map[string]string `json:"time"`
-		TimeSec  map[string]string `json:"timeSec"`
 		DateTime map[string]string `json:"dateTime"`
 	} `json:"patterns"`
 	Months   map[string][]string `json:"months"`
@@ -55,7 +52,6 @@ type localeData struct {
 		Group   string `json:"group"`
 	} `json:"currencyFormats"`
 	Units  map[string]map[string]string `json:"units"`
-	List   map[string]string            `json:"list"`
 	Plural string                       `json:"plural"`
 
 	tag     string
@@ -143,8 +139,8 @@ func load(data, listData []byte) error {
 			return fmt.Errorf("%s: %w", tag, err)
 		}
 		for _, cycle := range []string{"auto", "h12", "h23"} {
-			if d.Patterns.Time[cycle] == "" || d.Patterns.TimeSec[cycle] == "" || d.Patterns.DateTime[cycle] == "" {
-				return fmt.Errorf("%s: no %s patterns", tag, cycle)
+			if d.Patterns.DateTime[cycle] == "" {
+				return fmt.Errorf("%s: no %s pattern", tag, cycle)
 			}
 		}
 	}
@@ -167,18 +163,8 @@ func load(data, listData []byte) error {
 	return nil
 }
 
-// CLDRVersion is the CLDR release the locale data comes from.
-func CLDRVersion() string { return cldrVersion }
-
 // Locales lists the Formats locales the console offers, in the order of
 // locales.json.
 func Locales() []LocaleInfo {
 	return append([]LocaleInfo(nil), list.Locales...)
-}
-
-// LocalesJSON is locales.json as embedded: the CLDR version, each console
-// language's default Formats locale, the aliases Automatic resolves and
-// the locales the console offers.
-func LocalesJSON() []byte {
-	return append([]byte(nil), localesJSON...)
 }
