@@ -11,6 +11,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
 )
 
 // channel_rule_targets says which channels an alert rule's alerts go to,
@@ -161,11 +162,7 @@ func list(v any) []string {
 			}
 		}
 	case string:
-		for _, s := range strings.Split(x, ",") {
-			if s = strings.TrimSpace(s); s != "" {
-				out = append(out, s)
-			}
-		}
+		out = textlist.Split(x)
 	}
 	return out
 }

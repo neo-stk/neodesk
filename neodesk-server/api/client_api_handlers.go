@@ -23,6 +23,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/heartbeatsize"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
 	"github.com/neodeskapp/neodesk/neodesk-server/kxseen"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/addressbooks"
@@ -945,15 +946,7 @@ func (s *Server) mergeAdminTagsIntoAB(data string) string {
 		if peer.Tags == "" {
 			continue
 		}
-		tags := strings.Split(peer.Tags, ",")
-		cleaned := make([]string, 0, len(tags))
-		for _, t := range tags {
-			t = strings.TrimSpace(t)
-			if t != "" {
-				cleaned = append(cleaned, t)
-			}
-		}
-		if len(cleaned) > 0 {
+		if cleaned := textlist.Split(peer.Tags); len(cleaned) > 0 {
 			adminTags[id] = cleaned
 		}
 	}

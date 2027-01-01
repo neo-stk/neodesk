@@ -75,14 +75,8 @@ func dataURLBytes(value string) ([]byte, bool) {
 		}
 		return r
 	}, data)
-	raw, err := base64.StdEncoding.DecodeString(data)
-	if err != nil {
-		raw, err = base64.RawStdEncoding.DecodeString(strings.TrimRight(data, "="))
-		if err != nil {
-			return nil, false
-		}
-	}
-	if len(raw) == 0 {
+	raw, err := base64.RawStdEncoding.DecodeString(strings.TrimRight(data, "="))
+	if err != nil || len(raw) == 0 {
 		return nil, false
 	}
 	return raw, true

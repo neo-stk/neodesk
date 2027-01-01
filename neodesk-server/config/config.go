@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
 	"github.com/neodeskapp/neodesk/neodesk-server/money"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
@@ -795,15 +796,7 @@ func (c *Config) GetNTPServers() []string {
 	if c.NTPServers == "" {
 		return []string{"pool.ntp.org", "time.google.com", "time.cloudflare.com"}
 	}
-	parts := strings.Split(c.NTPServers, ",")
-	out := make([]string, 0, len(parts))
-	for _, p := range parts {
-		p = strings.TrimSpace(p)
-		if p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
+	return textlist.Split(c.NTPServers)
 }
 
 // NATTestPort returns the NAT test port (signal port - 1).
@@ -919,53 +912,20 @@ func (c *Config) GetRendezvousServers() []string {
 //   - "*.example.com" matches subdomains
 //   - "https://app.example.com" matches exact origin
 func (c *Config) GetAllowedWSOrigins() []string {
-	if c.AllowedWSOrigins == "" {
-		return nil
-	}
-	origins := strings.Split(c.AllowedWSOrigins, ",")
-	result := make([]string, 0, len(origins))
-	for _, o := range origins {
-		o = strings.TrimSpace(o)
-		if o != "" {
-			result = append(result, o)
-		}
-	}
-	return result
+	return textlist.Split(c.AllowedWSOrigins)
 }
 
 // GetAPIAllowedWSOrigins parses the comma-separated list of allowed WebSocket origins
 // for the HTTP API events endpoint. Returns nil if empty (defaults to safe same-origin
 // behavior enforced by the WebSocket library).
 func (c *Config) GetAPIAllowedWSOrigins() []string {
-	if c.APIAllowedWSOrigins == "" {
-		return nil
-	}
-	origins := strings.Split(c.APIAllowedWSOrigins, ",")
-	result := make([]string, 0, len(origins))
-	for _, o := range origins {
-		o = strings.TrimSpace(o)
-		if o != "" {
-			result = append(result, o)
-		}
-	}
-	return result
+	return textlist.Split(c.APIAllowedWSOrigins)
 }
 
 // GetMetricsAllowlist returns the parsed list of IP / CIDR allowed to call /metrics.
 // Used together with MetricsPublic to decide whether to require authentication.
 func (c *Config) GetMetricsAllowlist() []string {
-	if c.MetricsAllowlist == "" {
-		return nil
-	}
-	parts := strings.Split(c.MetricsAllowlist, ",")
-	result := make([]string, 0, len(parts))
-	for _, o := range parts {
-		o = strings.TrimSpace(o)
-		if o != "" {
-			result = append(result, o)
-		}
-	}
-	return result
+	return textlist.Split(c.MetricsAllowlist)
 }
 
 // DefaultMetricsHTTPBuckets are the bounds (seconds) of the HTTP latency

@@ -10,7 +10,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 	"log"
 	"net/http"
-	"net/mail"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -23,6 +22,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
 )
 
 // ---------------------------------------------------------------------------
@@ -411,8 +411,7 @@ func brandingEmail(v string) (string, error) {
 	if v == "" {
 		return "", nil
 	}
-	addr, err := mail.ParseAddress(v)
-	if err != nil || addr.Name != "" || addr.Address != v || utf8.RuneCountInString(v) > brandingMaxFieldLen {
+	if !validEmail(v) || utf8.RuneCountInString(v) > brandingMaxFieldLen {
 		return "", errors.New("Email must be one address, such as support@example.com")
 	}
 	return v, nil
@@ -2391,23 +2390,7 @@ func timeNowISO() string {
 // normalizeEnrollmentTags cleans a comma-separated tag list: trims whitespace,
 // drops empty entries and de-duplicates while preserving order.
 func normalizeEnrollmentTags(raw string) string {
-	if strings.TrimSpace(raw) == "" {
-		return ""
-	}
-	seen := make(map[string]struct{})
-	var out []string
-	for _, part := range strings.Split(raw, ",") {
-		t := strings.TrimSpace(part)
-		if t == "" {
-			continue
-		}
-		if _, ok := seen[t]; ok {
-			continue
-		}
-		seen[t] = struct{}{}
-		out = append(out, t)
-	}
-	return strings.Join(out, ",")
+	return strings.Join(textlist.Unique(strings.Split(raw, ",")), ",")
 }
 
 // handleDeviceSelfAccessPolicy lets an enrolled device say whether it keeps

@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
 )
 
 // loadRustDeskPeerByID loads peers for RustDesk group/peer APIs.
@@ -457,14 +458,7 @@ func splitPeerTags(raw string) []string {
 	if raw == "" {
 		return []string{}
 	}
-	var tags []string
-	for _, t := range strings.Split(raw, ",") {
-		t = strings.TrimSpace(t)
-		if t != "" {
-			tags = append(tags, t)
-		}
-	}
-	return tags
+	return textlist.Split(raw)
 }
 
 // syncServerTagsIntoAddressBook merges visible server peer tags into legacy AB JSON

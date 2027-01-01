@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
 )
 
 // SQLite implementation of PanelGroupStore (see panel_groups.go).
@@ -103,7 +105,7 @@ func (s *SQLiteDB) SetDeviceManualGroup(peerID string, groupGUIDs []string, chos
 		}
 		return id, err == nil, err
 	}
-	for _, guid := range dedupeStrings(append(groupGUIDs[:len(groupGUIDs):len(groupGUIDs)], chosen)) {
+	for _, guid := range textlist.Unique(append(groupGUIDs[:len(groupGUIDs):len(groupGUIDs)], chosen)) {
 		id, found, err := groupID(guid)
 		if err != nil {
 			return err
@@ -230,14 +232,14 @@ func (s *SQLiteDB) SetDeviceGroupACL(groupGUID string, acl *DeviceGroupACL) erro
 		return err
 	}
 	if acl != nil {
-		for _, username := range dedupeStrings(acl.AllowedUsers) {
+		for _, username := range textlist.Unique(acl.AllowedUsers) {
 			if _, err := tx.Exec(`
 				INSERT OR IGNORE INTO device_group_user_access (device_group_id, user_id)
 				SELECT ?, id FROM users WHERE username = ?`, id, username); err != nil {
 				return err
 			}
 		}
-		for _, guid := range dedupeStrings(acl.AllowedUserGroups) {
+		for _, guid := range textlist.Unique(acl.AllowedUserGroups) {
 			if _, err := tx.Exec(`
 				INSERT OR IGNORE INTO device_group_user_group_access (device_group_id, user_group_id)
 				SELECT ?, id FROM user_groups WHERE guid = ?`, id, guid); err != nil {
@@ -409,29 +411,11 @@ func (s *SQLiteDB) SetUserPeerGrants(userID int64, peerIDs []string) error {
 	if _, err := tx.Exec(`DELETE FROM user_peer_grants WHERE user_id = ?`, userID); err != nil {
 		return err
 	}
-	for _, raw := range dedupeStrings(peerIDs) {
+	for _, raw := range textlist.Unique(peerIDs) {
 		if _, err := tx.Exec(
 			`INSERT INTO user_peer_grants (user_id, peer_id) VALUES (?, ?)`, userID, raw); err != nil {
 			return err
 		}
 	}
 	return tx.Commit()
-}
-
-// dedupeStrings trims, drops empties and removes duplicates while keeping order.
-func dedupeStrings(values []string) []string {
-	if len(values) == 0 {
-		return nil
-	}
-	seen := make(map[string]bool, len(values))
-	out := make([]string, 0, len(values))
-	for _, raw := range values {
-		value := strings.TrimSpace(raw)
-		if value == "" || seen[value] {
-			continue
-		}
-		seen[value] = true
-		out = append(out, value)
-	}
-	return out
 }

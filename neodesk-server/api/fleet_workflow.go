@@ -19,6 +19,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/cron"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
@@ -474,7 +475,7 @@ func (p *wfPlan) step(name string, n *wfNode, devices []string, delay, depth int
 		// the ones picked in the step, or without a pick every channel
 		// that takes the workflows' alerts or messages.
 		notice := wfNotice{alert: n.Type == "result_alert", step: label, message: strings.TrimSpace(n.Config["message"]),
-			channels: wfChannelIDs(n.Config["channels"]), devices: devices}
+			channels: textlist.Split(n.Config["channels"]), devices: devices}
 		what := "a message"
 		if notice.alert {
 			what = "an alert"
@@ -745,17 +746,6 @@ func (s *Server) runWorkflow(r *http.Request, actor string, wf *db.FleetWorkflow
 	return strings.Join(p.lines, "\n"), ids, p.problems
 }
 
-// wfChannelIDs reads the channels a step names: IDs separated by commas.
-func wfChannelIDs(raw string) []string {
-	var out []string
-	for _, id := range strings.Split(raw, ",") {
-		if id = strings.TrimSpace(id); id != "" {
-			out = append(out, id)
-		}
-	}
-	return out
-}
-
 // keepReachedChannels leaves out the picked channels the run's account may
 // not send to, such as another organization's, and says so in the run's
 // lines. When that can't be read, no picked channel gets anything. It names
@@ -834,7 +824,7 @@ func stepChannels(kind string, config map[string]string) []string {
 	if kind != "result_alert" && kind != "action_message" {
 		return nil
 	}
-	return wfChannelIDs(config["channels"])
+	return textlist.Split(config["channels"])
 }
 
 // sendWorkflowNotices publishes the "Send alert" and "Send message" steps

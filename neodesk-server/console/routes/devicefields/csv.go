@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
@@ -47,11 +48,7 @@ import (
 func exportKeys(r *http.Request) []string {
 	var keys []string
 	for _, list := range r.URL.Query()["keys"] {
-		for _, k := range strings.Split(list, ",") {
-			if k = strings.TrimSpace(k); k != "" {
-				keys = append(keys, k)
-			}
-		}
+		keys = append(keys, textlist.Split(list)...)
 	}
 	return keys
 }
