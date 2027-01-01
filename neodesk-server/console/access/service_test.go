@@ -152,3 +152,30 @@ func TestMayGiveRoleKeepsToTheTokensPermissions(t *testing.T) {
 		}
 	}
 }
+
+// An account changes itself, and others only when it may give their role.
+func TestMayChangeAccount(t *testing.T) {
+	s := fakeService(&fakeData{}, &fakeRoles{permissions: map[string][]string{
+		"global_admin": {"user.view", "user.create", "user.edit", "device.view"},
+		"operator":     {"device.view", "user.view", "user.edit"},
+		"viewer":       {"device.view"},
+	}})
+	for _, c := range []struct {
+		id     int64
+		role   string
+		target PolicyUser
+		want   bool
+	}{
+		{1, "super_admin", PolicyUser{ID: 2, Role: "admin"}, true},
+		{3, "global_admin", PolicyUser{ID: 4, Role: "viewer"}, true},
+		{3, "global_admin", PolicyUser{ID: 2, Role: "admin"}, false},
+		{5, "operator", PolicyUser{ID: 4, Role: "viewer"}, false},
+		{5, "operator", PolicyUser{ID: 5, Role: "operator"}, true},
+		// Nobody signed in, and a row without an id
+		{0, "viewer", PolicyUser{ID: 0, Role: "viewer"}, false},
+	} {
+		if got, err := s.MayChangeAccount(context.Background(), c.id, c.role, c.target); err != nil || got != c.want {
+			t.Errorf("%s %d changes %s %d: %v %v, want %v", c.role, c.id, c.target.Role, c.target.ID, got, err, c.want)
+		}
+	}
+}

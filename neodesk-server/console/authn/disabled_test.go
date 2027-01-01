@@ -8,6 +8,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	serverdb "github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 // disable marks an account disabled, as the Users page does.
@@ -56,6 +57,29 @@ func TestDisabledAccountsCannotSignIn(t *testing.T) {
 		disable(t, db, sso)
 		if user, err := s.OIDCUser(ctx, "finn", "viewer"); !errors.Is(err, ErrAccountDisabled) || user != nil {
 			t.Errorf("disabled single sign-on account: %+v, %v; want ErrAccountDisabled", user, err)
+		}
+
+		saml := addUser(t, s, "hana", "unused", "viewer", "saml")
+		disable(t, db, saml)
+		if user, err := s.SAMLUser(ctx, "hana", "viewer", false, true, serverdb.SignOnLink{}); !errors.Is(err, ErrAccountDisabled) || user != nil {
+			t.Errorf("disabled SAML account: %+v, %v; want ErrAccountDisabled", user, err)
+		}
+	})
+}
+
+// An end date that can't be read keeps the account out.
+func TestAnUnreadableEndDateCountsAsEnded(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		s, _, _ := testService(t, db, nil)
+		id := addUser(t, s, "ivan", "pw", "operator", "local")
+		user, err := getUserByID(context.Background(), db, id)
+		if err != nil || s.AccountEnded(context.Background(), user) {
+			t.Fatalf("an account without an end date counts as ended, or %v", err)
+		}
+		gone, cancel := context.WithCancel(context.Background())
+		cancel()
+		if !s.AccountEnded(gone, user) {
+			t.Error("the account may sign in though its end date could not be read")
 		}
 	})
 }
