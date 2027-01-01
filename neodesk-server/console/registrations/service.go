@@ -21,11 +21,10 @@ type Service struct {
 	db  *store.DB
 	api *goapi.Client
 	now func() time.Time
-	loc *time.Location
 }
 
 // New returns a Service on the console's database and the API server's
 // client.
 func New(db *store.DB, api *goapi.Client) *Service {
-	return &Service{db: db, api: api, now: time.Now, loc: time.UTC}
+	return &Service{db: db, api: api, now: time.Now}
 }

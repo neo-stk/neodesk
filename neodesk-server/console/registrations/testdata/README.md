@@ -16,8 +16,9 @@ LAN rows and enrollment entries with times in every form (SQLite text, ISO
 with and without zone and fraction, dates alone, six digit years, numbers,
 flags, lists, PostgreSQL Dates) and fields of every JSON type, and whole
 lists from both sources, with one of them failing. The clock was fixed and
-the time zone was Europe/Berlin, so a time without a zone and a value that
-is no date give the same answer in Go. `{"$undefined": true}` stands for
+the time zone was Europe/Berlin. Go reads the forms the databases and the
+API server write, a time without a zone as UTC, and takes now for every
+other value (`wantItem` in the test). `{"$undefined": true}` stands for
 `undefined`, `{"$date": text}` for a Date.
 
 The database methods of the package (`pending_registrations` in

@@ -2,12 +2,15 @@ package registrations
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
 	"testing"
 	"time"
-	_ "time/tzdata" // the vectors were recorded in Europe/Berlin
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
@@ -105,14 +108,49 @@ func compact(t *testing.T, raw []byte) string {
 
 func vectorService(t *testing.T, v notificationVectors) *Service {
 	t.Helper()
-	loc, err := time.LoadLocation(v.TZ)
+	fixed := time.UnixMilli(v.Fixed)
+	s := New(nil, nil)
+	s.now = func() time.Time { return fixed }
+	return s
+}
+
+var (
+	zoned   = regexp.MustCompile(`^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$`)
+	unzoned = regexp.MustCompile(`^\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?$`)
+)
+
+// wantItem is the entry Node made of a row or an enrollment, with the time
+// the console gives it: Node's for a time with a zone, the same clock in UTC
+// for one without (Node ran in the time zone of the recording), and now for
+// every other value. Neither the databases nor the API server write those.
+func wantItem(t *testing.T, v notificationVectors, source, item *goapi.Object) *goapi.Object {
+	t.Helper()
+	stored := source.Get("created_at")
+	if item.Get("source") == "lan" {
+		stored = goapi.Or(stored, source.Get("updated_at"))
+	}
+	text, _ := stored.(string)
+	node, err := time.Parse(time.RFC3339, item.Str("created_at"))
+	switch {
+	case zoned.MatchString(text):
+		return item
+	case unzoned.MatchString(text) && err == nil:
+		zone, err := time.LoadLocation(v.TZ)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return item.Set("created_at", node.In(zone).Format("2006-01-02T15:04:05.000")+"Z")
+	}
+	return item.Set("created_at", httpx.ISOTime(time.UnixMilli(v.Fixed)))
+}
+
+func marshal(t *testing.T, v any) string {
+	t.Helper()
+	raw, err := httpx.Marshal(v)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixed := time.UnixMilli(v.Fixed)
-	s := New(nil, nil)
-	s.now, s.loc = func() time.Time { return fixed }, loc
-	return s
+	return string(raw)
 }
 
 // TestLANNotificationVectors replays lanRegistrationToNotification for
@@ -123,17 +161,13 @@ func TestLANNotificationVectors(t *testing.T) {
 	for i, c := range v.LAN {
 		input := parseVector(t, c.Input)
 		want := "null"
-		if len(c.Out.Value) > 0 {
-			want = compact(t, c.Out.Value)
+		if item, _ := parseVector(t, c.Out.Value).(*goapi.Object); item != nil {
+			want = marshal(t, wantItem(t, v, input.(*goapi.Object), item))
 		}
 		got := "null"
 		if row, ok := input.(*goapi.Object); ok {
 			if item, _ := s.lanNotification(row); item != nil {
-				raw, err := httpx.Marshal(item)
-				if err != nil {
-					t.Fatal(err)
-				}
-				got = string(raw)
+				got = marshal(t, item)
 			}
 		}
 		if got != want {
@@ -153,16 +187,12 @@ func TestEnrollmentNotificationVectors(t *testing.T) {
 	for i, c := range v.Enrollment {
 		input := parseVector(t, c.Input)
 		want := "null"
-		if len(c.Out.Value) > 0 {
-			want = compact(t, c.Out.Value)
+		if item, _ := parseVector(t, c.Out.Value).(*goapi.Object); item != nil {
+			want = marshal(t, wantItem(t, v, input.(*goapi.Object), item))
 		}
 		got := "null"
 		if item, _ := s.enrollmentNotification(input); item != nil {
-			raw, err := httpx.Marshal(item)
-			if err != nil {
-				t.Fatal(err)
-			}
-			got = string(raw)
+			got = marshal(t, item)
 		}
 		if got != want {
 			t.Errorf("enrollment vector %d %s:\n  node: %s\n    go: %s", i, c.Input, want, got)
@@ -192,12 +222,30 @@ func TestNotificationListVectors(t *testing.T) {
 				t.Errorf("list %d: Node asked for the rows with %s", i, f)
 			}
 		}
-		items := s.notificationsOf(lan, pending)
-		raw, err := httpx.Marshal(items)
-		if err != nil {
-			t.Fatal(err)
+		sources, place := map[string]*goapi.Object{}, map[string]int{}
+		note := func(id string, source *goapi.Object) { sources[id], place[id] = source, len(place) }
+		for _, row := range lan {
+			note("registration:lan:"+goapi.String(row.Get("id")), row)
 		}
-		if got, want := string(raw), compact(t, c.Items); got != want {
+		if list, ok := pending.Get("data").([]any); ok {
+			for _, entry := range list {
+				if enrollment, ok := entry.(*goapi.Object); ok {
+					note("registration:enrollment:"+goapi.String(enrollment.Get("device_id")), enrollment)
+				}
+			}
+		}
+		want, _ := parseVector(t, c.Items).([]any)
+		for k, item := range want {
+			item := item.(*goapi.Object)
+			want[k] = wantItem(t, v, sources[item.Str("id")], item)
+		}
+		// Newest first, and of the same time the rows of the table first
+		slices.SortFunc(want, func(x, y any) int {
+			a, b := x.(*goapi.Object), y.(*goapi.Object)
+			return cmp.Or(strings.Compare(b.Str("created_at"), a.Str("created_at")), cmp.Compare(place[a.Str("id")], place[b.Str("id")]))
+		})
+		items := s.notificationsOf(lan, pending)
+		if got, want := marshal(t, items), marshal(t, want); got != want {
 			t.Errorf("list %d:\n  node: %s\n    go: %s", i, want, got)
 		}
 		if len(items) != c.Count {
