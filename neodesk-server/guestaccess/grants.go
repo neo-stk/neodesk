@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -91,16 +92,9 @@ func hashToken(token string) string {
 	return hex.EncodeToString(sum[:24])
 }
 
-func newToken() (string, error) {
-	b := make([]byte, 24)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(b), nil
-}
-
-func newID() (string, error) {
-	b := make([]byte, 8)
+// randomHex is n random bytes in hex.
+func randomHex(n int) (string, error) {
+	b := make([]byte, n)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
@@ -143,9 +137,6 @@ func (s *Store) configKey(tokenHash string) string {
 // the id createdByID (0 for none), made with the console API token
 // createdByToken ("" for none). Returns the raw token once.
 func (s *Store) Create(peerIDs []string, createdBy string, createdByID int64, ttlMinutes int, viewOnly bool, label string, maxUses int, createdByToken string) (rawToken string, grant *Grant, err error) {
-	if s == nil || s.DB == nil {
-		return "", nil, fmt.Errorf("guest access store not configured")
-	}
 	peers, err := normalizePeerIDs(peerIDs)
 	if err != nil {
 		return "", nil, err
@@ -162,11 +153,11 @@ func (s *Store) Create(peerIDs []string, createdBy string, createdByID int64, tt
 	if maxUses < 0 {
 		maxUses = 0
 	}
-	token, err := newToken()
+	token, err := randomHex(24)
 	if err != nil {
 		return "", nil, err
 	}
-	id, err := newID()
+	id, err := randomHex(8)
 	if err != nil {
 		return "", nil, err
 	}
@@ -211,12 +202,7 @@ func (s *Store) loadByHash(tokenHash string) (*Grant, error) {
 
 func (g *Grant) allowsPeer(peerID string) bool {
 	peerID = strings.TrimSpace(peerID)
-	for _, id := range g.PeerIDs {
-		if id == peerID {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(g.PeerIDs, peerID)
 }
 
 // holds checks everything of a link but its uses: that it was not taken back,
@@ -352,12 +338,6 @@ func (s *Store) consume(token, peerID string, enforcePeer bool) (*Grant, error) 
 		time.Sleep(time.Millisecond)
 	}
 	return nil, fmt.Errorf("guest link update conflicted")
-}
-
-// Touch increments use_count after a successful session open (legacy helper).
-func (s *Store) Touch(token string) error {
-	_, err := s.consume(token, "", false)
-	return err
 }
 
 // listLive reads the stored grants and deletes the rows of grants past

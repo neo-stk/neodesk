@@ -14,9 +14,6 @@ const ntpEpochOffset = 2208988800 // seconds between 1900-01-01 and 1970-01-01
 // QueryNTP performs a single NTP v4 client query and returns the estimated
 // offset between the local clock and the remote server (local - remote).
 func QueryNTP(server string, timeout time.Duration) (offset time.Duration, stratum uint8, err error) {
-	if timeout <= 0 {
-		timeout = 5 * time.Second
-	}
 	addr, err := net.ResolveUDPAddr("udp", net.JoinHostPort(server, "123"))
 	if err != nil {
 		return 0, 0, fmt.Errorf("timesync: resolve %s: %w", server, err)
@@ -62,9 +59,6 @@ func QueryNTP(server string, timeout time.Duration) (offset time.Duration, strat
 }
 
 func ntpTimestampToTime(b []byte) time.Time {
-	if len(b) < 8 {
-		return time.Time{}
-	}
 	secs := binary.BigEndian.Uint32(b[0:4])
 	frac := binary.BigEndian.Uint32(b[4:8])
 	if secs == 0 {

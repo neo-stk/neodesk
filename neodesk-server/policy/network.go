@@ -21,7 +21,6 @@ const networkPolicyKey = "policy_network"
 type NetworkSettings struct {
 	BlockDirectP2P      bool     `json:"block_direct_p2p"`
 	AllowedRelayServers []string `json:"allowed_relay_servers"`
-	IPAllowlist         []string `json:"ip_allowlist"`
 }
 
 type cachedEntry struct {
@@ -248,14 +247,4 @@ func splitRelayAddr(addr string) (host, port string) {
 		return h, p
 	}
 	return strings.Trim(addr, "[]"), ""
-}
-
-// InvalidateOrg drops cached org/device entries after policy updates.
-func (r *NetworkResolver) InvalidateOrg(orgID string) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	delete(r.org, orgID)
-	for devID, _ := range r.dev {
-		delete(r.dev, devID)
-	}
 }

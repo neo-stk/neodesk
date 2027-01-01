@@ -51,10 +51,13 @@ type Service struct {
 	wg     sync.WaitGroup
 }
 
+// defaultServers are asked when no server is set.
+var defaultServers = []string{"pool.ntp.org", "time.google.com", "time.cloudflare.com"}
+
 // NewService creates a time sync monitor.
 func NewService(database db.Database, cfg Config) *Service {
 	if len(cfg.Servers) == 0 {
-		cfg.Servers = []string{"pool.ntp.org", "time.google.com", "time.cloudflare.com"}
+		cfg.Servers = defaultServers
 	}
 	if cfg.Interval <= 0 {
 		cfg.Interval = 60 * time.Second
@@ -110,20 +113,15 @@ func (s *Service) loop(ctx context.Context) {
 	}
 }
 
-// ApplyConfig hot-reloads NTP/billing clock settings (e.g. after SIGHUP).
+// ApplyConfig hot-reloads NTP/billing clock settings (e.g. after SIGHUP);
+// Interval and QueryTimeout stay as the service was made with.
 func (s *Service) ApplyConfig(cfg Config) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(cfg.Servers) > 0 {
 		s.cfg.Servers = append([]string(nil), cfg.Servers...)
 	} else {
-		s.cfg.Servers = []string{"pool.ntp.org", "time.google.com", "time.cloudflare.com"}
-	}
-	if cfg.Interval > 0 {
-		s.cfg.Interval = cfg.Interval
-	}
-	if cfg.QueryTimeout > 0 {
-		s.cfg.QueryTimeout = cfg.QueryTimeout
+		s.cfg.Servers = defaultServers
 	}
 	if cfg.MaxSkew > 0 {
 		s.cfg.MaxSkew = cfg.MaxSkew
@@ -193,11 +191,7 @@ func (s *Service) CheckNow() Status {
 			return st
 		}
 		st.Synced = false
-		if lastErr != nil {
-			st.LastError = lastErr.Error()
-		} else {
-			st.LastError = "no NTP servers responded"
-		}
+		st.LastError = lastErr.Error()
 		s.setStatus(st)
 		s.persistStatus(st)
 		return st
@@ -282,13 +276,6 @@ func (s *Service) AllowsBilling() bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return !s.cfg.RequireSync || s.status.Synced
-}
-
-// OffsetAtCheck returns the last measured offset in milliseconds.
-func (s *Service) OffsetMS() int64 {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.status.OffsetMS
 }
 
 // NowUTC returns the current UTC time used for billing timestamps.

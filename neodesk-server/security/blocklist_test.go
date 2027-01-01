@@ -127,39 +127,6 @@ func TestBlocklistList(t *testing.T) {
 	}
 }
 
-func TestBlocklistSaveToFile(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "saved.txt")
-
-	bl := NewBlocklist()
-	bl.BlockIP("8.8.8.8", "test dns")
-	bl.BlockID("MYDEV", "test device")
-	bl.BlockCIDR("10.0.0.0/8", "internal")
-
-	if err := bl.SaveToFile(path); err != nil {
-		t.Fatal(err)
-	}
-
-	// Reload and verify
-	bl2 := NewBlocklist()
-	if err := bl2.LoadFromFile(path); err != nil {
-		t.Fatal(err)
-	}
-
-	if bl2.Count() != 3 {
-		t.Fatalf("reloaded count: got %d, want 3", bl2.Count())
-	}
-	if !bl2.IsIPBlocked("8.8.8.8") {
-		t.Error("8.8.8.8 should be blocked after reload")
-	}
-	if !bl2.IsIDBlocked("MYDEV") {
-		t.Error("MYDEV should be blocked after reload")
-	}
-	if !bl2.IsIPBlocked("10.1.2.3") {
-		t.Error("10.1.2.3 should be blocked by CIDR after reload")
-	}
-}
-
 func TestBlocklistInvalidCIDR(t *testing.T) {
 	bl := NewBlocklist()
 	err := bl.BlockCIDR("not-a-cidr", "test")

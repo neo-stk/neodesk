@@ -18,6 +18,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 )
 
 // BlockType identifies what kind of entry is blocked.
@@ -247,11 +248,7 @@ func (b *Blocklist) IsIPBlocked(ipStr string) bool {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 
-	// Strip port if present
-	host, _, err := net.SplitHostPort(ipStr)
-	if err != nil {
-		host = ipStr
-	}
+	host := clientaddr.Host(ipStr)
 
 	// Exact match
 	if _, ok := b.ips[ipKey(host)]; ok {
@@ -455,53 +452,6 @@ func (b *Blocklist) Count() int {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	return len(b.ips) + len(b.ids) + len(b.networks)
-}
-
-// SaveToFile writes the current blocklist to the file.
-func (b *Blocklist) SaveToFile(path string) error {
-	b.mu.RLock()
-	defer b.mu.RUnlock()
-
-	if path == "" {
-		path = b.filePath
-	}
-	if path == "" {
-		return nil
-	}
-
-	f, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-
-	w := bufio.NewWriter(f)
-	w.WriteString("# NeoDesk Blocklist (auto-generated)\n")
-	w.WriteString("# Format: IP, CIDR, or id:DEVICE_ID [,reason]\n\n")
-
-	for _, e := range b.ips {
-		line := e.Value
-		if e.Reason != "" {
-			line += "," + e.Reason
-		}
-		w.WriteString(line + "\n")
-	}
-	for _, ne := range b.networks {
-		line := ne.entry.Value
-		if ne.entry.Reason != "" {
-			line += "," + ne.entry.Reason
-		}
-		w.WriteString(line + "\n")
-	}
-	for _, e := range b.ids {
-		line := "id:" + e.Value
-		if e.Reason != "" {
-			line += "," + e.Reason
-		}
-		w.WriteString(line + "\n")
-	}
-
-	return w.Flush()
 }
 
 // OnChange sets who hears that an entry was added or removed at run time

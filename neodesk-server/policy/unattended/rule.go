@@ -12,8 +12,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	// Schedules name IANA zones; hosts without a zone database still know them
-	_ "time/tzdata"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
