@@ -8,25 +8,12 @@
 
 import * as v from 'valibot';
 import { api, request } from './client.ts';
-import { List } from './lists.ts';
+import { List, listIn, Str } from './lists.ts';
 
 const enc = (s: string) => encodeURIComponent(s);
 
-/** Text that is always a string ('' for missing or null) */
-const Str = v.pipe(
-	v.optional(v.nullable(v.union([v.string(), v.number()])), ''),
-	v.transform((s) => (s === null || s === undefined ? '' : String(s)))
-);
 const base = (id: string) => `/api/panel/org/${enc(id)}`;
 const Any = v.unknown();
-
-/** A list under `key`, or [] when Go sends null */
-function listOf<S extends v.GenericSchema>(key: string, item: S) {
-	return v.pipe(
-		v.looseObject({ [key]: v.optional(v.nullable(v.array(item)), null) }),
-		v.transform((o) => ((o as Record<string, unknown>)[key] as v.InferOutput<S>[] | null) ?? [])
-	);
-}
 
 export const Organization = v.looseObject({
 	id: v.pipe(v.union([v.string(), v.number()]), v.transform(String)),
@@ -39,7 +26,7 @@ export const Organization = v.looseObject({
 export type Organization = v.InferOutput<typeof Organization>;
 
 export function listOrgs(signal?: AbortSignal): Promise<Organization[]> {
-	return api(listOf('organizations', Organization), '/api/panel/org', { signal });
+	return api(listIn(Organization, 'organizations'), '/api/panel/org', { signal });
 }
 
 export function getOrg(id: string, signal?: AbortSignal): Promise<Organization> {
@@ -84,7 +71,7 @@ export type OrgUser = v.InferOutput<typeof OrgUser>;
 
 /** Needs user.view and org.manage_users */
 export function listOrgUsers(id: string, signal?: AbortSignal): Promise<OrgUser[]> {
-	return api(listOf('users', OrgUser), `${base(id)}/users`, { signal });
+	return api(listIn(OrgUser, 'users'), `${base(id)}/users`, { signal });
 }
 
 /** Needs org.manage_users: a new account that belongs to this organization */
@@ -106,7 +93,7 @@ export type ServerUser = v.InferOutput<typeof ServerUser>;
 
 /** Server accounts not in this organization yet. Needs org.manage_users */
 export function listAvailableUsers(id: string, signal?: AbortSignal): Promise<ServerUser[]> {
-	return api(listOf('users', ServerUser), `${base(id)}/available-users`, { signal });
+	return api(listIn(ServerUser, 'users'), `${base(id)}/available-users`, { signal });
 }
 
 /** Link a server account (Go user id). Needs org.manage_users */
@@ -136,7 +123,7 @@ export type OrgInvitation = v.InferOutput<typeof OrgInvitation>;
 
 /** Needs org.manage_users */
 export function listInvitations(id: string, signal?: AbortSignal): Promise<OrgInvitation[]> {
-	return api(listOf('invitations', OrgInvitation), `${base(id)}/invitations`, { signal });
+	return api(listIn(OrgInvitation, 'invitations'), `${base(id)}/invitations`, { signal });
 }
 
 const CreatedInvitation = v.looseObject({
@@ -172,7 +159,7 @@ export const OrgDevice = v.looseObject({
 export type OrgDevice = v.InferOutput<typeof OrgDevice>;
 
 export function listOrgDevices(id: string, signal?: AbortSignal): Promise<OrgDevice[]> {
-	return api(listOf('devices', OrgDevice), `${base(id)}/devices`, { signal });
+	return api(listIn(OrgDevice, 'devices'), `${base(id)}/devices`, { signal });
 }
 
 /** Needs org.manage_devices */
@@ -229,7 +216,7 @@ export const OrgSetting = v.looseObject({ key: Str, value: Str });
 export type OrgSetting = v.InferOutput<typeof OrgSetting>;
 
 export function listOrgSettings(id: string, signal?: AbortSignal): Promise<OrgSetting[]> {
-	return api(listOf('settings', OrgSetting), `${base(id)}/settings`, { signal });
+	return api(listIn(OrgSetting, 'settings'), `${base(id)}/settings`, { signal });
 }
 
 /* ── Shared address book ── */
@@ -256,7 +243,7 @@ export function saveAddressBook(id: string, data: unknown, enabled: boolean) {
 /** Device IDs in the book that have a stored password (flags only, never the password) */
 export async function listPeerCredentials(id: string, signal?: AbortSignal): Promise<Set<string>> {
 	const list = await api(
-		listOf('credentials', v.looseObject({ peer_id: Str, password_set: v.optional(v.nullable(v.boolean())) })),
+		listIn(v.looseObject({ peer_id: Str, password_set: v.optional(v.nullable(v.boolean())) }), 'credentials'),
 		`${base(id)}/peer-credentials`,
 		{ signal }
 	);
@@ -273,22 +260,4 @@ export function setPeerCredential(id: string, peerId: string, password: string) 
 /** Needs org.edit */
 export function clearPeerCredential(id: string, peerId: string) {
 	return request(`${base(id)}/peer-credentials/${enc(peerId)}`, { method: 'DELETE' });
-}
-
-/* ── Support packages (billing.view) ── */
-
-export const Contract = v.looseObject({
-	id: Str,
-	target_type: Str,
-	target_key: Str,
-	org_id: Str,
-	target_name: Str,
-	package_name: Str,
-	status: Str
-});
-export type Contract = v.InferOutput<typeof Contract>;
-
-/** Needs billing.view */
-export function listContracts(signal?: AbortSignal): Promise<Contract[]> {
-	return api(listOf('contracts', Contract), '/api/panel/billing/contracts', { signal });
 }

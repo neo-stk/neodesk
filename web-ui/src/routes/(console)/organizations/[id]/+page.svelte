@@ -25,12 +25,10 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import {
 		getOrg,
-		listContracts,
 		listInvitations,
 		listOrgDevices,
 		listOrgGroups,
 		listOrgUsers,
-		type Contract,
 		type OrgDevice,
 		type OrgDeviceGroup,
 		type OrgInvitation,
@@ -38,6 +36,7 @@
 		type OrgUserGroup,
 		type Organization
 	} from '#lib/api/orgs.ts';
+	import { listContracts, type Contract } from '#lib/api/billing.ts';
 	import { definesFieldsOf, listFields, type FieldList } from '#lib/api/deviceFields.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';

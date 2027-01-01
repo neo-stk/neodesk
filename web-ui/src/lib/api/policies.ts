@@ -2,10 +2,6 @@
  * Organization policies (routes/policies.routes.js, proxied to the Go
  * server's /api/org/{id}/policy): five groups per organization, each saved
  * on its own, and the change log the Go server keeps in memory.
- *
- * listOrgs and countOrgDevices read /api/panel/org (routes/organizations.routes.js);
- * they are here only for the Policies page and can move to an
- * organizations API file when that page is ported.
  */
 
 import * as v from 'valibot';
@@ -13,18 +9,6 @@ import { api, request } from './client.ts';
 import { listIn, Str } from './lists.ts';
 
 const enc = encodeURIComponent;
-
-const Id = v.pipe(v.union([v.string(), v.number()]), v.transform(String));
-
-export const Org = v.looseObject({ id: Id, name: Str });
-export type Org = v.InferOutput<typeof Org>;
-
-/** The Go server answers { organizations }, older builds a bare list or { data } */
-const OrgList = listIn(Org, 'organizations', 'data');
-
-export async function listOrgs(signal?: AbortSignal): Promise<Org[]> {
-	return api(OrgList, '/api/panel/org', { signal });
-}
 
 /** PUT one group; the server stores the body as it is */
 export async function savePolicyGroup(

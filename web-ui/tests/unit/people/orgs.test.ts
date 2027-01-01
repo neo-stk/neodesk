@@ -1,12 +1,7 @@
 import * as v from 'valibot';
 import { describe, expect, test } from 'vitest';
-import {
-	AddressBook,
-	Contract,
-	listPeerCredentials,
-	OrgUser,
-	Organization
-} from '../../../src/lib/api/orgs.ts';
+import { AddressBook, listPeerCredentials, OrgUser, Organization } from '../../../src/lib/api/orgs.ts';
+import { Contract } from '../../../src/lib/api/billing.ts';
 import {
 	bookJson,
 	bookPayload,
@@ -53,11 +48,11 @@ describe('organization basics', () => {
 
 	test('support packages: the organization itself or one of its device groups', () => {
 		const all = [
-			{ target_type: 'org', target_key: 'o1' },
-			{ target_type: 'org', target_key: 'other', org_id: 'o1' },
-			{ target_type: 'org', target_key: 'o2' },
-			{ target_type: 'device_group', target_key: 'g1' },
-			{ target_type: 'device_group', target_key: 'g9' }
+			{ id: 'c1', target_type: 'org', target_key: 'o1' },
+			{ id: 'c2', target_type: 'org', target_key: 'other', org_id: 'o1' },
+			{ id: 'c3', target_type: 'org', target_key: 'o2' },
+			{ id: 'c4', target_type: 'device_group', target_key: 'g1' },
+			{ id: 'c5', target_type: 'device_group', target_key: 'g9' }
 		].map((c) => v.parse(Contract, c));
 		expect(orgContracts(all, 'o1', ['g1']).map((c) => c.target_key)).toEqual(['o1', 'other', 'g1']);
 	});

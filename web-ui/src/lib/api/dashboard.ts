@@ -197,7 +197,7 @@ export const ClientConfig = v.looseObject({
 export type ClientConfig = v.InferOutput<typeof ClientConfig>;
 
 /** `host`: the address typed into the overview for this tab (?host=), or '' for the server's own */
-export async function getClientConfig(host: string, signal?: AbortSignal): Promise<ClientConfig> {
+export async function getClientConfig(host = '', signal?: AbortSignal): Promise<ClientConfig> {
 	const out = await api(v.looseObject({ data: ClientConfig }), '/api/dashboard/client-config', {
 		query: { host: host || undefined },
 		signal

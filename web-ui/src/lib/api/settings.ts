@@ -123,20 +123,6 @@ export function getServerInfo(signal?: AbortSignal): Promise<ServerInfo> {
 	return api(wrapped(ServerInfo), '/api/settings/info', { signal });
 }
 
-export const ClientConfig = v.looseObject({
-	server_id: Text,
-	relay_server: Text,
-	api_url: Text,
-	endpoint_sources: v.optional(v.nullable(v.looseObject({ host: Text, relay: Text, api: Text })), null),
-	phone_unreachable_host: BoolLike
-});
-export type ClientConfig = v.InferOutput<typeof ClientConfig>;
-
-/** The addresses clients get now (the dashboard's client setup) */
-export function getClientConfig(signal?: AbortSignal): Promise<ClientConfig> {
-	return api(wrapped(ClientConfig), '/api/dashboard/client-config', { signal });
-}
-
 export const PublicEndpoints = v.looseObject({
 	public_server_id: Text,
 	public_relay_server: Text,
@@ -179,7 +165,11 @@ export const ConnectionMode = v.looseObject({
 	writable: v.optional(v.nullable(v.boolean())),
 	runtime: v.optional(
 		v.nullable(
-			v.looseObject({ always_use_relay: v.optional(v.nullable(v.boolean())), p2p_fallback_ms: OptNum })
+			v.looseObject({
+				always_use_relay: v.optional(v.nullable(v.boolean())),
+				p2p_fallback_ms: OptNum,
+				relay_servers: Text
+			})
 		),
 		null
 	)

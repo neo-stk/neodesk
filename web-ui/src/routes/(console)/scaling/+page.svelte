@@ -14,14 +14,14 @@
 		deleteRelay,
 		deleteRule,
 		getCapacity,
-		getClientAddresses,
-		getConnectionMode,
 		listRelays,
 		listRules,
 		type Capacity,
 		type Relay,
 		type Rule
 	} from '#lib/api/scaling.ts';
+	import { getClientConfig } from '#lib/api/dashboard.ts';
+	import { getConnectionMode } from '#lib/api/settings.ts';
 	import { formatBitRate, formatNumber, formatPercent } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
@@ -31,6 +31,7 @@
 		capacityTiers,
 		diagramProps,
 		filterRelays,
+		matchLabel,
 		recommendations,
 		relayName,
 		sectionFor,
@@ -109,7 +110,7 @@
 		diagramError = false;
 		diagram = null;
 		try {
-			const [cfg, mode] = await Promise.all([getClientAddresses(), getConnectionMode().catch(() => null)]);
+			const [cfg, mode] = await Promise.all([getClientConfig(), getConnectionMode().catch(() => null)]);
 			diagram = diagramProps(cfg, mode);
 		} catch {
 			diagramError = true;
@@ -222,12 +223,6 @@
 		{ id: 'sessions', label: t('scaling.cap_max_sessions'), cell: sizingSessions, align: 'num' },
 		{ id: 'usage', label: t('scaling.cap_utilization'), cell: sizingUsage }
 	]);
-
-	const matchLabel = (type: string) => {
-		const key = 'scaling.match_' + type;
-		const v = t(key);
-		return v === key ? type : v;
-	};
 </script>
 
 {#snippet relayNameCell(r: Relay)}

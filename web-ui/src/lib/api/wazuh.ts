@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { ApiError, api, clientMessages, TimeMsOr0, wrapped, type RequestOptions } from './client.ts';
-import { Delivery } from './forwarding.ts';
+import { Delivery } from './integrations.ts';
 import { deviceAlerts } from './wazuh-alerts.ts';
 import { deviceState, stateSyncs } from './wazuh-state.ts';
 

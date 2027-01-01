@@ -20,17 +20,16 @@
 -->
 <script lang="ts">
 	import {
-		getClientConfig,
 		getConnectionMode,
 		getPublicEndpoints,
 		getServerInfo,
 		getSettingSources,
 		saveConnectionMode,
 		savePublicEndpoints,
-		type ClientConfig,
 		type ServerInfo,
 		type SettingSources
 	} from '#lib/api/settings.ts';
+	import { getClientConfig, type ClientConfig } from '#lib/api/dashboard.ts';
 	import type { RestartItem } from '#lib/api/restart.ts';
 	import { ApiError } from '#lib/api/client.ts';
 	import GuideLink from '#lib/guide/GuideLink.svelte';

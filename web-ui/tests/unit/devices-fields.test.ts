@@ -8,7 +8,7 @@
 import { parseDay } from '#lib/devicefields/model.ts';
 import { describe, expect, test } from 'vitest';
 import { setFormatPrefs } from '#lib/i18n/prefs.svelte.ts';
-import type { FieldDef } from '../../src/lib/api/deviceFieldList.ts';
+import type { FieldDef } from '../../src/lib/api/deviceFields.ts';
 import {
 	checkCondition,
 	fieldSearchText,
@@ -37,9 +37,12 @@ function def(key: string, type: FieldDef['type'], more: Partial<FieldDef> = {}):
 		default: null,
 		required: false,
 		restricted: false,
+		personal: false,
 		multiple: false,
 		choices: [],
 		position: 0,
+		kept_by: '',
+		can_manage: false,
 		...more
 	};
 }

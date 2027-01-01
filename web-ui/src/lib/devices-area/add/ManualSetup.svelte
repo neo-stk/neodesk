@@ -19,15 +19,10 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { getEnrollmentModeInfo, type EnrollmentMode } from '#lib/api/enrollment.ts';
-	import {
-		KEY_FILE_URL,
-		getClientConfig,
-		getDiagramMode,
-		getFullApiKey,
-		getMaskedApiKey,
-		NO_API_KEY,
-		type ClientConfig
-	} from '#lib/api/keys.ts';
+	import { KEY_FILE_URL, getFullApiKey, getMaskedApiKey, NO_API_KEY } from '#lib/api/keys.ts';
+	import { getClientConfig, type ClientConfig } from '#lib/api/dashboard.ts';
+	import { getConnectionMode } from '#lib/api/settings.ts';
+	import { diagramModeOf } from '#lib/serverarea/scaling.ts';
 	import { nextSteps, warnings, type NextStep } from '#lib/clients/keys.ts';
 	import { readClientHost } from '#lib/devices-area/dashboard.ts';
 	import { externalLinks } from '#lib/clients/links.ts';
@@ -103,7 +98,7 @@
 
 	async function loadDiagramMode(): Promise<void> {
 		try {
-			if (can('server.config')) diagramMode = await getDiagramMode();
+			if (can('server.config')) diagramMode = diagramModeOf(await getConnectionMode());
 		} catch {
 			/* clients try a direct connection first */
 		} finally {

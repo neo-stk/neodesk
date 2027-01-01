@@ -2,19 +2,15 @@
  * Audit log forwarding (Security audit › Forwarding): how long the audit
  * log and the server events are kept and the check of the audit log's
  * hash chain (routes/settings/auditchain.go; reading needs audit.view,
- * saving the retention server.config), when NeoDesk tells of something
- * unusual (routes/settings/detections.go), and the syslog targets that send
- * the audit log to a SIEM (routes/integrations, server.config).
+ * saving the retention server.config), and when NeoDesk tells of something
+ * unusual (routes/settings/detections.go). The syslog targets that send the
+ * audit log to a SIEM are targets of integrations.ts.
  */
 
 import * as v from 'valibot';
-import { ApiError, api, request, TimeMsOr0, wrapped } from './client.ts';
-import { List } from './lists.ts';
+import { ApiError, api, wrapped } from './client.ts';
+import { Str } from './lists.ts';
 
-const Str = v.pipe(
-	v.optional(v.nullable(v.union([v.string(), v.number()])), ''),
-	v.transform((s) => (s === null || s === undefined ? '' : String(s)))
-);
 const Int = v.pipe(
 	v.optional(v.nullable(v.number()), 0),
 	v.transform((n) => n ?? 0)
@@ -93,76 +89,4 @@ export async function verifyAudit(): Promise<ChainReport> {
 		}
 		throw err;
 	}
-}
-
-/* ── Syslog targets ── */
-
-export const SyslogTarget = v.looseObject({
-	id: v.string(),
-	kind: Str,
-	name: Str,
-	url: Str,
-	events: List(v.string()),
-	settings: v.pipe(
-		v.optional(v.nullable(v.record(v.string(), v.unknown())), {}),
-		v.transform((s) => s ?? {})
-	),
-	enabled: v.optional(v.boolean(), false),
-	disabled_reason: Str,
-	failures: Int,
-	failing_since: TimeMsOr0,
-	last_success_at: TimeMsOr0,
-	last_failure_at: TimeMsOr0
-});
-export type SyslogTarget = v.InferOutput<typeof SyslogTarget>;
-
-export async function listSyslogTargets(signal?: AbortSignal): Promise<SyslogTarget[]> {
-	const out = await api(
-		wrapped(v.looseObject({ targets: List(SyslogTarget) })),
-		'/api/integrations/targets',
-		{ query: { kind: 'syslog' }, signal }
-	);
-	return out.targets;
-}
-
-const path = (id: string) => `/api/integrations/targets/${encodeURIComponent(id)}`;
-
-/** 400 with code invalid_<field> and the sentence for the person */
-export function createSyslogTarget(body: object): Promise<SyslogTarget> {
-	return api(wrapped(SyslogTarget), '/api/integrations/targets', { method: 'POST', body });
-}
-
-export function updateSyslogTarget(id: string, body: object): Promise<SyslogTarget> {
-	return api(wrapped(SyslogTarget), path(id), { method: 'PATCH', body });
-}
-
-export async function deleteSyslogTarget(id: string): Promise<void> {
-	await request(path(id), { method: 'DELETE' });
-}
-
-export const Delivery = v.looseObject({
-	id: Str,
-	event_type: Str,
-	status: Str,
-	attempts: Int,
-	last_status: Int,
-	last_error: Str,
-	duration_ms: Int,
-	created_at: TimeMsOr0,
-	updated_at: TimeMsOr0
-});
-export type Delivery = v.InferOutput<typeof Delivery>;
-
-/** One test message, sent now; answers its delivery */
-export function testSyslogTarget(id: string): Promise<Delivery> {
-	return api(wrapped(Delivery), `${path(id)}/test`, { method: 'POST', body: {} });
-}
-
-/** The last `limit` deliveries of a target, newest first */
-export async function listDeliveries(id: string, limit = 50, signal?: AbortSignal): Promise<Delivery[]> {
-	const out = await api(wrapped(v.looseObject({ deliveries: List(Delivery) })), `${path(id)}/deliveries`, {
-		query: { limit },
-		signal
-	});
-	return out.deliveries;
 }

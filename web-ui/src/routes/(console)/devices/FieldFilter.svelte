@@ -10,7 +10,7 @@
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
-	import type { FieldDef } from '#lib/api/deviceFieldList.ts';
+	import type { FieldDef } from '#lib/api/deviceFields.ts';
 	import { checkCondition, parseYesNo, type FieldCondition, type FieldOp } from '#lib/devices/fields.ts';
 	import { fieldChoiceLabel, fieldLabel } from '#lib/devicefields/words.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';

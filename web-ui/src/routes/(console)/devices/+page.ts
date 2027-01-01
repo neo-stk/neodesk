@@ -5,7 +5,7 @@
  * answer once, for its first load (a failed one is asked for again there).
  */
 import { listDeviceGroups, getDevicesList, listFolders, listTags } from '#lib/api/devices.ts';
-import { listDeviceFields } from '#lib/api/deviceFieldList.ts';
+import { listFields } from '#lib/api/deviceFields.ts';
 import { PREF_SHOW_DELETED } from '#lib/devices/model.ts';
 import { readPref } from '#lib/util/storage.ts';
 import type { PageLoad } from './$types';
@@ -18,6 +18,6 @@ export const load: PageLoad = () => ({
 		folders: quiet(listFolders()),
 		groups: quiet(listDeviceGroups()),
 		tags: quiet(listTags()),
-		fields: quiet(listDeviceFields())
+		fields: quiet(listFields())
 	}
 });

@@ -4,7 +4,8 @@
  * invitations and the support packages that belong to an organization.
  */
 
-import type { Contract, OrgInvitation } from '#lib/api/orgs.ts';
+import type { Contract } from '#lib/api/billing.ts';
+import type { OrgInvitation } from '#lib/api/orgs.ts';
 import { parseDate } from '#lib/i18n/format.ts';
 import { isHttpUrl } from '#lib/util/address.ts';
 

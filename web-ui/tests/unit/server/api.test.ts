@@ -3,7 +3,6 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
 	BillingSession,
 	Contract,
-	listOrgs,
 	sessionsExportUrl,
 	reportsExportUrl
 } from '../../../src/lib/api/billing.ts';
@@ -126,11 +125,6 @@ describe('billing answers', () => {
 			overage_rate_minor: null,
 			remaining_minutes: 940
 		});
-	});
-
-	test('organizations are read from the organizations list', async () => {
-		answer({ organizations: [{ id: 'o1', name: 'Harbor' }] });
-		expect(await listOrgs()).toEqual([{ id: 'o1', name: 'Harbor' }]);
 	});
 
 	test('export URLs carry the filters', () => {

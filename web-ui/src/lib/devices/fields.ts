@@ -14,7 +14,7 @@
  * tests/unit/devices-fields.test.ts.
  */
 
-import type { FieldDef } from '#lib/api/deviceFieldList.ts';
+import type { FieldDef } from '#lib/api/deviceFields.ts';
 import { formatValue, parseDay, type Value, type ValueWords } from '#lib/devicefields/model.ts';
 import type { SortState, SortValue } from '#lib/ui/table.ts';
 

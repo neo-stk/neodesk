@@ -6,7 +6,7 @@
   outside the field's organization.
 -->
 <script lang="ts">
-	import { bulkSetField, type FieldDef } from '#lib/api/deviceFieldList.ts';
+	import { bulkSetField, type FieldDef } from '#lib/api/deviceFields.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { fieldChoiceLabel, fieldLabel } from '#lib/devicefields/words.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';

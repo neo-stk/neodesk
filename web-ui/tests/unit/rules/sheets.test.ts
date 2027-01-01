@@ -10,6 +10,7 @@ import RuleSheet from '../../../src/routes/(console)/automation/RuleSheet.svelte
 import PolicySheet from '../../../src/routes/(console)/dataguard/PolicySheet.svelte';
 import type { AlertRule } from '../../../src/lib/api/automation.ts';
 import type { DlpPolicy } from '../../../src/lib/api/dataguard.ts';
+import { LIMITS } from '../../../src/lib/api/deviceFields.ts';
 import { dismissAll } from '#lib/ui/toasts.svelte.ts';
 
 interface Call {
@@ -115,7 +116,10 @@ describe('rule sheet', () => {
 		answers['/api/device-fields'] = {
 			success: true,
 			data: {
+				can_edit: false,
+				can_manage_server: false,
 				sees_restricted: false,
+				limits: LIMITS,
 				fields: [
 					{ id: 1, org_id: '', key: 'warranty_end', label: 'Warranty end', type: 'date', restricted: false },
 					{ id: 2, org_id: '', key: 'customer', label: 'Customer', type: 'text', restricted: false },

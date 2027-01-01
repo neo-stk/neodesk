@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import type { Delivery } from '#lib/api/forwarding.ts';
+	import type { Delivery as TargetDelivery } from '#lib/api/integrations.ts';
 	import { formatDateTime } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { eventLabel } from '#lib/people/forwarding.ts';
@@ -10,6 +10,11 @@
 	import Table from '#lib/ui/Table.svelte';
 	import type { Column } from '#lib/ui/table.ts';
 	import { deliveryTone } from './webhooks.ts';
+
+	type Delivery = Pick<
+		TargetDelivery,
+		'id' | 'event_type' | 'status' | 'attempts' | 'last_error' | 'created_at'
+	>;
 
 	let {
 		name,

@@ -12,13 +12,10 @@
  * kept as the server has them, so the next save compares with those.
  */
 
-import {
-	listChannelTargets,
-	patchChannelEvents,
-	type ChannelName,
-	type ChannelTarget
-} from '#lib/api/channels.ts';
+import { patchChannelEvents, type ChannelName, type ChannelTarget } from '#lib/api/channels.ts';
+import { listTargets } from '#lib/api/integrations.ts';
 import { t } from '#lib/i18n/i18n.svelte.ts';
+import { CHANNEL_KINDS } from '#lib/integrations/channels.ts';
 import { eventPatches, subscribed } from './model.ts';
 
 export const HELP_REQUEST_OPENED = 'help_request.opened';
@@ -43,7 +40,7 @@ export class Subscriptions {
 	/** Loads the channels; answers the ids of those that subscribe to the type */
 	async load(signal?: AbortSignal): Promise<string[]> {
 		try {
-			this.targets = await listChannelTargets(signal);
+			this.targets = await listTargets([...CHANNEL_KINDS], signal);
 			this.error = '';
 			return subscribed(this.targets, this.type);
 		} catch (err) {

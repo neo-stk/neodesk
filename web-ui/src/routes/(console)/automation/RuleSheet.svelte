@@ -32,16 +32,15 @@
 		clearQuietHours,
 		createRule,
 		getAutoResponses,
-		listDateFields,
 		pauseRule,
 		setQuietHours,
 		updateRule,
 		type AlertRule,
-		type DateField,
 		type QuietHoursBody
 	} from '#lib/api/automation.ts';
 	import { getRuleChannels, listChannels, setRuleChannels, type ChannelName } from '#lib/api/channels.ts';
 	import { getServerStatus } from '#lib/api/dashboard.ts';
+	import { listFields, type FieldDef } from '#lib/api/deviceFields.ts';
 	import WazuhRuleFields from '#lib/integrations/wazuh/WazuhRuleFields.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import {
@@ -53,6 +52,7 @@
 	} from '#lib/integrations/wazuh/alerts.ts';
 	import ChannelPicker from '#lib/channels/ChannelPicker.svelte';
 	import { sameIds } from '#lib/channels/model.ts';
+	import { seenFields } from '#lib/devices/fields.ts';
 	import { link } from '#lib/nav.ts';
 	import { formatDateTime, formatNumber, formatPercent, timeZones } from '#lib/i18n/format.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
@@ -239,15 +239,18 @@
 
 	/* ── Date fields: loaded the first time the kind is picked ── */
 
-	let dateFields = $state.raw<DateField[] | null>(null);
+	let dateFields = $state.raw<FieldDef[] | null>(null);
 	let dateFieldsError = $state('');
 	let dateFieldsAsked = false;
 
 	$effect(() => {
 		if (form.values.condition_type !== DATE_FIELD_TYPE || dateFieldsAsked) return;
 		dateFieldsAsked = true;
-		listDateFields()
-			.then((list) => (dateFields = list))
+		listFields()
+			.then((list) => {
+				// Without the restricted ones the account only manages and can't read
+				dateFields = seenFields(list.fields, list.seesRestricted).filter((f) => f.type === 'date');
+			})
 			.catch((err: unknown) => {
 				dateFields = [];
 				dateFieldsError =

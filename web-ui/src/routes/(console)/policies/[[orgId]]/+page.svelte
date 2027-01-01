@@ -44,12 +44,11 @@
 		countOrgDevices,
 		getPolicyAudit,
 		getResolvedPolicies,
-		listOrgs,
 		savePolicyGroup,
 		type AuditEntry,
-		type Org,
 		type ResolvedPolicies
 	} from '#lib/api/policies.ts';
+	import { listOrgs, type Organization } from '#lib/api/orgs.ts';
 	import { listRelays } from '#lib/api/scaling.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t, tf, tn } from '#lib/i18n/i18n.svelte.ts';
@@ -125,7 +124,7 @@
 
 	/* ── Organizations ── */
 
-	let orgs = $state.raw<Org[]>([]);
+	let orgs = $state.raw<Organization[]>([]);
 	let orgsState = $state<'loading' | 'ready' | 'error'>('loading');
 
 	async function loadOrgs() {

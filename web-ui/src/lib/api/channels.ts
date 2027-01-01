@@ -9,12 +9,10 @@
 
 import * as v from 'valibot';
 import { api, request } from './client.ts';
+import type { Target } from './integrations.ts';
 import { Bool, Ids, listIn, Str } from './lists.ts';
 
 const enc = encodeURIComponent;
-
-/** The kinds GET targets lists as channels */
-const KINDS = 'slack,teams,discord,ntfy,gotify,pushover';
 
 const Data = <S extends v.GenericSchema>(inner: S) =>
 	v.pipe(
@@ -87,22 +85,8 @@ export async function setRuleChannels(ruleId: string, channels: string[]): Promi
 	return out.channels;
 }
 
-export const ChannelTarget = v.looseObject({
-	id: v.pipe(v.union([v.string(), v.number()]), v.transform(String)),
-	name: Str,
-	kind: Str,
-	enabled: Bool,
-	events: Ids
-});
-export type ChannelTarget = v.InferOutput<typeof ChannelTarget>;
-
-/** The channels with the events they subscribe to (server.config) */
-export async function listChannelTargets(signal?: AbortSignal): Promise<ChannelTarget[]> {
-	return api(Data(listIn(ChannelTarget, 'targets')), '/api/integrations/targets', {
-		query: { kind: KINDS },
-		signal
-	});
-}
+/** A channel with the events it subscribes to (integrations.ts, server.config) */
+export type ChannelTarget = Pick<Target, 'id' | 'name' | 'kind' | 'enabled' | 'events'>;
 
 /** What a channel subscribes to; an empty list is allowed */
 export async function setChannelEvents(id: string, events: string[]): Promise<void> {
