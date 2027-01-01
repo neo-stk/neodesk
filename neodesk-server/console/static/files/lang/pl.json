@@ -5237,7 +5237,7 @@
     },
     "files_not_allowed": {
       "what": "Nie możesz otworzyć plików urządzenia {name}.",
-      "why": "Twoja rola otwiera pliki tylko na urządzeniu bez pulpitu, które ma użytkownika powłoki i zezwala na przesyłanie plików.",
+      "why": "Twoja rola otwiera pliki tylko na urządzeniu bez pulpitu albo na zarządzanym Macu, dopóki nikt nie jest na nim zalogowany. Urządzenie musi też mieć użytkownika powłoki i zezwalać na przesyłanie plików.",
       "todo": "Poproś administratora o prawo do łączenia się z tym komputerem."
     }
   },

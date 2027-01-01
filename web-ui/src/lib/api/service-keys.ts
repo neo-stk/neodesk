@@ -28,7 +28,9 @@ export const DeviceServiceKey = v.object({
 				approved_at: Str,
 				approved_by: Str,
 				/** The service opens terminal and file sessions while nobody is signed in */
-				signed_out_shell: v.optional(v.boolean(), false)
+				signed_out_shell: v.optional(v.boolean(), false),
+				/** It said a moment ago that nobody is */
+				nobody_signed_in: v.optional(v.boolean(), false)
 			})
 		),
 		null

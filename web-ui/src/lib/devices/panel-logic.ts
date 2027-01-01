@@ -332,9 +332,9 @@ export function panelActions(d: PanelDevice, can: Can): PanelActions {
 		if (can('guest.create')) out.connect.push('guest-access');
 		if (opensSignedOutShell(d) && can('device.shell')) {
 			out.connect.push('shell-terminal');
-			// The server can't tell that nobody is signed in there, so Open a
-			// shell alone opens no files of a Mac
-			if (connect) out.connect.push('shell-files');
+			// Open a shell alone opens the files of a Mac only while nobody is
+			// signed in there
+			if (connect || d.service_key?.approved?.nobody_signed_in) out.connect.push('shell-files');
 			if (can('device.edit')) out.manage.push('shell-user');
 		}
 	}

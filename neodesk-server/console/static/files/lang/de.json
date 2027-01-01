@@ -5191,7 +5191,7 @@
     },
     "files_not_allowed": {
       "what": "Du kannst die Dateien von {name} nicht öffnen.",
-      "why": "Deine Rolle öffnet Dateien nur auf einem Gerät ohne Desktop, das einen Shell-Benutzer hat und Dateiübertragung erlaubt.",
+      "why": "Deine Rolle öffnet Dateien nur auf einem Gerät ohne Desktop oder auf einem verwalteten Mac, solange dort niemand angemeldet ist. Es braucht außerdem einen Shell-Benutzer und muss Dateiübertragung erlauben.",
       "todo": "Bitte einen Administrator um das Recht, dich mit diesem Computer zu verbinden."
     }
   },

@@ -130,8 +130,8 @@ func operatorAllowed(pair *UnattendedPair, username string) bool {
 
 // ShellDevice asks the API server for a device's inputs of these rules
 // before a session to it exists. The answer names no account, and SignedOut
-// stays false: only a Mac's own proof in a session tells that nobody is
-// signed in there.
+// is the last word of a managed Mac's service, if that is recent: the Mac
+// proves it once the session opens.
 func (s *Sessions) ShellDevice(ctx context.Context, deviceID string) (*UnattendedPair, error) {
 	resp, err := s.api.Request(ctx, http.MethodPost, "/shell/device", goapi.Body(map[string]string{"device_id": deviceID}),
 		goapi.ValidateStatus(func(int) bool { return true }))

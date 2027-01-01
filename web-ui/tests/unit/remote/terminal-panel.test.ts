@@ -52,18 +52,21 @@ test('an account with it gets the terminal and Files', async () => {
 	expect(screen.queryByText("Your account can't open a shell on this device.")).toBeNull();
 });
 
-test('an account with the shell permission alone gets Files only without a desktop', async () => {
+test("an account with the shell permission alone gets Files only where they are the shell account's", async () => {
 	signedIn.permissions = ['device.view', 'device.shell'];
-	getShell.mockResolvedValue({ may_shell: true, shell_user: 'ops', headless: false });
-	const mac = render(TerminalPanel, {
-		props: { viewer: viewer() as never, session: session as never, active: true }
-	});
-	expect(await screen.findByText('Shell on db-1 as ops')).toBeVisible();
-	expect(screen.queryByRole('button', { name: /Files/ })).toBeNull();
-	mac.unmount();
-	getShell.mockResolvedValue({ may_shell: true, shell_user: 'ops', headless: true });
-	render(TerminalPanel, { props: { viewer: viewer() as never, session: session as never, active: true } });
-	expect(await screen.findByRole('button', { name: /Files/ })).toBeVisible();
+	for (const [state, files] of [
+		[{ headless: false, managed_mac: true }, false],
+		[{ headless: false, managed_mac: true, nobody_signed_in: true }, true],
+		[{ headless: true }, true]
+	] as const) {
+		getShell.mockResolvedValue({ may_shell: true, shell_user: 'ops', ...state });
+		const panel = render(TerminalPanel, {
+			props: { viewer: viewer() as never, session: session as never, active: true }
+		});
+		expect(await screen.findByText('Shell on db-1 as ops')).toBeVisible();
+		expect(screen.queryAllByRole('button', { name: /Files/ })).toHaveLength(files ? 1 : 0);
+		panel.unmount();
+	}
 	signedIn.permissions = [];
 });
 

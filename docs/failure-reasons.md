@@ -182,7 +182,7 @@ code and the language files say the same.
 | Part | English | German |
 | --- | --- | --- |
 | what | You can't open the files of {name}. | Du kannst die Dateien von {name} nicht öffnen. |
-| why | Your role opens files only on a device without a desktop that has a shell user and allows file transfer. | Deine Rolle öffnet Dateien nur auf einem Gerät ohne Desktop, das einen Shell-Benutzer hat und Dateiübertragung erlaubt. |
+| why | Your role opens files only on a device without a desktop, or on a managed Mac while nobody is signed in. It also needs a shell user and has to allow file transfer. | Deine Rolle öffnet Dateien nur auf einem Gerät ohne Desktop oder auf einem verwalteten Mac, solange dort niemand angemeldet ist. Es braucht außerdem einen Shell-Benutzer und muss Dateiübertragung erlauben. |
 | todo | Ask an administrator for the right to connect to this computer. | Bitte einen Administrator um das Recht, dich mit diesem Computer zu verbinden. |
 
 ## `feature_off`

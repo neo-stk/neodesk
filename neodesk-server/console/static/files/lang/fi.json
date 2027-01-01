@@ -5197,7 +5197,7 @@
     },
     "files_not_allowed": {
       "what": "Et voi avata laitteen {name} tiedostoja.",
-      "why": "Roolisi avaa tiedostoja vain laitteessa, jossa ei ole työpöytää, jolla on komentotulkin käyttäjä ja joka sallii tiedostonsiirron.",
+      "why": "Roolisi avaa tiedostoja vain laitteessa, jossa ei ole työpöytää, tai hallitussa Macissa, kun kukaan ei ole kirjautuneena sisään. Laitteella on myös oltava komentotulkin käyttäjä, ja sen on sallittava tiedostonsiirto.",
       "todo": "Pyydä ylläpitäjältä oikeutta yhdistää tähän tietokoneeseen."
     }
   },

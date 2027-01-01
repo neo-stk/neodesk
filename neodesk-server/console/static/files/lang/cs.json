@@ -5214,7 +5214,7 @@
     },
     "files_not_allowed": {
       "what": "Soubory zařízení {name} nemůžete otevřít.",
-      "why": "Vaše role otevírá soubory jen na zařízení bez plochy, které má uživatele shellu a povoluje přenos souborů.",
+      "why": "Vaše role otevírá soubory jen na zařízení bez plochy nebo na spravovaném Macu, dokud na něm není nikdo přihlášen. Zařízení také potřebuje uživatele shellu a musí povolovat přenos souborů.",
       "todo": "Požádejte administrátora o právo připojit se k tomuto počítači."
     }
   },

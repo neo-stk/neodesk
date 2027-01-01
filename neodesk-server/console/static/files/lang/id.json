@@ -5197,7 +5197,7 @@
     },
     "files_not_allowed": {
       "what": "Anda tidak dapat membuka file {name}.",
-      "why": "Peran Anda hanya membuka file di perangkat tanpa desktop yang memiliki pengguna shell dan mengizinkan transfer file.",
+      "why": "Peran Anda hanya membuka file di perangkat tanpa desktop, atau di Mac terkelola selama tidak ada yang masuk. Perangkat itu juga memerlukan pengguna shell dan harus mengizinkan transfer file.",
       "todo": "Minta administrator memberi hak untuk terhubung ke komputer ini."
     }
   },

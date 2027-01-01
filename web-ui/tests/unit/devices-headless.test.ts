@@ -48,10 +48,10 @@ describe('a device without a desktop', () => {
 
 	test('a managed Mac offers both beside Connect once its service says it opens them', () => {
 		const admin = canOf(['device.view', 'device.connect', 'device.shell', 'device.edit']);
-		const mac = (signed_out_shell: boolean) =>
+		const mac = (signed_out_shell: boolean, nobody_signed_in = false) =>
 			({
 				...desktop(),
-				service_key: { approved: { fingerprint: 'AA', signed_out_shell }, request: null }
+				service_key: { approved: { fingerprint: 'AA', signed_out_shell, nobody_signed_in }, request: null }
 			}) as PanelDevice;
 		expect(panelActions(mac(true), admin).connect).toEqual(
 			expect.arrayContaining(['connect-web', 'shell-terminal', 'shell-files'])
@@ -61,9 +61,10 @@ describe('a device without a desktop', () => {
 		const operator = canOf(['device.view', 'device.connect', 'device.edit']);
 		expect(panelActions(mac(true), operator).connect).not.toContain('shell-terminal');
 		expect(panelActions(mac(true), operator).manage).not.toContain('shell-user');
-		// Open a shell alone opens the files of a device without a desktop only
+		// Open a shell alone opens files without a desktop, and on a Mac while nobody is signed in
 		const shellOnly = canOf(['device.view', 'device.shell']);
 		expect(panelActions(mac(true), shellOnly).connect).toEqual(['shell-terminal']);
+		expect(panelActions(mac(true, true), shellOnly).connect).toEqual(['shell-terminal', 'shell-files']);
 		expect(panelActions(server(), shellOnly).connect).toEqual(['shell-terminal', 'shell-files']);
 	});
 

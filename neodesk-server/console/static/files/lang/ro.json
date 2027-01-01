@@ -5220,7 +5220,7 @@
     },
     "files_not_allowed": {
       "what": "Nu puteți deschide fișierele de pe {name}.",
-      "why": "Rolul dvs. deschide fișiere numai pe un dispozitiv fără desktop care are un utilizator shell și permite transferul de fișiere.",
+      "why": "Rolul dvs. deschide fișiere numai pe un dispozitiv fără desktop sau pe un Mac administrat cât timp nimeni nu este conectat la el. Dispozitivul are nevoie și de un utilizator shell și trebuie să permită transferul de fișiere.",
       "todo": "Cereți unui administrator dreptul de a vă conecta la acest computer."
     }
   },

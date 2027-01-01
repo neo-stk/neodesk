@@ -5191,7 +5191,7 @@
     },
     "files_not_allowed": {
       "what": "U kunt de bestanden van {name} niet openen.",
-      "why": "Uw rol opent alleen bestanden op een apparaat zonder bureaublad dat een shellgebruiker heeft en bestandsoverdracht toestaat.",
+      "why": "Uw rol opent alleen bestanden op een apparaat zonder bureaublad, of op een beheerde Mac zolang er niemand is aangemeld. Het apparaat heeft ook een shellgebruiker nodig en moet bestandsoverdracht toestaan.",
       "todo": "Vraag een beheerder om het recht om verbinding te maken met deze computer."
     }
   },
