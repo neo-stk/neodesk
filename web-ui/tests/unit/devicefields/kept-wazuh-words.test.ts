@@ -34,10 +34,9 @@ const made = [
 	...go.matchAll(/Key: new\((Field\w+)\), Label: new\("([^"]+)"\)/g),
 	...go.matchAll(/keptStateInput\(org, (Field\w+), "([^"]+)"/g)
 ].map(([, name, label]) => ({ key: keys.get(name ?? '') ?? name, label: label ?? '' }));
-const helps = [
-	...go.matchAll(/const keptHelp = "([^"]+)"/g),
-	...go.matchAll(/Help: new\("([^"]+)"\)/g)
-].map(([, help]) => help ?? '');
+const helps = [...go.matchAll(/const keptHelp = "([^"]+)"/g), ...go.matchAll(/Help: new\("([^"]+)"\)/g)].map(
+	([, help]) => help ?? ''
+);
 const choices = [...go.matchAll(/^\s*\{"\w*", "([^"]+)"\},$/gm)].map(([, label]) => label ?? '');
 
 afterAll(() => setStrings('en', 'ltr', {}));
