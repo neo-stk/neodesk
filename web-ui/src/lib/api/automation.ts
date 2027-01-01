@@ -7,7 +7,7 @@
  */
 
 import * as v from 'valibot';
-import { api, request, TimeMs, TimeMsOr0, wrapped } from './client.ts';
+import { api, request, TimeMs, TimeMsOr0 } from './client.ts';
 import { Bool, List, listIn, NumOrNull, Str } from './lists.ts';
 import type { WazuhRulePart } from '#lib/integrations/wazuh/alerts.ts';
 
@@ -198,33 +198,6 @@ export async function setQuietHours(id: string, body: QuietHoursBody): Promise<v
 /** Removes the rule's quiet hours; 404 when it has none */
 export async function clearQuietHours(id: string): Promise<void> {
 	await request(`/api/automation/rules/${enc(id)}/quiet-hours`, { method: 'DELETE' });
-}
-
-const DeviceField = v.looseObject({
-	id: Id,
-	org_id: Str,
-	key: Str,
-	label: Str,
-	type: Str,
-	restricted: Bool
-});
-export type DateField = v.InferOutput<typeof DeviceField>;
-
-const DeviceFieldList = wrapped(
-	v.looseObject({
-		fields: v.optional(v.nullable(v.array(DeviceField)), null),
-		sees_restricted: Bool
-	})
-);
-
-/**
- * The date fields a date field rule can watch (GET /api/device-fields):
- * the ones the account sees, without the restricted ones it only manages
- * and can't read
- */
-export async function listDateFields(signal?: AbortSignal): Promise<DateField[]> {
-	const out = await api(DeviceFieldList, '/api/device-fields', { signal });
-	return (out.fields ?? []).filter((f) => f.type === 'date' && (!f.restricted || out.sees_restricted));
 }
 
 export const Alert = v.looseObject({

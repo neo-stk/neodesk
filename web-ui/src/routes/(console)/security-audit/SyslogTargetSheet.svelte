@@ -12,7 +12,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { ApiError } from '#lib/api/client.ts';
-	import { createSyslogTarget, updateSyslogTarget, type SyslogTarget } from '#lib/api/forwarding.ts';
+	import { createTarget, updateTarget, type Target } from '#lib/api/integrations.ts';
 	import { listEventTypes } from '#lib/api/integrations.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import {
@@ -50,11 +50,8 @@
 	import { FormError, createForm } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 
-	let {
-		target,
-		onclose,
-		onsaved
-	}: { target: SyslogTarget | null; onclose: () => void; onsaved: () => void } = $props();
+	let { target, onclose, onsaved }: { target: Target | null; onclose: () => void; onsaved: () => void } =
+		$props();
 
 	const uid = $props.id();
 	const tlsId = `${uid}-tls-fields`;
@@ -80,7 +77,7 @@
 			return Object.fromEntries(Object.entries(e).map(([k, key]) => [k, key ? t(key) : undefined]));
 		},
 		submit: async (v) => {
-			let saved: SyslogTarget;
+			let saved: Target;
 			try {
 				if (target) {
 					const body = patchBody(target, v);
@@ -88,9 +85,9 @@
 						onclose();
 						return;
 					}
-					saved = await updateSyslogTarget(target.id, body);
+					saved = await updateTarget(target.id, body);
 				} else {
-					saved = await createSyslogTarget(createBody(v));
+					saved = await createTarget(createBody(v));
 				}
 			} catch (err) {
 				const field = err instanceof ApiError ? fieldOfCode(err.code) : null;

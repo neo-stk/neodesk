@@ -8,6 +8,7 @@
 
 import * as v from 'valibot';
 import { api, TimeMsOr0, wrapped } from './client.ts';
+import { List } from './lists.ts';
 import type { FieldBody, FieldType } from '#lib/devicefields/model.ts';
 
 export type { FieldBody };
@@ -112,6 +113,23 @@ export const definesFieldsOf = (list: FieldList, orgId: string): boolean =>
 
 export async function listFields(signal?: AbortSignal): Promise<FieldList> {
 	return toList(await api(wrapped(ListAnswer), '/api/device-fields', { signal }));
+}
+
+const BulkResult = wrapped(
+	v.looseObject({
+		key: v.string(),
+		changed: v.number(),
+		unchanged: v.optional(v.number(), 0),
+		/** Devices outside the field's organization */
+		skipped: List(v.string())
+	})
+);
+export type BulkResult = v.InferOutput<typeof BulkResult>;
+
+/** Sets one field on many devices, or clears it (value null) */
+export function bulkSetField(devices: string[], key: string, value: unknown): Promise<BulkResult> {
+	const body = value === null ? { devices, key, clear: true } : { devices, key, value };
+	return api(BulkResult, '/api/device-fields/bulk', { method: 'POST', body });
 }
 
 const OneField = wrapped(v.object({ field: FieldDef }));

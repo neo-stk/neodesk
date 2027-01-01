@@ -10,7 +10,8 @@
  */
 
 import { eventLabel as integrationEventLabel } from '#lib/integrations/words.ts';
-import type { ChainProblem, SyslogTarget } from '#lib/api/forwarding.ts';
+import type { ChainProblem } from '#lib/api/forwarding.ts';
+import type { Target } from '#lib/api/integrations.ts';
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 
@@ -151,7 +152,7 @@ function facilityOf(v: unknown): number {
 }
 
 /** The form for a target, or for a new one (TLS on 6514, JSON, the audit log and the sign-ins) */
-export function formFor(target: SyslogTarget | null): SyslogForm {
+export function formFor(target: Target | null): SyslogForm {
 	if (!target)
 		return {
 			name: '',
@@ -299,7 +300,7 @@ function normal(settings: Readonly<Record<string, unknown>>): string {
  * whole (the server replaces them) when any of them changed; an empty body
  * means nothing changed.
  */
-export function patchBody(target: SyslogTarget, v: SyslogForm): PatchBody {
+export function patchBody(target: Target, v: SyslogForm): PatchBody {
 	const out: PatchBody = {};
 	const full = createBody(v);
 	if (full.name !== target.name) out.name = full.name;
@@ -329,7 +330,7 @@ export function fieldOfCode(code: string | null): keyof SyslogForm | null {
 
 export type TargetState = 'off' | 'off_failures' | 'off_gone' | 'failing' | 'delivering' | 'waiting';
 
-export function targetState(x: SyslogTarget): TargetState {
+export function targetState(x: Target): TargetState {
 	if (!x.enabled) {
 		if (x.disabled_reason === 'failures') return 'off_failures';
 		if (x.disabled_reason === 'gone') return 'off_gone';
@@ -352,7 +353,7 @@ export const STATE_TONE: Readonly<
 };
 
 /** When the state began, for "failing since" and "last delivered" (ms, 0 for none) */
-export function stateSince(x: SyslogTarget): number {
+export function stateSince(x: Target): number {
 	const s = targetState(x);
 	if (s === 'failing') return x.failing_since || x.last_failure_at;
 	if (s === 'delivering') return x.last_success_at;

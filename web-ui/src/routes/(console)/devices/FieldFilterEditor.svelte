@@ -6,7 +6,8 @@
   are one choice. Choice and yes/no fields pick their value from a list.
 -->
 <script lang="ts">
-	import { operatorsFor, takesValue, type Condition, type DeviceField } from '#lib/api/deviceFieldPicker.ts';
+	import type { FieldDef } from '#lib/api/deviceFields.ts';
+	import { operatorsFor, takesValue, type Condition } from '#lib/devicefields/conditions.ts';
 	import { fieldLabel } from '#lib/devicefields/words.ts';
 	import { MAX_CONDITIONS } from '#lib/devices/fields.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -15,7 +16,7 @@
 	import Select from '#lib/ui/Select.svelte';
 
 	interface Props {
-		fields: readonly DeviceField[];
+		fields: readonly FieldDef[];
 		conditions: Condition[];
 		disabled?: boolean;
 		describedby?: string;
@@ -25,13 +26,13 @@
 
 	/** One field per key, in the order of the list */
 	const byKey = $derived.by(() => {
-		const out: DeviceField[] = [];
+		const out: FieldDef[] = [];
 		for (const f of fields) if (!out.some((o) => o.key === f.key)) out.push(f);
 		return out;
 	});
 	const fieldOptions = $derived(byKey.map((f) => ({ value: f.key, label: fieldLabel(f) || f.key })));
 
-	function fieldOf(key: string): DeviceField | undefined {
+	function fieldOf(key: string): FieldDef | undefined {
 		return byKey.find((f) => f.key === key);
 	}
 
@@ -42,7 +43,7 @@
 		}));
 	}
 
-	function valueOptions(f: DeviceField) {
+	function valueOptions(f: FieldDef) {
 		if (f.type === 'yesno')
 			return [
 				{ value: 'yes', label: t('common.yes') },

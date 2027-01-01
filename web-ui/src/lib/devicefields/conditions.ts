@@ -1,37 +1,8 @@
 /**
- * Device fields (console/routes/devicefields): the fields the account
- * sees, for pages that pick fields, like the field filter of a device
- * group. Restricted fields and other organizations' fields are not in the
- * list for an account that may not see them.
+ * The conditions of a field filter, as the server writes them (key:op:value,
+ * console/devicefields filter.go). Unit tested in
+ * tests/unit/devicefields-filter.test.ts.
  */
-
-import * as v from 'valibot';
-import { api, wrapped, Text } from './client.ts';
-import { List } from './lists.ts';
-
-export const DeviceFieldChoice = v.looseObject({ id: v.number(), label: Text });
-
-export const DeviceField = v.looseObject({
-	id: v.number(),
-	key: v.string(),
-	label: Text,
-	type: Text,
-	org_id: Text,
-	restricted: v.optional(v.boolean(), false),
-	multiple: v.optional(v.boolean(), false),
-	choices: List(DeviceFieldChoice)
-});
-export type DeviceField = v.InferOutput<typeof DeviceField>;
-
-const FieldList = v.looseObject({
-	fields: List(DeviceField)
-});
-
-/** Needs device.view */
-export async function listDeviceFields(signal?: AbortSignal): Promise<DeviceField[]> {
-	const out = await api(wrapped(FieldList), '/api/device-fields', { signal });
-	return out.fields;
-}
 
 /** Filter operators, in the order the console offers them */
 export const OPERATORS = ['eq', 'contains', 'min', 'max', 'empty', 'notempty'] as const;

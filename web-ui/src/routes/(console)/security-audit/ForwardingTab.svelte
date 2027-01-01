@@ -22,20 +22,16 @@
 	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import {
-		deleteSyslogTarget,
 		getDetections,
 		getRetention,
-		listSyslogTargets,
 		setDetections,
 		setRetention,
-		testSyslogTarget,
-		updateSyslogTarget,
 		verifyAudit,
 		type ChainReport,
 		type Detections,
-		type Retention,
-		type SyslogTarget
+		type Retention
 	} from '#lib/api/forwarding.ts';
+	import { deleteTarget, listTargets, testTarget, updateTarget, type Target } from '#lib/api/integrations.ts';
 	import { formatDateTime, formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import {
@@ -196,13 +192,13 @@
 
 	/* ── SIEM targets ── */
 
-	let targets = $state.raw<SyslogTarget[]>([]);
+	let targets = $state.raw<Target[]>([]);
 	let targetsLoaded = $state(false);
 	let targetsError = $state<string | null>(null);
 
 	async function loadTargets() {
 		try {
-			targets = await listSyslogTargets();
+			targets = await listTargets(['syslog']);
 			targetsError = null;
 		} catch (err) {
 			targetsError = reasonOf(err);
@@ -211,16 +207,16 @@
 		}
 	}
 
-	let sheet = $state<{ target: SyslogTarget | null } | null>(null);
-	let logFor = $state<SyslogTarget | null>(null);
+	let sheet = $state<{ target: Target | null } | null>(null);
+	let logFor = $state<Target | null>(null);
 	let menuFor = $state<string | null>(null);
 	let testing = $state<string | null>(null);
 
-	async function test(x: SyslogTarget) {
+	async function test(x: Target) {
 		if (testing) return;
 		testing = x.id;
 		try {
-			const d = await testSyslogTarget(x.id);
+			const d = await testTarget(x.id);
 			if (d.status === 'succeeded')
 				toast.success(
 					parseAddress(x.url)?.scheme === 'udp'
@@ -239,9 +235,9 @@
 		await loadTargets();
 	}
 
-	async function switchTarget(x: SyslogTarget, on: boolean) {
+	async function switchTarget(x: Target, on: boolean) {
 		try {
-			await updateSyslogTarget(x.id, { enabled: on });
+			await updateTarget(x.id, { enabled: on });
 			toast.success(t(on ? 'auditforward.switched_on' : 'auditforward.switched_off', { name: x.name }));
 		} catch (err) {
 			toast.error(t('auditforward.action_failed', { reason: reasonOf(err) }));
@@ -249,7 +245,7 @@
 		await loadTargets();
 	}
 
-	async function remove(x: SyslogTarget) {
+	async function remove(x: Target) {
 		const ok = await confirm({
 			title: t('auditforward.delete_title'),
 			message: t('auditforward.delete_message', { name: x.name }),
@@ -258,7 +254,7 @@
 		});
 		if (!ok) return;
 		try {
-			await deleteSyslogTarget(x.id);
+			await deleteTarget(x.id);
 			toast.success(t('auditforward.deleted', { name: x.name }));
 		} catch (err) {
 			toast.error(t('auditforward.action_failed', { reason: reasonOf(err) }));
@@ -266,10 +262,10 @@
 		await loadTargets();
 	}
 
-	const formatName = (x: SyslogTarget) =>
+	const formatName = (x: Target) =>
 		x.settings.format === 'cef' ? t('auditforward.format_cef') : t('auditforward.format_json');
 
-	function sinceText(x: SyslogTarget): string {
+	function sinceText(x: Target): string {
 		const at = stateSince(x);
 		if (!at) return '';
 		const when = formatDateTime(at);
@@ -278,7 +274,7 @@
 			: t('auditforward.last_success', { time: when });
 	}
 
-	const columns = $derived<Column<SyslogTarget>[]>([
+	const columns = $derived<Column<Target>[]>([
 		{ id: 'name', label: t('auditforward.col_name'), cell: nameCell, primary: true, class: 'col-name' },
 		{ id: 'address', label: t('auditforward.col_address'), cell: addressCell, class: 'col-address' },
 		{ id: 'format', label: t('auditforward.col_format'), cell: formatCell },
@@ -335,16 +331,16 @@
 	});
 </script>
 
-{#snippet nameCell(x: SyslogTarget)}<span class="target-name">{x.name}</span><span
-		class="cell-sub addr-sub mono">{x.url}</span
+{#snippet nameCell(x: Target)}<span class="target-name">{x.name}</span><span class="cell-sub addr-sub mono"
+		>{x.url}</span
 	>{/snippet}
-{#snippet addressCell(x: SyslogTarget)}<ValueCopy value={x.url} label={x.name} />{/snippet}
-{#snippet formatCell(x: SyslogTarget)}{formatName(x)}{/snippet}
-{#snippet stateCell(x: SyslogTarget)}<Status
+{#snippet addressCell(x: Target)}<ValueCopy value={x.url} label={x.name} />{/snippet}
+{#snippet formatCell(x: Target)}{formatName(x)}{/snippet}
+{#snippet stateCell(x: Target)}<Status
 		tone={STATE_TONE[targetState(x)]}
 		label={t(`auditforward.state_${targetState(x)}`)}
 	/>{#if sinceText(x)}<span class="cell-sub">{sinceText(x)}</span>{/if}{/snippet}
-{#snippet actionsCell(x: SyslogTarget)}<Button
+{#snippet actionsCell(x: Target)}<Button
 		size="sm"
 		icon={ICONS.send}
 		busy={testing === x.id}

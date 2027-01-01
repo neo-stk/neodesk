@@ -21,9 +21,9 @@ vi.mock('#lib/api/sites.ts', async (orig) => ({
 	...(await orig<typeof import('../../src/lib/api/sites.ts')>()),
 	listSites: vi.fn(async () => ({ sites: [] }))
 }));
-vi.mock('#lib/api/deviceFieldPicker.ts', async (orig) => ({
-	...(await orig<typeof import('../../src/lib/api/deviceFieldPicker.ts')>()),
-	listDeviceFields: vi.fn(async () => [])
+vi.mock('#lib/api/deviceFields.ts', async (orig) => ({
+	...(await orig<typeof import('../../src/lib/api/deviceFields.ts')>()),
+	listFields: vi.fn(async () => ({ fields: [] }))
 }));
 vi.mock('#lib/api/devices.ts', async (orig) => ({
 	...(await orig<typeof import('../../src/lib/api/devices.ts')>()),

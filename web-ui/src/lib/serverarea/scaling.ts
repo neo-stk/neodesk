@@ -6,7 +6,9 @@
 
 import { formatBitRate, formatNumber } from '#lib/i18n/format.ts';
 import type { Capacity, Relay, Rule } from '#lib/api/scaling.ts';
-import { splitCommas } from '#lib/util/lists.ts';
+import type { ConnectionMode } from '#lib/api/settings.ts';
+import { tf } from '#lib/i18n/i18n.svelte.ts';
+import { filterBy, splitCommas } from '#lib/util/lists.ts';
 import { splitHostPort } from '#lib/util/address.ts';
 
 /** ?tab= names the section to scroll to (old links used tabs) */
@@ -40,10 +42,11 @@ export function filterRelays<T extends Pick<Relay, 'name' | 'address' | 'locatio
 	list: readonly T[],
 	query: string
 ): T[] {
-	const q = query.trim().toLowerCase();
-	if (!q) return [...list];
-	return list.filter((r) => `${r.name} ${r.address} ${r.location}`.toLowerCase().includes(q));
+	return filterBy(list, query, (r) => `${r.name} ${r.address} ${r.location}`);
 }
+
+/** A rule's kind of match by name; one this console doesn't know as the server sends it */
+export const matchLabel = (type: string): string => tf('scaling.match_' + type, type);
 
 export function sortRules<T extends Pick<Rule, 'priority'>>(rules: readonly T[]): T[] {
 	return [...rules].sort((a, b) => (a.priority || 0) - (b.priority || 0));
@@ -118,31 +121,40 @@ export const SIZING = [
 	{ key: 'scaling.cap_master_10', devices: 20000, sessions: 500 }
 ] as const;
 
+type DiagramMode = 'direct-first' | 'relay-only';
+
+/**
+ * Whether clients go straight to each other first or always through the
+ * relay: what the running ID server does, the saved setting when it says
+ * nothing
+ */
+export const diagramModeOf = (mode: Pick<ConnectionMode, 'mode' | 'runtime'> | null): DiagramMode =>
+	(mode?.runtime?.always_use_relay ?? mode?.mode === 'relay_only') ? 'relay-only' : 'direct-first';
+
 /**
  * What the connection diagram draws: the ID server hands out RELAY_SERVERS
  * when it is set; otherwise clients use their own relay setting.
  */
 export function diagramProps(
 	cfg: { server_id: string; relay_server: string },
-	mode: { mode: string; runtime: { relay_servers?: string; always_use_relay?: boolean | null } } | null
+	mode: Pick<ConnectionMode, 'mode' | 'runtime'> | null
 ): {
 	idServer: string;
 	idPort: number;
 	relay: string;
 	relayPort: number;
-	mode: 'direct-first' | 'relay-only';
+	mode: DiagramMode;
 } {
 	const runtime = mode?.runtime ?? {};
 	const relayRaw = splitCommas(runtime.relay_servers)[0] || cfg.relay_server;
 	const id = splitHostPort(cfg.server_id, 21116);
 	const relay = splitHostPort(relayRaw || cfg.server_id, 21117);
-	const relayOnly = mode?.mode === 'relay_only' || runtime.always_use_relay === true;
 	return {
 		idServer: id.host,
 		idPort: id.port,
 		relay: relay.host,
 		relayPort: relay.port,
-		mode: relayOnly ? 'relay-only' : 'direct-first'
+		mode: diagramModeOf(mode)
 	};
 }
 

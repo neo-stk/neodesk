@@ -9,13 +9,9 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import {
-		listDeviceFields,
-		parseCondition,
-		type Condition,
-		type DeviceField
-	} from '#lib/api/deviceFieldPicker.ts';
+	import { listFields, type FieldDef } from '#lib/api/deviceFields.ts';
 	import { saveDeviceGroup, type DeviceGroup } from '#lib/api/devices.ts';
+	import { parseCondition, type Condition } from '#lib/devicefields/conditions.ts';
 	import { conditionText } from '#lib/devices/fields.ts';
 	import { nameTaken } from '#lib/devices/model.ts';
 	import { listUserGroups, type UserGroup } from '#lib/api/users.ts';
@@ -57,12 +53,12 @@
 	/** Who may see the group is managing accounts: user.edit. Without it the lists go back as they are */
 	const editsAccess = can('user.edit');
 
-	let fields = $state.raw<DeviceField[]>([]);
+	let fields = $state.raw<FieldDef[]>([]);
 	let fieldsState = $state<'loading' | 'ready' | 'error'>('loading');
 	$effect(() => {
-		listDeviceFields().then(
-			(f) => {
-				fields = f;
+		listFields().then(
+			(list) => {
+				fields = list.fields;
 				fieldsState = 'ready';
 			},
 			() => (fieldsState = 'error')

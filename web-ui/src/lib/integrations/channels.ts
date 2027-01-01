@@ -85,15 +85,7 @@ export const KIND_FIELDS: Readonly<Record<ChannelKind, readonly ChannelField[]>>
 	]
 };
 
-const FIELD_KEYS: readonly ChannelFieldKey[] = [
-	'webhook_url',
-	'server',
-	'topic',
-	'priority',
-	'token',
-	'user_key',
-	'app_token'
-];
+const FIELD_KEYS = [...new Set(Object.values(KIND_FIELDS).flatMap((fields) => fields.map((f) => f.key)))];
 
 export function fieldsOf(kind: ChannelKind | ''): readonly ChannelField[] {
 	return kind ? KIND_FIELDS[kind] : [];

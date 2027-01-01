@@ -11,6 +11,7 @@ vi.mock('$app/paths', () => ({ resolve: (p: string) => '/app' + (p || '/'), asse
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), pushState: vi.fn(), replaceState: vi.fn() }));
 
 import Page from '../../src/routes/(console)/devices/+page.svelte';
+import { LIMITS } from '../../src/lib/api/deviceFields.ts';
 import { deviceChanges } from '../../src/lib/devices/actions.svelte.ts';
 import { session } from '../../src/lib/state/session.svelte.ts';
 import { dismissAll } from '#lib/ui/toasts.svelte.ts';
@@ -190,7 +191,9 @@ describe('device fields in the list', () => {
 			{ id: 3, key: 'secret', label: 'Contract code', type: 'text', restricted: true }
 		],
 		can_edit: true,
-		sees_restricted: false
+		can_manage_server: false,
+		sees_restricted: false,
+		limits: LIMITS
 	};
 	const DEVICES = [
 		{ id: 'PC1', hostname: 'desk-1', tags: [], fields: { customer: 'Acme Berlin', seats: 120 } },

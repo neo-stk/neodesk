@@ -6,31 +6,10 @@
  */
 
 import * as v from 'valibot';
-import { api, Text } from './client.ts';
-import { NumOrNull, Texts } from './lists.ts';
-
-export const Package = v.looseObject({
-	id: v.pipe(v.union([v.string(), v.number()]), v.transform(String)),
-	name: Text,
-	included_minutes: v.optional(v.nullable(v.number())),
-	currency: Text
-});
-export type Package = v.InferOutput<typeof Package>;
-
-const PackageList = v.pipe(
-	v.looseObject({
-		packages: v.optional(v.array(Package)),
-		data: v.optional(v.looseObject({ packages: v.optional(v.array(Package)) }))
-	}),
-	v.transform((o) => o.data?.packages ?? o.packages ?? [])
-);
+import { api } from './client.ts';
+import { listIn, NumOrNull, Texts } from './lists.ts';
 
 const Any = v.unknown();
-
-/** Needs billing.view */
-export function listPackages(signal?: AbortSignal) {
-	return api(PackageList, '/api/panel/billing/packages', { signal });
-}
 
 export interface PackageInput {
 	name: string;
@@ -81,12 +60,6 @@ const Bool = v.pipe(
 	v.transform((b) => b === true || b === 1 || b === '1' || b === 'true')
 );
 const Id = v.pipe(v.union([v.string(), v.number()]), v.transform(String));
-const listOf = <S extends v.GenericSchema>(key: string, item: S) =>
-	v.pipe(
-		v.looseObject({ [key]: v.optional(v.nullable(v.array(item)), []) }),
-		v.transform((o) => (o[key] ?? []) as v.InferOutput<S>[])
-	);
-
 /** The rules a package sets for itself; a rule left out takes the server's */
 export const PackageRules = v.looseObject({
 	require_work_report: v.optional(v.boolean()),
@@ -112,9 +85,9 @@ export const BillingPackage = v.looseObject({
 });
 export type BillingPackage = v.InferOutput<typeof BillingPackage>;
 
-/** Every package with all its fields (listPackages above keeps only what the device list needs) */
+/** Needs billing.view */
 export function listBillingPackages(signal?: AbortSignal) {
-	return api(listOf('packages', BillingPackage), '/api/panel/billing/packages', { signal });
+	return api(listIn(BillingPackage, 'packages'), '/api/panel/billing/packages', { signal });
 }
 
 export interface PackageBody extends PackageInput {
@@ -163,6 +136,7 @@ export const Contract = v.looseObject({
 	id: Id,
 	target_type: Str,
 	target_key: Str,
+	org_id: Str,
 	target_name: Str,
 	package_id: Str,
 	package_name: Str,
@@ -180,7 +154,7 @@ export const Contract = v.looseObject({
 export type Contract = v.InferOutput<typeof Contract>;
 
 export function listContracts(filter: { status?: string; target_type?: string } = {}, signal?: AbortSignal) {
-	return api(listOf('contracts', Contract), '/api/panel/billing/contracts', { query: { ...filter }, signal });
+	return api(listIn(Contract, 'contracts'), '/api/panel/billing/contracts', { query: { ...filter }, signal });
 }
 
 export interface ContractBody {
@@ -241,7 +215,7 @@ export interface SessionFilter {
 }
 
 export function listSessions(filter: SessionFilter = {}, signal?: AbortSignal) {
-	return api(listOf('sessions', BillingSession), '/api/panel/billing/sessions', {
+	return api(listIn(BillingSession, 'sessions'), '/api/panel/billing/sessions', {
 		query: { ...filter },
 		signal
 	});
@@ -258,7 +232,7 @@ export const WorkReport = v.looseObject({
 export type WorkReport = v.InferOutput<typeof WorkReport>;
 
 export function listReports(filter: { org_id?: string } = {}, signal?: AbortSignal) {
-	return api(listOf('reports', WorkReport), '/api/panel/billing/reports', { query: { ...filter }, signal });
+	return api(listIn(WorkReport, 'reports'), '/api/panel/billing/reports', { query: { ...filter }, signal });
 }
 
 export function writeReport(
@@ -363,25 +337,6 @@ export async function smtpConfigured(signal?: AbortSignal): Promise<boolean> {
 		{ signal }
 	);
 	return out.configured || !!out.data?.configured;
-}
-
-export const Org = v.looseObject({ id: Id, name: Str });
-export type Org = v.InferOutput<typeof Org>;
-
-/** Organizations for the sessions filter (GET /api/panel/org; the people pages own the rest of it) */
-export function listOrgs(signal?: AbortSignal) {
-	return api(
-		v.pipe(
-			v.looseObject({
-				organizations: v.optional(v.nullable(v.array(Org))),
-				orgs: v.optional(v.nullable(v.array(Org))),
-				data: v.optional(v.looseObject({ organizations: v.optional(v.nullable(v.array(Org))) }))
-			}),
-			v.transform((o) => o.organizations ?? o.orgs ?? o.data?.organizations ?? [])
-		),
-		'/api/panel/org',
-		{ signal }
-	);
 }
 
 /** Download URLs (the server answers a file; needs billing.export) */

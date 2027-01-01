@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { verifyAudit, type SyslogTarget } from '../../../src/lib/api/forwarding.ts';
+import { verifyAudit } from '../../../src/lib/api/forwarding.ts';
+import type { Target } from '../../../src/lib/api/integrations.ts';
 import { auditTab } from '../../../src/lib/people/audit.ts';
 import {
 	DEFAULT_EVENTS,
@@ -22,7 +23,7 @@ import {
 	targetState
 } from '../../../src/lib/people/forwarding.ts';
 
-function target(over: Partial<SyslogTarget> = {}): SyslogTarget {
+function target(over: Partial<Target> = {}): Target {
 	return {
 		id: 'int_1',
 		kind: 'syslog',
@@ -37,7 +38,7 @@ function target(over: Partial<SyslogTarget> = {}): SyslogTarget {
 		last_success_at: 0,
 		last_failure_at: 0,
 		...over
-	} as SyslogTarget;
+	} as Target;
 }
 
 describe('syslog address', () => {

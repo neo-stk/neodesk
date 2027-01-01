@@ -8,8 +8,8 @@
 		assignPackageToGroup,
 		createPackage,
 		getBillingRules,
-		listPackages,
-		type Package
+		listBillingPackages,
+		type BillingPackage
 	} from '#lib/api/billing.ts';
 	import type { DeviceGroup } from '#lib/api/devices.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
@@ -32,7 +32,7 @@
 	let { group, onclose }: { group: DeviceGroup; onclose: () => void } = $props();
 
 	const uid = $props.id();
-	let packages = $state.raw<Package[] | null>(null);
+	let packages = $state.raw<BillingPackage[] | null>(null);
 	let loadError = $state('');
 	/** The package this sheet created: a retry after a failed assign uses it instead of creating one more */
 	let created: { input: string; id: string } | null = null;
@@ -99,7 +99,7 @@
 	const currencies = currencyOptions();
 
 	$effect(() => {
-		listPackages().then(
+		listBillingPackages().then(
 			(list) => {
 				packages = list;
 				if (!list.length) form.values.mode = 'new';

@@ -167,22 +167,23 @@ describe('server events', () => {
 		expect(o.tls).toEqual({ signal: null, relay: null, api: null, wss: null });
 	});
 
-	test('the events answer is read with or without a { data } wrapper', async () => {
+	test('the events come with their total, which is missing without an audit log', async () => {
 		const answers = [
 			{ events: [{ action: 'server_start', timestamp: 't1' }], total: 9 },
-			{ success: true, data: { events: [{ action: 'x' }], total: 2 } }
+			{ events: null, limited: true }
 		];
 		const realFetch = globalThis.fetch;
 		try {
+			const got = [];
 			for (const body of answers) {
 				globalThis.fetch = (async () =>
 					new Response(JSON.stringify(body), {
 						headers: { 'content-type': 'application/json' }
 					})) as typeof fetch;
-				const out = await listServerEvents({ limit: 25 });
-				expect(out.events).toHaveLength(1);
-				expect(out.total).toBe(body === answers[0] ? 9 : 2);
+				got.push(await listServerEvents({ limit: 25 }));
 			}
+			expect(got[0]).toMatchObject({ events: [{ action: 'server_start' }], total: 9, limited: false });
+			expect(got[1]).toEqual({ events: [], total: null, limited: true });
 		} finally {
 			globalThis.fetch = realFetch;
 		}

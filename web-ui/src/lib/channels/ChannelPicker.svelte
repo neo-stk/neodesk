@@ -19,7 +19,8 @@
 	import { link } from '#lib/nav.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import ChoiceList, { type Choice } from '#lib/ui/ChoiceList.svelte';
-	import { pickerEntries, serviceName, unnamed, type PickerEntry } from './model.ts';
+	import { serviceName } from '#lib/integrations/channels.ts';
+	import { pickerEntries, unnamed, type PickerEntry } from './model.ts';
 
 	interface Props {
 		/** The channels; null while they load */

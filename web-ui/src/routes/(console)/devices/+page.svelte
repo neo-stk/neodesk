@@ -52,7 +52,7 @@
 	} from '#lib/api/devices.ts';
 	import { ApiError } from '#lib/api/client.ts';
 	import { heldDevices, type HeldDevices } from '#lib/api/maintenance.ts';
-	import { listDeviceFields, type FieldDef } from '#lib/api/deviceFieldList.ts';
+	import { listFields, type FieldDef } from '#lib/api/deviceFields.ts';
 	import {
 		fieldColumnId,
 		fieldKeyOf,
@@ -225,10 +225,10 @@
 	let fieldsLoaded = $state(false);
 	let fieldsError = $state<string | null>(null);
 	const loadFields = () =>
-		first('fields', () => listDeviceFields())
+		first('fields', () => listFields())
 			.then((list) => {
-				fieldDefs = seenFields(list.fields, list.sees_restricted);
-				fieldsCanEdit = list.can_edit;
+				fieldDefs = seenFields(list.fields, list.seesRestricted);
+				fieldsCanEdit = list.canEdit;
 				fieldsLoaded = true;
 				fieldsError = null;
 			})

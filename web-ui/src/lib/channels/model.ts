@@ -7,22 +7,7 @@
  */
 
 import type { ChannelName, ChannelTarget } from '#lib/api/channels.ts';
-
-/** The kinds of channels and their services' names; names of services are not translated */
-export const SERVICE_NAMES: Readonly<Record<string, string>> = {
-	slack: 'Slack',
-	teams: 'Microsoft Teams',
-	discord: 'Discord',
-	ntfy: 'ntfy',
-	gotify: 'Gotify',
-	pushover: 'Pushover'
-};
-
-export const CHANNEL_KINDS = Object.keys(SERVICE_NAMES);
-
-export function serviceName(kind: string): string {
-	return SERVICE_NAMES[kind] ?? kind;
-}
+import { serviceName } from '#lib/integrations/channels.ts';
 
 /* ── Mail addresses ── */
 

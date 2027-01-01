@@ -1,9 +1,12 @@
 // @vitest-environment node
+import * as v from 'valibot';
 import { describe, expect, test } from 'vitest';
+import { ConnectionMode } from '../../../src/lib/api/settings.ts';
 import type { Relay } from '../../../src/lib/api/scaling.ts';
 import {
 	availability,
 	capacityTiers,
+	diagramModeOf,
 	diagramProps,
 	filterRelays,
 	matchHint,
@@ -129,6 +132,12 @@ describe('connection diagram addresses', () => {
 		expect(diagramProps(cfg, { mode: 'p2p_first', runtime: { always_use_relay: true } }).mode).toBe(
 			'relay-only'
 		);
+	});
+	test('the running server decides, the saved setting when its health check failed', () => {
+		const mode = (answer: object) => diagramModeOf(v.parse(ConnectionMode, answer));
+		expect(mode({ mode: 'relay_only', runtime: null })).toBe('relay-only');
+		expect(mode({ mode: 'relay_only', runtime: { always_use_relay: false } })).toBe('direct-first');
+		expect(diagramModeOf(null)).toBe('direct-first');
 	});
 });
 

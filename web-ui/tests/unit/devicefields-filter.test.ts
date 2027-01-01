@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { operatorsFor, parseCondition, takesValue } from '#lib/api/deviceFieldPicker.ts';
+import { operatorsFor, parseCondition, takesValue } from '#lib/devicefields/conditions.ts';
 import { conditionText } from '#lib/devices/fields.ts';
 
 describe('field filter conditions', () => {

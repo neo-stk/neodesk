@@ -5,14 +5,14 @@
   sheet with Refresh and Close; opened from the target's row menu.
 -->
 <script lang="ts">
-	import { listDeliveries, type SyslogTarget } from '#lib/api/forwarding.ts';
+	import { listDeliveries, type Target } from '#lib/api/integrations.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import ForwardedDeliveryLog from '#lib/integrations/ForwardedDeliveryLog.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import { ICONS } from '#lib/util/icons.ts';
 
-	let { target, onclose }: { target: SyslogTarget; onclose: () => void } = $props();
+	let { target, onclose }: { target: Target; onclose: () => void } = $props();
 	let log = $state<ForwardedDeliveryLog>();
 	let loading = $state(false);
 </script>

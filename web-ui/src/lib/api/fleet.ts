@@ -13,6 +13,7 @@
 
 import * as v from 'valibot';
 import { api, ApiError, Ok, request } from './client.ts';
+import { listIn } from './lists.ts';
 import { Organization } from './orgs.ts';
 
 const enc = (s: string) => encodeURIComponent(s);
@@ -24,21 +25,6 @@ const Str = v.pipe(
 );
 const Id = v.pipe(v.union([v.string(), v.number()]), v.transform(String));
 const OptNum = v.optional(v.nullable(v.union([v.number(), v.string()])), null);
-
-/** A list bare, as { data }, or under `key` */
-function listOf<S extends v.GenericSchema>(key: string, item: S) {
-	return v.pipe(
-		v.unknown(),
-		v.transform((data): unknown[] => {
-			if (Array.isArray(data)) return data;
-			if (!data || typeof data !== 'object') return [];
-			const o = data as Record<string, unknown>;
-			const list = o.data ?? o[key];
-			return Array.isArray(list) ? list : [];
-		}),
-		v.array(item)
-	);
-}
 
 /** Go answers 404 for every fleet path it has no handler for */
 export function isUnavailable(err: unknown): boolean {
@@ -90,7 +76,7 @@ const ResourceList = v.pipe(
 		resources: data,
 		limited: !!data && typeof data === 'object' && (data as { limited?: unknown }).limited === true
 	})),
-	v.object({ resources: listOf('resources', Resource), limited: v.boolean() })
+	v.object({ resources: listIn(Resource, 'data', 'resources'), limited: v.boolean() })
 );
 
 export interface ResourceInput {
@@ -194,7 +180,7 @@ export interface TaskInput {
 }
 
 export function listTasks(status: string, signal?: AbortSignal): Promise<Task[]> {
-	return api(listOf('tasks', Task), '/api/panel/fleet/tasks', { query: { status }, signal });
+	return api(listIn(Task, 'data', 'tasks'), '/api/panel/fleet/tasks', { query: { status }, signal });
 }
 
 export function saveTask(id: string | null, body: TaskInput) {
@@ -245,7 +231,7 @@ export const WorkflowSummary = v.looseObject({ id: Id, name: Str });
 export type WorkflowSummary = v.InferOutput<typeof WorkflowSummary>;
 
 export function listWorkflows(signal?: AbortSignal): Promise<WorkflowSummary[]> {
-	return api(listOf('workflows', WorkflowSummary), '/api/panel/fleet/workflows', { signal });
+	return api(listIn(WorkflowSummary, 'data', 'workflows'), '/api/panel/fleet/workflows', { signal });
 }
 
 /** A saved workflow as the server sends it ({ data } or bare); workflow.ts reads it */
@@ -333,7 +319,7 @@ export function complianceDetails(
 }
 
 export function listCompliance(orgId: string, signal?: AbortSignal): Promise<ComplianceRow[]> {
-	return api(listOf('devices', ComplianceRow), '/api/panel/fleet/compliance', {
+	return api(listIn(ComplianceRow, 'data', 'devices'), '/api/panel/fleet/compliance', {
 		query: { org_id: orgId },
 		signal
 	});

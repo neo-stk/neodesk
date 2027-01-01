@@ -9,7 +9,7 @@
 	import { untrack } from 'svelte';
 	import { saveRule, type Relay, type Rule } from '#lib/api/scaling.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
-	import { matchHint, MATCH_TYPES } from '#lib/serverarea/scaling.ts';
+	import { matchHint, matchLabel, MATCH_TYPES } from '#lib/serverarea/scaling.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FormSection from '#lib/ui/FormSection.svelte';
@@ -26,12 +26,6 @@
 		onclose,
 		onsaved
 	}: { rule: Rule | null; relays: Relay[]; onclose: () => void; onsaved: () => void } = $props();
-
-	const matchLabel = (type: string) => {
-		const key = 'scaling.match_' + type;
-		const v = t(key);
-		return v === key ? type : v;
-	};
 
 	const form = createForm({
 		initial: untrack(() => ({

@@ -31,6 +31,7 @@ const contract = (over: Partial<Contract> = {}): Contract => ({
 	id: 'c1',
 	target_type: 'device_group',
 	target_key: 'g1',
+	org_id: '',
 	target_name: 'Harbor',
 	package_id: 'p1',
 	package_name: 'Basic',

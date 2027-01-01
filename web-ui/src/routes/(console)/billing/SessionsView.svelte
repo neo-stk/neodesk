@@ -18,16 +18,15 @@
 		listBillingPackages,
 		packagePreview,
 		listContracts,
-		listOrgs,
 		listReports,
 		listSessions,
 		reportsExportUrl,
 		sessionsExportUrl,
 		type BillingSession,
-		type Org,
 		type SessionFilter,
 		type WorkReport
 	} from '#lib/api/billing.ts';
+	import { listOrgs, type Organization } from '#lib/api/orgs.ts';
 	import { ApiError } from '#lib/api/client.ts';
 	import { reloadWhileShown } from '#lib/state/live.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
@@ -84,7 +83,7 @@
 	let status = $state('');
 	let deviceInput = $state('');
 	let device = $state('');
-	let orgs = $state.raw<Org[]>([]);
+	let orgs = $state.raw<Organization[]>([]);
 
 	// Typing in the device field reloads a moment later
 	$effect(() => {

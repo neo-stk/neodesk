@@ -109,24 +109,12 @@ export type ServerEvent = v.InferOutput<typeof ServerEvent>;
 
 const EventsAnswer = v.pipe(
 	v.looseObject({
-		data: v.optional(v.unknown()),
-		total: v.optional(v.nullable(v.number())),
-		limited: v.optional(v.boolean()),
-		events: v.optional(v.nullable(v.array(ServerEvent))),
-		items: v.optional(v.nullable(v.array(ServerEvent)))
+		// Without an audit log the answer has no total
+		total: v.optional(v.nullable(v.number()), null),
+		limited: v.optional(v.boolean(), false),
+		events: List(ServerEvent)
 	}),
-	v.transform((o) => {
-		// Some versions wrap the Go body in { data }
-		const inner =
-			o.data && typeof o.data === 'object'
-				? (o.data as { total?: number; limited?: boolean; events?: unknown; items?: unknown })
-				: o;
-		const raw = (inner.events ?? inner.items ?? o.events ?? o.items ?? []) as unknown[];
-		const events = raw.map((e) => v.parse(ServerEvent, e));
-		const total =
-			typeof inner.total === 'number' ? inner.total : typeof o.total === 'number' ? o.total : null;
-		return { events, total, limited: !!inner.limited };
-	})
+	v.transform(({ events, total, limited }) => ({ events, total, limited }))
 );
 
 export function listServerEvents(
