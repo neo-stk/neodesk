@@ -3,7 +3,7 @@ package rustdeskapi
 import (
 	"bytes"
 	"crypto/sha256"
-	"encoding/hex"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -41,12 +41,7 @@ func (h *handlers) fingerprint(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sum := sha256.Sum256(decodeBase64Loose(string(key)))
-	digits := strings.ToUpper(hex.EncodeToString(sum[:]))
-	pairs := make([]string, 0, len(digits)/2)
-	for i := 0; i+1 < len(digits); i += 2 {
-		pairs = append(pairs, digits[i:i+2])
-	}
-	kit.JSON(w, r, http.StatusOK, fingerprintAnswer{Fingerprint: strings.Join(pairs, ":"), Algorithm: "SHA-256"})
+	kit.JSON(w, r, http.StatusOK, fingerprintAnswer{Fingerprint: strings.ReplaceAll(fmt.Sprintf("% X", sum[:]), " ", ":"), Algorithm: "SHA-256"})
 }
 
 // decodeBase64Loose is Buffer.from(text, 'base64'): both alphabets,

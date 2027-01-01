@@ -1,6 +1,7 @@
 package rustdeskapi
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -72,19 +73,9 @@ func clientDevice(body middleware.JSONObject) string {
 	return ""
 }
 
-// firstText is a || b || ” for texts.
-func firstText(values ...string) string {
-	for _, v := range values {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
-}
-
 // orUnknown is `${value || 'unknown'}` of an audit entry, for texts.
 func orUnknown(values ...string) string {
-	if text := firstText(values...); text != "" {
+	if text := cmp.Or(values...); text != "" {
 		return text
 	}
 	return "unknown"
@@ -97,7 +88,7 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 	ip := kit.ClientIP(r)
 	body := kit.Body(r)
 	username, _ := member(body, "username").(string)
-	username = jsTrim(username)
+	username = jsbind.Trim(username)
 	password, _ := member(body, "password").(string)
 	h.log.Info(fmt.Sprintf("[API:LOGIN] Login attempt from %s user=%s", ip, auditlog.RedactUsername(username)))
 
@@ -111,13 +102,13 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 
 	if username == "" || password == "" {
 		h.log.Info(fmt.Sprintf("[API:LOGIN] Missing credentials - username empty: %t, password empty: %t, IP: %s", username == "", password == "", ip))
-		fail(w, r, http.StatusBadRequest, "Missing credentials")
+		kit.FailText(w, r, http.StatusBadRequest, "Missing credentials")
 		return
 	}
 
 	serverError := func(err error) {
 		h.log.Error("RustDesk API login error:", err)
-		fail(w, r, http.StatusInternalServerError, msgServerError)
+		kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 	}
 
 	brute, err := h.d.Authn.CheckBruteForce(ctx, username, ip)
@@ -139,7 +130,7 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 	}
 	if outcome.IsFailure() && outcome.Failure == authn.FailureUsernameCollision {
 		_ = h.d.Authn.RecordAttempt(ctx, username, ip, false)
-		if err := h.audit(ctx, 0, "api_login_failed", "Username collision: "+username, ip); err != nil {
+		if err := h.d.Audit.Write(ctx, 0, "api_login_failed", "Username collision: "+username, ip); err != nil {
 			serverError(err)
 			return
 		}
@@ -151,7 +142,7 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if outcome.Failure == authn.FailureDirectoryTimeout {
-		if err := h.audit(ctx, 0, "api_login_failed", "Directory timeout: "+username, ip); err != nil {
+		if err := h.d.Audit.Write(ctx, 0, "api_login_failed", "Directory timeout: "+username, ip); err != nil {
 			serverError(err)
 			return
 		}
@@ -159,7 +150,7 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if outcome.Failure == authn.FailureUnavailable {
-		if err := h.audit(ctx, 0, "api_login_failed", "Password not checked, server error: "+username, ip); err != nil {
+		if err := h.d.Audit.Write(ctx, 0, "api_login_failed", "Password not checked, server error: "+username, ip); err != nil {
 			h.log.Warn("Audit entry of a sign-in that could not be checked failed:", err)
 		}
 		kit.JSON(w, r, http.StatusServiceUnavailable, collisionAnswer{Error: authn.UnavailableMessage, Code: authn.FailureUnavailable})
@@ -167,7 +158,7 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 	}
 	if outcome.Failure == authn.FailureAccountDisabled {
 		_ = h.d.Authn.RecordAttempt(ctx, username, ip, false)
-		if err := h.audit(ctx, 0, "api_login_failed", "Account disabled: "+username, ip); err != nil {
+		if err := h.d.Audit.Write(ctx, 0, "api_login_failed", "Account disabled: "+username, ip); err != nil {
 			serverError(err)
 			return
 		}
@@ -177,11 +168,11 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 	user := outcome.User
 	if user == nil {
 		_ = h.d.Authn.RecordAttempt(ctx, username, ip, false)
-		if err := h.audit(ctx, 0, "api_login_failed", "User: "+username, ip); err != nil {
+		if err := h.d.Audit.Write(ctx, 0, "api_login_failed", "User: "+username, ip); err != nil {
 			serverError(err)
 			return
 		}
-		fail(w, r, http.StatusUnauthorized, "Invalid credentials")
+		kit.FailText(w, r, http.StatusUnauthorized, "Invalid credentials")
 		return
 	}
 	// A banned device may not sign in (the client id is the device id).
@@ -233,7 +224,7 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 			serverError(err)
 			return
 		}
-		if err := h.audit(ctx, userID, "api_login_tfa_required", "Client: "+orUnknown(clientID), ip); err != nil {
+		if err := h.d.Audit.Write(ctx, userID, "api_login_tfa_required", "Client: "+orUnknown(clientID), ip); err != nil {
 			serverError(err)
 			return
 		}
@@ -256,7 +247,7 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 	if user.TOTPRequired {
 		action, details = "api_login_success_totp_bypassed", details+" (RUSTDESK_API_DISABLE_TOTP=true)"
 	}
-	if err := h.audit(ctx, userID, action, "Client: "+details, ip); err != nil {
+	if err := h.d.Audit.Write(ctx, userID, action, "Client: "+details, ip); err != nil {
 		serverError(err)
 		return
 	}
@@ -280,10 +271,10 @@ func (h *handlers) refuseBannedDevice(w http.ResponseWriter, r *http.Request, cl
 		return false, err
 	}
 	h.log.Info("[API:LOGIN] Rejected login from banned device: " + device)
-	if err := h.audit(r.Context(), 0, "api_login_banned_device", fmt.Sprintf("Device: %s, User: %s", device, username), ip); err != nil {
+	if err := h.d.Audit.Write(r.Context(), 0, "api_login_banned_device", fmt.Sprintf("Device: %s, User: %s", device, username), ip); err != nil {
 		return false, err
 	}
-	fail(w, r, http.StatusForbidden, "Device is banned")
+	kit.FailText(w, r, http.StatusForbidden, "Device is banned")
 	return true, nil
 }
 
@@ -291,7 +282,7 @@ func (h *handlers) refuseBannedDevice(w http.ResponseWriter, r *http.Request, cl
 // entry, then 429 with the seconds to wait. An error is the audit entry's,
 // and nothing is answered then.
 func (h *handlers) refuseBlocked(w http.ResponseWriter, r *http.Request, username, ip string, brute authn.BruteForce) error {
-	if err := h.audit(r.Context(), 0, "api_login_blocked", fmt.Sprintf("User: %s, IP: %s, Reason: %s", username, ip, brute.Reason), ip); err != nil {
+	if err := h.d.Audit.Write(r.Context(), 0, "api_login_blocked", fmt.Sprintf("User: %s, IP: %s, Reason: %s", username, ip, brute.Reason), ip); err != nil {
 		return err
 	}
 	answer := blockedAnswer{Error: brute.Reason}
@@ -313,7 +304,7 @@ func (h *handlers) secondStep(w http.ResponseWriter, r *http.Request, ip string,
 	ctx := r.Context()
 	serverError := func(err error) {
 		h.log.Error("RustDesk API TFA error:", err)
-		fail(w, r, http.StatusInternalServerError, msgServerError)
+		kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 	}
 	if off, err := h.d.Authn.PasswordSignInOff(ctx); err != nil {
 		serverError(err)
@@ -329,7 +320,7 @@ func (h *handlers) secondStep(w http.ResponseWriter, r *http.Request, ip string,
 		return
 	}
 	if !ok {
-		fail(w, r, http.StatusUnauthorized, "TFA session expired or invalid")
+		kit.FailText(w, r, http.StatusUnauthorized, "TFA session expired or invalid")
 		return
 	}
 	lockout, err := h.d.Authn.CheckBruteForce(ctx, pending.username, ip)
@@ -358,11 +349,11 @@ func (h *handlers) secondStep(w http.ResponseWriter, r *http.Request, ip string,
 	h.d.Authn.CountSecondFactor(verified)
 	if !verified {
 		_ = h.d.Authn.RecordAttempt(ctx, pending.username, ip, false)
-		if err := h.audit(ctx, pending.userID, "api_tfa_failed", "Client: "+orUnknown(pending.clientID), ip); err != nil {
+		if err := h.d.Audit.Write(ctx, pending.userID, "api_tfa_failed", "Client: "+orUnknown(pending.clientID), ip); err != nil {
 			serverError(err)
 			return
 		}
-		fail(w, r, http.StatusUnauthorized, "Invalid verification code")
+		kit.FailText(w, r, http.StatusUnauthorized, "Invalid verification code")
 		return
 	}
 	// The secret is used up here, once on all instances: a second
@@ -371,7 +362,7 @@ func (h *handlers) secondStep(w http.ResponseWriter, r *http.Request, ip string,
 		serverError(err)
 		return
 	} else if !used {
-		fail(w, r, http.StatusUnauthorized, "TFA session expired or invalid")
+		kit.FailText(w, r, http.StatusUnauthorized, "TFA session expired or invalid")
 		return
 	}
 
@@ -380,7 +371,7 @@ func (h *handlers) secondStep(w http.ResponseWriter, r *http.Request, ip string,
 	// the tokens of that UUID are revoked, also of the empty one
 	bodyID := clientDevice(body)
 	bodyUUID, _ := clientRef(body, "uuid")
-	clientID, clientUUID := firstText(bodyID, pending.clientID), firstText(bodyUUID, pending.clientUUID)
+	clientID, clientUUID := cmp.Or(bodyID, pending.clientID), cmp.Or(bodyUUID, pending.clientUUID)
 	if banned, err := h.refuseBannedDevice(w, r, clientID, pending.username, ip); err != nil || banned {
 		if err != nil {
 			serverError(err)
@@ -395,7 +386,7 @@ func (h *handlers) secondStep(w http.ResponseWriter, r *http.Request, ip string,
 		serverError(err)
 		return
 	}
-	if err := h.audit(ctx, pending.userID, "api_login_success", "Client: "+orUnknown(clientID)+" (2FA: totp)", ip); err != nil {
+	if err := h.d.Audit.Write(ctx, pending.userID, "api_login_success", "Client: "+orUnknown(clientID)+" (2FA: totp)", ip); err != nil {
 		serverError(err)
 		return
 	}
@@ -421,11 +412,6 @@ func (h *handlers) issueToken(ctx context.Context, userID int64, clientID, clien
 		}
 	}
 	return h.d.Authn.IssueAccessToken(ctx, userID, clientID, clientUUID, ip)
-}
-
-// audit writes an audit entry; userID 0 is no account.
-func (h *handlers) audit(ctx context.Context, userID int64, action, details, ip string) error {
-	return h.d.Audit.Write(ctx, userID, action, details, ip)
 }
 
 // logout answers POST /api/logout: it revokes the tokens of the client
@@ -466,7 +452,7 @@ func (h *handlers) logout(w http.ResponseWriter, r *http.Request) {
 	}
 	details, err := clientText(valueOf(clientID))
 	if err == nil {
-		err = h.audit(ctx, user.ID.V, "api_logout", "Client: "+details, ip)
+		err = h.d.Audit.Write(ctx, user.ID.V, "api_logout", "Client: "+details, ip)
 	}
 	if err != nil {
 		h.log.Error("RustDesk API logout error:", err)
@@ -487,17 +473,17 @@ type currentUserAnswer struct {
 func (h *handlers) currentUser(w http.ResponseWriter, r *http.Request) {
 	token := bearerToken(r)
 	if token == "" {
-		fail(w, r, http.StatusUnauthorized, msgAuthRequired)
+		kit.FailText(w, r, http.StatusUnauthorized, msgAuthRequired)
 		return
 	}
 	user, err := h.d.Authn.ValidateAccessToken(r.Context(), token)
 	if err != nil {
 		h.log.Error("RustDesk API currentUser error:", err)
-		fail(w, r, http.StatusInternalServerError, msgServerError)
+		kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 		return
 	}
 	if user == nil {
-		fail(w, r, http.StatusUnauthorized, msgInvalidToken)
+		kit.FailText(w, r, http.StatusUnauthorized, msgInvalidToken)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, currentUserAnswer{

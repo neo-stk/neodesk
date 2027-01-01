@@ -16,6 +16,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/addressbooks"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
@@ -156,11 +157,11 @@ func (h *handlers) heartbeat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if device.banned {
-		fail(w, r, http.StatusOK, "BANNED")
+		kit.FailText(w, r, http.StatusOK, "BANNED")
 		return
 	}
 	load := func(name string) float64 {
-		if f, ok := number(member(body, name)); ok {
+		if f, ok := member(body, name).(float64); ok {
 			return clamp(f, 0, 100)
 		}
 		return 0
@@ -215,7 +216,7 @@ var (
 // parseFloatJS is parseFloat(text): the number at the start of the
 // trimmed text, NaN without one.
 func parseFloatJS(text string) float64 {
-	m := floatStart.FindString(jsTrim(text))
+	m := floatStart.FindString(jsbind.Trim(text))
 	if m == "" {
 		return math.NaN()
 	}
@@ -246,7 +247,7 @@ func parseCPU(raw string) (name string, cores, ghz float64) {
 	}
 	parts := strings.Split(raw, ",")
 	for i := range parts {
-		parts[i] = jsTrim(parts[i])
+		parts[i] = jsbind.Trim(parts[i])
 	}
 	freq, first, second := "", "", ""
 	for _, p := range parts {
@@ -326,7 +327,7 @@ func (h *handlers) sysinfo(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	limited := func(name string, lo, hi float64) float64 {
-		if f, ok := number(member(body, name)); ok {
+		if f, ok := member(body, name).(float64); ok {
 			return math.Max(lo, math.Min(hi, f))
 		}
 		return 0
@@ -419,7 +420,7 @@ func reportsSealedSignin(additions any) bool {
 	if !ok || o == nil {
 		return false
 	}
-	version, ok := number(o.Get("nd_signin"))
+	version, ok := o.Get("nd_signin").(float64)
 	return ok && version >= 1
 }
 

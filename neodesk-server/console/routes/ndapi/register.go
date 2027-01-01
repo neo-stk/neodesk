@@ -73,7 +73,7 @@ type renamed struct {
 // hostname, platform, version, public_key, enrollment_token}: the device
 // is written into the console's device table, online, with its info.
 func (h *handlers) register(w http.ResponseWriter, r *http.Request) {
-	ip := clientIP(r)
+	ip := kit.KnownIP(r)
 	body := jsreq.Body(r)
 	field := func(name string) any { return jsreq.Prop(body, name) }
 	identified := callerOf(r).deviceID
@@ -83,7 +83,7 @@ func (h *handlers) register(w http.ResponseWriter, r *http.Request) {
 		claimed = trim(s)
 	}
 	if claimed != "" && identified != claimed {
-		fail(w, r, http.StatusForbidden, "device_id mismatch")
+		kit.FailText(w, r, http.StatusForbidden, "device_id mismatch")
 		return
 	}
 	// identifyDevice always names a device id of the right form, so the
@@ -95,7 +95,7 @@ func (h *handlers) register(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	uuid, publicKey := orValue(field("uuid"), ""), orValue(field("public_key"), "")
+	uuid, publicKey := goapi.Or(field("uuid"), ""), goapi.Or(field("public_key"), "")
 	check, err := checkRename(ctx, h.d.Store, id, uuid, publicKey, ip)
 	if err != nil {
 		h.serverError(w, r, "Register error:", err, "Registration failed")
@@ -124,9 +124,9 @@ func (h *handlers) register(w http.ResponseWriter, r *http.Request) {
 	}
 
 	info := jsreq.Stringify(goapi.NewObject(
-		"hostname", orValue(field("hostname"), ""),
-		"os", orValue(field("platform"), ""),
-		"version", orValue(field("version"), ""),
+		"hostname", goapi.Or(field("hostname"), ""),
+		"os", goapi.Or(field("platform"), ""),
+		"version", goapi.Or(field("version"), ""),
 		"ip", ip,
 	))
 	raw := kit.Body(r)
@@ -180,7 +180,7 @@ func (h *handlers) registerPolicy(r *http.Request, id string, uuid, publicKey an
 	if err != nil {
 		return policy{}, err
 	}
-	incomingKey, hasIncoming := canonicalKey(orValue(publicKey, ""))
+	incomingKey, hasIncoming := canonicalKey(goapi.Or(publicKey, ""))
 	byToken := carriesTokenOf(r, id)
 	if existing != nil {
 		if existing.banned {
@@ -189,7 +189,7 @@ func (h *handlers) registerPolicy(r *http.Request, id string, uuid, publicKey an
 		if existing.deleted {
 			return refuse(http.StatusForbidden, "device_removed", "This device has been removed"), nil
 		}
-		storedKey, hasStored := canonicalKey(orValue(existing.pk, ""))
+		storedKey, hasStored := canonicalKey(goapi.Or(existing.pk, ""))
 		keyChanged := hasIncoming && hasStored && incomingKey != storedKey
 		storedUUID := trim(existing.uuid.ToString())
 		incoming, err := textOr(uuid, "")
@@ -253,7 +253,7 @@ func (h *handlers) registerPolicy(r *http.Request, id string, uuid, publicKey an
 	// Whoever knows the device's key can name it, so for a known device an
 	// enrollment token counts, and the uuid is stored, only with the
 	// device's token or a proof made with the key
-	signed := truthyValue(publicKey) && h.verifyProof(r, id, publicKey) == ""
+	signed := goapi.Truthy(publicKey) && h.verifyProof(r, id, publicKey) == ""
 	fromDevice := !first.known || byToken || signed
 	admission, err := h.admitted(r, id, publicKey, fromDevice)
 	if err != nil {
@@ -350,7 +350,7 @@ func (h *handlers) firstKey(r *http.Request, id, key string) (knownDevice, error
 		return d, err
 	}
 	if reg != nil && reg.Get("status") == "approved" {
-		reviewed, ok := canonicalKey(orValue(reg.Get("public_key"), ""))
+		reviewed, ok := canonicalKey(goapi.Or(reg.Get("public_key"), ""))
 		d.known, d.approvedWithoutKey = true, !ok
 		d.proven = d.proven || ok && reviewed == key
 	}
@@ -390,8 +390,8 @@ const (
 func (h *handlers) admitted(r *http.Request, id string, publicKey any, redeem bool) (int, error) {
 	ctx := r.Context()
 	if reg, err := h.regs.ByDeviceID(ctx, id); err == nil && reg != nil && reg.Get("status") == "approved" {
-		reviewed, hasReviewed := canonicalKey(orValue(reg.Get("public_key"), ""))
-		incoming, hasIncoming := canonicalKey(orValue(publicKey, ""))
+		reviewed, hasReviewed := canonicalKey(goapi.Or(reg.Get("public_key"), ""))
+		incoming, hasIncoming := canonicalKey(goapi.Or(publicKey, ""))
 		if !hasReviewed || hasIncoming && reviewed == incoming {
 			return admittedByApproval, nil
 		}
@@ -450,6 +450,3 @@ func (h *handlers) allowOpenRegister() bool {
 	}
 	return envvar.SwitchOr(raw, false)
 }
-
-// truthyValue is the truth of a value of the request.
-func truthyValue(v any) bool { return goapi.Truthy(v) }

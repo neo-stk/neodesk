@@ -3,7 +3,6 @@ package ndapi
 import (
 	"context"
 	"errors"
-	"io"
 	"net/http"
 	"net/url"
 	"sort"
@@ -11,10 +10,11 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
+
+	"github.com/google/uuid"
 )
 
 // Help requests live on the API server. A device raises one here (newer
@@ -37,19 +37,7 @@ func helpStatus(status any) any {
 	if status == "acknowledged" {
 		return "accepted"
 	}
-	return orValue(status, "pending")
-}
-
-// helpRequestID is the id of a help request as text: the API server's id
-// when it is text or a number, else "".
-func helpRequestID(v any) string {
-	switch t := v.(type) {
-	case string:
-		return t
-	case float64:
-		return jsbind.NumberString(t)
-	}
-	return ""
+	return goapi.Or(status, "pending")
 }
 
 // normalizeHelpRequest is the route file's normalizeHelpRequest for one
@@ -62,11 +50,8 @@ func normalizeHelpRequest(v any, now float64) (*helpItem, error) {
 	default:
 		return nil, nil
 	}
-	if o, ok := v.(*goapi.Object); ok && o == nil {
-		return nil, nil
-	}
 	get := func(name string) any { return jsreq.Prop(v, name) }
-	id := helpRequestID(get("id"))
+	id := jsreq.HelpRequestID(get("id"))
 	created := now
 	if c := get("created_at"); goapi.Truthy(c) {
 		s, err := text(c)
@@ -79,13 +64,13 @@ func normalizeHelpRequest(v any, now float64) (*helpItem, error) {
 	}
 	item := goapi.NewObject(
 		"id", id,
-		"device_id", orValue(get("device_id"), ""),
-		"hostname", orValue(get("hostname"), ""),
-		"message", orValue(get("message"), ""),
+		"device_id", goapi.Or(get("device_id"), ""),
+		"hostname", goapi.Or(get("hostname"), ""),
+		"message", goapi.Or(get("message"), ""),
 	)
 	status := get("status")
 	item.Set("status", helpStatus(status))
-	handledBy := orValue(get("handled_by"), "")
+	handledBy := goapi.Or(get("handled_by"), "")
 	acceptedBy, resolvedBy := any(""), any("")
 	switch status {
 	case "acknowledged":
@@ -147,7 +132,7 @@ func (h *handlers) helpRequest(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
 	deviceID, ok := jsreq.Prop(body, "device_id").(string)
 	if !ok || deviceID == "" {
-		fail(w, r, http.StatusBadRequest, "Missing device_id")
+		kit.FailText(w, r, http.StatusBadRequest, "Missing device_id")
 		return
 	}
 	hostname, err := textOr(jsreq.Prop(body, "hostname"), "")
@@ -168,15 +153,15 @@ func (h *handlers) helpRequest(w http.ResponseWriter, r *http.Request) {
 	var refused *goapi.Error
 	if errors.As(err, &refused) && refused.Status() == http.StatusTooManyRequests {
 		w.Header().Set("Retry-After", "60")
-		fail(w, r, http.StatusTooManyRequests, "Too many help requests from this device. Try again in a minute.")
+		kit.FailText(w, r, http.StatusTooManyRequests, "Too many help requests from this device. Try again in a minute.")
 		return
 	}
 	if err != nil {
 		h.log.Warn("Help request Go proxy failed:", err)
 	} else if data := res.Data(); goapi.Truthy(data) {
-		requestID = orValue(jsreq.Prop(data, "id"), jsreq.Prop(data, "request_id"))
+		requestID = goapi.Or(jsreq.Prop(data, "id"), jsreq.Prop(data, "request_id"))
 	}
-	if err := h.d.Audit.ForDevice(device).Write(r.Context(), 0, "help_request", "Help requested by "+device+": "+message, clientIP(r)); err != nil {
+	if err := h.d.Audit.ForDevice(device).Write(r.Context(), 0, "help_request", "Help requested by "+device+": "+message, kit.KnownIP(r)); err != nil {
 		h.serverError(w, r, "Help request error:", err, "Failed to process help request")
 		return
 	}
@@ -188,28 +173,9 @@ func (h *handlers) helpRequest(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else {
-		id = randomUUID(h.random)
+		id = uuid.Must(uuid.NewRandomFromReader(h.random)).String()
 	}
 	kit.JSON(w, r, http.StatusOK, goapi.NewObject("success", true, "request_id", id))
-}
-
-// randomUUID is crypto.randomUUID(): a version 4 UUID in lower case.
-func randomUUID(random io.Reader) string {
-	b := make([]byte, 16)
-	if _, err := io.ReadFull(random, b); err != nil {
-		panic("ndapi: random source failed: " + err.Error())
-	}
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
-	const digits = "0123456789abcdef"
-	out := make([]byte, 0, 36)
-	for i, c := range b {
-		if i == 4 || i == 6 || i == 8 || i == 10 {
-			out = append(out, '-')
-		}
-		out = append(out, digits[c>>4], digits[c&0x0f])
-	}
-	return string(out)
 }
 
 // helpScope is the device scope of an account, nil when it sees every
@@ -252,7 +218,7 @@ func (h *handlers) helpRequestOpen(w http.ResponseWriter, r *http.Request, messa
 			return true
 		}
 	}
-	fail(w, r, http.StatusNotFound, "not found")
+	kit.FailText(w, r, http.StatusNotFound, "not found")
 	return false
 }
 
@@ -313,14 +279,14 @@ func (h *handlers) helpAction(w http.ResponseWriter, r *http.Request, call func(
 	result := call(r.Context(), id)
 	if !result.Bool("success") {
 		h.log.Warn(message+" (Go proxy):", jsreq.String(result.Get("error")))
-		fail(w, r, http.StatusBadGateway, message)
+		kit.FailText(w, r, http.StatusBadGateway, message)
 		return
 	}
 	var userID int64
 	if user := callerOf(r).user; user != nil {
 		userID = user.ID.V
 	}
-	if err := h.d.Audit.Write(r.Context(), userID, action, details+id, clientIP(r)); err != nil {
+	if err := h.d.Audit.Write(r.Context(), userID, action, details+id, kit.KnownIP(r)); err != nil {
 		h.serverError(w, r, message+":", err, message)
 		return
 	}
@@ -337,7 +303,7 @@ func (h *handlers) deleteHelp(w http.ResponseWriter, r *http.Request) {
 	result := h.d.GoAPI.ResolveHelpRequest(r.Context(), r.PathValue("id"))
 	if !result.Bool("success") {
 		h.log.Warn("Delete help request Go proxy failed:", jsreq.String(result.Get("error")))
-		fail(w, r, http.StatusBadGateway, "Failed to delete help request")
+		kit.FailText(w, r, http.StatusBadGateway, "Failed to delete help request")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, done{Success: true})

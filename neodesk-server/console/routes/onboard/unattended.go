@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/onboard"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
@@ -232,19 +233,8 @@ func (h *handlers) unattendedEnded(v onboard.Vouched, ended time.Time) {
 // unattendedDetails is the detail line of an unattended access entry:
 // "Unattended session to device <id> <what>" and key=value fields, which
 // the console's audit log shows in its language. Each field is
-// "key=value"; the value loses ";" and "=" (auditValue), so a display
+// "key=value"; the value loses ";" and "=" (auditlog.Value), so a display
 // name or a relay session id can't read as another field.
 func unattendedDetails(device, what string, fields ...string) string {
-	parts := []string{"Unattended session to device " + auditValue(device) + " " + what}
-	for _, f := range fields {
-		key, value, _ := strings.Cut(f, "=")
-		parts = append(parts, key+"="+auditValue(value))
-	}
-	return strings.Join(parts, "; ")
-}
-
-// auditValue is a value for the detail line of an audit entry: ";" and
-// "=" become "," and ":", line breaks spaces.
-func auditValue(v string) string {
-	return strings.NewReplacer(";", ",", "=", ":", "\r", " ", "\n", " ").Replace(v)
+	return auditlog.Line("Unattended session to device "+auditlog.Value(device)+" "+what, fields...)
 }

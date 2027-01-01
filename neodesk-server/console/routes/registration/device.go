@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"regexp"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -15,20 +15,6 @@ import (
 )
 
 // The two routes devices call without signing in.
-
-// deviceIDPattern is the form of a device id, as /api/nd/register checks
-// it.
-var deviceIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{3,64}$`)
-
-// clientIP is the address the group records: the client's address as
-// TRUST_PROXY gives it, so X-Forwarded-For and X-Real-IP count only from a
-// trusted proxy; "unknown" without one.
-func clientIP(r *http.Request) string {
-	if ip := kit.ClientIP(r); ip != "" {
-		return ip
-	}
-	return "unknown"
-}
 
 // registerRequest answers POST /register-request with the body
 // {device_id, hostname, platform, version, public_key, uuid}: a new
@@ -50,11 +36,11 @@ func (h *handlers) registerRequest(w http.ResponseWriter, r *http.Request) {
 	field := func(name string) any { return jsreq.Prop(body, name) }
 	deviceID, _ := field("device_id").(string)
 	deviceID = jsbind.Trim(deviceID)
-	if !deviceIDPattern.MatchString(deviceID) {
+	if !authn.IsDeviceID(deviceID) {
 		failure(w, r, http.StatusBadRequest, "Invalid device_id")
 		return
 	}
-	req := registrations.Request{DeviceID: deviceID, IPAddress: clientIP(r)}
+	req := registrations.Request{DeviceID: deviceID, IPAddress: kit.KnownIP(r)}
 	for _, f := range []struct {
 		name string
 		max  int
@@ -66,7 +52,7 @@ func (h *handlers) registerRequest(w http.ResponseWriter, r *http.Request) {
 		{"public_key", 512, &req.PublicKey},
 		{"uuid", 64, &req.UUID},
 	} {
-		s, err := textOr(field(f.name), "")
+		s, err := textOr(field(f.name))
 		if err != nil {
 			h.log.Error("Register request error:", err)
 			failure(w, r, http.StatusInternalServerError, "Internal server error")
@@ -97,7 +83,7 @@ func (h *handlers) registerRequest(w http.ResponseWriter, r *http.Request) {
 				"hostname", row.Get("hostname"),
 				"platform", row.Get("platform"),
 				"ip", row.Get("ip_address"),
-				"created_at", orValue(row.Get("created_at"), row.Get("updated_at")),
+				"created_at", goapi.Or(row.Get("created_at"), row.Get("updated_at")),
 			),
 			"timestamp", httpx.ISOTime(h.now()),
 		))
@@ -183,16 +169,16 @@ func (h *handlers) registerStatus(w http.ResponseWriter, r *http.Request) {
 	case "approved":
 		token, message := h.deviceToken(r, deviceID, reg)
 		answer.Set("config", goapi.NewObject(
-			"console_url", orValue(reg.Get("console_url"), ""),
-			"server_address", orValue(reg.Get("server_address"), ""),
-			"server_key", orValue(reg.Get("server_key"), ""),
+			"console_url", goapi.Or(reg.Get("console_url"), ""),
+			"server_address", goapi.Or(reg.Get("server_address"), ""),
+			"server_key", goapi.Or(reg.Get("server_key"), ""),
 			"access_token", token,
 		))
 		if message != "" {
 			answer.Set("message", message)
 		}
 	case "rejected":
-		answer.Set("reason", orValue(reg.Get("rejected_reason"), ""))
+		answer.Set("reason", goapi.Or(reg.Get("rejected_reason"), ""))
 	}
 	kit.JSON(w, r, http.StatusOK, answer)
 }

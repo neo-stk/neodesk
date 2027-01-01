@@ -2,6 +2,7 @@ package ndapi
 
 import (
 	"encoding/json"
+	"errors"
 	"math"
 	"net/http"
 	"sort"
@@ -17,6 +18,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+
+	"github.com/google/uuid"
 )
 
 // NeoDesk Desktop's operator mode: sign-in, the device list, and the
@@ -34,10 +37,10 @@ func (h *handlers) operatorLogin(w http.ResponseWriter, r *http.Request) {
 	username, okName := jsreq.Prop(body, "username").(string)
 	password, okPassword := jsreq.Prop(body, "password").(string)
 	if !okName || username == "" || !okPassword || password == "" {
-		fail(w, r, http.StatusBadRequest, "Username and password are required")
+		kit.FailText(w, r, http.StatusBadRequest, "Username and password are required")
 		return
 	}
-	ip := clientIP(r)
+	ip := kit.KnownIP(r)
 	// The API server's sign-in, when Authenticate asks it, counts
 	// NeoDesk Desktop's address
 	ctx := authn.WithClientAddress(r.Context(), ip)
@@ -47,7 +50,7 @@ func (h *handlers) operatorLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if brute.Blocked {
-		fail(w, r, http.StatusTooManyRequests, "Too many failed attempts. Try again later.")
+		kit.FailText(w, r, http.StatusTooManyRequests, "Too many failed attempts. Try again later.")
 		return
 	}
 	outcome, err := h.d.Authn.Authenticate(ctx, username, password)
@@ -116,7 +119,7 @@ func (h *handlers) operatorLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	// The token is stored for a device_id of the form of a device id (3 to
 	// 64 letters, digits, "_" and "-"); any other counts as none
-	if !deviceIDPattern(device) {
+	if !authn.IsDeviceID(device) {
 		device = ""
 	}
 	userID := user.ID.V
@@ -182,7 +185,7 @@ func (h *handlers) operatorDevices(w http.ResponseWriter, r *http.Request) {
 	peers = access.FilterByScope(peers, scope, peerID)
 	devices := make([]operatorDevice, 0, len(peers))
 	for _, p := range peers {
-		note := orValue(p.Get("note"), "")
+		note := goapi.Or(p.Get("note"), "")
 		hostname, platform := any(""), any("")
 		hostname = note
 		if info, err := peerInfo(p.Get("info")); err == nil {
@@ -197,8 +200,8 @@ func (h *handlers) operatorDevices(w http.ResponseWriter, r *http.Request) {
 			ID:         p.Get("id"),
 			Hostname:   hostname,
 			Platform:   platform,
-			Online:     goapi.Truthy(orValue(p.Get("status_online"), p.Get("online"))),
-			LastOnline: orValue(p.Get("last_online"), nil),
+			Online:     goapi.Truthy(goapi.Or(p.Get("status_online"), p.Get("online"))),
+			LastOnline: goapi.Or(p.Get("last_online"), nil),
 		})
 	}
 	kit.JSON(w, r, http.StatusOK, devicesAnswer{Success: true, Devices: devices})
@@ -229,11 +232,7 @@ func peerInfo(v any) (jsjson.Value, error) {
 }
 
 // errNullInfo is the TypeError of reading a member of null.
-var errNullInfo = errNull{}
-
-type errNull struct{}
-
-func (errNull) Error() string { return "Cannot read properties of null" }
+var errNullInfo = errors.New("Cannot read properties of null")
 
 // sessionAction is normalizeSessionAction: start or session_start,
 // end or session_end, in any letter case and with white space around.
@@ -276,7 +275,7 @@ func (h *handlers) recordSession(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		sessionID, err = field("session_id", "")
 		if err == nil && !goapi.Truthy(jsreq.Prop(body, "session_id")) {
-			sessionID = randomUUID(h.random)
+			sessionID = uuid.Must(uuid.NewRandomFromReader(h.random)).String()
 		}
 	}
 	if err != nil {
@@ -285,11 +284,11 @@ func (h *handlers) recordSession(w http.ResponseWriter, r *http.Request) {
 	}
 	deviceID, hostname, sessionID = trim(deviceID), cut(trim(hostname), 128), cut(trim(sessionID), 96)
 	if action == "" {
-		fail(w, r, http.StatusBadRequest, "Invalid session action")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid session action")
 		return
 	}
-	if !deviceIDPattern(deviceID) {
-		fail(w, r, http.StatusBadRequest, "Invalid device_id")
+	if !authn.IsDeviceID(deviceID) {
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid device_id")
 		return
 	}
 	c := callerOf(r)
@@ -303,7 +302,7 @@ func (h *handlers) recordSession(w http.ResponseWriter, r *http.Request) {
 	}
 	err = insertConnection(r.Context(), h.d.Store, connection{
 		hostID: operator, hostUUID: clientID, peerID: deviceID, peerName: hostname,
-		action: action, connType: operatorSessionType, sessionID: sessionID, ip: clientIP(r),
+		action: action, connType: operatorSessionType, sessionID: sessionID, ip: kit.KnownIP(r),
 	})
 	if err != nil {
 		h.serverError(w, r, "Record operator session error:", err, "Failed to record operator session")
@@ -379,10 +378,10 @@ func (h *handlers) sessionHistory(w http.ResponseWriter, r *http.Request) {
 	kit.JSON(w, r, http.StatusOK, historyAnswer{Success: true, Sessions: sessions, Count: len(sessions)})
 }
 
-// createdAt is the time of a connection row as text (createdText) and in
+// createdAt is the time of a connection row as text and in
 // milliseconds, 0 when it cannot be read.
 func (h *handlers) createdAt(t store.Time) (string, float64) {
-	text := createdText(t)
+	text := t.JSONText()
 	if instant, ok := t.Instant(); ok {
 		return text, float64(instant.UnixMilli())
 	}

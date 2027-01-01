@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/avatars"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/onboard"
@@ -135,8 +136,8 @@ func (h *handlers) appCaller(w http.ResponseWriter, r *http.Request) {
 	// account did it (L341)
 	refuseAccount := func(why string) {
 		if h.d.Audit != nil {
-			details := "Quick support session " + sess.ID + " of " + auditValue(sess.CreatedBy) + ": the server did not vouch for the caller of relay session " +
-				auditValue(sessionLabel(relaySession)) + " to device " + sess.DeviceID + ": " + auditValue(why)
+			details := "Quick support session " + sess.ID + " of " + auditlog.Value(sess.CreatedBy) + ": the server did not vouch for the caller of relay session " +
+				auditlog.Value(sessionLabel(relaySession)) + " to device " + sess.DeviceID + ": " + auditlog.Value(why)
 			if err := h.d.Audit.WriteAbout(ctx, 0, account, "quick_support_caller_refused", details, kit.ClientIP(r)); err != nil {
 				h.log.Warn("Audit entry quick_support_caller_refused failed:", err)
 			}
@@ -183,8 +184,8 @@ func (h *handlers) appCaller(w http.ResponseWriter, r *http.Request) {
 	}
 	name := h.personName(ctx, account, acct.Username)
 	if h.d.Audit != nil {
-		details := "Quick support session " + sess.ID + " of " + auditValue(sess.CreatedBy) + ": the server vouched to device " + sess.DeviceID +
-			" that " + auditValue(name) + " (" + auditValue(acct.Username) + ") is the caller of relay session " + auditValue(sessionLabel(relaySession)) +
+		details := "Quick support session " + sess.ID + " of " + auditlog.Value(sess.CreatedBy) + ": the server vouched to device " + sess.DeviceID +
+			" that " + auditlog.Value(name) + " (" + auditlog.Value(acct.Username) + ") is the caller of relay session " + auditlog.Value(sessionLabel(relaySession)) +
 			", so the person may accept by click"
 		if err := h.d.Audit.WriteAbout(ctx, 0, account, "quick_support_caller", details, kit.ClientIP(r)); err != nil {
 			// No proof goes out that the log does not hold

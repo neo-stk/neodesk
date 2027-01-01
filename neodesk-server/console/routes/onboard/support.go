@@ -89,7 +89,7 @@ func (h *handlers) createSession(w http.ResponseWriter, r *http.Request) {
 	if code.Name != "" {
 		details += " (" + code.Name + ")"
 	}
-	h.audit(r, "quick_support_created", details)
+	h.d.Note(r, h.log, "quick_support_created", details)
 
 	c := h.consoleOf(r)
 	out := createdAnswer{
@@ -175,7 +175,7 @@ func (h *handlers) takePassword(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "Hand over the session password:", err)
 		return
 	}
-	h.audit(kit.ForDevice(r, sess.DeviceID), "quick_support_password_taken", "Took the session password of quick support session "+sess.ID)
+	h.d.Note(kit.ForDevice(r, sess.DeviceID), h.log, "quick_support_password_taken", "Took the session password of quick support session "+sess.ID)
 	kit.JSON(w, r, http.StatusOK, passwordAnswer{Success: true, Password: password})
 }
 
@@ -202,7 +202,7 @@ func (h *handlers) devicePassword(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "Hand over the session password:", err)
 		return
 	}
-	h.audit(kit.ForDevice(r, deviceID), "quick_support_password_taken", "Took the session password of the quick support session on device "+deviceID)
+	h.d.Note(kit.ForDevice(r, deviceID), h.log, "quick_support_password_taken", "Took the session password of the quick support session on device "+deviceID)
 	kit.JSON(w, r, http.StatusOK, passwordAnswer{Success: true, Password: password})
 }
 
@@ -228,7 +228,7 @@ func (h *handlers) endSession(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "End quick support session:", err)
 		return
 	}
-	h.audit(kit.ForDevice(r, sess.DeviceID), "quick_support_ended", "Ended quick support session "+sess.ID)
+	h.d.Note(kit.ForDevice(r, sess.DeviceID), h.log, "quick_support_ended", "Ended quick support session "+sess.ID)
 	kit.JSON(w, r, http.StatusOK, sessionAnswer{Success: true, Session: h.sessionView(ended)})
 }
 

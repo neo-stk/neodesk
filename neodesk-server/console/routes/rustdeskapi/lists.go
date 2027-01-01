@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
@@ -50,7 +51,7 @@ func (h *handlers) users(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if user == nil {
-		fail(w, r, http.StatusUnauthorized, msgInvalidToken)
+		kit.FailText(w, r, http.StatusUnauthorized, msgInvalidToken)
 		return
 	}
 	if user.isPro() {
@@ -110,7 +111,7 @@ func groupFieldValue(v any) (string, error) {
 		return groupFieldValue(next)
 	}
 	text, err := str(or(v, ""))
-	return jsTrim(text), err
+	return jsbind.Trim(text), err
 }
 
 var groupKeys = []string{
@@ -168,7 +169,7 @@ func requestedTagValues(p filterParams) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		tag := sanitize(jsTrim(text), 50)
+		tag := sanitize(jsbind.Trim(text), 50)
 		if tag != "" && !seen[tag] {
 			seen[tag] = true
 			out = append(out, tag)
@@ -188,7 +189,7 @@ func folderIDFromGroupGUID(value any) (float64, bool) {
 	if isUndefined(value) || value == nil || value == "" {
 		return 0, false
 	}
-	text := jsTrim(strOr(value))
+	text := jsbind.Trim(strOr(value))
 	m := folderGUIDPattern.FindStringSubmatch(text)
 	if m == nil {
 		m = digitsPattern.FindStringSubmatch(text)
@@ -218,10 +219,10 @@ func deviceHasAllTags(d *goapi.Object, expected []string) bool {
 	}
 	tags := map[string]bool{}
 	for _, tag := range devicegroups.NormalizeTags(d.Get("tags")) {
-		tags[lowerJS(tag)] = true
+		tags[jsbind.ToLower(tag)] = true
 	}
 	for _, tag := range expected {
-		if !tags[lowerJS(tag)] {
+		if !tags[jsbind.ToLower(tag)] {
 			return false
 		}
 	}
@@ -236,7 +237,7 @@ func isReachable(d *goapi.Object) bool {
 	if d.Get("online") == true || d.Get("live_online") == true || d.Get("cdap_connected") == true {
 		return true
 	}
-	status := lowerJS(jsTrim(strOr(or(or(or(d.Get("live_status"), d.Get("status_tier")), d.Get("status")), ""))))
+	status := jsbind.ToLower(jsbind.Trim(strOr(or(or(or(d.Get("live_status"), d.Get("status_tier")), d.Get("status")), ""))))
 	return status == "online" || status == "degraded" || status == "critical"
 }
 
@@ -351,34 +352,30 @@ type accessibleGroupPayload struct {
 // one.
 func (h *handlers) sendDeviceGroups(accessible bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		h.deviceGroupList(w, r, accessible)
-	}
-}
-
-func (h *handlers) deviceGroupList(w http.ResponseWriter, r *http.Request, accessible bool) {
-	user := authUser(r)
-	if user.isPro() {
-		kit.JSON(w, r, http.StatusOK, listMsgAnswer{Data: []any{}, Msg: "success"})
-		return
-	}
-	groups := h.deviceGroups(r.Context(), user)
-	var data []any
-	for i, g := range groups {
-		guid := jsTrim(strOr(or(g.guid, "")))
-		if accessible {
-			data = append(data, accessibleGroupPayload{Name: or(g.name, ""), GUID: guid, Note: or(g.note, ""), Sort: i})
-			continue
+		user := authUser(r)
+		if user.isPro() {
+			kit.JSON(w, r, http.StatusOK, listMsgAnswer{Data: []any{}, Msg: "success"})
+			return
 		}
-		refs := make([]peerRef, len(g.peerIDs))
-		for j, id := range g.peerIDs {
-			refs[j] = peerRef{ID: id}
+		groups := h.deviceGroups(r.Context(), user)
+		var data []any
+		for i, g := range groups {
+			guid := jsbind.Trim(strOr(or(g.guid, "")))
+			if accessible {
+				data = append(data, accessibleGroupPayload{Name: or(g.name, ""), GUID: guid, Note: or(g.note, ""), Sort: i})
+				continue
+			}
+			refs := make([]peerRef, len(g.peerIDs))
+			for j, id := range g.peerIDs {
+				refs[j] = peerRef{ID: id}
+			}
+			data = append(data, groupPayload{GUID: guid, Name: or(g.name, ""), Team: team{Peers: refs}, AccessPerm: 1, Note: or(g.note, ""), Sort: i})
 		}
-		data = append(data, groupPayload{GUID: guid, Name: or(g.name, ""), Team: team{Peers: refs}, AccessPerm: 1, Note: or(g.note, ""), Sort: i})
+		if data == nil {
+			data = []any{}
+		}
+		kit.JSON(w, r, http.StatusOK, listMsgAnswer{Data: data, Total: len(groups), Msg: "success"})
 	}
-	if data == nil {
-		data = []any{}
-	}
-	kit.JSON(w, r, http.StatusOK, listMsgAnswer{Data: data, Total: len(groups), Msg: "success"})
 }
 
 // peerList is getRustDeskPeerList.
@@ -452,13 +449,13 @@ func (h *handlers) peerRows(ctx context.Context, user *tokenUser, p filterParams
 			return ok && id == requestedFolder
 		})
 	case requestedGroup != "":
-		normalized := lowerJS(jsTrim(requestedGroup))
-		group, err := h.d.DeviceGroups.DeviceGroupByGUID(ctx, jsTrim(requestedGroup))
+		normalized := jsbind.ToLower(jsbind.Trim(requestedGroup))
+		group, err := h.d.DeviceGroups.DeviceGroupByGUID(ctx, jsbind.Trim(requestedGroup))
 		if err == nil && group == nil {
 			var all []*goapi.Object
 			if all, err = h.d.DeviceGroups.AllDeviceGroups(ctx); err == nil {
 				for _, g := range all {
-					if lowerJS(jsTrim(strOr(or(col(g, "name"), "")))) == normalized {
+					if jsbind.ToLower(jsbind.Trim(strOr(or(col(g, "name"), "")))) == normalized {
 						group = g
 						break
 					}
@@ -540,7 +537,7 @@ func (h *handlers) peerRows(ctx context.Context, user *tokenUser, p filterParams
 			"user_name", username,
 			"note", or(d.Get("note"), ""),
 			"device_group_name", groupName,
-			"tags", tagValues(devicegroups.NormalizeTags(d.Get("tags"))),
+			"tags", anylist.Of(devicegroups.NormalizeTags(d.Get("tags"))),
 			"online", isReachable(d),
 			"alias", alias,
 			"hash", or(d.Get("hash"), ""),
@@ -557,14 +554,6 @@ func orNaN(n, fallback float64) float64 {
 	return n
 }
 
-func tagValues(tags []string) []any {
-	out := make([]any, len(tags))
-	for i, t := range tags {
-		out[i] = t
-	}
-	return out
-}
-
 // resolveRequestedFolderID is resolveRequestedFolderId: the folder the
 // group parameters name, by number, by folder_<n>, or by name in any
 // letter case.
@@ -576,12 +565,12 @@ func resolveRequestedFolderID(p filterParams, folders []*goapi.Object) (float64,
 	if id, ok := folderIDFromGroupGUID(raw); ok {
 		return id, true, nil
 	}
-	normalized := lowerJS(jsTrim(raw))
+	normalized := jsbind.ToLower(jsbind.Trim(raw))
 	if normalized == "" {
 		return 0, false, nil
 	}
 	for _, f := range folders {
-		if lowerJS(jsTrim(strOr(or(col(f, "name"), "")))) == normalized {
+		if jsbind.ToLower(jsbind.Trim(strOr(or(col(f, "name"), "")))) == normalized {
 			id := parseInt10(plain(f.Get("id")))
 			return id, isFinite(id), nil
 		}
@@ -596,7 +585,7 @@ func (h *handlers) peers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if user == nil {
-		fail(w, r, http.StatusUnauthorized, msgInvalidToken)
+		kit.FailText(w, r, http.StatusUnauthorized, msgInvalidToken)
 		return
 	}
 	if user.isPro() {
@@ -633,11 +622,11 @@ func (h *handlers) peersList(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) peer(w http.ResponseWriter, r *http.Request) {
 	ctx, id, user := r.Context(), r.PathValue("id"), authUser(r)
 	if !limits.PeerPath("/api/peers/" + id) {
-		fail(w, r, http.StatusNotFound, msgPeerNotFound)
+		kit.FailText(w, r, http.StatusNotFound, msgPeerNotFound)
 		return
 	}
 	if !h.canBrowseDeviceInventory(ctx, user) {
-		fail(w, r, http.StatusForbidden, "Insufficient permissions")
+		kit.FailText(w, r, http.StatusForbidden, "Insufficient permissions")
 		return
 	}
 	rows, err := h.peerRows(ctx, user, h.filterParams(r), id)
@@ -651,7 +640,7 @@ func (h *handlers) peer(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		h.serverFailure(w, r, "Look up a device:", err)
 	case len(rows) == 0:
-		fail(w, r, http.StatusNotFound, msgPeerNotFound)
+		kit.FailText(w, r, http.StatusNotFound, msgPeerNotFound)
 	default:
 		kit.JSON(w, r, http.StatusOK, rows[0])
 	}
@@ -681,32 +670,32 @@ func (h *handlers) saveDeviceGroup(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	payload := devicegroups.NormalizeGroupPayload(bodyMap(r))
 	if payload.NotText != "" {
-		fail(w, r, http.StatusBadRequest, payload.NotText+" must be text")
+		kit.FailText(w, r, http.StatusBadRequest, payload.NotText+" must be text")
 		return
 	}
 	if payload.Name == "" {
-		fail(w, r, http.StatusBadRequest, "Group name is required")
+		kit.FailText(w, r, http.StatusBadRequest, "Group name is required")
 		return
 	}
 	if payload.SourceType == "tag" && payload.TagFilter == "" {
-		fail(w, r, http.StatusBadRequest, "Tag filter is required for dynamic groups")
+		kit.FailText(w, r, http.StatusBadRequest, "Tag filter is required for dynamic groups")
 		return
 	}
 	// Field groups are made and changed in the console, which checks their
 	// filter against the fields the account sees
 	if payload.SourceType == devicefields.GroupSource {
-		fail(w, r, http.StatusBadRequest, msgFieldGroup)
+		kit.FailText(w, r, http.StatusBadRequest, msgFieldGroup)
 		return
 	}
 	if payload.GUID != "" {
 		stored, err := h.d.DeviceGroups.DeviceGroupByGUID(ctx, payload.GUID)
 		if err != nil {
 			h.groupLog.Error("Create/update error:", err.Error())
-			fail(w, r, http.StatusInternalServerError, msgServerError)
+			kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 			return
 		}
 		if stored != nil && devicegroups.Plain(stored.Get("source_type")) == devicefields.GroupSource {
-			fail(w, r, http.StatusBadRequest, msgFieldGroup)
+			kit.FailText(w, r, http.StatusBadRequest, msgFieldGroup)
 			return
 		}
 	}
@@ -725,7 +714,7 @@ func (h *handlers) saveDeviceGroup(w http.ResponseWriter, r *http.Request) {
 			Note: text(fields.Note, maxStringLen), TeamID: text(fields.TeamID, 64),
 		})
 		if err == nil && row == nil {
-			fail(w, r, http.StatusNotFound, "Group not found")
+			kit.FailText(w, r, http.StatusNotFound, "Group not found")
 			return
 		}
 	} else {
@@ -737,7 +726,7 @@ func (h *handlers) saveDeviceGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		h.groupLog.Error("Create/update error:", err.Error())
-		fail(w, r, http.StatusInternalServerError, msgServerError)
+		kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, row)
@@ -818,8 +807,8 @@ func (h *handlers) saveUserGroup(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	body := kit.Body(r)
 	name, isText := member(body, "name").(string)
-	if !isText || utf16Len(jsTrim(name)) == 0 {
-		fail(w, r, http.StatusBadRequest, "Group name is required")
+	if !isText || utf16Len(jsbind.Trim(name)) == 0 {
+		kit.FailText(w, r, http.StatusBadRequest, "Group name is required")
 		return
 	}
 	note := sanitize(or(member(body, "note"), ""), maxStringLen)
@@ -837,7 +826,7 @@ func (h *handlers) saveUserGroup(w http.ResponseWriter, r *http.Request) {
 			row, err = h.d.DeviceGroups.UpdateUserGroup(ctx, key, group)
 		}
 		if err == nil && row == nil {
-			fail(w, r, http.StatusNotFound, "Group not found")
+			kit.FailText(w, r, http.StatusNotFound, "Group not found")
 			return
 		}
 	} else {
@@ -845,7 +834,7 @@ func (h *handlers) saveUserGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		h.log.Error("[API:USER-GROUPS] Create/update error:", err.Error())
-		fail(w, r, http.StatusInternalServerError, msgServerError)
+		kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, row)
@@ -901,7 +890,7 @@ func (h *handlers) devices(w http.ResponseWriter, r *http.Request) {
 	_, limit := h.deviceLimit(ctx, user)
 	rows := []deviceRef{}
 	for _, p := range peers {
-		ref := deviceRef{ID: plain(driverValue(p.id)), GUID: orDriver(plain(driverValue(p.uuid)), "")}
+		ref := deviceRef{ID: plain(jsbind.DriverValue(p.id)), GUID: orDriver(plain(jsbind.DriverValue(p.uuid)), "")}
 		if id != "" && ref.ID != id {
 			continue
 		}
@@ -956,7 +945,7 @@ func (h *handlers) peerKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if id == "" {
-		fail(w, r, http.StatusBadRequest, "Invalid peer ID")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid peer ID")
 		return
 	}
 	device, err := h.store.peerByID(r.Context(), id)
@@ -973,16 +962,9 @@ func (h *handlers) peerKey(w http.ResponseWriter, r *http.Request) {
 	switch key := device.pk.(type) {
 	case []byte:
 		pk = buffer(key)
-	case string:
-		if key != "" {
-			pk = key
-		}
 	case nil:
 	default:
 		pk = key
 	}
-	kit.JSON(w, r, http.StatusOK, peerKeyAnswer{ID: plain(driverValue(device.id)), PK: pk})
+	kit.JSON(w, r, http.StatusOK, peerKeyAnswer{ID: plain(jsbind.DriverValue(device.id)), PK: pk})
 }
-
-// lowerJS is String.prototype.toLowerCase.
-func lowerJS(s string) string { return jsbind.ToLower(s) }

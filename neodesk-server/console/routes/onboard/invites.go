@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	consolemail "github.com/neodeskapp/neodesk/neodesk-server/console/mail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/onboard"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/placement"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
@@ -65,7 +66,7 @@ func (h *handlers) status(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) mailReady(ctx context.Context) bool {
-	return h.d.Mail != nil && h.d.Mail.LoadSMTPConfig(ctx) != nil
+	return h.d.Mail.Ready(ctx)
 }
 
 // invite is a join code as the console lists it.
@@ -312,7 +313,7 @@ func (h *handlers) createInvite(w http.ResponseWriter, r *http.Request) {
 	if code.Name != "" {
 		details += " (" + code.Name + ")"
 	}
-	h.audit(r, "invite_created", details)
+	h.d.Note(r, h.log, "invite_created", details)
 
 	c, server := h.consoleOf(r), h.joinServer(r)
 	inv := h.inviteOf(r.Context(), code)
@@ -325,17 +326,6 @@ func (h *handlers) createInvite(w http.ResponseWriter, r *http.Request) {
 		out.Mailed, out.MailError = h.sendCodeMail(r, code, text, req.Email)
 	}
 	kit.JSON(w, r, http.StatusCreated, out)
-}
-
-// audit writes an entry of the console's audit log; a failed write is
-// logged.
-func (h *handlers) audit(r *http.Request, action, details string) {
-	if h.d.Audit == nil {
-		return
-	}
-	if err := h.d.LogAction(r, action, details); err != nil {
-		h.log.Warn("Audit entry "+action+" failed:", err)
-	}
 }
 
 // revokeInvite answers DELETE /api/onboard/invites/{id}. An invite that is
@@ -373,7 +363,7 @@ func (h *handlers) revokeInvite(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "Revoke invite:", err)
 		return
 	}
-	h.audit(r, "invite_revoked", "Revoked invite "+id)
+	h.d.Note(r, h.log, "invite_revoked", "Revoked invite "+id)
 	kit.JSON(w, r, http.StatusOK, map[string]bool{"success": true})
 }
 
@@ -455,36 +445,15 @@ func (h *handlers) sendCodeMail(r *http.Request, code onboard.Code, text, to str
 	m := onboard.BuildMail(t, onboard.MailFacts{
 		Kind: code.Kind, Lang: pageLang, Link: c.MailLink(code.Kind, text), Code: text,
 		Branding: brand, Sender: h.personName(r.Context(), kit.UserID(r), code.CreatedBy),
-		SenderEmail: h.emailOf(r.Context(), kit.UserID(r)), Expires: expires, Reader: brandmail.In(serverzone.Location()),
+		SenderEmail: people.EmailOf(r.Context(), h.d.Store, kit.UserID(r)), Expires: expires, Reader: brandmail.In(serverzone.Location()),
 	})
 	m.Host = c.Host
 	sent, err := h.d.Mail.SendEmail(r.Context(), consolemail.Email{To: []string{to}, Mail: m})
 	if err != nil || !sent {
 		return false, "mail_failed"
 	}
-	h.audit(r, "onboard_mail_sent", "Sent the link of "+code.Kind+" code "+code.ID+" by mail")
+	h.d.Note(r, h.log, "onboard_mail_sent", "Sent the link of "+code.Kind+" code "+code.ID+" by mail")
 	return true, ""
-}
-
-// emailOf is an account's address, "" without one.
-func (h *handlers) emailOf(ctx context.Context, userID int64) string {
-	if h.d.Store == nil || userID == 0 {
-		return ""
-	}
-	var email sql.NullString
-	if err := h.d.Store.QueryRow(ctx, `SELECT email FROM users WHERE id = ?`, userID).Scan(&email); err != nil {
-		return ""
-	}
-	return strings.TrimSpace(email.String)
-}
-
-// flatten turns a map into name, value pairs for kit.Vars.
-func flatten(vars map[string]any) []any {
-	out := make([]any, 0, 2*len(vars))
-	for k, v := range vars {
-		out = append(out, k, v)
-	}
-	return out
 }
 
 // approveKey answers POST /api/onboard/devices/{id}/approve-key: the new
@@ -502,7 +471,7 @@ func (h *handlers) approveKey(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
 	key, _ := jsreq.Prop(body, "key").(string)
 	serviceKey, _ := jsreq.Prop(body, "service_key").(string)
-	if err := h.codes.ApproveKey(r.Context(), id, strings.TrimSpace(key), strings.TrimSpace(serviceKey), actorOf(r)); errors.Is(err, onboard.ErrNoKeyRequest) {
+	if err := h.codes.ApproveKey(r.Context(), id, strings.TrimSpace(key), strings.TrimSpace(serviceKey), kit.UserName(r)); errors.Is(err, onboard.ErrNoKeyRequest) {
 		fail(w, r, http.StatusNotFound, onboard.ErrNoKeyRequest.Error())
 		return
 	} else if errors.Is(err, onboard.ErrKeyRequired) {
@@ -515,6 +484,6 @@ func (h *handlers) approveKey(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "Approve device key:", err)
 		return
 	}
-	h.audit(kit.ForDevice(r, id), "device_key_approved", "Approved the new key of device "+id)
+	h.d.Note(kit.ForDevice(r, id), h.log, "device_key_approved", "Approved the new key of device "+id)
 	kit.JSON(w, r, http.StatusOK, map[string]bool{"success": true})
 }

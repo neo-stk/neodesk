@@ -53,11 +53,11 @@ func (h *handlers) fromKnownDevice(w http.ResponseWriter, r *http.Request, id, l
 	known, err := h.knownDevice(r.Context(), id, kit.Body(r), "host_uuid")
 	if err != nil {
 		h.log.Error(logPrefix+" Error:", jsbind.Message(err))
-		fail(w, r, http.StatusInternalServerError, msgServerError)
+		kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 		return false
 	}
 	if !known {
-		fail(w, r, http.StatusNotFound, msgUnknownDevice)
+		kit.FailText(w, r, http.StatusNotFound, msgUnknownDevice)
 		return false
 	}
 	return true
@@ -113,7 +113,7 @@ func (h *handlers) reportConnection(w http.ResponseWriter, r *http.Request) {
 	body := kit.Body(r)
 	serverError := func(err error) {
 		h.log.Error("[API:AUDIT/CONN] Error:", jsbind.Message(err))
-		fail(w, r, http.StatusInternalServerError, msgServerError)
+		kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 	}
 	hostID, err := textOrEmpty(connField(body, "host_id"))
 	if err != nil {
@@ -121,15 +121,15 @@ func (h *handlers) reportConnection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if hostID == "" {
-		fail(w, r, http.StatusBadRequest, "host_id is required")
+		kit.FailText(w, r, http.StatusBadRequest, "host_id is required")
 		return
 	}
 	connType := 0.0
-	if f, ok := number(connField(body, "conn_type")); ok {
+	if f, ok := connField(body, "conn_type").(float64); ok {
 		connType = f
 	}
 	if !connTypes[connType] {
-		fail(w, r, http.StatusBadRequest, "Invalid conn_type")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid conn_type")
 		return
 	}
 	hostUUID, err := textOrEmpty(member(body, "host_uuid"))
@@ -152,7 +152,7 @@ func (h *handlers) reportConnection(w http.ResponseWriter, r *http.Request) {
 	// says how it was let in, or ends it: also a direct one without a relay
 	// whose close would end it
 	primaryAuth := 0
-	if f, ok := number(member(body, "primary_auth")); ok && f == math.Trunc(f) && math.Abs(f) < 1<<31 {
+	if f, ok := member(body, "primary_auth").(float64); ok && f == math.Trunc(f) && math.Abs(f) < 1<<31 {
 		primaryAuth = int(f)
 	}
 	report := db.ConnectionReport{HostID: host, PeerID: sanitize(peerID, maxIDLen), Action: action, SessionID: sessionID,
@@ -229,7 +229,7 @@ func (h *handlers) claimReport(w http.ResponseWriter, r *http.Request, path, hos
 		kit.JSON(w, r, http.StatusOK, struct{}{})
 		return claim, false
 	case clientaudit.Busy:
-		fail(w, r, http.StatusServiceUnavailable, "This report is still being stored; send it again.")
+		kit.FailText(w, r, http.StatusServiceUnavailable, "This report is still being stored; send it again.")
 		return claim, false
 	}
 	return claim, true
@@ -270,14 +270,14 @@ func (h *handlers) reportFile(w http.ResponseWriter, r *http.Request) {
 	values := reportBody(r)
 	f, problem := clientaudit.ParseFile(values)
 	if problem == "host_id is required" {
-		fail(w, r, http.StatusBadRequest, problem)
+		kit.FailText(w, r, http.StatusBadRequest, problem)
 		return
 	}
 	if !h.fromKnownDevice(w, r, f.HostID, "[API:AUDIT/FILE]") {
 		return
 	}
 	if problem != "" {
-		fail(w, r, http.StatusBadRequest, problem)
+		kit.FailText(w, r, http.StatusBadRequest, problem)
 		return
 	}
 	// is_file is a boolean in the console's own PostgreSQL table and an
@@ -318,7 +318,7 @@ func (h *handlers) reportFile(w http.ResponseWriter, r *http.Request) {
 	)
 	if err != nil {
 		h.log.Error("[API:AUDIT/FILE] Error:", jsbind.Message(err))
-		fail(w, r, http.StatusInternalServerError, msgServerError)
+		kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 		return
 	}
 	claim.Commit()
@@ -334,7 +334,7 @@ func (h *handlers) reportAlarm(w http.ResponseWriter, r *http.Request) {
 	values := reportBody(r)
 	a, problem := clientaudit.ParseAlarm(values)
 	if problem != "" {
-		fail(w, r, http.StatusBadRequest, problem)
+		kit.FailText(w, r, http.StatusBadRequest, problem)
 		return
 	}
 	if !h.fromKnownDevice(w, r, a.HostID, "[API:AUDIT/ALARM]") {
@@ -369,7 +369,7 @@ func (h *handlers) reportAlarm(w http.ResponseWriter, r *http.Request) {
 	)
 	if err != nil {
 		h.log.Error("[API:AUDIT/ALARM] Error:", jsbind.Message(err))
-		fail(w, r, http.StatusInternalServerError, msgServerError)
+		kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 		return
 	}
 	claim.Commit()
@@ -462,7 +462,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request, user *session.Us
 		kit.JSON(w, r, http.StatusOK, empty)
 		return
 	}
-	numbered(view, rows, total-offset)
+	kit.NumberEntries(view, rows, total-offset)
 	kit.JSON(w, r, http.StatusOK, auditListAnswer{Data: rows, Total: total})
 }
 
@@ -473,22 +473,10 @@ func (h *handlers) auditView(w http.ResponseWriter, r *http.Request, user *sessi
 	view, err := h.d.AuditViewOf(r.Context(), user)
 	if err != nil {
 		h.log.Error("[API:AUDIT] Which reports the account may read:", err)
-		fail(w, r, http.StatusInternalServerError, "The devices of this account could not be read, so no entries are shown")
+		kit.FailText(w, r, http.StatusInternalServerError, "The devices of this account could not be read, so no entries are shown")
 		return view, false
 	}
 	return view, true
-}
-
-// numbered gives the rows of a limited view numbers of their own, from
-// first for the newest down: the tables' ids would tell how many others
-// there are.
-func numbered(view auditlog.View, rows []*goapi.Object, first float64) {
-	if !view.Limited() {
-		return
-	}
-	for i, row := range rows {
-		row.Set("id", first-float64(i))
-	}
 }
 
 // mayReadAudit checks that the account of a token may read the audit
@@ -502,7 +490,7 @@ func (h *handlers) mayReadAudit(w http.ResponseWriter, r *http.Request, user *to
 		return false
 	}
 	if !allowed {
-		fail(w, r, http.StatusForbidden, access.MsgPermissionDenied(auditView))
+		kit.FailText(w, r, http.StatusForbidden, access.MsgPermissionDenied(auditView))
 		return false
 	}
 	return true
@@ -522,7 +510,7 @@ func (h *handlers) connections(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if user == nil {
-			fail(w, r, http.StatusUnauthorized, msgInvalidToken)
+			kit.FailText(w, r, http.StatusUnauthorized, msgInvalidToken)
 			return
 		}
 		if !h.mayReadAudit(w, r, user) {
@@ -530,7 +518,7 @@ func (h *handlers) connections(w http.ResponseWriter, r *http.Request) {
 		}
 		reader = user.sessionUser()
 	} else if kit.UserID(r) == 0 {
-		fail(w, r, http.StatusUnauthorized, msgAuthRequired)
+		kit.FailText(w, r, http.StatusUnauthorized, msgAuthRequired)
 		return
 	} else if decision := kit.Access(r).RequirePermission("audit.view", httpx.OriginalURL(r)); !decision.Passed() {
 		h.d.Refuse(w, r, decision)
@@ -571,7 +559,7 @@ func (h *handlers) summary(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if user == nil {
-		fail(w, r, http.StatusUnauthorized, msgAuthRequired)
+		kit.FailText(w, r, http.StatusUnauthorized, msgAuthRequired)
 		return
 	}
 	if !h.mayReadAudit(w, r, user) {
@@ -609,7 +597,7 @@ func (h *handlers) summary(w http.ResponseWriter, r *http.Request) {
 		if rows, err = h.store.auditRows(ctx, part.table, view, nil, 50, 0); err != nil {
 			break
 		}
-		numbered(view, rows, float64(len(rows)))
+		kit.NumberEntries(view, rows, float64(len(rows)))
 		*part.into = rows
 	}
 	if err != nil {

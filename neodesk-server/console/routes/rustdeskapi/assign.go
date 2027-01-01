@@ -32,7 +32,7 @@ func requirePanelAdmin(next http.Handler) http.Handler {
 				return
 			}
 		}
-		fail(w, r, http.StatusForbidden, "Insufficient permissions")
+		kit.FailText(w, r, http.StatusForbidden, "Insufficient permissions")
 	})
 }
 
@@ -43,7 +43,7 @@ func (h *handlers) assignDevice(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	ref := pathGUID(r)
 	if ref == "" {
-		fail(w, r, http.StatusBadRequest, "guid is required")
+		kit.FailText(w, r, http.StatusBadRequest, "guid is required")
 		return
 	}
 	body := kit.Body(r)
@@ -57,7 +57,7 @@ func (h *handlers) assignDevice(w http.ResponseWriter, r *http.Request) {
 		if !errors.As(err, &own) {
 			h.log.Error("[API:DEVICES] Assign error:", jsbind.Message(err))
 		}
-		fail(w, r, http.StatusNotFound, "device not found")
+		kit.FailText(w, r, http.StatusNotFound, "device not found")
 		return
 	}
 
@@ -72,7 +72,7 @@ func (h *handlers) assignDevice(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := h.store.assignStrategy(ctx, strategyGUID, strategyTargets{peers: []string{peerKey}}); err != nil {
 			h.log.Error("[API:DEVICES] Assign error:", jsbind.Message(err))
-			fail(w, r, http.StatusInternalServerError, msgServerError)
+			kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 			return
 		}
 		h.logAssignment(r, value, []string{ref}, nil)
@@ -80,12 +80,12 @@ func (h *handlers) assignDevice(w http.ResponseWriter, r *http.Request) {
 		ids, err := h.store.assignedPeerIDs(ctx, []string{peerKey})
 		if err != nil {
 			h.log.Error("[API:DEVICES] Assign error:", err.Error())
-			fail(w, r, http.StatusInternalServerError, msgServerError)
+			kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 			return
 		}
 		id, found := ids[peerKey]
 		if !found {
-			fail(w, r, http.StatusNotFound, "device not found")
+			kit.FailText(w, r, http.StatusNotFound, "device not found")
 			return
 		}
 		if runes := []rune(value); len(runes) > maxAssignNote {
@@ -94,11 +94,11 @@ func (h *handlers) assignDevice(w http.ResponseWriter, r *http.Request) {
 		result := h.d.Backend.UpdateDevice(ctx, id, goapi.NewObject("note", value))
 		if changes, _ := result.Get("changes").(float64); changes == 0 {
 			h.log.Error("[API:DEVICES] Assign error:", jsbind.Message(errors.New(strOr(or(result.Get("error"), "")))))
-			fail(w, r, http.StatusInternalServerError, msgServerError)
+			kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 			return
 		}
 	default:
-		fail(w, r, http.StatusBadRequest, "unsupported assign type")
+		kit.FailText(w, r, http.StatusBadRequest, "unsupported assign type")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, statusAnswer{Status: "ok"})
@@ -113,7 +113,7 @@ func (h *handlers) strategyNamed(w http.ResponseWriter, r *http.Request, value s
 		row, err := h.store.strategyByGUID(ctx, value)
 		if err != nil {
 			h.log.Error("[API:DEVICES] Assign error:", jsbind.Message(err))
-			fail(w, r, http.StatusInternalServerError, msgServerError)
+			kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 			return "", false
 		}
 		if row != nil {
@@ -123,7 +123,7 @@ func (h *handlers) strategyNamed(w http.ResponseWriter, r *http.Request, value s
 	rows, err := h.store.allStrategies(ctx)
 	if err != nil {
 		h.log.Error("[API:DEVICES] Assign error:", jsbind.Message(err))
-		fail(w, r, http.StatusInternalServerError, msgServerError)
+		kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 		return "", false
 	}
 	for _, row := range rows {
@@ -131,6 +131,6 @@ func (h *handlers) strategyNamed(w http.ResponseWriter, r *http.Request, value s
 			return strOr(or(col(row, "guid"), "")), true
 		}
 	}
-	fail(w, r, http.StatusBadRequest, "strategy not found")
+	kit.FailText(w, r, http.StatusBadRequest, "strategy not found")
 	return "", false
 }

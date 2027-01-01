@@ -22,16 +22,16 @@ func (h *handlers) chatSend(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
 	id, ok := jsreq.Prop(body, "device_id").(string)
 	if !ok || id == "" {
-		fail(w, r, http.StatusBadRequest, "Missing device_id")
+		kit.FailText(w, r, http.StatusBadRequest, "Missing device_id")
 		return
 	}
 	content, ok := jsreq.Prop(body, "content").(string)
 	if !ok || content == "" || length(trim(content)) == 0 {
-		fail(w, r, http.StatusBadRequest, "Missing content")
+		kit.FailText(w, r, http.StatusBadRequest, "Missing content")
 		return
 	}
 	if length(content) > 4096 {
-		fail(w, r, http.StatusBadRequest, "Message too long (max 4096 chars)")
+		kit.FailText(w, r, http.StatusBadRequest, "Message too long (max 4096 chars)")
 		return
 	}
 	device := cut(id, 64)
@@ -48,12 +48,12 @@ func (h *handlers) chatSend(w http.ResponseWriter, r *http.Request) {
 	)))
 	if err != nil {
 		h.log.Warn("Chat send Go proxy failed:", err.Error())
-		fail(w, r, http.StatusBadGateway, "Failed to send message")
+		kit.FailText(w, r, http.StatusBadGateway, "Failed to send message")
 		return
 	}
 	messageID := ""
 	data := res.Data()
-	if v := orValue(jsreq.Prop(data, "id"), jsreq.Prop(data, "message_id")); goapi.Truthy(v) {
+	if v := goapi.Or(jsreq.Prop(data, "id"), jsreq.Prop(data, "message_id")); goapi.Truthy(v) {
 		messageID, _ = text(v)
 	}
 	if messageID == "" {
@@ -74,7 +74,7 @@ func (h *handlers) chatSend(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) chatHistory(w http.ResponseWriter, r *http.Request) {
 	id, err := textOr(jsreq.Query(r, "device_id"), "")
 	if err != nil || cut(id, 64) == "" {
-		fail(w, r, http.StatusBadRequest, "Missing device_id")
+		kit.FailText(w, r, http.StatusBadRequest, "Missing device_id")
 		return
 	}
 	device := cut(kit.Device(r).DeviceID, 64)
@@ -97,10 +97,10 @@ func (h *handlers) chatHistory(w http.ResponseWriter, r *http.Request) {
 		messageID, _ := text(jsreq.Prop(m, "id"))
 		history = append(history, goapi.NewObject(
 			"id", messageID,
-			"device_id", orValue(jsreq.Prop(m, "conversation_id"), device),
-			"sender", orValue(jsreq.Prop(m, "from_name"), orValue(jsreq.Prop(m, "from_id"), "")),
-			"content", orValue(jsreq.Prop(m, "text"), ""),
-			"timestamp", orValue(jsreq.Prop(m, "created_at"), isoTime(float64(h.now().UnixMilli()))),
+			"device_id", goapi.Or(jsreq.Prop(m, "conversation_id"), device),
+			"sender", goapi.Or(jsreq.Prop(m, "from_name"), goapi.Or(jsreq.Prop(m, "from_id"), "")),
+			"content", goapi.Or(jsreq.Prop(m, "text"), ""),
+			"timestamp", goapi.Or(jsreq.Prop(m, "created_at"), isoTime(float64(h.now().UnixMilli()))),
 		))
 	}
 	if len(history) > limit {

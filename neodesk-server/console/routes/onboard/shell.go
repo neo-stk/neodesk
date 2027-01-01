@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/onboard"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
@@ -309,10 +310,5 @@ func shellDetails(kind, device, what string, fields ...string) string {
 	if kind == "files" {
 		head = "File session to device "
 	}
-	parts := []string{head + auditValue(device) + " " + what}
-	for _, f := range fields {
-		key, value, _ := strings.Cut(f, "=")
-		parts = append(parts, key+"="+auditValue(value))
-	}
-	return strings.Join(parts, "; ")
+	return auditlog.Line(head+auditlog.Value(device)+" "+what, fields...)
 }

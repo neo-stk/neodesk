@@ -8,7 +8,6 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
 
@@ -73,12 +72,11 @@ func tagList(v any) any {
 	return s
 }
 
-// textOr is (v || fallback) for a value a route calls a text method on:
-// the fallback when v is not truthy, v when it is text, and the
-// TypeError otherwise.
-func textOr(v any, fallback string) (string, error) {
+// textOr is (v || "") for a value a route calls a text method on: ""
+// when v is not truthy, v when it is text, and the TypeError otherwise.
+func textOr(v any) (string, error) {
 	if !goapi.Truthy(v) {
-		return fallback, nil
+		return "", nil
 	}
 	s, ok := v.(string)
 	if !ok {
@@ -108,17 +106,6 @@ func cut(s string, n int) string {
 		i += size
 	}
 	return s
-}
-
-// length is s.length.
-func length(s string) int { return jsjson.Length(s) }
-
-// orValue is a || b.
-func orValue(a, b any) any {
-	if goapi.Truthy(a) {
-		return a
-	}
-	return b
 }
 
 // countOf is Number(v) || 0 for a count of the API server: a number as it

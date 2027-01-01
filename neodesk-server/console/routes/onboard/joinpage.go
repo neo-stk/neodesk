@@ -63,7 +63,7 @@ func (h *handlers) noScriptJoin(r *http.Request, code string) string {
 		}
 	}
 	return onboard.NoScriptJoin(func(key string, vars map[string]any) string {
-		return kit.T(r, key, kit.Vars(flatten(vars)...))
+		return kit.T(r, key, kit.VarsOf(vars))
 	}, facts)
 }
 

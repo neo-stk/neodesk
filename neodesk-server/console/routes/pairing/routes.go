@@ -11,6 +11,7 @@ import (
 	"regexp"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
@@ -61,11 +62,7 @@ type refusal struct {
 
 // upstream answers with the error of a failed call into the API server.
 func upstream(w http.ResponseWriter, r *http.Request, status int, result *goapi.Object) {
-	message := result.Get("error")
-	if !goapi.Truthy(message) {
-		message = "upstream_error"
-	}
-	kit.JSON(w, r, status, refusal{Error: message})
+	kit.JSON(w, r, status, refusal{Error: result.Get("error")})
 }
 
 type listAnswer struct {
@@ -105,9 +102,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	if len(name) > 0 {
 		details += " (" + name.String() + ")"
 	}
-	if err := h.d.LogAction(r, "pairing_code_created", details); err != nil {
-		h.log.Warn("Audit entry for a new pairing code failed:", err)
-	}
+	h.d.Note(r, h.log, "pairing_code_created", details)
 
 	answer := goapi.NewObject("success", true)
 	copyField(answer, data, "code")
@@ -139,7 +134,7 @@ type revokeAnswer struct {
 // revoke answers DELETE /api/panel/pairing/codes/{id}: it takes a code
 // back before it is used.
 func (h *handlers) revoke(w http.ResponseWriter, r *http.Request) {
-	id := trim(r.PathValue("id"))
+	id := jsbind.Trim(r.PathValue("id"))
 	if !codeID.MatchString(id) {
 		kit.Fail(w, r, http.StatusBadRequest, "invalid_id")
 		return
@@ -153,8 +148,6 @@ func (h *handlers) revoke(w http.ResponseWriter, r *http.Request) {
 		upstream(w, r, status, result)
 		return
 	}
-	if err := h.d.LogAction(r, "pairing_code_revoked", "Revoked pairing code "+id); err != nil {
-		h.log.Warn("Audit entry for a revoked pairing code failed:", err)
-	}
+	h.d.Note(r, h.log, "pairing_code_revoked", "Revoked pairing code "+id)
 	kit.JSON(w, r, http.StatusOK, revokeAnswer{Success: true, ID: id})
 }

@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 )
 
@@ -20,15 +21,9 @@ type serverInfoAnswer struct {
 // serverInfo answers GET /api/nd/server-info: the panel's identity, which
 // the remote viewer checks a panel address with.
 func (h *handlers) serverInfo(w http.ResponseWriter, r *http.Request) {
-	b := h.d.Branding.GetBranding()
+	name, _ := h.d.Branding.GetBranding().Get("app_name")
 	kit.JSON(w, r, http.StatusOK, serverInfoAnswer{
 		OK: true, Product: "neodesk-panel", Version: h.version,
-		PanelName: orValue(member(b, "app_name"), configuredAppName),
+		PanelName: goapi.Or(name, branding.ConsoleName),
 	})
-}
-
-// member is b[key] of a branding object, nil when it has none.
-func member(b *branding.Object, key string) any {
-	v, _ := b.Get(key)
-	return v
 }

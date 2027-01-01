@@ -2,7 +2,6 @@ package rustdeskapi
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -19,6 +18,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+
+	"github.com/google/uuid"
 )
 
 // The dbAdapter methods of the client API whose tables no service package
@@ -201,24 +202,11 @@ func (s *clientStore) readPeer(ctx context.Context, query, id string) (*peerRow,
 		return nil, fmt.Errorf("load device %q: %w", id, err)
 	}
 	if s.db.IsPostgres() {
-		p.banned = goapi.Truthy(driverValue(banned))
+		p.banned = goapi.Truthy(jsbind.DriverValue(banned))
 	} else {
-		p.banned = driverValue(banned) == float64(1)
+		p.banned = jsbind.DriverValue(banned) == float64(1)
 	}
 	return &p, nil
-}
-
-// driverValue is a scanned value as JavaScript had it from the driver.
-func driverValue(v any) any {
-	switch x := v.(type) {
-	case int64:
-		return float64(x)
-	case int32:
-		return float64(x)
-	case []byte:
-		return x
-	}
-	return v
 }
 
 // jsTruthyDriver is !!value for a value the driver returned; a Buffer is
@@ -278,10 +266,10 @@ func (s *clientStore) copyPeer(ctx context.Context, id string) error {
 		return err
 	}
 	info := goapi.NewObject(
-		"hostname", plain(driverValue(orDriver(g.hostname, ""))),
-		"os", plain(driverValue(orDriver(g.os, ""))),
-		"platform", plain(driverValue(orDriver(g.os, ""))),
-		"version", plain(driverValue(orDriver(g.version, ""))),
+		"hostname", plain(jsbind.DriverValue(orDriver(g.hostname, ""))),
+		"os", plain(jsbind.DriverValue(orDriver(g.os, ""))),
+		"platform", plain(jsbind.DriverValue(orDriver(g.os, ""))),
+		"version", plain(jsbind.DriverValue(orDriver(g.version, ""))),
 	)
 	online := asText(g.status) == "ONLINE"
 	if s.db.IsPostgres() {
@@ -631,7 +619,7 @@ func (s *clientStore) carryRenames(ctx context.Context, query string) {
 // console does not change the signal server's tables, so without it the
 // lookup fails.
 func (s *clientStore) resolvePeerAssignmentKey(ctx context.Context, ref string) (string, error) {
-	key := jsTrim(ref)
+	key := jsbind.Trim(ref)
 	if key == "" {
 		return "", assignError("empty peer reference")
 	}
@@ -674,13 +662,8 @@ func (s *clientStore) resolvePeerAssignmentKey(ctx context.Context, ref string) 
 
 // randomUUID is crypto.randomUUID.
 func randomUUID() (string, error) {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return "", fmt.Errorf("make a guid: %w", err)
-	}
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16]), nil
+	id, err := uuid.NewRandom()
+	return id.String(), err
 }
 
 // ---- Folder assignments ----
@@ -709,8 +692,8 @@ func (s *clientStore) folderAssignments(ctx context.Context) ([]folderAssignment
 		if err := rows.Scan(&device, &folder); err != nil {
 			return nil, fmt.Errorf("load folder assignments: %w", err)
 		}
-		key := strOr(plain(driverValue(device)))
-		value := plain(driverValue(folder))
+		key := strOr(plain(jsbind.DriverValue(device)))
+		value := plain(jsbind.DriverValue(folder))
 		if n := numberOf(value); isFinite(n) {
 			value = n
 		}
@@ -933,9 +916,9 @@ func (s *clientStore) allSysinfo(ctx context.Context) (map[string]sysinfoSummary
 		if err := rows.Scan(&id, &si.hostname, &si.username, &si.platform, &si.version); err != nil {
 			return nil, fmt.Errorf("load the system information: %w", err)
 		}
-		si.hostname, si.username = plain(driverValue(si.hostname)), plain(driverValue(si.username))
-		si.platform, si.version = plain(driverValue(si.platform)), plain(driverValue(si.version))
-		out[strOr(plain(driverValue(id)))] = si
+		si.hostname, si.username = plain(jsbind.DriverValue(si.hostname)), plain(jsbind.DriverValue(si.username))
+		si.platform, si.version = plain(jsbind.DriverValue(si.platform)), plain(jsbind.DriverValue(si.version))
+		out[strOr(plain(jsbind.DriverValue(id)))] = si
 	}
 	return out, rows.Err()
 }
@@ -974,16 +957,7 @@ func (s *clientStore) markOnline(ctx context.Context, id string) error {
 
 // ---- Client audit records ----
 
-func (s *clientStore) exec(ctx context.Context, query string, n int, values ...jsbind.Value) error {
-	args, err := s.args(n, values...)
-	if err != nil {
-		return err
-	}
-	_, err = s.db.Exec(ctx, query, args...)
-	return err
-}
-
-// insertRecord is exec for the INSERT of a device's report, with the report's
+// insertRecord runs the INSERT of a device's report, with the report's
 // id as its last value, and reports whether the report was new.
 func (s *clientStore) insertRecord(ctx context.Context, id any, query string, n int, values ...jsbind.Value) (bool, error) {
 	args, err := s.args(n, values...)
@@ -1194,9 +1168,6 @@ func (s *clientStore) updateStrategy(ctx context.Context, guid string, data stra
 		sets = append(sets, "permissions = ?")
 		values = append(values, jsbind.String(stringify(data.permissions)))
 	}
-	if len(sets) == 0 {
-		return nil, nil
-	}
 	sets = append(sets, "updated_at = "+store.NowSQL(s.db.Dialect()))
 	values = append(values, jsbind.String(guid))
 	args, err := s.args(len(values), values...)
@@ -1230,7 +1201,7 @@ type strategyTargets struct {
 // assignStrategy is assignStrategy: the targets get the strategy, or with
 // an empty guid lose theirs.
 func (s *clientStore) assignStrategy(ctx context.Context, strategyGUID string, targets strategyTargets) error {
-	strategyGUID = jsTrim(strategyGUID)
+	strategyGUID = jsbind.Trim(strategyGUID)
 	if strategyGUID != "" {
 		st, err := s.strategyByGUID(ctx, strategyGUID)
 		if err != nil {
@@ -1242,7 +1213,7 @@ func (s *clientStore) assignStrategy(ctx context.Context, strategyGUID string, t
 	}
 	upsert := func(targetType string, keys []string) error {
 		for _, raw := range keys {
-			key := jsTrim(raw)
+			key := jsbind.Trim(raw)
 			if key == "" {
 				continue
 			}

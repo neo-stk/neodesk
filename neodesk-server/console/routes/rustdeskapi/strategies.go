@@ -100,8 +100,8 @@ func (h *handlers) saveStrategy(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	body := kit.Body(r)
 	name, isText := member(body, "name").(string)
-	if !isText || utf16Len(jsTrim(name)) == 0 {
-		fail(w, r, http.StatusBadRequest, "Strategy name is required")
+	if !isText || utf16Len(jsbind.Trim(name)) == 0 {
+		kit.FailText(w, r, http.StatusBadRequest, "Strategy name is required")
 		return
 	}
 	data := strategyFields(body)
@@ -113,7 +113,7 @@ func (h *handlers) saveStrategy(w http.ResponseWriter, r *http.Request) {
 			row, err = h.store.updateStrategy(ctx, key, data, false)
 		}
 		if err == nil && row == nil {
-			fail(w, r, http.StatusNotFound, "Strategy not found")
+			kit.FailText(w, r, http.StatusNotFound, "Strategy not found")
 			return
 		}
 	} else {
@@ -121,7 +121,7 @@ func (h *handlers) saveStrategy(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		h.strategyLog.Error("Create/update error:", jsbind.Message(err))
-		fail(w, r, http.StatusInternalServerError, msgServerError)
+		kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, row)
@@ -144,12 +144,12 @@ func (h *handlers) deleteStrategy(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	guid := pathGUID(r)
 	if guid == "" {
-		fail(w, r, http.StatusBadRequest, "Strategy guid is required")
+		kit.FailText(w, r, http.StatusBadRequest, "Strategy guid is required")
 		return
 	}
 	existing, err := h.store.strategyByGUID(ctx, guid)
 	if err == nil && existing == nil {
-		fail(w, r, http.StatusNotFound, "Strategy not found")
+		kit.FailText(w, r, http.StatusNotFound, "Strategy not found")
 		return
 	}
 	if err == nil {
@@ -157,7 +157,7 @@ func (h *handlers) deleteStrategy(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		h.strategyLog.Error("Delete error:", jsbind.Message(err))
-		fail(w, r, http.StatusInternalServerError, msgServerError)
+		kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, deletedAnswer{Status: "deleted", GUID: guid})
@@ -171,7 +171,7 @@ func (h *handlers) strategy(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	guid := pathGUID(r)
 	if guid == "" {
-		fail(w, r, http.StatusBadRequest, "Strategy guid is required")
+		kit.FailText(w, r, http.StatusBadRequest, "Strategy guid is required")
 		return
 	}
 	user := authUser(r)
@@ -181,7 +181,7 @@ func (h *handlers) strategy(w http.ResponseWriter, r *http.Request) {
 	}
 	s, err := h.store.strategyByGUID(ctx, guid)
 	if err == nil && (s == nil || !allowed) {
-		fail(w, r, http.StatusNotFound, "Strategy not found")
+		kit.FailText(w, r, http.StatusNotFound, "Strategy not found")
 		return
 	}
 	var summary assignmentSummary
@@ -193,7 +193,7 @@ func (h *handlers) strategy(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		h.strategyLog.Error("Get error:", jsbind.Message(err))
-		fail(w, r, http.StatusInternalServerError, msgServerError)
+		kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, goapi.NewObject(
@@ -243,11 +243,8 @@ func iterationError(v any) error {
 // characters of a text; anything else throws.
 func refs(body middleware.JSONObject, name string) ([]any, error) {
 	v := or(member(body, name), []any{})
-	switch x := v.(type) {
-	case []any:
-		return x, nil
-	case string:
-		return iterate(x), nil
+	if items, ok := goapi.Items(v); ok {
+		return items, nil
 	}
 	return nil, iterationError(v)
 }
@@ -337,7 +334,7 @@ func (h *handlers) assignStrategy(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	body := kit.Body(r)
 	if !(lengthOf(member(body, "peers")) || lengthOf(member(body, "users")) || lengthOf(member(body, "groups"))) {
-		fail(w, r, http.StatusBadRequest, "At least one target is required")
+		kit.FailText(w, r, http.StatusBadRequest, "At least one target is required")
 		return
 	}
 	strategy := sanitize(or(member(body, "strategy"), ""), 64)
@@ -347,7 +344,7 @@ func (h *handlers) assignStrategy(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		h.strategyLog.Error("Assign error:", jsbind.Message(err))
-		fail(w, r, http.StatusBadRequest, assignmentText(err))
+		kit.FailText(w, r, http.StatusBadRequest, assignmentText(err))
 		return
 	}
 	h.logAssignment(r, strategy, named(body, "peers", ""), append(named(body, "users", "account "), named(body, "groups", "device group ")...))
@@ -376,7 +373,7 @@ func (h *handlers) logAssignment(r *http.Request, strategy string, peers, others
 	if strategy != "" {
 		action, details = "strategy_assigned", "Assigned strategy: "+strategy+" to "+names
 	}
-	if err := h.audit(ctx, authUser(r).id(), action, details, kit.ClientIP(r)); err != nil {
+	if err := h.d.Audit.Write(ctx, authUser(r).id(), action, details, kit.ClientIP(r)); err != nil {
 		h.strategyLog.Warn("Assignment not in the audit log:", err.Error())
 	}
 }
@@ -385,8 +382,9 @@ func (h *handlers) logAssignment(r *http.Request, strategy string, peers, others
 // them, each with kind in front, for the audit entry.
 func named(body middleware.JSONObject, list, kind string) []string {
 	var names []string
-	for _, item := range iterate(member(body, list)) {
-		names = append(names, kind+jsTrim(strOr(item)))
+	items, _ := goapi.Items(member(body, list))
+	for _, item := range items {
+		names = append(names, kind+jsbind.Trim(strOr(item)))
 	}
 	return names
 }
@@ -398,22 +396,22 @@ func (h *handlers) strategyStatus(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	guid := pathGUID(r)
 	if guid == "" {
-		fail(w, r, http.StatusBadRequest, "Strategy guid is required")
+		kit.FailText(w, r, http.StatusBadRequest, "Strategy guid is required")
 		return
 	}
 	enabled, ok := kit.Body(r).Get("enabled").Bool()
 	if !ok {
-		fail(w, r, http.StatusBadRequest, "enabled must be true or false")
+		kit.FailText(w, r, http.StatusBadRequest, "enabled must be true or false")
 		return
 	}
 	row, err := h.store.updateStrategy(ctx, guid, strategyData{enabled: jsbind.Bool(enabled)}, true)
 	if err != nil {
 		h.strategyLog.Error("Status error:", jsbind.Message(err))
-		fail(w, r, http.StatusInternalServerError, msgServerError)
+		kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 		return
 	}
 	if row == nil {
-		fail(w, r, http.StatusNotFound, "strategy not found")
+		kit.FailText(w, r, http.StatusNotFound, "strategy not found")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, statusAnswer{Status: "ok"})

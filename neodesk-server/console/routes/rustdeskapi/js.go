@@ -168,9 +168,6 @@ func isValidDeviceID(id string) bool {
 	return id != "" && utf16Len(id) <= maxIDLen && deviceIDPattern.MatchString(id)
 }
 
-// jsTrim is String.prototype.trim.
-func jsTrim(s string) string { return jsbind.Trim(s) }
-
 // parseInt10 is Number.parseInt(String(v), 10): the digits at the start of
 // the trimmed text, with a sign; NaN without any.
 func parseInt10(v any) float64 {
@@ -182,7 +179,7 @@ func parseInt10(v any) float64 {
 }
 
 func parseIntText(text string) float64 {
-	text = jsTrim(text)
+	text = jsbind.Trim(text)
 	sign := 1.0
 	if strings.HasPrefix(text, "-") {
 		sign, text = -1, text[1:]
@@ -205,12 +202,6 @@ func parseIntText(text string) float64 {
 
 // isFinite is Number.isFinite for a number.
 func isFinite(f float64) bool { return !math.IsNaN(f) && !math.IsInf(f, 0) }
-
-// number is the value as a number when it is one (typeof v === 'number').
-func number(v any) (float64, bool) {
-	f, ok := v.(float64)
-	return f, ok
-}
 
 // stringify is JSON.stringify(v) of a value: undefined gives "" (Node
 // stored the text "undefined" nowhere, the callers check first), NaN and
