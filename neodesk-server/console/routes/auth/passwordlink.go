@@ -88,7 +88,7 @@ func (h *handlers) passwordLinkRedeem(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		h.authn.FirstPasswordReset(link.Username)
-		_, err = h.sessions.EndAccount(ctx, link.UserID, "")
+		err = h.sessions.EndAccount(ctx, link.UserID, "")
 	}
 	if err == nil {
 		err = h.authn.RevokeClientTokens(ctx, link.UserID, "", "")

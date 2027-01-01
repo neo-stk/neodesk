@@ -95,7 +95,7 @@ func TestLoadSecretFromEnvironment(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, secretFile), []byte("from-file"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	got, err := LoadSecret(env("SESSION_SECRET", " from env "), dir)
+	got, _, err := LoadSecret(env("SESSION_SECRET", " from env "), dir)
 	if err != nil || got != " from env " {
 		t.Fatalf("got %q, %v; the environment's value is taken as it is", got, err)
 	}
@@ -106,7 +106,7 @@ func TestLoadSecretFromFile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, secretFile), []byte("\n  from-file \r\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	got, err := LoadSecret(env(), dir)
+	got, _, err := LoadSecret(env(), dir)
 	if err != nil || got != "from-file" {
 		t.Fatalf("got %q, %v", got, err)
 	}
@@ -114,7 +114,7 @@ func TestLoadSecretFromFile(t *testing.T) {
 
 func TestLoadSecretGenerates(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "data", "deeper")
-	got, err := LoadSecret(env(), dir)
+	got, _, err := LoadSecret(env(), dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,11 +138,11 @@ func TestLoadSecretGenerates(t *testing.T) {
 			t.Fatalf("file mode %o, want 600", mode)
 		}
 	}
-	again, err := LoadSecret(env(), dir)
+	again, _, err := LoadSecret(env(), dir)
 	if err != nil || again != got {
 		t.Fatalf("second load gave %q, %v; want the saved secret", again, err)
 	}
-	other, err := LoadSecret(env(), t.TempDir())
+	other, _, err := LoadSecret(env(), t.TempDir())
 	if err != nil || other == got {
 		t.Fatalf("another directory gave the same secret (%v)", err)
 	}
@@ -155,7 +155,7 @@ func TestLoadSecretWhenTheFileCannotBeWritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(blocker, "data")
-	got, err := LoadSecret(env(), dir)
+	got, _, err := LoadSecret(env(), dir)
 	if err != nil || !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(got) {
 		t.Fatalf("got %q, %v; want a secret that lives in memory", got, err)
 	}
@@ -170,7 +170,7 @@ func TestLoadSecretUnreadableFile(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, secretFile), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := LoadSecret(env(), dir); err == nil {
+	if got, _, err := LoadSecret(env(), dir); err == nil {
 		t.Fatalf("got secret %q, want an error", got)
 	}
 }
@@ -187,14 +187,14 @@ func TestABadSecretFileDoesNotStopTheConsole(t *testing.T) {
 	if err := os.WriteFile(path, []byte(good), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := LoadSecret(env(), dir); err != nil || got != good {
+	if got, _, err := LoadSecret(env(), dir); err != nil || got != good {
 		t.Fatalf("a good file: %q, %v", got, err)
 	}
 	for _, bad := range []string{"", " \n", "\x00", "abc\x01def0123456789abcdef0123456789"} {
 		if err := os.WriteFile(path, []byte(bad), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		got, notice, err := LoadSecretNotice(env(), dir)
+		got, notice, err := LoadSecret(env(), dir)
 		if err != nil || got != good || notice == "" {
 			t.Errorf("file %q: %q, notice %q, %v; want the last good secret and a notice", bad, got, notice, err)
 		}
@@ -209,7 +209,7 @@ func TestABadSecretFileDoesNotStopTheConsole(t *testing.T) {
 	if err := os.WriteFile(path, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	got, notice, err := LoadSecretNotice(env(), dir)
+	got, notice, err := LoadSecret(env(), dir)
 	if err != nil || !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(got) || notice == "" {
 		t.Fatalf("no last good secret: %q, notice %q, %v; want a new secret and a notice", got, notice, err)
 	}
@@ -228,7 +228,7 @@ func TestTheNoticeSaysTheNewSecretWasNotSaved(t *testing.T) {
 		f.Close()
 		t.Skip("this account may write a read-only file")
 	}
-	_, notice, err := LoadSecretNotice(env(), filepath.Dir(path))
+	_, notice, err := LoadSecret(env(), filepath.Dir(path))
 	if err != nil || !strings.Contains(notice, "failed") {
 		t.Errorf("notice %q, %v; want it to say that the file was not written", notice, err)
 	}

@@ -1149,7 +1149,7 @@ func (h *handlers) endSessions(r *http.Request, id int64, keepOwn bool) error {
 	if keepOwn && isSessionAccount(r, id) {
 		keep = kit.Session(r).ID()
 	}
-	if _, err := h.d.Sessions.EndAccount(r.Context(), id, keep); err != nil {
+	if err := h.d.Sessions.EndAccount(r.Context(), id, keep); err != nil {
 		return err
 	}
 	return h.d.Authn.RevokeClientTokens(r.Context(), id, "", "")

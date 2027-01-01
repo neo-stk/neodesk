@@ -38,16 +38,10 @@ const (
 	SchemaSPConfig     = "urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig"
 	SchemaResourceType = "urn:ietf:params:scim:schemas:core:2.0:ResourceType"
 	SchemaSchema       = "urn:ietf:params:scim:schemas:core:2.0:Schema"
-	// SchemaEnterprise is Entra ID's and Okta's enterprise extension; its
-	// attributes are taken and ignored.
-	SchemaEnterprise = "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"
 )
 
 // MaxResults is the most resources a list answers.
 const MaxResults = 200
-
-// ssoProviders are the account providers SCIM sees.
-var ssoProviders = []string{"saml", "oidc", "scim"}
 
 // Error is a SCIM error answer.
 type Error struct {

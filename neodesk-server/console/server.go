@@ -317,7 +317,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	// A session secret file that holds no usable secret does not stop the
 	// console: it starts with the last good secret or a new one, and the
 	// notice goes into the log and the console's activity log (L399)
-	secret, secretNotice, err := session.LoadSecretNotice(getenv, cfg.DataDir)
+	secret, secretNotice, err := session.LoadSecret(getenv, cfg.DataDir)
 	if err != nil {
 		return nil, fmt.Errorf("session secret: %w", err)
 	}

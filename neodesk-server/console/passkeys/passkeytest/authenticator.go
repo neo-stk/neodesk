@@ -47,9 +47,6 @@ func New(origin string) *Authenticator {
 	return &Authenticator{Origin: origin, UV: true, key: key, credID: id}
 }
 
-// CredentialID is the credential's id, base64url.
-func (a *Authenticator) CredentialID() string { return b64(a.credID) }
-
 type creationOptions struct {
 	PublicKey struct {
 		Challenge string `json:"challenge"`

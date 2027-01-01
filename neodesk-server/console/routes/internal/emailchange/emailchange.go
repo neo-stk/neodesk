@@ -368,7 +368,7 @@ func EndOthers(r *http.Request, d *kit.Deps, links *passwordlinks.Store, id int6
 	if self && kit.UserID(r) == id {
 		keep = kit.Session(r).ID()
 	}
-	if _, err := d.Sessions.EndAccount(ctx, id, keep); err != nil {
+	if err := d.Sessions.EndAccount(ctx, id, keep); err != nil {
 		return err
 	}
 	if err := d.Authn.RevokeClientTokens(ctx, id, "", ""); err != nil {

@@ -1,6 +1,5 @@
 // Package cookie reads the Cookie header and writes Set-Cookie headers the
-// way the console always has, so a browser and the Node console see the
-// same bytes from Go.
+// way the console always has: browsers hold cookies in this form.
 //
 // Reading: the header is a list of name=value pairs separated by ";". Spaces
 // and tabs around a name and a value are dropped, one pair of double quotes

@@ -33,6 +33,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"encoding/pem"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
@@ -416,7 +417,7 @@ func (s *Service) Metadata(ctx context.Context, base string) ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
 	doc := sp.Metadata()
-	out, err := xmlMarshal(doc)
+	out, err := xml.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		return nil, err
 	}

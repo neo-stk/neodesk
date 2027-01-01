@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -35,13 +36,6 @@ const userColumns = `u.id, u.username, COALESCE(u.email, ''), COALESCE(u.first_n
 const userFrom = ` FROM users u LEFT JOIN scim_users s ON s.user_id = u.id
 	WHERE LOWER(COALESCE(u.auth_provider, 'local')) IN ('saml', 'oidc', 'scim')`
 
-func msOrZero(ms int64) time.Time {
-	if ms == 0 {
-		return time.Time{}
-	}
-	return time.UnixMilli(ms).UTC()
-}
-
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	var (
 		u              User
@@ -54,7 +48,7 @@ func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	}
 	u.DisplayName = strings.TrimSpace(first + " " + last)
 	u.Active = !disabled.True()
-	u.Created, u.Modified = msOrZero(created), msOrZero(moved)
+	u.Created, u.Modified = httpx.MilliTime(created).Time(), httpx.MilliTime(moved).Time()
 	return &u, nil
 }
 
@@ -214,7 +208,7 @@ func scanGroup(row interface{ Scan(...any) error }) (*Group, error) {
 	if err := row.Scan(&g.ID, &g.DisplayName, &g.ExternalID, &created, &moved); err != nil {
 		return nil, err
 	}
-	g.Created, g.Modified = msOrZero(created), msOrZero(moved)
+	g.Created, g.Modified = httpx.MilliTime(created).Time(), httpx.MilliTime(moved).Time()
 	return &g, nil
 }
 
@@ -347,25 +341,22 @@ func (s *Store) CreateGroup(ctx context.Context, c GroupChange) (int64, error) {
 	return id, err
 }
 
-// visible keeps the ids of SCIM-visible accounts.
-func visible(ctx context.Context, q store.Querier, ids []int64) ([]int64, error) {
-	var out []int64
+// visible fails for an id that is no account SCIM manages.
+func visible(ctx context.Context, q store.Querier, ids []int64) error {
 	for _, id := range ids {
 		var n int
 		if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM users WHERE id = ? AND LOWER(COALESCE(auth_provider, 'local')) IN ('saml', 'oidc', 'scim')`, id).Scan(&n); err != nil {
-			return nil, err
+			return err
 		}
 		if n == 0 {
-			return nil, bad("invalidValue", "member %d is not an account SCIM manages", id)
+			return bad("invalidValue", "member %d is not an account SCIM manages", id)
 		}
-		out = append(out, id)
 	}
-	return out, nil
+	return nil
 }
 
 func addMembers(ctx context.Context, q store.Querier, groupID int64, ids []int64) error {
-	ids, err := visible(ctx, q, ids)
-	if err != nil {
+	if err := visible(ctx, q, ids); err != nil {
 		return err
 	}
 	for _, id := range ids {
@@ -393,7 +384,7 @@ func removeMembers(ctx context.Context, q store.Querier, groupID int64, ids []in
 // other members (password or directory accounts an administrator added)
 // stay.
 func setMembers(ctx context.Context, q store.Querier, groupID int64, ids []int64) error {
-	if _, err := visible(ctx, q, ids); err != nil {
+	if err := visible(ctx, q, ids); err != nil {
 		return err
 	}
 	if _, err := q.Exec(ctx, `DELETE FROM user_group_members WHERE user_group_id = ? AND user_id IN

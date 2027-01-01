@@ -219,7 +219,7 @@ func (m *Manager) load(r *http.Request) (s *Session, expired string, err error) 
 		return s, "", nil
 	}
 	s.cookieID = id
-	text, found, ended, gone, last, err := m.table.getWithActivity(r.Context(), id)
+	text, found, ended, gone, last, err := m.table.get(r.Context(), id)
 	if err != nil {
 		return nil, "", err
 	}
@@ -726,11 +726,10 @@ func (m *Manager) List(ctx context.Context, userID int64, current string) ([]Inf
 // EndAccount ends every active session of an account with the reason
 // "revoked" and empties it, but the session with the id keep ("" keeps
 // none). A change to who an account is or what it may do calls it, so no
-// session goes on with what the account was at sign-in. It returns how
-// many sessions it ended.
-func (m *Manager) EndAccount(ctx context.Context, userID int64, keep string) (int, error) {
-	ended, err := m.EndDevices(ctx, userID, keep, ReasonRevoked)
-	return len(ended), err
+// session goes on with what the account was at sign-in.
+func (m *Manager) EndAccount(ctx context.Context, userID int64, keep string) error {
+	_, err := m.EndDevices(ctx, userID, keep, ReasonRevoked)
+	return err
 }
 
 // Cleanup ends the sessions that are past a limit, deletes old rows that

@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -318,19 +319,18 @@ func (w *statusRecorder) Unwrap() http.ResponseWriter { return w.ResponseWriter 
 
 // onceAMinute lets one thing through per key and minute.
 type onceAMinute struct {
-	now  func() time.Time
-	mu   chan struct{}
+	mu   sync.Mutex
 	last map[string]time.Time
 }
 
 func newOnceAMinute() *onceAMinute {
-	return &onceAMinute{now: time.Now, mu: make(chan struct{}, 1), last: map[string]time.Time{}}
+	return &onceAMinute{last: map[string]time.Time{}}
 }
 
 func (o *onceAMinute) due(key string) bool {
-	o.mu <- struct{}{}
-	defer func() { <-o.mu }()
-	now := o.now()
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	now := time.Now()
 	if last, ok := o.last[key]; ok && now.Sub(last) < time.Minute {
 		return false
 	}

@@ -143,7 +143,7 @@ func disableBySystem(ctx context.Context, d *kit.Deps, id int64) error {
 	if err := setDisabled(ctx, d.Store, id, true); err != nil {
 		return err
 	}
-	if _, err := d.Sessions.EndAccount(ctx, id, ""); err != nil {
+	if err := d.Sessions.EndAccount(ctx, id, ""); err != nil {
 		return err
 	}
 	return d.Authn.RevokeClientTokens(ctx, id, "", "")

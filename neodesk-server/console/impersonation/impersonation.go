@@ -57,9 +57,6 @@ func New(d *kit.Deps) *Service { return &Service{d: d, now: time.Now} }
 // Now is the service's clock.
 func (s *Service) Now() time.Time { return s.now() }
 
-// SetClock replaces the clock, for tests.
-func (s *Service) SetClock(now func() time.Time) { s.now = now }
-
 // Refusal is why an admin may not view the console as an account, or may
 // no longer: a code for the API and the text in the request language.
 type Refusal struct {
@@ -85,7 +82,7 @@ func (f *Refusal) Text(lang string, bundle *i18n.Bundle) string {
 	if lang == "" {
 		lang = bundle.DefaultLang
 	}
-	if text := bundle.T(lang, f.Key, f.Vars); text != f.Key {
+	if text := bundle.Translate(lang, f.Key, f.Vars); text != f.Key {
 		return text
 	}
 	return english

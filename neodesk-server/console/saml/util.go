@@ -2,7 +2,6 @@ package saml
 
 import (
 	"encoding/base64"
-	"encoding/xml"
 	"strings"
 )
 
@@ -20,5 +19,3 @@ func decodeBase64(s string) ([]byte, error) {
 	}
 	return base64.RawStdEncoding.DecodeString(strings.TrimRight(s, "="))
 }
-
-func xmlMarshal(v any) ([]byte, error) { return xml.MarshalIndent(v, "", "  ") }
