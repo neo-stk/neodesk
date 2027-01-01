@@ -32,7 +32,7 @@ func (s *Server) steps() []kit.Middleware {
 	onError := func(w http.ResponseWriter, r *http.Request, status int, err error) {
 		d.WebUI.ServerError(w, r, err, status)
 	}
-	static := middleware.StaticFoldersOptions{PublicDir: cfg.PublicDir, FontsDir: cfg.FontsDir, ProtosDir: cfg.ProtosDir, UploadsDir: cfg.UploadsDir, WallpapersDir: cfg.WallpapersDir, Static: cfg.Static, Production: cfg.Production, OnError: onError}
+	static := middleware.StaticFoldersOptions{PublicDir: cfg.PublicDir, FontsDir: cfg.FontsDir, UploadsDir: cfg.UploadsDir, WallpapersDir: cfg.WallpapersDir, Static: cfg.Static, Production: cfg.Production, OnError: onError}
 	return []kit.Middleware{
 		s.securityHeaders(), // 1: security headers
 		middleware.CORS(),   // 3: CORS

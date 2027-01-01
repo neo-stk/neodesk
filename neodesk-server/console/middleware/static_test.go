@@ -27,7 +27,6 @@ func TestStaticFoldersFromTheTree(t *testing.T) {
 		"tree/public/img/neodesk_icon.png":   "png bytes of the icon",
 		"tree/public/img/login-slides/a.jpg": "jpeg",
 		"tree/public/.hidden":                "hidden",
-		"tree/protos/message.proto":          "syntax = \"proto3\";",
 		"data/fonts/Inter/inter.woff2":       "woff2 of the font",
 		"data/fonts/Inter/meta.json":         `{"family":"Inter"}`,
 	} {
@@ -43,7 +42,7 @@ func TestStaticFoldersFromTheTree(t *testing.T) {
 		}
 	}
 	fonts := filepath.Join(site, "data", "fonts")
-	onDisk := StaticFoldersOptions{PublicDir: filepath.Join(site, "tree", "public"), ProtosDir: filepath.Join(site, "tree", "protos"), FontsDir: fonts}
+	onDisk := StaticFoldersOptions{PublicDir: filepath.Join(site, "tree", "public"), FontsDir: fonts}
 	fromTree := StaticFoldersOptions{Static: os.DirFS(filepath.Join(site, "tree")), FontsDir: fonts}
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
 
@@ -58,7 +57,7 @@ func TestStaticFoldersFromTheTree(t *testing.T) {
 	requests := []request{}
 	for _, target := range []string{
 		"/favicon.svg", "/img/neodesk_icon.png", "/img/login-slides/a.jpg", "/img", "/img/", "/img/login-slides",
-		"/IMG/neodesk_icon.png", "/protos/message.proto", "/protos", "/protos/", "/PROTOS/message.proto",
+		"/IMG/neodesk_icon.png",
 		"/fonts", "/fonts/", "/fonts/Inter/inter.woff2", "/fonts/Inter", "/fonts/missing.woff2",
 		"/.hidden", "/img/../favicon.svg", "/img/%2e%2e/favicon.svg", "/%2e%2e/%2e%2e/etc/passwd", "/favicon.svg?v=1",
 		"/missing.png", "/favicon.svg/", "/img%2fneodesk_icon.png", "/fav%69con.svg",
@@ -110,10 +109,8 @@ func TestStaticFoldersFromTheTree(t *testing.T) {
 	}
 	// Without the tree and without folders nothing of it is served
 	bare := StaticFolders(StaticFoldersOptions{FontsDir: fonts})(next)
-	for _, target := range []string{"/favicon.svg", "/protos/message.proto"} {
-		if rec := serve(bare, httptest.NewRequest("GET", target, nil)); rec.Code != http.StatusTeapot {
-			t.Errorf("%s without the tree: %d", target, rec.Code)
-		}
+	if rec := serve(bare, httptest.NewRequest("GET", "/favicon.svg", nil)); rec.Code != http.StatusTeapot {
+		t.Errorf("the favicon without the tree: %d", rec.Code)
 	}
 }
 

@@ -124,16 +124,13 @@ type StaticFoldersOptions struct {
 	PublicDir string
 	// FontsDir is served at /fonts: the installed fonts.
 	FontsDir string
-	// ProtosDir is served at /protos.
-	ProtosDir string
 	// UploadsDir is served at /uploads: DATA_DIR/uploads, where uploaded
 	// logos and backgrounds are.
 	UploadsDir string
 	// WallpapersDir is served at /wallpapers. It may not exist.
 	WallpapersDir string
 	// Static is the tree of the console's own files (package static):
-	// its public and protos folders are served where PublicDir or
-	// ProtosDir is empty.
+	// its public folder is served where PublicDir is empty.
 	Static fs.FS
 	// Production is NODE_ENV=production. It gives the files a max-age of 7
 	// days (30 for uploads and wallpapers) in place of 0.
@@ -147,7 +144,7 @@ type StaticFoldersOptions struct {
 }
 
 // StaticFolders serves the console's own files: the public folder at the
-// root, then /fonts, /protos, /uploads and /wallpapers. A request that
+// root, then /fonts, /uploads and /wallpapers. A request that
 // names no file goes on to next; a folder without a trailing slash is
 // redirected to the address with one.
 //
@@ -167,7 +164,6 @@ func StaticFolders(opts StaticFoldersOptions) func(http.Handler) http.Handler {
 	mounts := []mount{
 		{"", opts.PublicDir, "public", httpx.StaticOptions{MaxAge: week}},
 		{"/fonts", opts.FontsDir, "", httpx.StaticOptions{MaxAge: week}},
-		{"/protos", opts.ProtosDir, "protos", httpx.StaticOptions{MaxAge: week}},
 		{"/uploads", opts.UploadsDir, "", httpx.StaticOptions{MaxAge: month, SetHeaders: sandboxed}},
 		{"/wallpapers", opts.WallpapersDir, "", httpx.StaticOptions{MaxAge: month, Immutable: true}},
 	}

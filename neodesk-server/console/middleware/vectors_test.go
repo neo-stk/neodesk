@@ -491,7 +491,7 @@ func startPipeline(t testing.TB, file vectorFile) (*pipeline, *httptest.Server) 
 	handler = MarkAPICompression(nil)(handler)
 	handler = NoStoreForNonFiles()(handler)
 	handler = StaticFolders(StaticFoldersOptions{
-		PublicDir: filepath.Join(site, "public"), ProtosDir: filepath.Join(site, "protos"),
+		PublicDir:  filepath.Join(site, "public"),
 		UploadsDir: filepath.Join(site, "data", "uploads"), WallpapersDir: filepath.Join(site, "wallpapers"),
 		Production: true, OnError: p.onError,
 	})(handler)
@@ -714,6 +714,10 @@ func replay(t *testing.T, mode string, minimum int) {
 	aborts, fileErrors, fixedHeaders, sandboxed, uncredentialed := 0, 0, 0, 0, 0
 	for _, v := range file.Vectors {
 		name := v.ID + " " + v.Name
+		if _, _, ok := httpx.StripMount(v.Path, "/protos"); ok {
+			// The console no longer serves the protocol files
+			continue
+		}
 		resp, body := exchange(t, addr, v.requestBytes(t), v.Method, v.AbortAfter)
 		if d, known := knownDifference(v); known {
 			// Not Node's answer, but the one this port is known to give

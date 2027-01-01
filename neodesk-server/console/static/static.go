@@ -3,7 +3,6 @@
 //
 //	lang/       the language files (<code>.json)
 //	public/     what the console serves at its root: favicon.svg, img/
-//	protos/     the protocol files, served at /protos
 //	themes/     the built-in theme presets
 //	config/     theme-palettes.json
 //
