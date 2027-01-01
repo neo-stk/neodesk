@@ -66,10 +66,6 @@ type Glue struct {
 // central relay's session reporter tells it: the console, which writes the
 // end of an unattended session it vouched for. nil for nobody.
 func (g *Glue) OnSessionEnded(fn func(uuid string)) {
-	if fn == nil {
-		g.sessionEnded.Store(nil)
-		return
-	}
 	g.sessionEnded.Store(&fn)
 }
 
@@ -115,9 +111,6 @@ func Default() *Glue { return defaultGlue.Load() }
 func (g *Glue) GetRelayNodeByKey(publicKey string) (*hub.Node, error) {
 	n, err := g.DB.GetRelayNodeByKey(publicKey)
 	if err != nil {
-		if errors.Is(err, db.ErrSiteNotFound) {
-			return nil, nil
-		}
 		return nil, err
 	}
 	if n == nil {
@@ -155,9 +148,6 @@ func (g *Glue) UpdateRelayNodeState(id, version, lanAddr, publicAddr string, _ t
 func (g *Glue) GetSite(id string) (*hub.Site, error) {
 	s, err := g.DB.GetSite(id)
 	if err != nil {
-		if errors.Is(err, db.ErrSiteNotFound) {
-			return nil, nil
-		}
 		return nil, err
 	}
 	if s == nil {
@@ -314,10 +304,6 @@ func (g *Glue) NodeStats(nodeID string, st wire.Stats) {
 // reason (wire.LegRefused*) and how many since the node's last stats; nil
 // for nobody. Nodes count them without the addresses they came from.
 func (g *Glue) OnLegsRefused(fn func(nodeID, reason string, n int64)) {
-	if fn == nil {
-		g.legsRefused.Store(nil)
-		return
-	}
 	g.legsRefused.Store(&fn)
 }
 
@@ -349,10 +335,6 @@ func (g *Glue) NodeRefused(nodeID, addr, reason string, n int64) {
 // node refused: the node, the address ("" when the node kept none), the
 // central relay's word for the reason and how many; nil for nobody.
 func (g *Glue) OnConnectionRefused(fn func(nodeID, addr, reason string, n int64)) {
-	if fn == nil {
-		g.connRefused.Store(nil)
-		return
-	}
 	g.connRefused.Store(&fn)
 }
 

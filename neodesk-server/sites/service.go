@@ -21,13 +21,8 @@ import (
 type NodeLiveness interface {
 	Online(nodeID string) bool
 	ActiveSessions(nodeID string) int
-}
-
-// NodeLegs is optional on NodeLiveness: where other nodes reach a node's
-// leg listener, on the LAN (or a VPN) and from outside, "" for none. With
-// it, Route dials leg addresses; without it (tests of routing alone) the
-// nodes' relay addresses stand in for them.
-type NodeLegs interface {
+	// LegAddrs is where other nodes reach the node's leg listener, on the
+	// LAN (or a VPN) and from outside, "" for none.
 	LegAddrs(nodeID string) (lan, public string)
 }
 
@@ -127,12 +122,6 @@ func loadSnapshot(database db.Database) (*snapshot, error) {
 		nodes:  make(map[string][]db.RelayNode),
 		failed: make(map[[3]string]bool),
 	}
-	sort.SliceStable(sites, func(i, j int) bool {
-		if !sites[i].CreatedAt.Equal(sites[j].CreatedAt.Time) {
-			return sites[i].CreatedAt.Before(sites[j].CreatedAt.Time)
-		}
-		return sites[i].ID < sites[j].ID
-	})
 	for i := range sites {
 		site := sites[i]
 		snap.sites[site.ID] = &site
@@ -155,9 +144,6 @@ func loadSnapshot(database db.Database) (*snapshot, error) {
 		ones, _ := ipnet.Mask.Size()
 		snap.nets = append(snap.nets, siteNet{site: site, net: ipnet, ones: ones, kind: n.Kind})
 	}
-	sort.SliceStable(snap.nets, func(i, j int) bool {
-		return snap.rank[snap.nets[i].site.ID] < snap.rank[snap.nets[j].site.ID]
-	})
 	pins, err := database.ListSitePins()
 	if err != nil {
 		return nil, err
@@ -265,9 +251,6 @@ func (s *Service) folderOf(deviceID string) (int64, bool) {
 			log.Printf("[sites] device folders: %v", err)
 			return 0, false
 		}
-		if loaded == nil {
-			loaded = map[string]int64{}
-		}
 		s.mu.Lock()
 		s.folders, s.foldersAt = loaded, now
 		s.mu.Unlock()
@@ -335,9 +318,6 @@ func (s *Service) resolve(snap *snapshot, deviceID string, orgs []string, addr n
 // pinned returns the site of a pin when it is a site of one of orgs.
 func (s *Service) pinned(snap *snapshot, kind, ref string, orgs []string) *db.Site {
 	siteID := snap.pins[[2]string{kind, ref}]
-	if siteID == "" {
-		return nil
-	}
 	site := snap.sites[siteID]
 	if site == nil {
 		return nil
@@ -574,10 +554,7 @@ func (s *Service) nodeForAddrIn(snap *snapshot, org, initiatorID string, initiat
 // legAddr is where another node reaches n's leg listener: over the VPN
 // (its LAN address) or from outside (its public one).
 func legAddr(live NodeLiveness, n *db.RelayNode, vpn bool) string {
-	lan, public := n.LANAddr, n.PublicAddr
-	if legs, ok := live.(NodeLegs); ok {
-		lan, public = legs.LegAddrs(n.ID)
-	}
+	lan, public := live.LegAddrs(n.ID)
 	if vpn {
 		return lan
 	}

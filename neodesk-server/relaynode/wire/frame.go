@@ -51,9 +51,6 @@ func Encode(m Message) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("wire: encode %s: %w", m.Type(), err)
 	}
-	if len(b) < 2 || b[0] != '{' {
-		return nil, fmt.Errorf("wire: encode %s: not a JSON object", m.Type())
-	}
 	t, _ := json.Marshal(m.Type())
 	var out bytes.Buffer
 	out.Grow(len(b) + len(t) + 6)

@@ -39,7 +39,6 @@ type forwarder struct {
 	sem  chan struct{}
 	lns  []net.Listener
 	udp  *net.UDPConn
-	wg   sync.WaitGroup
 	addr map[string]string // service -> listen address, for tests
 
 	mu      sync.Mutex
@@ -98,7 +97,6 @@ func (a *Agent) startForward(ctx context.Context) error {
 		}
 		f.lns = append(f.lns, ln)
 		f.addr[l.service] = ln.Addr().String()
-		f.wg.Add(1)
 		go f.acceptTCP(ctx, l.service, ln)
 	}
 	uaddr, err := net.ResolveUDPAddr("udp", a.forwardListenAddr(sig))
@@ -110,7 +108,6 @@ func (a *Agent) startForward(ctx context.Context) error {
 		return fmt.Errorf("forward UDP: %w", err)
 	}
 	f.addr["udp"] = f.udp.LocalAddr().String()
-	f.wg.Add(2)
 	go f.readUDP(ctx)
 	go f.keepUDPChannel(ctx)
 	a.mu.Lock()
@@ -177,7 +174,6 @@ func (a *Agent) dialCentral(ctx context.Context) (*tls.Conn, error) {
 }
 
 func (f *forwarder) acceptTCP(ctx context.Context, service string, ln net.Listener) {
-	defer f.wg.Done()
 	for {
 		c, err := ln.Accept()
 		if err != nil {
@@ -244,7 +240,6 @@ func (f *forwarder) forwardTCP(ctx context.Context, service string, client net.C
 
 // readUDP reads the computers' datagrams and sends them to central.
 func (f *forwarder) readUDP(ctx context.Context) {
-	defer f.wg.Done()
 	buf := make([]byte, 65536)
 	for {
 		n, from, err := f.udp.ReadFromUDP(buf)
@@ -280,7 +275,6 @@ func (f *forwarder) readUDP(ctx context.Context) {
 // traffic only from a node it has online, and refuses (and audits) the
 // rest.
 func (f *forwarder) keepUDPChannel(ctx context.Context) {
-	defer f.wg.Done()
 	a := f.a
 	backoff := a.cfg.BackoffMin
 	for ctx.Err() == nil {

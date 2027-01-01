@@ -47,13 +47,9 @@ type Forwarder interface {
 type forwardedConn struct {
 	net.Conn
 	remote *net.TCPAddr
-	node   string
 }
 
 func (c *forwardedConn) RemoteAddr() net.Addr { return c.remote }
-
-// ForwardNode is the node the connection came through.
-func (c *forwardedConn) ForwardNode() string { return c.node }
 
 // onlineNodeByKey is the id of the node with the client key that has a
 // control connection now, "" for none (D20).
@@ -108,7 +104,7 @@ func (h *Hub) serveForward(tc *tls.Conn, c *wire.Conn, ip, key string, f wire.Fr
 			c.Close()
 			return
 		}
-		fc := &forwardedConn{Conn: tc, remote: wire.TCPAddr(client), node: nodeID}
+		fc := &forwardedConn{Conn: tc, remote: net.TCPAddrFromAddrPort(client)}
 		if !h.trackForward(nodeID, fc) {
 			c.Close()
 			return
@@ -229,9 +225,6 @@ type UDPChannel struct {
 	c    *wire.Conn
 }
 
-// Node is the id of the channel's node.
-func (ch *UDPChannel) Node() string { return ch.node }
-
 // ReadPacket returns the next datagram the node forwarded and the
 // computer's address. Datagrams with a bad address or past the limits
 // are dropped and counted.
@@ -259,7 +252,7 @@ func (ch *UDPChannel) ReadPacket() (*net.UDPAddr, []byte, error) {
 			continue
 		}
 		h.countForward(ch.node, func(fc *forwardCounts) { fc.datagrams++ })
-		return wire.UDPAddr(client), d.Data, nil
+		return net.UDPAddrFromAddrPort(client), d.Data, nil
 	}
 }
 
@@ -277,8 +270,7 @@ func (ch *UDPChannel) Close() error { return ch.c.Close() }
 
 // forwardLimits are the per-node and per-IP windows of D20.
 type forwardLimits struct {
-	perMinute, openMax, perIPMinute int
-	dgPerMinute, dgPerIPMinute      int
+	perIPMinute int
 
 	mu    sync.Mutex
 	conns map[string]*window      // node id -> connections this minute
@@ -295,25 +287,12 @@ type ipWindowKey struct {
 
 func newForwardLimits(cfg Config) *forwardLimits {
 	l := &forwardLimits{
-		perMinute: cfg.ForwardPerMinute, openMax: cfg.ForwardOpenMax, perIPMinute: cfg.ForwardPerIPMinute,
-		dgPerMinute: cfg.DatagramsPerMinute, dgPerIPMinute: cfg.DatagramsPerIPMinute,
-		conns: map[string]*window{}, open: map[string]int{}, ips: map[ipWindowKey]*window{},
+		perIPMinute: cfg.ForwardPerIPMinute,
+		conns:       map[string]*window{}, open: map[string]int{}, ips: map[ipWindowKey]*window{},
 		dgs: map[string]*window{}, dgIPs: map[ipWindowKey]*window{},
-	}
-	if l.perMinute <= 0 {
-		l.perMinute = DefaultForwardPerMinute
-	}
-	if l.openMax <= 0 {
-		l.openMax = DefaultForwardOpenMax
 	}
 	if l.perIPMinute <= 0 {
 		l.perIPMinute = DefaultForwardPerIPMinute
-	}
-	if l.dgPerMinute <= 0 {
-		l.dgPerMinute = DefaultDatagramsPerMinute
-	}
-	if l.dgPerIPMinute <= 0 {
-		l.dgPerIPMinute = DefaultDatagramsPerIPMinute
 	}
 	return l
 }
@@ -341,10 +320,10 @@ func tick[K comparable](m map[K]*window, key K, now time.Time, max int) bool {
 func (l *forwardLimits) allowConn(node string, ip netip.Addr, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.open[node] >= l.openMax {
+	if l.open[node] >= DefaultForwardOpenMax {
 		return false
 	}
-	okNode := tick(l.conns, node, now, l.perMinute)
+	okNode := tick(l.conns, node, now, DefaultForwardPerMinute)
 	okIP := tick(l.ips, ipWindowKey{node, ip}, now, l.perIPMinute)
 	if !okNode || !okIP {
 		return false
@@ -367,8 +346,8 @@ func (l *forwardLimits) closed(node string) {
 func (l *forwardLimits) allowDatagram(node string, ip netip.Addr, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	okNode := tick(l.dgs, node, now, l.dgPerMinute)
-	okIP := tick(l.dgIPs, ipWindowKey{node, ip}, now, l.dgPerIPMinute)
+	okNode := tick(l.dgs, node, now, DefaultDatagramsPerMinute)
+	okIP := tick(l.dgIPs, ipWindowKey{node, ip}, now, DefaultDatagramsPerIPMinute)
 	return okNode && okIP
 }
 

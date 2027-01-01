@@ -49,12 +49,6 @@ var privateRanges = func() []*net.IPNet {
 // IsPrivate says ip is in a private range (RFC 1918, carrier-grade NAT,
 // IPv6 unique local). A nil ip is not private.
 func IsPrivate(ip net.IP) bool {
-	if ip == nil {
-		return false
-	}
-	if v4 := ip.To4(); v4 != nil {
-		ip = v4
-	}
 	for _, r := range privateRanges {
 		if r.Contains(ip) {
 			return true

@@ -13,6 +13,9 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/codec"
+	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 	"github.com/neodeskapp/neodesk/neodesk-server/relay"
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
@@ -205,10 +208,7 @@ func (a legAddr) Network() string { return "tcp" }
 func (a legAddr) String() string  { return string(a) }
 
 func shortUUID(uuid string) string {
-	if len(uuid) > 8 {
-		return uuid[:8]
-	}
-	return uuid
+	return httpx.CutBytes(uuid, 8)
 }
 
 // ---- dialing side ----
@@ -221,17 +221,13 @@ func (a *Agent) dialLeg(uuid, addr, keyB64 string) {
 		a.cfg.Logf("[node] Leg of UUID %s to %s failed: %v", shortUUID(uuid), addr, err)
 		a.gate.cancel(uuid)
 		a.reportNow(wire.LegFailed{UUID: uuid})
-		if a.srv != nil {
-			a.srv.DropPending(uuid)
-		}
+		a.srv.DropPending(uuid)
 		return
 	}
 	if !a.reg.Claim(uuid) {
 		conn.Close()
 		a.cfg.Logf("[node] Leg of UUID %s to %s: the ticket is gone", shortUUID(uuid), addr)
-		if a.srv != nil {
-			a.srv.DropPending(uuid)
-		}
+		a.srv.DropPending(uuid)
 		return
 	}
 	a.cfg.Logf("[node] Leg of UUID %s to %s open", shortUUID(uuid), addr)
@@ -281,10 +277,8 @@ func (a *Agent) handshakeLeg(ctx context.Context, addr string, key ed25519.Publi
 
 // legListener takes legs from other nodes.
 type legListener struct {
-	a  *Agent
-	ln net.Listener
-	wg sync.WaitGroup
-
+	a    *Agent
+	ln   net.Listener
 	busy chan struct{} // handshakes in flight
 
 	mu     sync.Mutex
@@ -305,10 +299,7 @@ func (a *Agent) startLegListener(ctx context.Context) error {
 	if a.cfg.LegPort <= 0 {
 		return nil
 	}
-	addr := a.cfg.LegListen
-	if addr == "" {
-		addr = listenAddr(a.cfg.LegPort)
-	}
+	addr := config.ListenAddr(a.cfg.LegPort)
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return fmt.Errorf("leg listener: listen %s: %w", addr, err)
@@ -317,7 +308,6 @@ func (a *Agent) startLegListener(ctx context.Context) error {
 	a.mu.Lock()
 	a.legs = l
 	a.mu.Unlock()
-	l.wg.Add(1)
 	go l.accept()
 	go func() {
 		<-ctx.Done()
@@ -338,7 +328,6 @@ func (a *Agent) LegAddr() net.Addr {
 }
 
 func (l *legListener) accept() {
-	defer l.wg.Done()
 	for {
 		c, err := l.ln.Accept()
 		if err != nil {
@@ -374,7 +363,7 @@ func (l *legListener) allow(ip string) bool {
 		l.window[ip] = w
 	}
 	w.conns++
-	return w.conns <= l.a.cfg.LegsPerMinute && w.refused < l.a.cfg.LegRefusalsLimit
+	return w.conns <= DefaultLegsPerMinute && w.refused < l.a.cfg.LegRefusalsLimit
 }
 
 // refuse counts and logs a refused leg; keys never appear.
@@ -408,7 +397,7 @@ func (l *legListener) counts() (accepted int64, refused map[string]int64) {
 }
 
 func (l *legListener) serve(raw net.Conn) {
-	ip := remoteIP(raw)
+	ip := clientaddr.Host(raw.RemoteAddr().String())
 	if !l.allow(ip) {
 		l.refuse(raw, ip, wire.LegRefusedRate, "")
 		return
@@ -456,14 +445,6 @@ func (l *legListener) serve(raw net.Conn) {
 	l.accepted.Add(1)
 	l.a.cfg.Logf("[node] Leg of UUID %s from %s accepted", shortUUID(uuid), ip)
 	l.a.srv.ServeClaimed(&legConn{Conn: tc, name: "leg-from/" + shortUUID(uuid)}, uuid)
-}
-
-func remoteIP(c net.Conn) string {
-	host, _, err := net.SplitHostPort(c.RemoteAddr().String())
-	if err != nil {
-		return c.RemoteAddr().String()
-	}
-	return host
 }
 
 // ---- probes ----

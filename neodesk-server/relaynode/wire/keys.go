@@ -185,12 +185,6 @@ func SPKIPin(pub crypto.PublicKey) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// CertPin is the SPKI pin of a certificate.
-func CertPin(cert *x509.Certificate) string {
-	sum := sha256.Sum256(cert.RawSubjectPublicKeyInfo)
-	return hex.EncodeToString(sum[:])
-}
-
 // ErrPinMismatch is the TLS error when the server's key is not the pinned one.
 var ErrPinMismatch = errors.New("central certificate does not match the pin")
 

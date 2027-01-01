@@ -1,5 +1,9 @@
 package wire
 
+import (
+	"slices"
+)
+
 // Message types. N: node to central, C: central to node.
 const (
 	TypeHello     = "hello"      // N
@@ -59,12 +63,7 @@ type Hello struct {
 
 // Has reports whether the node named the feature.
 func (h Hello) Has(feature string) bool {
-	for _, f := range h.Features {
-		if f == feature {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(h.Features, feature)
 }
 
 func (Hello) Type() string { return TypeHello }

@@ -10,30 +10,20 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
 )
 
 // DefaultControlPort is the port of the control listener when
-// NODE_CONTROL_PORT is not set. DESIGN.md names 21119, which RELAY_PORT+2
-// (the relay's WebSocket) already takes, and 21120 is reserved as a port
-// that never shipped, so the listener uses 21123.
+// NODE_CONTROL_PORT is not set. RELAY_PORT+2 (the relay's WebSocket) takes
+// 21119, and 21120 is reserved as a port that never shipped.
 const DefaultControlPort = 21123
 
 // ControlPort reads NODE_CONTROL_PORT, DefaultControlPort when unset;
 // 0 turns the control listener off.
 func ControlPort(getenv func(string) string) (int, error) {
-	v := getenv("NODE_CONTROL_PORT")
-	if v == "" {
-		return DefaultControlPort, nil
-	}
-	n, err := strconv.Atoi(v)
-	if err != nil || n < 0 || n > 65535 {
-		return 0, fmt.Errorf("NODE_CONTROL_PORT=%q is not a port", v)
-	}
-	return n, nil
+	return wire.Port(getenv, "NODE_CONTROL_PORT", DefaultControlPort)
 }
 
 // Node is a relay node as the hub needs it. Revoked is true once the node
@@ -60,8 +50,7 @@ type Site struct {
 // ErrBadToken is an enrollment token that is unknown, used or expired.
 var ErrBadToken = errors.New("enrollment token unknown, used or expired")
 
-// Store is the database and sites service behind the hub. The lead wires
-// sites.Service and db.Database to it.
+// Store is the database and sites service behind the hub.
 type Store interface {
 	// EnrollRelayNode uses the one-use token (as the node sent it, not
 	// hashed) for the new node n and stores n at the token's site (n.SiteID),

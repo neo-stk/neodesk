@@ -31,12 +31,10 @@ type Config struct {
 	// store, events and auditor (timings, Logf); zero values are the
 	// hub's defaults.
 	Hub hub.Config
-	// ProbeInterval is how often nodes check that they reach the nodes
-	// of their organization at other sites (DefaultProbeInterval when
-	// 0); ProbeDelay is the wait after a node connects before a round
+	// ProbeDelay is the wait after a node connects before it checks that
+	// it reaches the nodes of its organization at other sites
 	// (DefaultProbeDelay when 0, negative for none).
-	ProbeInterval time.Duration
-	ProbeDelay    time.Duration
+	ProbeDelay time.Duration
 }
 
 // Start opens the control listener relay nodes connect to and turns on
@@ -52,10 +50,7 @@ func Start(ctx context.Context, cfg Config) (*Glue, error) {
 	}
 	svc := sites.New(cfg.DB)
 	glue := &Glue{DB: cfg.DB, Sites: svc, Pin: pin, Billing: cfg.Billing, Signal: cfg.Signal, AuditLog: cfg.AuditLog}
-	glue.probes.interval, glue.probes.delay = cfg.ProbeInterval, cfg.ProbeDelay
-	if glue.probes.interval <= 0 {
-		glue.probes.interval = DefaultProbeInterval
-	}
+	glue.probes.interval, glue.probes.delay = DefaultProbeInterval, cfg.ProbeDelay
 	if glue.probes.delay == 0 {
 		glue.probes.delay = DefaultProbeDelay
 	}

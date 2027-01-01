@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
@@ -165,11 +166,15 @@ func TestPinIsTheCertificateSPKI(t *testing.T) {
 		t.Fatal(err)
 	}
 	pin, err := SPKIPin(k.Public())
-	if err != nil || pin != CertPin(c.Leaf) {
-		t.Fatalf("SPKIPin %s, CertPin %s, %v", pin, CertPin(c.Leaf), err)
+	certPin := func(cert *x509.Certificate) string {
+		sum := sha256.Sum256(cert.RawSubjectPublicKeyInfo)
+		return hex.EncodeToString(sum[:])
+	}
+	if err != nil || pin != certPin(c.Leaf) {
+		t.Fatalf("SPKIPin %s, the certificate's %s, %v", pin, certPin(c.Leaf), err)
 	}
 	again, err := CertFromPEM(CertPEM(c), k)
-	if err != nil || CertPin(again.Leaf) != pin {
+	if err != nil || certPin(again.Leaf) != pin {
 		t.Fatalf("CertFromPEM: %v", err)
 	}
 	_, other, _ := ed25519.GenerateKey(rand.Reader)

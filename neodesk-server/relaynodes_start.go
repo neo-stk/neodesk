@@ -32,17 +32,11 @@ func startRelayNodeHub(ctx context.Context, cfg *config.Config, kp *crypto.KeyPa
 		log.Printf("[relay-node] NODE_CONTROL_PORT=0: relay nodes are off")
 		return nil
 	}
-	ccfg := central.Config{
+	glue, err := central.Start(ctx, central.Config{
 		Addr: fmt.Sprintf(":%d", port), CertDir: filepath.Dir(cfg.KeyFile),
 		ServerPK: kp.PublicKeyBase64(), DB: database, Signal: sig,
-	}
-	if billingSvc != nil {
-		ccfg.Billing = billingSvc
-	}
-	if auditLog != nil {
-		ccfg.AuditLog = auditLog
-	}
-	glue, err := central.Start(ctx, ccfg)
+		Billing: billingSvc, AuditLog: auditLog,
+	})
 	if err != nil {
 		log.Printf("[relay-node] %v; relay nodes are off", err)
 		return nil

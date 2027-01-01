@@ -99,7 +99,7 @@ func waitFor(t *testing.T, cond func() bool) {
 }
 
 func authorize(h *hub.Hub, ctx context.Context, node, uuid string) error {
-	return h.Tickets(node).AuthorizePair(ctx, uuid, "111", "222", 5, "console-handle", time.Now().Add(30*time.Second))
+	return h.Tickets(node).Authorize(ctx, relay.Ticket{UUID: uuid, Initiator: "111", Target: "222", Account: 5, ConsoleSession: "console-handle", Expires: time.Now().Add(30 * time.Second)})
 }
 
 func TestAuthorizeToAnOfflineNodeIsUnavailableAtOnce(t *testing.T) {

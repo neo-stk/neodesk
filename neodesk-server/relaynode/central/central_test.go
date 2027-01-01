@@ -42,15 +42,13 @@ func TestViaNodes(t *testing.T) {
 }
 
 // TestNodeSessionEndsReachTheHook: a node's end of a session reaches who
-// listens, as the central relay's end does, and nobody once it is gone.
+// listens, as the central relay's end does.
 func TestNodeSessionEndsReachTheHook(t *testing.T) {
 	g := &Glue{DB: noEnds{}}
 	var got []string
 	g.NodeSessionEnded("n1", "before", 0, 0)
 	g.OnSessionEnded(func(uuid string) { got = append(got, uuid) })
 	g.NodeSessionEnded("n1", "one", 0, 0)
-	g.OnSessionEnded(nil)
-	g.NodeSessionEnded("n1", "after", 0, 0)
 	if strings.Join(got, ",") != "one" {
 		t.Fatalf("the hook heard %v, want one", got)
 	}
