@@ -3,7 +3,6 @@ package cdapstudio
 import (
 	"encoding/hex"
 	"errors"
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 	"io"
 	"net/http"
 	"regexp"
@@ -11,8 +10,11 @@ import (
 	"time"
 	"unicode/utf16"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
+
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
@@ -33,8 +35,8 @@ const maxExportFlowBytes = 8 << 20
 
 // exportTooLarge reports whether the flow, one level into the export file,
 // takes more than maxExportFlowBytes there.
-func exportTooLarge(flow any) bool {
-	return indentedLen(flow, 2, 1, maxExportFlowBytes) > maxExportFlowBytes
+func exportTooLarge(flow jsjson.Value) bool {
+	return indentedLen(stringify(flow), 1, maxExportFlowBytes) > maxExportFlowBytes
 }
 
 const (
@@ -109,7 +111,7 @@ func flowText(value middleware.Value) (text, problem string) {
 			if err != nil {
 				return "", invalidJSON
 			}
-			text, _ = stringify(parsed, "")
+			text = stringify(parsed)
 		}
 	}
 	if len(text) > maxFlowBytes {
@@ -212,7 +214,7 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	body := kit.Body(r)
 	name, _ := trimmed(body.Get("name"))
-	if name == "" || units(name) > 100 {
+	if name == "" || jsjson.Length(name) > 100 {
 		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.invalid_flow_name", nil))
 		return
 	}
@@ -315,47 +317,47 @@ func (h *handlers) test(w http.ResponseWriter, r *http.Request) {
 		kit.Fail(w, r, http.StatusBadRequest, invalidJSON)
 		return
 	}
-	text, _ := stringify(dryRun(data), "")
-	httpx.WriteJSONBytes(w, r, http.StatusOK, []byte(text))
+	kit.JSON(w, r, http.StatusOK, dryRun(data))
+}
+
+// dryRunAnswer is the answer of a test run. What a node doesn't have is left
+// out.
+type dryRunAnswer struct {
+	Success   bool           `json:"success"`
+	Results   []dryRunResult `json:"results"`
+	NodeCount int            `json:"node_count"`
+	WireCount int            `json:"wire_count"`
+}
+
+type dryRunResult struct {
+	NodeID   jsjson.Value `json:"node_id,omitzero"`
+	NodeType jsjson.Value `json:"node_type,omitzero"`
+	Label    jsjson.Value `json:"label,omitzero"`
+	Status   string       `json:"status"`
+	Output   dryRunOutput `json:"output"`
+}
+
+type dryRunOutput struct {
+	Simulated bool          `json:"_simulated"`
+	Value     jsjson.Quoted `json:"value"`
 }
 
 // dryRun builds the answer of a test run from the parsed flow. nodes and
 // wires count only when they are lists; anything else counts as an empty
 // list. A node that is no object, or whose type cannot be written as text,
 // gets no result; node_count still counts it.
-func dryRun(data any) *object {
-	nodes, _ := property(data, "nodes").([]any)
-	wires, _ := property(data, "wires").([]any)
-	results := make([]any, 0, len(nodes))
+func dryRun(data jsjson.Value) dryRunAnswer {
+	nodes := data.Get("nodes").Items()
+	answer := dryRunAnswer{Success: true, Results: []dryRunResult{}, NodeCount: len(nodes), WireCount: len(data.Get("wires").Items())}
 	for _, node := range nodes {
-		if _, isObject := node.(*object); !isObject {
+		kind := node.Get("type")
+		text, err := kind.Text()
+		if node.Kind() != jsjson.Object || err != nil {
 			continue
 		}
-		kind := property(node, "type")
-		kindText, ok := toText(kind)
-		if !ok {
-			continue
-		}
-		label := property(node, "label")
-		if !truthy(label) {
-			label = kind
-		}
-		output := newObject()
-		output.set("_simulated", true)
-		output.set("value", "Mock data from "+kindText)
-		result := newObject()
-		result.set("node_id", property(node, "id"))
-		result.set("node_type", kind)
-		result.set("label", label)
-		result.set("status", "ok")
-		result.set("output", output)
-		results = append(results, result)
+		answer.Results = append(answer.Results, dryRunResult{NodeID: node.Get("id"), NodeType: kind, Label: node.Get("label").Or(kind), Status: "ok",
+			Output: dryRunOutput{Simulated: true, Value: jsjson.Quoted("Mock data from " + text)}})
 	}
-	answer := newObject()
-	answer.set("success", true)
-	answer.set("results", results)
-	answer.set("node_count", float64(len(nodes)))
-	answer.set("wire_count", float64(len(wires)))
 	return answer
 }
 
@@ -363,21 +365,13 @@ func dryRun(data any) *object {
 // members and the flow's in snake_case; importing an older file is
 // refused (oldFlowName).
 type exported struct {
-	name, description, exportedAt, exportedBy string
-	flow                                      any
-}
-
-func (e exported) text() string {
-	file := newObject()
-	file.set("version", "2.0")
-	file.set("format", "bdflow")
-	file.set("name", e.name)
-	file.set("description", e.description)
-	file.set("flow", e.flow)
-	file.set("exported_at", e.exportedAt)
-	file.set("exported_by", e.exportedBy)
-	text, _ := stringify(file, "  ")
-	return text
+	Version     string        `json:"version"`
+	Format      string        `json:"format"`
+	Name        jsjson.Quoted `json:"name"`
+	Description jsjson.Quoted `json:"description"`
+	Flow        jsjson.Value  `json:"flow"`
+	ExportedAt  string        `json:"exported_at"`
+	ExportedBy  jsjson.Quoted `json:"exported_by"`
 }
 
 // export answers GET /api/cdap-studio/flows/{id}/export with the flow as
@@ -407,9 +401,14 @@ func (h *handlers) export(w http.ResponseWriter, r *http.Request) {
 		h.failed(w, r, "export flow", errors.New("the session has no user"), "Failed to export flow")
 		return
 	}
-	file := exported{name: string(f.Name), description: string(f.Description), flow: data, exportedAt: httpx.ISOTime(h.now()), exportedBy: user.Username}
+	file, err := indented(exported{Version: "2.0", Format: "bdflow", Name: f.Name, Description: f.Description, Flow: data,
+		ExportedAt: httpx.ISOTime(h.now()), ExportedBy: jsjson.Quoted(user.Username)})
+	if err != nil {
+		h.failed(w, r, "export flow", err, "Failed to export flow")
+		return
+	}
 	w.Header().Set("Content-Disposition", `attachment; filename="`+fileName(string(f.Name))+`.bdflow"`)
-	httpx.WriteBody(w, r, http.StatusOK, "application/json; charset=utf-8", []byte(file.text()))
+	httpx.WriteBody(w, r, http.StatusOK, "application/json; charset=utf-8", file)
 }
 
 // fileName replaces every character of a flow's name that is not a

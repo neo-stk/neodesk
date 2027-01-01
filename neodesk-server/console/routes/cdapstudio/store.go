@@ -5,49 +5,37 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
-
-// text is a text column. In JSON it is written the way the old console
-// wrote a string: only the quote, the backslash and control characters
-// are escaped.
-type text string
-
-// MarshalJSON implements json.Marshaler.
-func (t text) MarshalJSON() ([]byte, error) {
-	var b strings.Builder
-	quote(&b, string(t))
-	return []byte(b.String()), nil
-}
 
 // flow is a row of studio_flows, with its members in the order of the
 // table's columns.
 type flow struct {
-	ID          text       `json:"id"`
-	Name        text       `json:"name"`
-	Description text       `json:"description"`
-	FlowJSON    text       `json:"flow_json"`
-	Status      text       `json:"status"`
-	Version     int64      `json:"version"`
-	CreatedBy   text       `json:"created_by"`
-	CreatedAt   store.Time `json:"created_at"`
-	UpdatedAt   store.Time `json:"updated_at"`
+	ID          jsjson.Quoted `json:"id"`
+	Name        jsjson.Quoted `json:"name"`
+	Description jsjson.Quoted `json:"description"`
+	FlowJSON    jsjson.Quoted `json:"flow_json"`
+	Status      jsjson.Quoted `json:"status"`
+	Version     int64         `json:"version"`
+	CreatedBy   jsjson.Quoted `json:"created_by"`
+	CreatedAt   store.Time    `json:"created_at"`
+	UpdatedAt   store.Time    `json:"updated_at"`
 }
 
 // listedFlow is a flow in the list: everything but its JSON.
 type listedFlow struct {
-	ID          text       `json:"id"`
-	Name        text       `json:"name"`
-	Description text       `json:"description"`
-	Status      text       `json:"status"`
-	Version     int64      `json:"version"`
-	CreatedBy   text       `json:"created_by"`
-	CreatedAt   store.Time `json:"created_at"`
-	UpdatedAt   store.Time `json:"updated_at"`
+	ID          jsjson.Quoted `json:"id"`
+	Name        jsjson.Quoted `json:"name"`
+	Description jsjson.Quoted `json:"description"`
+	Status      jsjson.Quoted `json:"status"`
+	Version     int64         `json:"version"`
+	CreatedBy   jsjson.Quoted `json:"created_by"`
+	CreatedAt   store.Time    `json:"created_at"`
+	UpdatedAt   store.Time    `json:"updated_at"`
 }
 
 // listFlows returns the flows without their JSON, the one changed last
