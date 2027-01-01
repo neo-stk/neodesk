@@ -12,14 +12,14 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/avatars"
 )
 
 // inlineTypes are the pictures the console shows inside a conversation,
 // by what an upload's bytes are, whatever its name says. Anything else,
 // SVG included, only downloads.
-var inlineTypes = map[string]string{
-	"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp",
-}
+var inlineTypes = avatars.Extensions
 
 // readMeta notes what a stored file is: its type from its first bytes,
 // its size, and a picture's size in pixels.

@@ -45,9 +45,7 @@ func idOf(cell jsbind.Cell) int64 {
 
 // systemAudit writes an audit entry of the server's own.
 func (m *Mail) systemAudit(ctx context.Context, action, details string) {
-	if m.h.d.Audit != nil {
-		_ = m.h.d.Audit.Write(ctx, 0, action, details, "")
-	}
+	_ = m.h.d.Audit.Write(ctx, 0, action, details, "")
 }
 
 // Find gives the ticket, nil when there is none.
@@ -166,7 +164,7 @@ func (m *Mail) Attach(ctx context.Context, ticket, comment int64, by string, f m
 	if comment > 0 {
 		commentID = idValue(comment)
 	}
-	name := safeName(f.Name)
+	name := httpx.SafeFileName(f.Name)
 	cell, err := m.h.keepFile(ctx, t, name, f.Type, f.Data, by, commentID)
 	if err == nil {
 		m.h.emitFile(ctx, t.id(), "mail", cell, name, f.Type, len(f.Data), by)

@@ -19,10 +19,8 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
-	"path/filepath"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/avatars"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -65,17 +63,12 @@ type handlers struct {
 	avatarStore *avatars.Service
 }
 
-// FilesDir is the folder of the chat files: <console folder>/data/chat-files.
-func FilesDir(cfg *config.Config) string {
-	return filepath.Join(cfg.ConsoleDir, "data", "chat-files")
-}
-
 // ChatPermissions open the chat: Support chat and Team chat (A242).
 var ChatPermissions = []string{"chat.support", "chat.team"}
 
 // Register adds the group's routes.
 func Register(d *kit.Deps) {
-	h := register(d, FilesDir(d.Config))
+	h := register(d, d.Config.ChatFilesDir())
 	h.scope = ScopeOf(d)
 	h.members = HubOf(d).MayRead
 	registerInbox(d, HubOf(d))
@@ -103,7 +96,7 @@ func register(d *kit.Deps, dir string) *handlers {
 			// error answer is JSON and no file to save
 			w.Header().Del("Content-Type")
 			w.Header().Del("Content-Disposition")
-			h.serverError(w, r, err, status)
+			h.errors.ServerError(w, r, err, status)
 		},
 	})
 	// The chat websocket needs Support chat or Team chat; so do the
@@ -119,7 +112,7 @@ func register(d *kit.Deps, dir string) *handlers {
 		OnError: func(w http.ResponseWriter, r *http.Request, status int, err error) {
 			w.Header().Del("Content-Type")
 			w.Header().Del("Content-Disposition")
-			h.serverError(w, r, err, status)
+			h.errors.ServerError(w, r, err, status)
 		},
 	})
 	// Support chat and Team chat both send files: no section
@@ -136,11 +129,4 @@ func register(d *kit.Deps, dir string) *handlers {
 		d.Early.Get("/api/chat/device/helper/picture", h.helperPicture, d.RequireDeviceToken)
 	}
 	return h
-}
-
-// serverError answers through the console's error handler (webui): the
-// status, and in production "Internal Server Error" in place of the
-// message of a failure of the server.
-func (h *handlers) serverError(w http.ResponseWriter, r *http.Request, err error, status int) {
-	h.errors.ServerError(w, r, err, status)
 }

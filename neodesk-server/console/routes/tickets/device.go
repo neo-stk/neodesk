@@ -3,6 +3,7 @@ package tickets
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
@@ -11,8 +12,10 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -128,11 +131,11 @@ func readUploads(w http.ResponseWriter, r *http.Request, screenshot, files jsbin
 	case files.IsArray():
 		items = append(items, files.Items()...)
 	case !files.IsUndefined() && !files.IsNull():
-		fail(w, r, http.StatusBadRequest, "Invalid files")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid files")
 		return nil, false
 	}
 	if len(items) > maxDeviceFiles {
-		fail(w, r, http.StatusBadRequest, "Too many files")
+		kit.FailText(w, r, http.StatusBadRequest, "Too many files")
 		return nil, false
 	}
 	var out []upload
@@ -140,26 +143,26 @@ func readUploads(w http.ResponseWriter, r *http.Request, screenshot, files jsbin
 	for _, item := range items {
 		name, mimetype := item.Member("name"), item.Member("type")
 		if !item.IsObject() || !name.IsString() || jsbind.Trim(name.Str()) == "" || !optionalText(mimetype) {
-			fail(w, r, http.StatusBadRequest, "Invalid file")
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid file")
 			return nil, false
 		}
 		data, err := fileBytes(item.Member("data_b64"))
 		if err != nil {
-			fail(w, r, http.StatusBadRequest, "Invalid file")
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid file")
 			return nil, false
 		}
 		if total += len(data); total > maxAttachmentSize {
-			fail(w, r, http.StatusRequestEntityTooLarge, "Attachments too large. Max "+humanize.System(time.UTC).Bytes(maxAttachmentSize))
+			kit.FailText(w, r, http.StatusRequestEntityTooLarge, "Attachments too large. Max "+humanize.System(time.UTC).Bytes(maxAttachmentSize))
 			return nil, false
 		}
-		out = append(out, upload{name: safeName(jsbind.Trim(name.Str())), mimetype: mimetype.Str(), data: data})
+		out = append(out, upload{name: httpx.SafeFileName(jsbind.Trim(name.Str())), mimetype: mimetype.Str(), data: data})
 	}
 	return out, true
 }
 
-// shortText reads an optional text member of at most max characters:
+// shortText reads an optional text member of at most maxReporter characters:
 // the trimmed text ("" for none) and whether it may be taken.
-func shortText(v jsbind.Value, max int) (string, bool) {
+func shortText(v jsbind.Value) (string, bool) {
 	if v.IsUndefined() || v.IsNull() {
 		return "", true
 	}
@@ -167,7 +170,7 @@ func shortText(v jsbind.Value, max int) (string, bool) {
 		return "", false
 	}
 	trimmed := jsbind.Trim(v.Str())
-	return trimmed, utf8.RuneCountInString(trimmed) <= max
+	return trimmed, utf8.RuneCountInString(trimmed) <= maxReporter
 }
 
 // titleFrom is the title of a ticket the computer sent without one: the
@@ -185,7 +188,7 @@ func titleFrom(description string) string {
 // the form counts it: a longer one ends in "…" at the limit. The person at
 // the computer can't shorten it, so the ticket is opened, not refused.
 func cutTitle(title string) string {
-	if utf16Length(title) <= maxTitle {
+	if jsreq.Length(title) <= maxTitle {
 		return title
 	}
 	n := 1 // the "…"
@@ -222,11 +225,11 @@ func (h *handlers) createFromAgent(w http.ResponseWriter, r *http.Request) {
 	description := jsbind.Of(body.Get("description"))
 	// A title that is no text is refused before the description is read
 	if !optionalText(rawTitle) {
-		fail(w, r, http.StatusBadRequest, "Title is required")
+		kit.FailText(w, r, http.StatusBadRequest, "Title is required")
 		return
 	}
 	if !optionalText(description) {
-		fail(w, r, http.StatusBadRequest, "Invalid description")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid description")
 		return
 	}
 	title, ok := text(rawTitle)
@@ -235,18 +238,18 @@ func (h *handlers) createFromAgent(w http.ResponseWriter, r *http.Request) {
 		ok = title != ""
 	}
 	if !ok {
-		fail(w, r, http.StatusBadRequest, "Title is required")
+		kit.FailText(w, r, http.StatusBadRequest, "Title is required")
 		return
 	}
 	title = cutTitle(title)
-	reporter, ok := shortText(jsbind.Of(body.Get("reporter")), maxReporter)
+	reporter, ok := shortText(jsbind.Of(body.Get("reporter")))
 	if !ok {
-		fail(w, r, http.StatusBadRequest, "Invalid reporter")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid reporter")
 		return
 	}
-	system, ok := shortText(jsbind.Of(body.Get("os")), maxReporter)
+	system, ok := shortText(jsbind.Of(body.Get("os")))
 	if !ok {
-		fail(w, r, http.StatusBadRequest, "Invalid os")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid os")
 		return
 	}
 	files, ok := readUploads(w, r, jsbind.Of(body.Get("screenshot")), jsbind.Of(body.Get("files")))
@@ -285,7 +288,7 @@ func (h *handlers) createFromAgent(w http.ResponseWriter, r *http.Request) {
 		info := h.computerInfo(r.Context(), device, reporter, system)
 		files = append(files, upload{name: computerInfo, mimetype: "application/json", data: info})
 		for _, f := range files {
-			if _, err = h.storeFile(r, t, f.name, f.mimetype, f.data, agentName(device), jsbind.Undefined); err != nil {
+			if _, err = h.keepFile(r.Context(), t, f.name, f.mimetype, f.data, agentName(device), jsbind.Undefined); err != nil {
 				break
 			}
 		}
@@ -301,7 +304,7 @@ func (h *handlers) createFromAgent(w http.ResponseWriter, r *http.Request) {
 		if stored {
 			h.takeBack(r.Context(), id.Value(), jsbind.Undefined)
 		}
-		h.serverError(w, r, "Agent create error", err)
+		kit.InternalError(w, r, h.log, "Agent create error", err)
 		return
 	}
 	h.log.Info("#" + number(id) + " created by agent " + device + ": " + title)
@@ -339,18 +342,14 @@ func (h *handlers) takeBack(ctx context.Context, ticketID, commentID jsbind.Valu
 }
 
 // errNoTicket is a ticket that was written and cannot be read back.
-var errNoTicket = errorText("the new ticket cannot be read")
-
-type errorText string
-
-func (e errorText) Error() string { return string(e) }
+var errNoTicket = errors.New("the new ticket cannot be read")
 
 // listForAgent answers GET /api/tickets/nd: the tickets the token's
 // device opened, newest first.
 func (h *handlers) listForAgent(w http.ResponseWriter, r *http.Request) {
 	tickets, err := deviceTickets(r.Context(), h.db, kit.Device(r).DeviceID, jsbind.Undefined)
 	if err != nil {
-		h.serverError(w, r, "Agent list error", err)
+		kit.InternalError(w, r, h.log, "Agent list error", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, deviceTicketList{Tickets: tickets, Total: len(tickets)})
@@ -375,7 +374,7 @@ func (h *handlers) deviceTicketOf(r *http.Request) (*ticket, error) {
 func (h *handlers) getForAgent(w http.ResponseWriter, r *http.Request) {
 	t, err := h.deviceTicketOf(r)
 	if err == nil && t == nil {
-		fail(w, r, http.StatusNotFound, "Ticket not found")
+		kit.FailText(w, r, http.StatusNotFound, "Ticket not found")
 		return
 	}
 	var detail deviceDetail
@@ -383,7 +382,7 @@ func (h *handlers) getForAgent(w http.ResponseWriter, r *http.Request) {
 		detail, err = h.deviceDetail(r.Context(), t)
 	}
 	if err != nil {
-		h.serverError(w, r, "Agent detail error", err)
+		kit.InternalError(w, r, h.log, "Agent detail error", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, detail)
@@ -437,11 +436,7 @@ func deviceSees(a attachment, device string, public map[string]bool) bool {
 }
 
 func deviceFileOf(a attachment) deviceFile {
-	mimetype := "application/octet-stream"
-	if a.Mimetype.Valid && mediaType(a.Mimetype.String) {
-		mimetype = a.Mimetype.String
-	}
-	return deviceFile{ID: a.ID, Name: a.Filename, Type: mimetype, Size: a.SizeBytes, CommentID: a.CommentID}
+	return deviceFile{ID: a.ID, Name: a.Filename, Type: servedType(a.Mimetype.String), Size: a.SizeBytes, CommentID: a.CommentID}
 }
 
 // deviceCommentOf is a public comment as the computer gets it.
@@ -465,17 +460,17 @@ func (h *handlers) deviceCommentOf(ctx context.Context, t *ticket, c comment) de
 func (h *handlers) commentFromAgent(w http.ResponseWriter, r *http.Request) {
 	t, err := h.deviceTicketOf(r)
 	if err != nil {
-		h.serverError(w, r, "Agent comment error", err)
+		kit.InternalError(w, r, h.log, "Agent comment error", err)
 		return
 	}
 	if t == nil {
-		fail(w, r, http.StatusNotFound, "Ticket not found")
+		kit.FailText(w, r, http.StatusNotFound, "Ticket not found")
 		return
 	}
 	body := kit.Body(r)
 	content, ok := text(jsbind.Of(body.Get("body")))
 	if !ok {
-		fail(w, r, http.StatusBadRequest, "Comment body is required")
+		kit.FailText(w, r, http.StatusBadRequest, "Comment body is required")
 		return
 	}
 	files, ok := readUploads(w, r, jsbind.Undefined, jsbind.Of(body.Get("files")))
@@ -488,7 +483,7 @@ func (h *handlers) commentFromAgent(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			break
 		}
-		_, err = h.storeFile(r, t, f.name, f.mimetype, f.data, agentName(device), id.Value())
+		_, err = h.keepFile(r.Context(), t, f.name, f.mimetype, f.data, agentName(device), id.Value())
 	}
 	if err == nil {
 		err = markDeviceRead(r.Context(), h.db, t.id(), true)
@@ -501,7 +496,7 @@ func (h *handlers) commentFromAgent(w http.ResponseWriter, r *http.Request) {
 		if id.Value().Truthy() {
 			h.takeBack(r.Context(), t.id(), id.Value())
 		}
-		h.serverError(w, r, "Agent comment error", err)
+		kit.InternalError(w, r, h.log, "Agent comment error", err)
 		return
 	}
 	out := deviceComment{ID: id, AuthorName: t.Reporter.String, From: sourceDevice, Body: content}
@@ -546,11 +541,11 @@ func (h *handlers) downloadForAgent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
-		h.serverError(w, r, "Agent download error", err)
+		kit.InternalError(w, r, h.log, "Agent download error", err)
 		return
 	}
 	if a == nil {
-		fail(w, r, http.StatusNotFound, "Attachment not found")
+		kit.FailText(w, r, http.StatusNotFound, "Attachment not found")
 		return
 	}
 	h.send(w, r, a)
@@ -561,14 +556,14 @@ func (h *handlers) downloadForAgent(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) readForAgent(w http.ResponseWriter, r *http.Request) {
 	t, err := h.deviceTicketOf(r)
 	if err == nil && t == nil {
-		fail(w, r, http.StatusNotFound, "Ticket not found")
+		kit.FailText(w, r, http.StatusNotFound, "Ticket not found")
 		return
 	}
 	if err == nil {
 		err = markDeviceRead(r.Context(), h.db, t.id(), true)
 	}
 	if err != nil {
-		h.serverError(w, r, "Agent read error", err)
+		kit.InternalError(w, r, h.log, "Agent read error", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -608,11 +603,6 @@ func (h *handlers) computerInfo(ctx context.Context, device, reporter, system st
 	if err := h.db.QueryRow(ctx, `SELECT CAST(cpu_usage_percent AS TEXT), CAST(memory_used_bytes AS TEXT), CAST(memory_total_bytes AS TEXT), CAST(uptime_secs AS TEXT) FROM device_telemetry WHERE device_id = ?`, device).Scan(&cpu, &used, &total, &uptime); err == nil {
 		info["load"] = map[string]any{"cpu_usage_percent": cpu.String, "memory_used_bytes": used.String, "memory_total_bytes": total.String, "uptime_secs": uptime.String}
 	}
-	out, err := json.MarshalIndent(info, "", "  ")
-	if err != nil {
-		return []byte(`{"device_id":` + string(must(json.Marshal(device))) + `}`)
-	}
+	out, _ := json.MarshalIndent(info, "", "  ") // texts, maps and checked JSON
 	return out
 }
-
-func must(b []byte, _ error) []byte { return b }

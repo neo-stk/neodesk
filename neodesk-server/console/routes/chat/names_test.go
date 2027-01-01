@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/webui"
 )
 
 // nameVector is one line of testdata/names.json.gz: what the Node console
@@ -58,7 +59,7 @@ func TestNameVectors(t *testing.T) {
 			continue
 		}
 		stored := id + ext
-		if got := strings.TrimSuffix(stored, extname(stored)); got != v.FileID {
+		if got := strings.TrimSuffix(stored, webui.Extname(stored)); got != v.FileID {
 			t.Errorf("%q: file id %q, Node has %q", v.Name, got, v.FileID)
 		}
 		// The type of a download comes from the console's file server,
@@ -115,7 +116,7 @@ func FuzzNames(f *testing.F) {
 			t.Fatalf("%q is stored with %q: %d characters", name, ext, n)
 		}
 		stored := "0123456789abcdef0123456789abcdef" + ext
-		if got := strings.TrimSuffix(stored, extname(stored)); got != stored[:32] && utf8.ValidString(name) {
+		if got := strings.TrimSuffix(stored, webui.Extname(stored)); got != stored[:32] && utf8.ValidString(name) {
 			t.Fatalf("%q: the stored name %q gives the id %q", name, stored, got)
 		}
 		header := contentDisposition(stored)

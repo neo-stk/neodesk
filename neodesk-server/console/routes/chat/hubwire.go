@@ -2,8 +2,8 @@ package chat
 
 import (
 	"context"
-	"database/sql"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -16,8 +16,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/chatstore"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsjson"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
@@ -40,10 +40,15 @@ func HubOf(d *kit.Deps) *Hub {
 			}
 			return d.Access.RoleHasEffectivePermission(ctx, role, permission)
 		},
-		IsAdmin:     access.IsAdminRole,
-		Insert:      APIInsert(d.GoAPI),
-		FilesDir:    FilesDir(d.Config),
-		DisplayName: displayNames(d.Store),
+		IsAdmin:  access.IsAdminRole,
+		Insert:   APIInsert(d.GoAPI),
+		FilesDir: d.Config.ChatFilesDir(),
+		DisplayName: func(ctx context.Context, id int64) string {
+			if d.Store == nil {
+				return ""
+			}
+			return people.NameOf(ctx, d.Store, id, "")
+		},
 		PictureVersion: func(ctx context.Context, id int64) string {
 			if d.Avatars == nil {
 				return ""
@@ -79,30 +84,7 @@ func APIInsert(api *goapi.Client) chatstore.InsertFunc {
 }
 
 // errNoID is an answer of the API server without the stored message's id.
-var errNoID = errorString("chat: the API server answered no message id")
-
-type errorString string
-
-func (e errorString) Error() string { return string(e) }
-
-// displayNames is an account's first and last name, else its user name;
-// "" for an account that isn't there.
-func displayNames(db *store.DB) func(ctx context.Context, id int64) string {
-	return func(ctx context.Context, id int64) string {
-		if db == nil {
-			return ""
-		}
-		var username string
-		var first, last sql.NullString
-		if err := db.QueryRow(ctx, `SELECT username, first_name, last_name FROM users WHERE id = ?`, id).Scan(&username, &first, &last); err != nil {
-			return ""
-		}
-		if name := strings.TrimSpace(strings.TrimSpace(first.String) + " " + strings.TrimSpace(last.String)); name != "" {
-			return name
-		}
-		return username
-	}
-}
+var errNoID = errors.New("chat: the API server answered no message id")
 
 // auditTo writes the chat's audit entries.
 func auditTo(log *auditlog.Log) func(ctx context.Context, userID int64, action string, details map[string]any) {
@@ -112,26 +94,12 @@ func auditTo(log *auditlog.Log) func(ctx context.Context, userID int64, action s
 		}
 		var parts []string
 		for _, k := range slices.Sorted(maps.Keys(details)) {
-			parts = append(parts, k+"="+toText(details[k]))
+			parts = append(parts, k+"="+fmt.Sprint(details[k]))
 		}
 		if err := log.Write(ctx, userID, action, strings.Join(parts, " "), ""); err != nil {
 			logging.Logf("console", "WARN: [Chat] audit %s: %v", action, err)
 		}
 	}
-}
-
-func toText(v any) string {
-	switch t := v.(type) {
-	case string:
-		return t
-	case int64:
-		return strconv.FormatInt(t, 10)
-	case int:
-		return strconv.Itoa(t)
-	case bool:
-		return strconv.FormatBool(t)
-	}
-	return ""
 }
 
 // deliverV1 hands a message of version 2 to the sockets of version 1 of a

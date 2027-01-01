@@ -15,17 +15,17 @@
 package tickets
 
 import (
+	"crypto/rand"
 	"net/http"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -99,21 +99,6 @@ func register(d *kit.Deps, h *handlers) {
 	r.Post("/nd/{id}/read", h.readForAgent, id, device)
 }
 
-// failure is the group's error answer: {"error":"..."}.
-type failure struct {
-	Error string `json:"error"`
-}
-
-func fail(w http.ResponseWriter, r *http.Request, status int, message string) {
-	kit.JSON(w, r, status, failure{Error: message})
-}
-
-// serverError answers what every route's catch block answered.
-func (h *handlers) serverError(w http.ResponseWriter, r *http.Request, what string, err error) {
-	h.log.Error(what+":", err)
-	fail(w, r, http.StatusInternalServerError, "Internal server error")
-}
-
 type done struct {
 	Success bool `json:"success"`
 }
@@ -122,7 +107,7 @@ type done struct {
 func requireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if kit.User(r) == nil {
-			fail(w, r, http.StatusUnauthorized, "Authentication required")
+			kit.FailText(w, r, http.StatusUnauthorized, "Authentication required")
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -272,7 +257,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 			value = jsbind.String(user.Username)
 		}
 		if !value.IsUndefined() && !value.IsString() {
-			fail(w, r, http.StatusBadRequest, "Invalid "+key)
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid "+key)
 			return
 		}
 		if value.Truthy() {
@@ -285,12 +270,12 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	}
 	reach, err := h.reach(r)
 	if err != nil {
-		h.serverError(w, r, "List error", err)
+		kit.InternalError(w, r, h.log, "List error", err)
 		return
 	}
 	tickets, err := listTickets(r.Context(), h.db, filters, search, reach)
 	if err != nil {
-		h.serverError(w, r, "List error", err)
+		kit.InternalError(w, r, h.log, "List error", err)
 		return
 	}
 	all := make([]*ticket, len(tickets))
@@ -310,12 +295,12 @@ func (h *handlers) stats(w http.ResponseWriter, r *http.Request) {
 	}
 	reach, err := h.reach(r)
 	if err != nil {
-		h.serverError(w, r, "Stats error", err)
+		kit.InternalError(w, r, h.log, "Stats error", err)
 		return
 	}
 	stats, err := countTickets(r.Context(), h.db, assignee, reach)
 	if err != nil {
-		h.serverError(w, r, "Stats error", err)
+		kit.InternalError(w, r, h.log, "Stats error", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, stats)
@@ -354,28 +339,28 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	rawTitle := jsbind.Of(body.Get("title"))
 	title, ok := text(rawTitle)
 	if !ok {
-		fail(w, r, http.StatusBadRequest, "Title is required")
+		kit.FailText(w, r, http.StatusBadRequest, "Title is required")
 		return
 	}
-	if utf16Length(title) > maxTitle {
-		fail(w, r, http.StatusBadRequest, "Title is too long")
+	if jsreq.Length(title) > maxTitle {
+		kit.FailText(w, r, http.StatusBadRequest, "Title is too long")
 		return
 	}
 	priority, category := jsbind.Of(body.Get("priority")), jsbind.Of(body.Get("category"))
 	if priority.Truthy() && !oneOf(priority, validPriorities) {
-		fail(w, r, http.StatusBadRequest, "Invalid priority. Valid: "+strings.Join(validPriorities, ", "))
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid priority. Valid: "+strings.Join(validPriorities, ", "))
 		return
 	}
 	if category.Truthy() && !oneOf(category, validCategories) {
-		fail(w, r, http.StatusBadRequest, "Invalid category. Valid: "+strings.Join(validCategories, ", "))
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid category. Valid: "+strings.Join(validCategories, ", "))
 		return
 	}
 	if !h.textMembers(w, r, "description", "device_id", "assigned_to") || !h.assigneeKnown(w, r, jsbind.Of(body.Get("assigned_to"))) {
 		return
 	}
 	device := jsbind.Of(body.Get("device_id"))
-	if device.IsString() && utf16Length(jsbind.Trim(device.Str())) > 64 {
-		fail(w, r, http.StatusBadRequest, "Invalid device_id")
+	if device.IsString() && jsreq.Length(jsbind.Trim(device.Str())) > 64 {
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid device_id")
 		return
 	}
 	if !h.deviceAllowed(w, r, device) {
@@ -394,7 +379,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		SLADueAt:    jsbind.String(h.slaDue(effective.Str())),
 	})
 	if err != nil {
-		h.serverError(w, r, "Create error", err)
+		kit.InternalError(w, r, h.log, "Create error", err)
 		return
 	}
 	h.audit(kit.ForDevice(r, deviceText(device)), "ticket_created", "Ticket #"+number(id)+": "+rawTitle.Str())
@@ -412,11 +397,11 @@ func (h *handlers) deviceAllowed(w http.ResponseWriter, r *http.Request, device 
 	}
 	scope, err := h.deviceScope(r)
 	if err != nil {
-		h.serverError(w, r, "Device scope error", err)
+		kit.InternalError(w, r, h.log, "Device scope error", err)
 		return false
 	}
 	if !deviceInScope(scope, jsbind.Trim(device.Str())) {
-		fail(w, r, http.StatusForbidden, "Device is outside your device scope")
+		kit.FailText(w, r, http.StatusForbidden, "Device is outside your device scope")
 		return false
 	}
 	return true
@@ -451,11 +436,11 @@ func (h *handlers) assigneeKnown(w http.ResponseWriter, r *http.Request, v jsbin
 	}
 	var n int
 	if err := h.db.QueryRow(r.Context(), `SELECT COUNT(*) FROM users WHERE username = ?`, v.Str()).Scan(&n); err != nil {
-		h.serverError(w, r, "Assignee lookup error", err)
+		kit.InternalError(w, r, h.log, "Assignee lookup error", err)
 		return false
 	}
 	if n == 0 {
-		fail(w, r, http.StatusBadRequest, "Invalid assigned_to")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid assigned_to")
 		return false
 	}
 	return true
@@ -466,7 +451,7 @@ func (h *handlers) assigneeKnown(w http.ResponseWriter, r *http.Request, v jsbin
 func (h *handlers) textMembers(w http.ResponseWriter, r *http.Request, members ...string) bool {
 	for _, member := range members {
 		if !optionalText(jsbind.Of(kit.Body(r).Get(member))) {
-			fail(w, r, http.StatusBadRequest, "Invalid "+member)
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid "+member)
 			return false
 		}
 	}
@@ -513,7 +498,7 @@ func visible(r *http.Request, comments []comment) []comment {
 func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 	t, err := h.ticketOf(r)
 	if err == nil && t == nil {
-		fail(w, r, http.StatusNotFound, "Ticket not found")
+		kit.FailText(w, r, http.StatusNotFound, "Ticket not found")
 		return
 	}
 	var comments []comment
@@ -525,7 +510,7 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 		attachments, err = ticketAttachments(r.Context(), h.db, t.id())
 	}
 	if err != nil {
-		h.serverError(w, r, "Detail error", err)
+		kit.InternalError(w, r, h.log, "Detail error", err)
 		return
 	}
 	nameDevices(r.Context(), h.db, t)
@@ -548,34 +533,34 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	t, err := h.ticketOf(r)
 	if err != nil {
-		h.serverError(w, r, "Update error", err)
+		kit.InternalError(w, r, h.log, "Update error", err)
 		return
 	}
 	if t == nil {
-		fail(w, r, http.StatusNotFound, "Ticket not found")
+		kit.FailText(w, r, http.StatusNotFound, "Ticket not found")
 		return
 	}
 	body := kit.Body(r)
 	status, priority, deviceID := jsbind.Of(body.Get("status")), jsbind.Of(body.Get("priority")), jsbind.Of(body.Get("device_id"))
 	if body.Has("status") && !oneOf(status, validStatuses) {
-		fail(w, r, http.StatusBadRequest, "Invalid status. Valid: "+strings.Join(validStatuses, ", "))
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid status. Valid: "+strings.Join(validStatuses, ", "))
 		return
 	}
 	if body.Has("priority") && !oneOf(priority, validPriorities) {
-		fail(w, r, http.StatusBadRequest, "Invalid priority. Valid: "+strings.Join(validPriorities, ", "))
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid priority. Valid: "+strings.Join(validPriorities, ", "))
 		return
 	}
 	// The device a ticket is about: a device id, or empty or null for none
-	if !deviceID.IsUndefined() && !deviceID.IsNull() && (!deviceID.IsString() || utf16Length(jsbind.Trim(deviceID.Str())) > 64) {
-		fail(w, r, http.StatusBadRequest, "Invalid device_id")
+	if !deviceID.IsUndefined() && !deviceID.IsNull() && (!deviceID.IsString() || jsreq.Length(jsbind.Trim(deviceID.Str())) > 64) {
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid device_id")
 		return
 	}
 	// A ticket keeps a title
 	if title, ok := text(jsbind.Of(body.Get("title"))); body.Has("title") && !ok {
-		fail(w, r, http.StatusBadRequest, "Title is required")
+		kit.FailText(w, r, http.StatusBadRequest, "Title is required")
 		return
-	} else if utf16Length(title) > maxTitle {
-		fail(w, r, http.StatusBadRequest, "Title is too long")
+	} else if jsreq.Length(title) > maxTitle {
+		kit.FailText(w, r, http.StatusBadRequest, "Title is too long")
 		return
 	}
 	if !h.textMembers(w, r, "description", "assigned_to") || !h.assigneeKnown(w, r, jsbind.Of(body.Get("assigned_to"))) {
@@ -585,13 +570,13 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.Has("category") && !oneOf(jsbind.Of(body.Get("category")), validCategories) {
-		fail(w, r, http.StatusBadRequest, "Invalid category. Valid: "+strings.Join(validCategories, ", "))
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid category. Valid: "+strings.Join(validCategories, ", "))
 		return
 	}
 	// The time a ticket is due, or null for none
 	if due := jsbind.Of(body.Get("sla_due_at")); body.Has("sla_due_at") && !due.IsNull() {
 		if _, ok := dueTime(due); !ok {
-			fail(w, r, http.StatusBadRequest, "Invalid sla_due_at")
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid sla_due_at")
 			return
 		}
 	}
@@ -601,7 +586,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	reopening := body.Has("status") && closedStatus(t.Status.String) && !closedStatus(status.Str())
 	if reopening {
 		if reopening, err = reopenTicket(r.Context(), h.db, t.id(), status.Str(), h.slaDue(t.Priority.String), httpx.ISOTime(h.now())); err != nil {
-			h.serverError(w, r, "Update error", err)
+			kit.InternalError(w, r, h.log, "Update error", err)
 			return
 		}
 	}
@@ -625,7 +610,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		changes = append(changes, change{column, value})
 	}
 	if err := updateTicket(r.Context(), h.db, t.id(), changes); err != nil {
-		h.serverError(w, r, "Update error", err)
+		kit.InternalError(w, r, h.log, "Update error", err)
 		return
 	}
 	// A computer hears of a new status of the ticket it opened
@@ -667,22 +652,22 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) reopen(w http.ResponseWriter, r *http.Request) {
 	t, err := h.ticketOf(r)
 	if err != nil {
-		h.serverError(w, r, "Reopen error", err)
+		kit.InternalError(w, r, h.log, "Reopen error", err)
 		return
 	}
 	if t == nil {
-		fail(w, r, http.StatusNotFound, "Ticket not found")
+		kit.FailText(w, r, http.StatusNotFound, "Ticket not found")
 		return
 	}
 	reopened := false
 	if closedStatus(t.Status.String) {
 		if reopened, err = reopenTicket(r.Context(), h.db, t.id(), "open", h.slaDue(t.Priority.String), httpx.ISOTime(h.now())); err != nil {
-			h.serverError(w, r, "Reopen error", err)
+			kit.InternalError(w, r, h.log, "Reopen error", err)
 			return
 		}
 	}
 	if !reopened {
-		fail(w, r, http.StatusConflict, "Ticket is not resolved or closed")
+		kit.FailText(w, r, http.StatusConflict, "Ticket is not resolved or closed")
 		return
 	}
 	if t.fromDevice() {
@@ -700,24 +685,12 @@ func reopenedDetails(t *ticket) string {
 	return "Ticket #" + number(t.ID) + " reopened (was " + t.Status.String + ")"
 }
 
-// utf16Length is s.length in JavaScript: the number of UTF-16 units.
-func utf16Length(s string) int {
-	n := 0
-	for _, r := range s {
-		n++
-		if r > 0xFFFF {
-			n++
-		}
-	}
-	return n
-}
-
 // remove answers DELETE /api/tickets/{id}: the ticket goes with its
 // comments, its attachments and their files.
 func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	t, err := h.ticketOf(r)
 	if err == nil && t == nil {
-		fail(w, r, http.StatusNotFound, "Ticket not found")
+		kit.FailText(w, r, http.StatusNotFound, "Ticket not found")
 		return
 	}
 	var attachments []attachment
@@ -728,7 +701,7 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		err = deleteTicket(r.Context(), h.db, t.id())
 	}
 	if err != nil {
-		h.serverError(w, r, "Delete error", err)
+		kit.InternalError(w, r, h.log, "Delete error", err)
 		return
 	}
 	for _, a := range attachments {
@@ -742,24 +715,14 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	kit.JSON(w, r, http.StatusOK, done{Success: true})
 }
 
-// uploadsDir is the folder of the attachment files: data/attachments in
-// the console's folder, where they always were. A console that has no
-// such folder keeps them in its data folder.
-func uploadsDir(cfg *config.Config) string {
-	if cfg.ConsoleDir != "" {
-		return filepath.Join(cfg.ConsoleDir, "data", "attachments")
-	}
-	return filepath.Join(cfg.DataDir, "attachments")
-}
-
 func newHandlers(d *kit.Deps) *handlers {
 	h := &handlers{
 		d:       d,
 		db:      d.Store,
 		log:     d.Log.Child("Tickets"),
-		uploads: uploadsDir(d.Config),
+		uploads: d.Config.AttachmentsDir(),
 		now:     time.Now,
-		random:  randomBytes,
+		random:  rand.Read,
 	}
 	h.makeUploads()
 	return h

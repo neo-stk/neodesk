@@ -53,8 +53,8 @@ type RelayOptions struct {
 	PingInterval time.Duration
 	// Scope is the device scope of the accounts (ScopeOf).
 	Scope Scope
-	// FilesDir is the folder of the chat files (FilesDir), where a file
-	// an operator shares is linked to the conversation. "" links nothing.
+	// FilesDir is the folder of the chat files, where a file an operator
+	// shares is linked to the conversation. "" links nothing.
 	FilesDir string
 	// Hub is the chat of version 2: the sockets that ask for v=2 go to
 	// it, and the messages of version 1 are stored in its store and

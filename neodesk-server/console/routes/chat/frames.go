@@ -34,9 +34,6 @@ func messageText(v jsjson.Value) (string, error) {
 	return jsjson.Slice(text, maxText), nil
 }
 
-// or is a || b.
-func or(a, b jsjson.Value) jsjson.Value { return a.Or(b) }
-
 func text(s string) jsjson.Value { return jsjson.OfText(s) }
 
 // typeOf is frame.type, "" when it is not text; a frame that is null has
@@ -64,14 +61,14 @@ func (r *Relay) fileID(frame jsjson.Value) jsjson.Value {
 // made of it, handed to store (client.later, or a call in the running
 // task).
 func (c *client) persist(store func(func(context.Context)), conversation, from, fromName, toID jsjson.Value, msgText string) {
-	if c.persistV2(store, or(conversation, or(from, text("operator"))), msgText) {
+	if c.persistV2(store, conversation.Or(from.Or(text("operator"))), msgText) {
 		return
 	}
 	body := newObject().
-		val("conversation_id", or(conversation, or(from, text("operator")))).
-		val("from_id", or(from, text("unknown"))).
-		val("from_name", or(fromName, or(from, text("")))).
-		val("to_id", or(toID, text(""))).
+		val("conversation_id", conversation.Or(from.Or(text("operator")))).
+		val("from_id", from.Or(text("unknown"))).
+		val("from_name", fromName.Or(from.Or(text("")))).
+		val("to_id", toID.Or(text(""))).
 		str("text", msgText).json()
 	store(func(ctx context.Context) { saveMessage(ctx, c.relay.opts.API, body) })
 }
@@ -112,12 +109,12 @@ func (r *Relay) agentFrame(c *client, frame jsjson.Value) error {
 	case "message":
 		msgID := r.nowMillis()
 		fromName := text(c.name)
-		conversation := or(frame.Get("conversation_id"), id)
+		conversation := frame.Get("conversation_id").Or(id)
 		msgText, err := messageText(frame.Get("text"))
 		if err != nil {
 			return errDrop
 		}
-		timestamp := or(frame.Get("timestamp"), jsjson.OfNumber(r.nowMillis()))
+		timestamp := frame.Get("timestamp").Or(jsjson.OfNumber(r.nowMillis()))
 		r.asAgent(c, conversation, true, func(store func(func(context.Context))) {
 			msg := newObject().str("type", "message").num("id", msgID).str("from", c.id).val("from_name", fromName).
 				val("conversation_id", conversation).str("text", msgText).val("timestamp", timestamp)
@@ -132,14 +129,14 @@ func (r *Relay) agentFrame(c *client, frame jsjson.Value) error {
 		})
 
 	case "typing":
-		conversation := or(frame.Get("conversation_id"), id)
+		conversation := frame.Get("conversation_id").Or(id)
 		r.asAgent(c, conversation, true, func(func(func(context.Context))) {
 			r.toAgentRoom(c, newObject().str("type", "typing").str("from", c.id).val("conversation_id", conversation))
 		})
 
 	case "get_contacts":
 		// An agent gets its own contacts only
-		target := or(frame.Get("device_id"), id)
+		target := frame.Get("device_id").Or(id)
 		if own, err := target.Text(); err != nil || own != c.id {
 			return nil
 		}
@@ -156,10 +153,10 @@ func (r *Relay) agentFrame(c *client, frame jsjson.Value) error {
 	case "get_history":
 		conversation := frame.Get("conversation_id")
 		c.later(func(ctx context.Context) {
-			if !r.agentIn(ctx, c, or(conversation, id)) {
+			if !r.agentIn(ctx, c, conversation.Or(id)) {
 				return
 			}
-			data, ok := loadHistory(ctx, r.opts.API, or(conversation, id))
+			data, ok := loadHistory(ctx, r.opts.API, conversation.Or(id))
 			if ok && data.Truthy() && data.Get("messages").Truthy() {
 				c.send(newObject().str("type", "history").val("conversation_id", conversation).val("messages", data.Get("messages")))
 			}
@@ -191,7 +188,7 @@ func (r *Relay) agentFrame(c *client, frame jsjson.Value) error {
 		}
 
 	case "key_exchange":
-		conversation := or(frame.Get("conversation_id"), id)
+		conversation := frame.Get("conversation_id").Or(id)
 		r.asAgent(c, conversation, true, func(func(func(context.Context))) {
 			r.toAgentRoom(c, newObject().str("type", "key_exchange").str("from", c.id).val("public_key", frame.Get("public_key")).
 				val("conversation_id", conversation))
@@ -200,9 +197,9 @@ func (r *Relay) agentFrame(c *client, frame jsjson.Value) error {
 	case "read_receipt":
 		ids := listOr(frame.Get("message_ids"))
 		asked := frame.Get("conversation_id")
-		r.asAgent(c, or(asked, id), false, func(store func(func(context.Context))) {
+		r.asAgent(c, asked.Or(id), false, func(store func(func(context.Context))) {
 			r.toAgentRoom(c, newObject().str("type", "read_receipt").str("from", c.id).raw("message_ids", ids).
-				val("conversation_id", or(asked, id)).num("timestamp", r.nowMillis()))
+				val("conversation_id", asked.Or(id)).num("timestamp", r.nowMillis()))
 			if asked.Truthy() {
 				body := newObject().val("conversation_id", asked).str("reader_id", c.id).raw("message_ids", ids).json()
 				store(func(ctx context.Context) { markRead(ctx, r.opts.API, body) })
@@ -211,10 +208,10 @@ func (r *Relay) agentFrame(c *client, frame jsjson.Value) error {
 
 	case "presence_update":
 		r.toAgentRoom(c, newObject().str("type", "presence").str("device_id", c.id).boolean("online", !isFalse(frame.Get("online"))).
-			val("status", or(frame.Get("status"), text("available"))).num("timestamp", r.nowMillis()))
+			val("status", frame.Get("status").Or(text("available"))).num("timestamp", r.nowMillis()))
 
 	case "file_share":
-		conversation := or(frame.Get("conversation_id"), id)
+		conversation := frame.Get("conversation_id").Or(id)
 		r.asAgent(c, conversation, true, func(func(func(context.Context))) {
 			r.toAgentRoom(c, r.fileShare(frame, text(c.id), text(c.name), conversation))
 		})
@@ -295,9 +292,9 @@ func (r *Relay) toAgentRoom(c *client, o *object) {
 func (r *Relay) fileShare(frame, from, fromName, conversation jsjson.Value) *object {
 	return newObject().str("type", "file_share").val("from", from).val("from_name", fromName).val("conversation_id", conversation).
 		val("file_id", r.fileID(frame)).
-		val("file_name_encrypted", or(frame.Get("file_name_encrypted"), text(""))).
-		val("file_size", or(frame.Get("file_size"), jsjson.OfNumber(0))).
-		val("encrypted_metadata", or(frame.Get("encrypted_metadata"), text(""))).
+		val("file_name_encrypted", frame.Get("file_name_encrypted").Or(text(""))).
+		val("file_size", frame.Get("file_size").Or(jsjson.OfNumber(0))).
+		val("encrypted_metadata", frame.Get("encrypted_metadata").Or(text(""))).
 		num("timestamp", r.nowMillis())
 }
 
@@ -329,13 +326,13 @@ func (r *Relay) operatorFrame(c *client, frame jsjson.Value) error {
 	}
 	id := text(c.id)
 	name := text(c.operator)
-	conversation := or(frame.Get("conversation_id"), id)
+	conversation := frame.Get("conversation_id").Or(id)
 	switch typ {
 	case "hello":
 		c.send(r.welcome(c.id))
 
 	case "get_contacts":
-		target := or(frame.Get("device_id"), id)
+		target := frame.Get("device_id").Or(id)
 		if !r.lists(c, target) {
 			return nil
 		}
@@ -345,7 +342,7 @@ func (r *Relay) operatorFrame(c *client, frame jsjson.Value) error {
 		})
 
 	case "get_groups":
-		target := or(frame.Get("device_id"), id)
+		target := frame.Get("device_id").Or(id)
 		if !r.lists(c, target) {
 			return nil
 		}
@@ -456,7 +453,7 @@ func (r *Relay) operatorFrame(c *client, frame jsjson.Value) error {
 
 	case "presence_update":
 		presence := newObject().str("type", "presence").str("device_id", "operator:"+c.operator).
-			boolean("online", !isFalse(frame.Get("online"))).val("status", or(frame.Get("status"), text("available"))).
+			boolean("online", !isFalse(frame.Get("online"))).val("status", frame.Get("status").Or(text("available"))).
 			num("timestamp", r.nowMillis()).text()
 		if c.id == panelID {
 			r.toPanel(c.api, "", c.conn, nil, presence)
@@ -536,17 +533,17 @@ func subject(conversation jsjson.Value) string {
 // its conversation, to the inbox or the operator's room, and back to the
 // operator. Reactions are not stored.
 func (r *Relay) reaction(c *client, frame jsjson.Value) error {
-	conversation, err := or(frame.Get("conversation_id"), text(c.id)).Text()
+	conversation, err := frame.Get("conversation_id").Or(text(c.id)).Text()
 	if err != nil {
 		return errDrop
 	}
 	conversation = jsjson.Slice(conversation, 128)
-	messageID, err := or(frame.Get("message_id"), text("")).Text()
+	messageID, err := frame.Get("message_id").Or(text("")).Text()
 	if err != nil {
 		return errDrop
 	}
 	messageID = jsjson.Slice(messageID, 64)
-	emoji, err := or(frame.Get("emoji"), text("")).Text()
+	emoji, err := frame.Get("emoji").Or(text("")).Text()
 	if err != nil {
 		return errDrop
 	}

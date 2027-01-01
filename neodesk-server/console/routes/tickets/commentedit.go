@@ -24,26 +24,26 @@ const (
 func (h *handlers) ownComment(w http.ResponseWriter, r *http.Request, doing string) (*ticket, *storedComment) {
 	t, err := h.ticketOf(r)
 	if err != nil {
-		h.serverError(w, r, doing, err)
+		kit.InternalError(w, r, h.log, doing, err)
 		return nil, nil
 	}
 	if t == nil {
-		fail(w, r, http.StatusNotFound, "Ticket not found")
+		kit.FailText(w, r, http.StatusNotFound, "Ticket not found")
 		return nil, nil
 	}
 	var c *storedComment
 	if cid, ok := ticketID(r, "cid"); ok {
 		if c, err = commentByID(r.Context(), h.db, cid); err != nil {
-			h.serverError(w, r, doing, err)
+			kit.InternalError(w, r, h.log, doing, err)
 			return nil, nil
 		}
 	}
 	if c == nil || number(c.TicketID) != number(t.ID) {
-		fail(w, r, http.StatusNotFound, "Comment not found")
+		kit.FailText(w, r, http.StatusNotFound, "Comment not found")
 		return nil, nil
 	}
 	if c.From != sourceStaff || c.Author != kit.User(r).Username {
-		fail(w, r, http.StatusForbidden, "Only the author can change a comment")
+		kit.FailText(w, r, http.StatusForbidden, "Only the author can change a comment")
 		return nil, nil
 	}
 	return t, c
@@ -60,11 +60,11 @@ func (h *handlers) editComment(w http.ResponseWriter, r *http.Request) {
 	}
 	content, ok := text(jsbind.Of(kit.Body(r).Get("body")))
 	if !ok {
-		fail(w, r, http.StatusBadRequest, "Comment body is required")
+		kit.FailText(w, r, http.StatusBadRequest, "Comment body is required")
 		return
 	}
 	if err := editComment(r.Context(), h.db, c.ID.Value(), t.id(), content); err != nil {
-		h.serverError(w, r, "Comment edit error", err)
+		kit.InternalError(w, r, h.log, "Comment edit error", err)
 		return
 	}
 	h.commentChanged(r, t, c, commentEdited, map[string]any{"author": c.Author, "body": content})
@@ -80,7 +80,7 @@ func (h *handlers) deleteComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := deleteComment(r.Context(), h.db, c.ID.Value(), t.id()); err != nil {
-		h.serverError(w, r, "Comment delete error", err)
+		kit.InternalError(w, r, h.log, "Comment delete error", err)
 		return
 	}
 	h.commentChanged(r, t, c, commentDeleted, nil)

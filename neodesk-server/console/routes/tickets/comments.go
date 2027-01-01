@@ -22,24 +22,24 @@ type createdComment struct {
 func (h *handlers) addComment(w http.ResponseWriter, r *http.Request) {
 	t, err := h.ticketOf(r)
 	if err != nil {
-		h.serverError(w, r, "Comment error", err)
+		kit.InternalError(w, r, h.log, "Comment error", err)
 		return
 	}
 	if t == nil {
-		fail(w, r, http.StatusNotFound, "Ticket not found")
+		kit.FailText(w, r, http.StatusNotFound, "Ticket not found")
 		return
 	}
 	body := kit.Body(r)
 	content, ok := text(jsbind.Of(body.Get("body")))
 	if !ok {
-		fail(w, r, http.StatusBadRequest, "Comment body is required")
+		kit.FailText(w, r, http.StatusBadRequest, "Comment body is required")
 		return
 	}
 	user := kit.User(r)
 	internal := user.Role != "viewer" && body.Truthy("is_internal")
 	id, err := addComment(r.Context(), h.db, t.id(), user.Username, content, internal, sourceStaff)
 	if err != nil {
-		h.serverError(w, r, "Comment error", err)
+		kit.InternalError(w, r, h.log, "Comment error", err)
 		return
 	}
 	// A public answer to a computer's ticket reaches the computer
@@ -76,7 +76,7 @@ func (h *handlers) comments(w http.ResponseWriter, r *http.Request) {
 	if ok {
 		t, err := h.readable(r, id)
 		if err != nil {
-			h.serverError(w, r, "Comments list error", err)
+			kit.InternalError(w, r, h.log, "Comments list error", err)
 			return
 		}
 		ok = t != nil
@@ -87,7 +87,7 @@ func (h *handlers) comments(w http.ResponseWriter, r *http.Request) {
 	}
 	comments, err := ticketComments(r.Context(), h.db, id)
 	if err != nil {
-		h.serverError(w, r, "Comments list error", err)
+		kit.InternalError(w, r, h.log, "Comments list error", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, commentList{Comments: visible(r, comments)})

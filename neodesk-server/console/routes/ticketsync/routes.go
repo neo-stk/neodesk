@@ -389,6 +389,5 @@ func (h *handlers) refused(w http.ResponseWriter, r *http.Request, err error) bo
 }
 
 func (h *handlers) fail(w http.ResponseWriter, r *http.Request, err error) {
-	h.log.Error("Ticket sync error:", err)
-	kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+	kit.ServerError(w, r, h.log, "Ticket sync error:", err)
 }
