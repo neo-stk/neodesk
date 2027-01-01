@@ -13,6 +13,7 @@ import (
 	"context"
 	"net/netip"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
@@ -148,11 +149,18 @@ func EmbeddedIPv4(addr netip.Addr) netip.Addr {
 }
 
 // normalizeHostname trims a host name, lowers its letters and takes the
-// square brackets off an IPv6 literal.
+// square brackets off an IPv6 literal. A name with letters outside ASCII is
+// written as it is looked up, with "xn--" labels, so "\uff11\uff12\uff17.0.0.1"
+// is seen as 127.0.0.1 here and not only by the resolver.
 func normalizeHostname(host string) string {
-	h := toLowerCase(httpx.TrimJS(host))
+	h := httpx.LowerASCII(httpx.TrimJS(host))
 	if strings.HasPrefix(h, "[") && strings.HasSuffix(h, "]") && len(h) >= 2 {
 		h = h[1 : len(h)-1]
+	}
+	if !strings.Contains(h, "%") && strings.ContainsFunc(h, func(r rune) bool { return r >= utf8.RuneSelf }) {
+		if name, ok := weburl.Host(h); ok {
+			return name
+		}
 	}
 	return h
 }

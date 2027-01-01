@@ -23,9 +23,3 @@ network. The lines by `fn`:
 | `resolved` | `assertSafeResolvedHost` with what the resolver was asked and what it answered: public, private, loopback, link-local, mapped addresses, several records, none, errors |
 | `parse` | `new URL(text)` for hand-written and generated URLs: failure, or the members of the URL |
 | `httpUrl`, `monitoringUrl` | `assertSafeHttpUrl` and `assertSafeMonitoringUrl` for the same URLs, each with a resolver scenario |
-
-`../casetables.go` holds the lower-case and final-sigma tables of
-`String.prototype.toLowerCase` in Node v22.23.4, for every code point. It
-was generated from Node by the old recorder and can't be generated again.
-The Go code lowers host names with these tables, so it doesn't depend on
-the Unicode version of Go itself.

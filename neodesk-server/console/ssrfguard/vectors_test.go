@@ -140,7 +140,7 @@ func TestNodeVectors(t *testing.T) {
 	ctx := context.Background()
 	counts := map[string]int{}
 	changed := map[string]int{}
-	failures := 0
+	failures, letters := 0, 0
 	fail := func(format string, args ...any) {
 		failures++
 		if failures <= 12 {
@@ -163,6 +163,20 @@ func TestNodeVectors(t *testing.T) {
 		return false
 	}
 	for i, v := range loadVectors(t) {
+		if (v.Fn == "hostname" || v.Fn == "resolved") && strings.ContainsFunc(v.Host, func(r rune) bool { return r >= utf8.RuneSelf }) {
+			// The guard writes such a name as it is looked up, Node kept the
+			// letters (TestNamesOutsideASCII). What Node refused is refused.
+			letters++
+			var asked []string
+			_, err := SafeHostname(v.Host, Options{AllowPrivate: v.AllowPrivate})
+			if v.Fn == "resolved" {
+				_, err = scripted(v.Scenario, &asked).SafeResolvedHost(ctx, v.Host, Options{AllowPrivate: v.AllowPrivate})
+			}
+			if err == nil && v.Err != nil {
+				fail("vector %d: %s %q passes, Node said %q", i, v.Fn, v.Host, *v.Err)
+			}
+			continue
+		}
 		counts[v.Fn]++
 		opts := Options{AllowPrivate: v.AllowPrivate}
 		switch v.Fn {
@@ -269,10 +283,13 @@ func TestNodeVectors(t *testing.T) {
 	if failures > 12 {
 		t.Errorf("%d more differences not shown", failures-12)
 	}
-	for fn, least := range map[string]int{"isBlockedIp": 10000, "hostname": 4000, "resolved": 1500, "parse": 9000, "httpUrl": 9000, "monitoringUrl": 1500} {
+	for fn, least := range map[string]int{"isBlockedIp": 10000, "hostname": 1900, "resolved": 5000, "parse": 9000, "httpUrl": 9000, "monitoringUrl": 1500} {
 		if counts[fn] < least {
 			t.Errorf("%d vectors for %s, want at least %d: is the recorded file complete?", counts[fn], fn, least)
 		}
+	}
+	if letters < 30000 {
+		t.Errorf("%d vectors with letters outside ASCII: is the recorded file complete?", letters)
 	}
 	t.Logf("replayed %v; answers that differ from Node's for a fixed row: %v", counts, changed)
 }
