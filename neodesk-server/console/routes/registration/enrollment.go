@@ -3,7 +3,6 @@ package registration
 import (
 	"errors"
 	"net/http"
-	"regexp"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
@@ -183,8 +182,6 @@ func (h *handlers) enrollmentClearRejection(w http.ResponseWriter, r *http.Reque
 	kit.JSON(w, r, http.StatusOK, result)
 }
 
-var groupGUIDPattern = regexp.MustCompile(`^[A-Za-z0-9_.:-]+$`)
-
 // maxApprovalGroups is the most device groups an approval names.
 const maxApprovalGroups = 100
 
@@ -209,7 +206,7 @@ func groupGUIDList(groupGUIDs any) ([]string, error) {
 		if err != nil {
 			return nil, errGroupGUIDs
 		}
-		if s == "" || length(s) > 80 || !groupGUIDPattern.MatchString(s) || seen[s] {
+		if !devicegroups.ValidGUID(s) || seen[s] {
 			continue
 		}
 		seen[s] = true
@@ -242,7 +239,7 @@ func (h *handlers) manualGroups(r *http.Request, guids []string) (manual []strin
 		if !devicegroups.GroupAllowedForUser(group, accessUser) {
 			continue
 		}
-		if kind := orValue(devicegroups.Plain(group.Get("source_type")), "manual"); kind == "tag" || kind == devicefields.GroupSource {
+		if kind := goapi.Or(devicegroups.Plain(group.Get("source_type")), "manual"); kind == "tag" || kind == devicefields.GroupSource {
 			continue
 		}
 		guid := jsreq.String(devicegroups.Plain(group.Get("guid")))

@@ -15,6 +15,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
@@ -53,10 +54,6 @@ func scopeOf(d *kit.Deps) func(r *http.Request) (*access.DeviceScope, error) {
 		}
 		return d.DeviceGroups.DeviceScopeForUser(ctx, user, d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{}))
 	}
-}
-
-type failure struct {
-	Error string `json:"error"`
 }
 
 // errShape is a device list, or an entry or field of it, of a kind the
@@ -143,7 +140,7 @@ func (h *handlers) distribution(w http.ResponseWriter, r *http.Request) {
 		if s := goapi.AsError(err).Status(); s != 0 {
 			status = s
 		}
-		kit.JSON(w, r, status, failure{Error: "Failed to fetch platform data"})
+		kit.FailText(w, r, status, "Failed to fetch platform data")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, out)
@@ -157,7 +154,7 @@ func (h *handlers) countDistribution(r *http.Request) (*distribution, error) {
 	out := &distribution{Platforms: newTally(), Archs: newTally(), Versions: newTally()}
 	for _, d := range devices {
 		out.Total++
-		platform, ok := lowerText(firstTruthy(d.fields.Get("platform"), d.fields.Get("os")), "Unknown")
+		platform, ok := lowerText(goapi.Or(d.fields.Get("platform"), d.fields.Get("os")), "Unknown")
 		if !ok {
 			return nil, errShape
 		}
@@ -174,15 +171,6 @@ func (h *handlers) countDistribution(r *http.Request) (*distribution, error) {
 		out.Versions.add(version)
 	}
 	return out, nil
-}
-
-func firstTruthy(values ...any) any {
-	for _, v := range values {
-		if goapi.Truthy(v) {
-			return v
-		}
-	}
-	return nil
 }
 
 // lowerText is (v || fallback).toLowerCase(). ok is false for a value
@@ -231,11 +219,11 @@ func platformKey(platform string) string {
 // outside the account's scope, or one no device has, is refused with 403
 // for an account limited to some devices.
 func (h *handlers) capabilities(w http.ResponseWriter, r *http.Request) {
-	if id, err := access.SafeAPIID(r.PathValue("deviceId"), "deviceId"); err == nil {
+	id, err := access.SafeAPIID(r.PathValue("deviceId"), "deviceId")
+	if err == nil {
 		scope, err := h.scope(r)
 		if err != nil {
-			h.log.Error("Device scope error:", err)
-			kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+			kit.ServerError(w, r, h.log, "Device scope error:", err)
 			return
 		}
 		if !scope.Has(id) {
@@ -243,12 +231,8 @@ func (h *handlers) capabilities(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	jsreq.ProxyToGo(w, r, h.api, http.MethodGet, func() (string, error) {
-		segment, err := jsreq.SafeSegment(r.PathValue("deviceId"), "deviceId")
-		if err != nil {
-			return "", err
-		}
-		return "/peers/" + segment, nil
+	goapipath.ProxyToGo(h.api, w, r, http.MethodGet, func() (string, error) {
+		return "/peers/" + goapi.EncodeURIComponent(id), err
 	})
 }
 
@@ -263,7 +247,7 @@ type protocols struct {
 func (h *handlers) protocols(w http.ResponseWriter, r *http.Request) {
 	devices, err := h.devices(r)
 	if err != nil {
-		kit.JSON(w, r, http.StatusInternalServerError, failure{Error: "Failed to fetch protocol data"})
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch protocol data")
 		return
 	}
 	out := protocols{Codecs: newTally(), Features: newTally()}

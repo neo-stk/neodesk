@@ -23,15 +23,15 @@ func (h *handlers) issueDeviceToken(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := r.PathValue("id")
 	if err := h.d.Authn.RevokeDeviceTokens(ctx, id); err != nil {
-		h.serverError(w, r, "Issue device token error:", err)
+		kit.ServerError(w, r, h.log, "Issue device token error:", err)
 		return
 	}
 	if _, err := registrations.New(h.d.Store, h.api).ReissueToken(ctx, id); err != nil {
-		h.serverError(w, r, "Issue device token error:", err)
+		kit.ServerError(w, r, h.log, "Issue device token error:", err)
 		return
 	}
 	if err := h.d.LogAction(kit.ForDevice(r, id), "device_token_issued", "New device token issued for device "+id); err != nil {
-		h.serverError(w, r, "Issue device token error:", err)
+		kit.ServerError(w, r, h.log, "Issue device token error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, done{Success: true})

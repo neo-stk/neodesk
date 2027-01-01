@@ -3,6 +3,7 @@ package generator
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
 	"net/http"
@@ -16,19 +17,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
-// failure is {"success":false,"error":...}.
-type failure struct {
-	Success bool   `json:"success"`
-	Error   string `json:"error"`
-}
-
-func (h *handlers) fail(w http.ResponseWriter, r *http.Request, status int, key string) {
-	kit.JSON(w, r, status, failure{Error: kit.T(r, key, nil)})
-}
-
 func (h *handlers) serverError(w http.ResponseWriter, r *http.Request, what string, err error) {
-	h.log.Error("[generator] "+what+" error:", err.Error())
-	h.fail(w, r, http.StatusInternalServerError, "errors.server_error")
+	kit.ServerError(w, r, h.log, "[generator] "+what+" error:", err)
 }
 
 // ok answers {"success":true,"data":data} with data as JSON.stringify
@@ -45,9 +35,6 @@ func raw(v json.Marshaler) json.RawMessage {
 	}
 	return b
 }
-
-// timeJSON is a time column as the old route sent it.
-func timeJSON(t store.Time) json.RawMessage { return raw(t) }
 
 // serializeBundle is a bundle as the routes send it: its profile without
 // the enrollment fields, its address, its product and generation.
@@ -76,8 +63,8 @@ func serializeBundle(b *gen.Bundle) any {
 		"revoked", b.IsRevoked(),
 		"legacy", !gen.IsCompanionBundle(b.Branding),
 		"download_count", downloadCount(b),
-		"created_at", timeJSON(b.CreatedAt),
-		"updated_at", timeJSON(b.UpdatedAt),
+		"created_at", raw(b.CreatedAt),
+		"updated_at", raw(b.UpdatedAt),
 		"download_url", "/d/"+publicID,
 		"product_type", gen.ProductCompanion,
 		"client_commit", commit,
@@ -131,7 +118,7 @@ func (h *handlers) filterAvailableBuilds(builds []*gen.Build) []*gen.Build {
 // ?include_revoked=1 also the revoked ones.
 func (h *handlers) listBundles(w http.ResponseWriter, r *http.Request) {
 	if refused := renamed.InQuery(renamed.BundleList, r.URL.Query()); refused != "" {
-		kit.JSON(w, r, http.StatusBadRequest, failure{Error: refused})
+		kit.Fail(w, r, http.StatusBadRequest, refused)
 		return
 	}
 	rows, err := h.gen.ListBundles(r.Context(), jsreq.Query(r, "include_revoked") == "1")
@@ -158,7 +145,7 @@ func (h *handlers) getBundle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if row == nil {
-		h.fail(w, r, http.StatusNotFound, "errors.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "errors.not_found")
 		return
 	}
 	bundle := serializeBundle(row).(*goapi.Object)
@@ -244,7 +231,7 @@ func (h *handlers) sendBuildError(w http.ResponseWriter, r *http.Request, err er
 	code, _, _ = strings.Cut(code, ":")
 	details := []string{}
 	var coded *gen.CodedError
-	if (code == "platforms_required" || code == "unsupported_platform") && errorsAs(err, &coded) && len(coded.Details) > 0 {
+	if (code == "platforms_required" || code == "unsupported_platform") && errors.As(err, &coded) && len(coded.Details) > 0 {
 		details = coded.Details
 	}
 	kit.JSON(w, r, status, buildFailure{Error: kit.T(r, buildErrorKey(code, status), nil), Code: code, Details: details})
@@ -343,7 +330,7 @@ func (h *handlers) generationFor(fingerprint, commit string) string {
 // queued.
 func (h *handlers) createBundle(w http.ResponseWriter, r *http.Request) {
 	if refused := brandingRefusal(r); refused != "" {
-		kit.JSON(w, r, http.StatusBadRequest, failure{Error: refused})
+		kit.Fail(w, r, http.StatusBadRequest, refused)
 		return
 	}
 	ctx := r.Context()
@@ -363,7 +350,7 @@ func (h *handlers) createBundle(w http.ResponseWriter, r *http.Request) {
 	}
 	name := jsSlice(jsTrim(jsString(or(prop(body, "name"), ""))), 100)
 	if name == "" {
-		h.fail(w, r, http.StatusBadRequest, "generator.errors.name_required")
+		kit.FailKey(w, r, http.StatusBadRequest, "generator.errors.name_required")
 		return
 	}
 	validation, err := gen.ValidateBranding(or(prop(body, "branding"), goapi.NewObject()), h.serverInfo.DefaultRelayPort)
@@ -425,7 +412,7 @@ func (h *handlers) createBundle(w http.ResponseWriter, r *http.Request) {
 // and the answer is the queue's error, as for a new bundle.
 func (h *handlers) updateBundle(w http.ResponseWriter, r *http.Request) {
 	if refused := brandingRefusal(r); refused != "" {
-		kit.JSON(w, r, http.StatusBadRequest, failure{Error: refused})
+		kit.Fail(w, r, http.StatusBadRequest, refused)
 		return
 	}
 	ctx := r.Context()
@@ -450,12 +437,12 @@ func (h *handlers) updateBundle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if existing == nil {
-		h.fail(w, r, http.StatusNotFound, "errors.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "errors.not_found")
 		return
 	}
 	name := jsSlice(jsTrim(jsString(or(prop(body, "name"), existing.Name))), 100)
 	if name == "" {
-		h.fail(w, r, http.StatusBadRequest, "generator.errors.name_required")
+		kit.FailKey(w, r, http.StatusBadRequest, "generator.errors.name_required")
 		return
 	}
 	validation, err := gen.ValidateBranding(or(prop(body, "branding"), gen.StoredProfile(existing.Branding)), h.serverInfo.DefaultRelayPort)
@@ -538,11 +525,11 @@ func (h *handlers) rebuild(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if row == nil {
-		h.fail(w, r, http.StatusNotFound, "errors.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "errors.not_found")
 		return
 	}
 	if row.IsRevoked() {
-		h.fail(w, r, http.StatusBadRequest, "generator.errors.rebuild_revoked")
+		kit.FailKey(w, r, http.StatusBadRequest, "generator.errors.rebuild_revoked")
 		return
 	}
 	ready, err := h.gen.GeneratorReady()
@@ -565,7 +552,7 @@ func (h *handlers) rebuild(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !result.Success {
-		h.fail(w, r, http.StatusNotFound, "errors.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "errors.not_found")
 		return
 	}
 	hash := result.BrandingHash
@@ -594,15 +581,15 @@ func (h *handlers) rebuildPlatform(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if row == nil {
-		h.fail(w, r, http.StatusNotFound, "errors.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "errors.not_found")
 		return
 	}
 	if row.IsRevoked() {
-		h.fail(w, r, http.StatusBadRequest, "generator.errors.rebuild_revoked")
+		kit.FailKey(w, r, http.StatusBadRequest, "generator.errors.rebuild_revoked")
 		return
 	}
 	if row.BrandingHash == "" {
-		h.fail(w, r, http.StatusBadRequest, "generator.errors.missing_hash")
+		kit.FailKey(w, r, http.StatusBadRequest, "generator.errors.missing_hash")
 		return
 	}
 	ready, err := h.gen.GeneratorReady()
@@ -615,7 +602,7 @@ func (h *handlers) rebuildPlatform(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !ready {
-		kit.JSON(w, r, http.StatusBadRequest, failure{Error: "neodesk_client_builder_not_ready"})
+		kit.Fail(w, r, http.StatusBadRequest, "neodesk_client_builder_not_ready")
 		return
 	}
 	hash := row.BrandingHash
@@ -629,7 +616,7 @@ func (h *handlers) rebuildPlatform(w http.ResponseWriter, r *http.Request) {
 		if refused == "unsupported_platform" {
 			key = "generator.errors.unsupported_platform"
 		}
-		h.fail(w, r, http.StatusBadRequest, key)
+		kit.FailKey(w, r, http.StatusBadRequest, key)
 		return
 	}
 	builds, err := h.gen.ListBuildsForHash(ctx, hash)
@@ -660,7 +647,7 @@ func (h *handlers) revoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if row == nil {
-		h.fail(w, r, http.StatusNotFound, "errors.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "errors.not_found")
 		return
 	}
 	ok(w, r, goapi.NewObject("bundle", serializeBundle(row)))
@@ -679,7 +666,7 @@ func (h *handlers) deleteBundle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !deleted {
-		h.fail(w, r, http.StatusNotFound, "errors.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "errors.not_found")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, done{Success: true})
@@ -690,7 +677,7 @@ func (h *handlers) deleteBundle(w http.ResponseWriter, r *http.Request) {
 // as an empty one.
 func (h *handlers) preview(w http.ResponseWriter, r *http.Request) {
 	if refused := brandingRefusal(r); refused != "" {
-		kit.JSON(w, r, http.StatusBadRequest, failure{Error: refused})
+		kit.Fail(w, r, http.StatusBadRequest, refused)
 		return
 	}
 	profile, isObject := prop(requestBody(r), "branding").(*goapi.Object)

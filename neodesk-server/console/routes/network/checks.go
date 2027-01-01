@@ -20,16 +20,16 @@ import (
 func (h *handlers) checkTarget(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(r)
 	if !ok {
-		fail(w, r, http.StatusNotFound, targetNotFound)
+		kit.FailText(w, r, http.StatusNotFound, targetNotFound)
 		return
 	}
 	target, err := netmonitor.GetTarget(r.Context(), h.db, id)
 	if err != nil {
-		fail(w, r, http.StatusInternalServerError, netmonitor.DriverMessage(err))
+		kit.FailText(w, r, http.StatusInternalServerError, netmonitor.DriverMessage(err))
 		return
 	}
 	if target == nil {
-		fail(w, r, http.StatusNotFound, targetNotFound)
+		kit.FailText(w, r, http.StatusNotFound, targetNotFound)
 		return
 	}
 	checked := h.monitor.CheckTarget(detached(r), target)
@@ -43,7 +43,7 @@ func (h *handlers) checkTarget(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) history(w http.ResponseWriter, r *http.Request) {
 	n, ok := historyLimit(r.URL.RawQuery)
 	if !ok {
-		fail(w, r, http.StatusBadRequest, "Invalid limit")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid limit")
 		return
 	}
 	limit := netmonitor.Num(netmonitor.Number(n))
@@ -54,7 +54,7 @@ func (h *handlers) history(w http.ResponseWriter, r *http.Request) {
 		isEnd bool
 	}{{"from", &filter.From, false}, {"to", &filter.To, true}} {
 		if *end.into, ok = historyBound(h.db, r.URL.RawQuery, end.name, end.isEnd); !ok {
-			fail(w, r, http.StatusBadRequest, "Invalid "+end.name)
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid "+end.name)
 			return
 		}
 	}
@@ -65,7 +65,7 @@ func (h *handlers) history(w http.ResponseWriter, r *http.Request) {
 	}
 	checks, err := netmonitor.CheckHistory(r.Context(), h.db, id, filter)
 	if err != nil {
-		fail(w, r, http.StatusInternalServerError, netmonitor.DriverMessage(err))
+		kit.FailText(w, r, http.StatusInternalServerError, netmonitor.DriverMessage(err))
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, checks)
@@ -169,12 +169,12 @@ func (h *handlers) ping(w http.ResponseWriter, r *http.Request) {
 	body := kit.Body(r)
 	host := body.Get("host")
 	if !host.Truthy() {
-		fail(w, r, http.StatusBadRequest, "host is required")
+		kit.FailText(w, r, http.StatusBadRequest, "host is required")
 		return
 	}
 	timeout, problem := toolTimeout(body)
 	if problem != "" {
-		fail(w, r, http.StatusBadRequest, problem)
+		kit.FailText(w, r, http.StatusBadRequest, problem)
 		return
 	}
 	result := netmonitor.InvalidHost()
@@ -189,12 +189,12 @@ func (h *handlers) tcp(w http.ResponseWriter, r *http.Request) {
 	body := kit.Body(r)
 	host := body.Get("host")
 	if !host.Truthy() || !body.Truthy("port") {
-		fail(w, r, http.StatusBadRequest, "host and port are required")
+		kit.FailText(w, r, http.StatusBadRequest, "host and port are required")
 		return
 	}
 	timeout, problem := toolTimeout(body)
 	if problem != "" {
-		fail(w, r, http.StatusBadRequest, problem)
+		kit.FailText(w, r, http.StatusBadRequest, problem)
 		return
 	}
 	port := parseInt(body.Get("port"))
@@ -210,12 +210,12 @@ func (h *handlers) httpCheck(w http.ResponseWriter, r *http.Request) {
 	body := kit.Body(r)
 	target := body.Get("url")
 	if !target.Truthy() {
-		fail(w, r, http.StatusBadRequest, "url is required")
+		kit.FailText(w, r, http.StatusBadRequest, "url is required")
 		return
 	}
 	timeout, problem := toolTimeout(body)
 	if problem != "" {
-		fail(w, r, http.StatusBadRequest, problem)
+		kit.FailText(w, r, http.StatusBadRequest, problem)
 		return
 	}
 	result := netmonitor.URLRequired()
@@ -235,17 +235,17 @@ type resolved struct {
 func (h *handlers) resolve(w http.ResponseWriter, r *http.Request) {
 	host := kit.Body(r).Get("host")
 	if !host.Truthy() {
-		fail(w, r, http.StatusBadRequest, "host is required")
+		kit.FailText(w, r, http.StatusBadRequest, "host is required")
 		return
 	}
 	name, isString := host.Str()
 	if !isString {
-		fail(w, r, http.StatusInternalServerError, "Invalid host format")
+		kit.FailText(w, r, http.StatusInternalServerError, "Invalid host format")
 		return
 	}
 	ip, err := h.monitor.ResolveHost(toolContext(r), name)
 	if err != nil {
-		fail(w, r, http.StatusInternalServerError, err.Error())
+		kit.FailText(w, r, http.StatusInternalServerError, err.Error())
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, resolved{Host: name, IP: ip})
@@ -274,7 +274,7 @@ const minPollMs = 1000
 func (h *handlers) startMonitor(w http.ResponseWriter, r *http.Request) {
 	interval := parseInt(kit.Body(r).Get("interval_ms"))
 	if interval.Truthy() && (interval < minPollMs || interval > maxMs) {
-		fail(w, r, http.StatusBadRequest, "interval_ms must be from 1000 to 2147483647")
+		kit.FailText(w, r, http.StatusBadRequest, "interval_ms must be from 1000 to 2147483647")
 		return
 	}
 	h.monitor.Start(interval)

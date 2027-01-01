@@ -14,7 +14,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
@@ -89,7 +88,7 @@ func msText(ms float64) string { return httpx.ISOTime(time.UnixMilli(int64(ms)))
 // normalizeHelpRequest is normalizeHelpRequest for one entry of the API
 // server's list; nil for an entry that is no object. now is the time of
 // the request, which a request without a readable creation time gets.
-func normalizeHelpRequest(v any, now float64, loc *time.Location) (*helpItem, error) {
+func normalizeHelpRequest(v any, now float64) (*helpItem, error) {
 	switch v.(type) {
 	case *goapi.Object, []any:
 	default:
@@ -99,14 +98,14 @@ func normalizeHelpRequest(v any, now float64, loc *time.Location) (*helpItem, er
 		return nil, nil
 	}
 	get := func(name string) any { return jsreq.Prop(v, name) }
-	id := helpRequestID(get("id"))
+	id := jsreq.HelpRequestID(get("id"))
 	created := now
 	if c := get("created_at"); goapi.Truthy(c) {
 		s, err := text(c)
 		if err != nil {
 			return nil, err
 		}
-		if ms, ok := jsreq.ParseDate(s, loc); ok {
+		if ms, ok := jsreq.ParseDate(s, time.UTC); ok {
 			created = float64(ms)
 		}
 	}
@@ -116,19 +115,19 @@ func normalizeHelpRequest(v any, now float64, loc *time.Location) (*helpItem, er
 		if err != nil {
 			return nil, err
 		}
-		if ms, ok := jsreq.ParseDate(s, loc); ok {
-			updated = float64(ms)
+		if ms, ok := jsreq.ParseDate(s, time.UTC); ok {
+			updated = msText(float64(ms))
 		}
 	}
 	item := goapi.NewObject(
 		"id", id,
-		"device_id", orValue(get("device_id"), ""),
-		"hostname", orValue(get("hostname"), ""),
-		"message", orValue(get("message"), ""),
+		"device_id", goapi.Or(get("device_id"), ""),
+		"hostname", goapi.Or(get("hostname"), ""),
+		"message", goapi.Or(get("message"), ""),
 	)
 	status := get("status")
 	item.Set("status", helpStatus(status))
-	handledBy := orValue(get("handled_by"), "")
+	handledBy := goapi.Or(get("handled_by"), "")
 	acceptedBy, resolvedBy := any(""), any("")
 	switch status {
 	case "acknowledged":
@@ -139,11 +138,7 @@ func normalizeHelpRequest(v any, now float64, loc *time.Location) (*helpItem, er
 	item.Set("accepted_by", acceptedBy)
 	item.Set("resolved_by", resolvedBy)
 	item.Set("created_at", msText(created))
-	if ms, ok := updated.(float64); ok {
-		item.Set("updated_at", msText(ms))
-	} else {
-		item.Set("updated_at", nil)
-	}
+	item.Set("updated_at", updated)
 	return &helpItem{obj: item, created: created}, nil
 }
 
@@ -153,7 +148,7 @@ func helpStatus(status any) any {
 	if status == "acknowledged" {
 		return "accepted"
 	}
-	return orValue(status, "pending")
+	return goapi.Or(status, "pending")
 }
 
 // helpActionID is the id of the request an accept or resolve was for, as
@@ -161,25 +156,13 @@ func helpStatus(status any) any {
 // address's id read as a whole number ("021" is 21), else the address's
 // id as it is.
 func helpActionID(pathID string, data any) string {
-	if id := helpRequestID(jsreq.Prop(data, "id")); id != "" {
+	if id := jsreq.HelpRequestID(jsreq.Prop(data, "id")); id != "" {
 		return id
 	}
 	if n, err := strconv.ParseInt(pathID, 10, 64); err == nil {
 		return strconv.FormatInt(n, 10)
 	}
 	return pathID
-}
-
-// helpRequestID is the id of a help request as text: the API server's id
-// when it is text or a number, else "".
-func helpRequestID(v any) string {
-	switch t := v.(type) {
-	case string:
-		return t
-	case float64:
-		return jsbind.NumberString(t)
-	}
-	return ""
 }
 
 // helpScope is the device scope of the request's account, nil when it
@@ -261,7 +244,7 @@ func (h *handlers) helpRequests(w http.ResponseWriter, r *http.Request) {
 	now := float64(h.now().UnixMilli())
 	var items []*helpItem
 	for _, entry := range list {
-		item, err := normalizeHelpRequest(entry, now, time.UTC)
+		item, err := normalizeHelpRequest(entry, now)
 		if err != nil {
 			h.serverError(w, r, "[help] List help requests error:", err)
 			return
@@ -317,7 +300,7 @@ func (h *handlers) helpActor(ctx context.Context, action, id string, createdMs f
 	name := ""
 	entry, err := latestAuditEntry(ctx, h.d.Store, action, helpAuditDetails(action, id))
 	if err == nil && entry != nil {
-		at := auditTimeMs(entry, time.UTC)
+		at := auditTimeMs(entry)
 		if !(at < createdMs-60000) {
 			name = entry.username
 		}
@@ -330,7 +313,7 @@ func (h *handlers) helpActor(ctx context.Context, action, id string, createdMs f
 // cannot be read: a PostgreSQL time as it is, SQLite text of the form
 // "2026-11-10 07:32" and more as a time in UTC, other text as Date.parse
 // reads it.
-func auditTimeMs(e *auditEntry, loc *time.Location) float64 {
+func auditTimeMs(e *auditEntry) float64 {
 	if e.instant != nil {
 		return float64(e.instant.UnixMilli())
 	}
@@ -338,7 +321,7 @@ func auditTimeMs(e *auditEntry, loc *time.Location) float64 {
 	if sqliteClock.MatchString(s) {
 		s = strings.Replace(s, " ", "T", 1) + "Z"
 	}
-	if ms, ok := jsreq.ParseDate(s, loc); ok {
+	if ms, ok := jsreq.ParseDate(s, time.UTC); ok {
 		return float64(ms)
 	}
 	return math.NaN()
@@ -391,7 +374,7 @@ func (h *handlers) helpAction(w http.ResponseWriter, r *http.Request, action str
 		if reason, isText := result.Get("error").(string); isText && helpRefusals[reason] != 0 {
 			status = helpRefusals[reason]
 		}
-		failure(w, r, status, orValue(result.Get("error"), fallback))
+		failure(w, r, status, goapi.Or(result.Get("error"), fallback))
 		return
 	}
 	id := helpActionID(r.PathValue("id"), result.Get("data"))

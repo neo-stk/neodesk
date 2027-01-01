@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -29,7 +30,7 @@ func (g *general) getConnectionMode(w http.ResponseWriter, r *http.Request) {
 	saved, err := g.d.ServerInfo.GetConnectionMode(r.Context())
 	if err != nil {
 		g.log.Error("Get connection mode error:", err)
-		kit.Fail(w, r, http.StatusInternalServerError, messageOr(err, kit.T(r, "errors.server_error", nil)))
+		kit.Fail(w, r, http.StatusInternalServerError, err.Error())
 		return
 	}
 	// the running settings are on /api/health/detail; /api/health
@@ -117,7 +118,7 @@ func (g *general) setConnectionMode(w http.ResponseWriter, r *http.Request) {
 		kit.Fail(w, r, transaction.StatusCode(), err.Error())
 	default:
 		g.log.Error("Set connection mode error:", err)
-		kit.Fail(w, r, http.StatusInternalServerError, messageOr(err, kit.T(r, "errors.server_error", nil)))
+		kit.Fail(w, r, http.StatusInternalServerError, err.Error())
 	}
 }
 
@@ -150,7 +151,7 @@ func (g *general) getPublicEndpoints(w http.ResponseWriter, r *http.Request) {
 // refused.
 func (g *general) setPublicEndpoints(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
-	if refuseNothingToSave(w, r, body, "public_server_id", "public_relay_server", "public_api_url") {
+	if kit.RefuseNothingToSave(w, r, body, "public_server_id", "public_relay_server", "public_api_url") {
 		return
 	}
 	for _, field := range []string{"public_server_id", "public_relay_server"} {
@@ -165,8 +166,8 @@ func (g *general) setPublicEndpoints(w http.ResponseWriter, r *http.Request) {
 		PublicAPIURL:      serverinfo.Field(body, "public_api_url"),
 	})
 	if err == nil {
-		details := "RustDesk public endpoints updated (ID=" + orDash(saved.PublicServerID) + ", relay=" +
-			orDash(saved.PublicRelayServer) + ", api=" + orDash(saved.PublicAPIURL) + ")"
+		details := "RustDesk public endpoints updated (ID=" + cmp.Or(saved.PublicServerID, "-") + ", relay=" +
+			cmp.Or(saved.PublicRelayServer, "-") + ", api=" + cmp.Or(saved.PublicAPIURL, "-") + ")"
 		err = g.d.LogAction(r, "public_endpoints_changed", details)
 	}
 	invalid := func(err error) string {
@@ -192,7 +193,7 @@ func (g *general) setPublicEndpoints(w http.ResponseWriter, r *http.Request) {
 		kit.Fail(w, r, http.StatusBadRequest, invalid(err))
 	default:
 		g.log.Error("Save public endpoints error:", err)
-		kit.Fail(w, r, http.StatusInternalServerError, messageOr(err, kit.T(r, "errors.server_error", nil)))
+		kit.Fail(w, r, http.StatusInternalServerError, err.Error())
 	}
 }
 
@@ -201,11 +202,4 @@ type fieldFailure struct {
 	Success bool   `json:"success"`
 	Error   string `json:"error"`
 	Field   string `json:"field"`
-}
-
-func orDash(value string) string {
-	if value == "" {
-		return "-"
-	}
-	return value
 }

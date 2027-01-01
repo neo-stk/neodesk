@@ -33,8 +33,8 @@ func NewAlertTickets(d *kit.Deps, push Push) *AlertTickets {
 // alert_history), the rule, the device, the title, the text and the
 // priority (low, medium, high, critical; medium for anything else).
 type AlertTicket struct {
-	AlertID                                                  int64
-	RuleID, RuleName, DeviceID, Title, Description, Priority string
+	AlertID                                        int64
+	RuleID, DeviceID, Title, Description, Priority string
 }
 
 // alertCreator is created_by of the ticket an alert opened.

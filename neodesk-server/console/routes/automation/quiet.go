@@ -32,7 +32,7 @@ func (h *handlers) quietHours(w http.ResponseWriter, r *http.Request) {
 	}
 	qh, err := maintenance.GetQuietHours(r.Context(), h.db, id)
 	if err != nil {
-		h.serverError(w, r, "Quiet hours error", err)
+		kit.InternalError(w, r, h.log, "Quiet hours error", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, map[string]any{"success": true, "quiet_hours": qh})
@@ -53,13 +53,13 @@ func (h *handlers) setQuietHours(w http.ResponseWriter, r *http.Request) {
 	_ = kit.Bind(r, &b)
 	days, err := maintenance.ParseDays(strings.Join(b.Days, ","))
 	if err != nil {
-		fail(w, r, http.StatusBadRequest, "Pick the days of the week the quiet hours start on")
+		kit.FailText(w, r, http.StatusBadRequest, "Pick the days of the week the quiet hours start on")
 		return
 	}
 	zone := strings.TrimSpace(b.TimeZone)
 	if zone != "" {
 		if _, err := time.LoadLocation(zone); err != nil || strings.EqualFold(zone, "local") {
-			fail(w, r, http.StatusBadRequest, "Pick a time zone such as Europe/Berlin")
+			kit.FailText(w, r, http.StatusBadRequest, "Pick a time zone such as Europe/Berlin")
 			return
 		}
 	}
@@ -68,16 +68,14 @@ func (h *handlers) setQuietHours(w http.ResponseWriter, r *http.Request) {
 		summary = maintenance.SummarySend
 	}
 	qh := &maintenance.QuietHours{RuleID: id, Days: days, StartTime: strings.TrimSpace(b.StartTime), EndTime: strings.TrimSpace(b.EndTime),
-		TimeZone: zone, Summary: summary, BypassSeverity: b.BypassSeverity, UpdatedMS: httpx.MilliTime(time.Now().UnixMilli())}
-	if user := kit.User(r); user != nil {
-		qh.UpdatedBy = user.Username
-	}
+		TimeZone: zone, Summary: summary, BypassSeverity: b.BypassSeverity, UpdatedMS: httpx.MilliTime(time.Now().UnixMilli()),
+		UpdatedBy: kit.User(r).Username}
 	if err := qh.Check(); err != nil {
-		fail(w, r, http.StatusBadRequest, strings.TrimPrefix(err.Error(), maintenance.ErrSchedule.Error()+": "))
+		kit.FailText(w, r, http.StatusBadRequest, strings.TrimPrefix(err.Error(), maintenance.ErrSchedule.Error()+": "))
 		return
 	}
 	if err := maintenance.SetQuietHours(r.Context(), h.db, qh); err != nil {
-		h.serverError(w, r, "Quiet hours error", err)
+		kit.InternalError(w, r, h.log, "Quiet hours error", err)
 		return
 	}
 	h.invalidate()
@@ -99,11 +97,11 @@ func (h *handlers) clearQuietHours(w http.ResponseWriter, r *http.Request) {
 	}
 	had, err := maintenance.DeleteQuietHours(r.Context(), h.db, id)
 	if err != nil {
-		h.serverError(w, r, "Quiet hours error", err)
+		kit.InternalError(w, r, h.log, "Quiet hours error", err)
 		return
 	}
 	if !had {
-		fail(w, r, http.StatusNotFound, "The rule has no quiet hours")
+		kit.FailText(w, r, http.StatusNotFound, "The rule has no quiet hours")
 		return
 	}
 	h.invalidate()

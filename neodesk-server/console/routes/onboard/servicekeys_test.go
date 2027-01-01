@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -123,10 +124,5 @@ func (w *world) macWaits(t *testing.T, id string, first byte) string {
 }
 
 func hexGroups(b []byte) string {
-	const digits = "0123456789ABCDEF"
-	parts := make([]string, len(b))
-	for i, c := range b {
-		parts[i] = string([]byte{digits[c>>4], digits[c&15]})
-	}
-	return strings.Join(parts, ":")
+	return strings.ReplaceAll(fmt.Sprintf("% X", b), " ", ":")
 }

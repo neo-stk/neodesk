@@ -47,10 +47,6 @@ const (
 	passwordView = auth.PermDevicePasswordView
 )
 
-// showDevicePasswords switches Show device passwords on. With it off the
-// reveal route answers 403 for everybody and the console hides the button.
-const showDevicePasswords = true
-
 // passwordShownFor is how long the console shows a revealed password
 // before it hides it again, in seconds.
 const passwordShownFor = 30
@@ -82,23 +78,23 @@ func (h *handlers) passwordGuard(w http.ResponseWriter, r *http.Request, what st
 	for _, p := range perms {
 		if !kit.HasPermission(r, p) {
 			h.passwordRefused(r, what, id, "no permission "+p)
-			fail(w, r, http.StatusForbidden, "errors.forbidden")
+			kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 			return false
 		}
 	}
 	device := h.backend.GetDeviceByID(r.Context(), id, false)
 	if device == nil {
-		fail(w, r, http.StatusNotFound, "devices.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "devices.not_found")
 		return false
 	}
 	ok, err := h.groups.UserCanAccessDevice(r.Context(), kit.User(r), device)
 	if err != nil {
-		h.serverError(w, r, "Device password scope error:", err)
+		kit.ServerError(w, r, h.log, "Device password scope error:", err)
 		return false
 	}
 	if !ok {
 		h.passwordRefused(r, what, id, "device outside the account's scope")
-		fail(w, r, http.StatusForbidden, "errors.forbidden")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 		return false
 	}
 	return true
@@ -112,7 +108,7 @@ func (h *handlers) devicePasswordAPI(r *http.Request) string {
 // the account may do with it.
 func (h *handlers) devicePasswordStatus(w http.ResponseWriter, r *http.Request) {
 	if !kit.HasPermission(r, passwordSet) && !kit.HasPermission(r, passwordUse) && !kit.HasPermission(r, passwordView) {
-		fail(w, r, http.StatusForbidden, "errors.forbidden")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 		return
 	}
 	if _, ok := h.foundOr(w, r, h.failWith(w, r, "Device password error:", "Failed to read the device password")); !ok {
@@ -120,7 +116,7 @@ func (h *handlers) devicePasswordStatus(w http.ResponseWriter, r *http.Request) 
 	}
 	a, err := h.askAsAccount(r, http.MethodGet, h.devicePasswordAPI(r), nil)
 	if err != nil {
-		h.serverError(w, r, "Device password error:", err)
+		kit.ServerError(w, r, h.log, "Device password error:", err)
 		return
 	}
 	if a.status == http.StatusOK {
@@ -129,7 +125,7 @@ func (h *handlers) devicePasswordStatus(w http.ResponseWriter, r *http.Request) 
 			person := admintoken.FromRequest(r) == nil
 			st["may_set"] = kit.HasPermission(r, passwordSet)
 			st["may_use"] = kit.HasPermission(r, passwordUse) && kit.HasPermission(r, auth.PermDeviceConnect)
-			st["may_show"] = showDevicePasswords && person && kit.HasPermission(r, passwordView)
+			st["may_show"] = person && kit.HasPermission(r, passwordView)
 			if person {
 				if acct, err := h.d.Authn.UserByUsername(r.Context(), kit.User(r).Username); err == nil && acct != nil {
 					if needs, err := stepup.NeedsOf(r.Context(), h.d.Authn, acct); err == nil {
@@ -160,7 +156,7 @@ func (h *handlers) devicePasswordSet(w http.ResponseWriter, r *http.Request) {
 	a, err := h.askAsAccount(r, http.MethodPut, h.devicePasswordAPI(r), body)
 	body.Password = ""
 	if err != nil {
-		h.serverError(w, r, "Device password error:", err)
+		kit.ServerError(w, r, h.log, "Device password error:", err)
 		return
 	}
 	id := r.PathValue("id")
@@ -188,7 +184,7 @@ func (h *handlers) devicePasswordRemove(w http.ResponseWriter, r *http.Request) 
 	}
 	a, err := h.askAsAccount(r, http.MethodDelete, path, nil)
 	if err != nil {
-		h.serverError(w, r, "Device password error:", err)
+		kit.ServerError(w, r, h.log, "Device password error:", err)
 		return
 	}
 	id := r.PathValue("id")
@@ -223,11 +219,6 @@ type revealAnswer struct {
 // goes out when it can't be written.
 func (h *handlers) devicePasswordReveal(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !showDevicePasswords {
-		h.passwordRefused(r, "show", id, "showing device passwords is turned off")
-		fail(w, r, http.StatusForbidden, "errors.forbidden")
-		return
-	}
 	if admintoken.FromRequest(r) != nil {
 		h.passwordRefused(r, "show", id, "showing needs a person in the console")
 		answer(w, r, http.StatusForbidden, failure{Error: "token_not_allowed"})
@@ -238,12 +229,12 @@ func (h *handlers) devicePasswordReveal(w http.ResponseWriter, r *http.Request) 
 	}
 	acct, err := h.d.Authn.UserByUsername(r.Context(), kit.User(r).Username)
 	if err != nil || acct == nil {
-		h.serverError(w, r, "Device password error:", fmt.Errorf("account of the session: %v", err))
+		kit.ServerError(w, r, h.log, "Device password error:", fmt.Errorf("account of the session: %v", err))
 		return
 	}
 	needs, err := stepup.NeedsOf(r.Context(), h.d.Authn, acct)
 	if err != nil {
-		h.serverError(w, r, "Device password error:", err)
+		kit.ServerError(w, r, h.log, "Device password error:", err)
 		return
 	}
 	if !needs.Code {
@@ -264,7 +255,7 @@ func (h *handlers) devicePasswordReveal(w http.ResponseWriter, r *http.Request) 
 	res, err := stepup.Check(r.Context(), h.d.Authn, acct, kit.ClientIP(r), body.Password, strings.TrimSpace(body.Code))
 	body.Password = ""
 	if err != nil {
-		h.serverError(w, r, "Device password error:", err)
+		kit.ServerError(w, r, h.log, "Device password error:", err)
 		return
 	}
 	if !res.OK {
@@ -283,7 +274,7 @@ func (h *handlers) devicePasswordReveal(w http.ResponseWriter, r *http.Request) 
 	}
 	a, err := h.askAsAccount(r, http.MethodPost, h.devicePasswordAPI(r)+"/reveal", nil)
 	if err != nil {
-		h.serverError(w, r, "Device password error:", err)
+		kit.ServerError(w, r, h.log, "Device password error:", err)
 		return
 	}
 	if a.status != http.StatusOK {
@@ -297,7 +288,7 @@ func (h *handlers) devicePasswordReveal(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if err := h.d.LogAction(kit.ForDevice(r, id), "device_password_shown", "Device password of "+id+" shown to "+kit.User(r).Username); err != nil {
-		h.serverError(w, r, "Device password error:", err)
+		kit.ServerError(w, r, h.log, "Device password error:", err)
 		return
 	}
 	out.Success, out.HideAfter = true, passwordShownFor
@@ -320,13 +311,13 @@ func (h *handlers) devicePasswordBulk(w http.ResponseWriter, r *http.Request) {
 	target := body.TargetType + " " + body.TargetID
 	if !kit.HasPermission(r, passwordSet) {
 		h.passwordRefused(r, "bulk set", target, "no permission "+passwordSet)
-		fail(w, r, http.StatusForbidden, "errors.forbidden")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 		return
 	}
 	a, err := h.askAsAccount(r, http.MethodPost, "/device-passwords/bulk", body)
 	body.Password = ""
 	if err != nil {
-		h.serverError(w, r, "Device password error:", err)
+		kit.ServerError(w, r, h.log, "Device password error:", err)
 		return
 	}
 	if a.status == http.StatusOK {
@@ -355,7 +346,7 @@ func (h *handlers) devicePasswordPolicies(w http.ResponseWriter, r *http.Request
 	}
 	a, err := h.askAsAccount(r, http.MethodGet, path, nil)
 	if err != nil {
-		h.serverError(w, r, "Device password policy error:", err)
+		kit.ServerError(w, r, h.log, "Device password policy error:", err)
 		return
 	}
 	passOn(w, r, a)
@@ -376,7 +367,7 @@ func (h *handlers) devicePasswordPolicySet(w http.ResponseWriter, r *http.Reques
 	}
 	a, err := h.askAsAccount(r, http.MethodPut, "/device-password-policies", body)
 	if err != nil {
-		h.serverError(w, r, "Device password policy error:", err)
+		kit.ServerError(w, r, h.log, "Device password policy error:", err)
 		return
 	}
 	target := body.TargetType + " " + body.TargetID

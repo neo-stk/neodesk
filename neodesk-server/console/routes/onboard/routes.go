@@ -34,7 +34,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/onboard"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
 // CodeLimit is how many requests with a code one address may send a
@@ -72,64 +71,30 @@ type handlers struct {
 	now        func() time.Time
 }
 
-// Options change what the group is built with; tests set them.
-type Options struct {
-	// Releases is the client release cache; nil builds one from the
-	// configuration (data folder, environment).
-	Releases *clientrelease.Service
-	// Now is the clock; nil is time.Now.
-	Now func() time.Time
-}
-
 // Register adds the group's routes.
-func Register(d *kit.Deps) { RegisterWith(d, Options{}) }
-
-// RegisterWith is Register with options.
-func RegisterWith(d *kit.Deps, opts Options) {
-	if opts.Now == nil {
-		opts.Now = time.Now
-	}
-	if opts.Releases == nil {
-		// The console shares one cache through Deps; a test may pass its own.
-		opts.Releases = d.Releases
-	}
-	if opts.Releases == nil {
-		getenv := func(string) string { return "" }
-		dataDir := ""
-		if d.Config != nil {
-			dataDir = d.Config.DataDir
-			if d.Config.Getenv != nil {
-				getenv = d.Config.Getenv
-			}
-		}
-		opts.Releases = clientrelease.New(clientrelease.Options{
-			DataDir: dataDir,
-			Getenv:  getenv,
-			Logf:    func(format string, args ...any) { logging.Logf("console", format, args...) },
-		})
-	}
+func Register(d *kit.Deps) {
 	h := &handlers{
 		d:        d,
 		codes:    onboard.NewCodes(d.GoAPI),
-		sessions: onboard.NewSessions(d.GoAPI, opts.Now),
-		callers:  onboard.NewCallerBook(opts.Now),
+		sessions: onboard.NewSessions(d.GoAPI, time.Now),
+		callers:  onboard.NewCallerBook(time.Now),
 		feedback: onboard.NewFeedback(d.GoAPI),
 		thumbs:   map[int64]thumb{},
-		releases: opts.Releases,
+		releases: d.Releases,
 		limit: limits.New(limits.Config{
 			Name: "onboardCodeLimiter", WindowMs: 60_000, Max: CodeLimit,
 			Message: refusal{Error: "Too many requests. Please try again in a minute.", Code: "rate_limited"},
 			Key:     func(r *http.Request) string { return "onboard:" + kit.ClientIP(r) },
-			Now:     opts.Now,
+			Now:     time.Now,
 		}).Middleware,
 		stateLimit: limits.New(limits.Config{
 			Name: "onboardStateLimiter", WindowMs: 60_000, Max: StateLimit,
 			Message: refusal{Error: "Too many requests. Please try again in a minute.", Code: "rate_limited"},
 			Key:     func(r *http.Request) string { return "onboard-state:" + kit.ClientIP(r) },
-			Now:     opts.Now,
+			Now:     time.Now,
 		}).Middleware,
 		log: d.Log.Child("ONBOARD"),
-		now: opts.Now,
+		now: time.Now,
 	}
 	// A quick support session made with an API token ends with the token:
 	// its stored record ends in the token's transaction, the session the
@@ -228,11 +193,7 @@ type refusal struct {
 // request language for onboard.errors.<code>, the code itself without
 // one.
 func fail(w http.ResponseWriter, r *http.Request, status int, code string) {
-	text := kit.T(r, "onboard.errors."+code, nil)
-	if text == "" || text == "onboard.errors."+code {
-		text = code
-	}
-	kit.JSON(w, r, status, refusal{Error: text, Code: code})
+	kit.FailKeyed(w, r, status, "onboard.errors.", code)
 }
 
 // unusable is the one answer for a code that cannot be used.
@@ -267,14 +228,10 @@ func (h *handlers) consoleOf(r *http.Request) onboard.Console {
 			return c
 		}
 	}
-	scheme := "http"
-	if kit.Secure(r) {
-		scheme = "https"
-	}
-	if c, ok := onboard.ParseConsole(scheme + "://" + r.Host); ok {
+	if c, ok := onboard.ParseConsole(kit.Origin(r)); ok {
 		return c
 	}
-	return onboard.Console{HTTPS: scheme == "https", Host: "localhost"}
+	return onboard.Console{HTTPS: kit.Secure(r), Host: "localhost"}
 }
 
 // serverAnswer is how a client reaches this server.

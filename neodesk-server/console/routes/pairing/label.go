@@ -1,12 +1,10 @@
 package pairing
 
 import (
-	"math"
-	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
 
@@ -26,7 +24,7 @@ func labelOf(v middleware.Value) label {
 	if !v.Truthy() {
 		return nil
 	}
-	units := utf16.Encode([]rune(trim(text(v))))
+	units := utf16.Encode([]rune(jsbind.Trim(jsbind.Of(v).ToString())))
 	if len(units) > maxLabel {
 		units = units[:maxLabel]
 	}
@@ -84,45 +82,4 @@ func (l label) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return append(out, '"'), nil
-}
-
-// text is String(v) for a value of a JSON body: a string as it is, a
-// number and a boolean as JavaScript writes them, null as "null", a list
-// as its elements joined with commas (null as nothing), an object as
-// "[object Object]".
-func text(v middleware.Value) string {
-	switch v.Kind() {
-	case middleware.KindString:
-		s, _ := v.Str()
-		return s
-	case middleware.KindNumber:
-		f, _ := v.Float()
-		switch {
-		case math.IsInf(f, 1):
-			return "Infinity"
-		case math.IsInf(f, -1):
-			return "-Infinity"
-		}
-		return v.Text("")
-	case middleware.KindBool:
-		return v.Text("")
-	case middleware.KindArray:
-		items, _ := v.Array()
-		parts := make([]string, len(items))
-		for i, item := range items {
-			if item.Kind() != middleware.KindNull {
-				parts[i] = text(item)
-			}
-		}
-		return strings.Join(parts, ",")
-	case middleware.KindObject:
-		return "[object Object]"
-	}
-	return "null"
-}
-
-// trim is String.prototype.trim: it removes the white space and line ends
-// JavaScript knows from both ends.
-func trim(s string) string {
-	return strings.TrimFunc(s, httpx.IsJSSpace)
 }

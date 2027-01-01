@@ -95,34 +95,31 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	store := h.data.DB()
 	all, err := store.ListSites("", true)
 	if err != nil {
-		h.serverError(w, r, "List sites error:", err)
+		kit.ServerError(w, r, h.log, "List sites error:", err)
 		return
 	}
 	nets, err := store.ListAllSiteNetworks()
 	if err != nil {
-		h.serverError(w, r, "List site networks error:", err)
+		kit.ServerError(w, r, h.log, "List site networks error:", err)
 		return
 	}
 	nodes, err := store.ListRelayNodes("")
 	if err != nil {
-		h.serverError(w, r, "List relay nodes error:", err)
+		kit.ServerError(w, r, h.log, "List relay nodes error:", err)
 		return
 	}
 	orgs, err := h.data.Orgs(sitedata.Scope{All: true})
 	if err != nil {
-		h.serverError(w, r, "List organizations error:", err)
+		kit.ServerError(w, r, h.log, "List organizations error:", err)
 		return
 	}
 	orgName := map[string]string{}
-	var mine []sitedata.Org
+	mine := []sitedata.Org{}
 	for _, o := range orgs {
 		orgName[o.ID] = o.Name
 		if sc.Has(o.ID) {
 			mine = append(mine, o)
 		}
-	}
-	if mine == nil {
-		mine = []sitedata.Org{}
 	}
 	counts := h.deviceCounts(r)
 
@@ -199,12 +196,12 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	}
 	org = strings.TrimSpace(org)
 	if !sc.Has(org) {
-		fail(w, r, http.StatusBadRequest, "sites.org_invalid")
+		kit.FailKey(w, r, http.StatusBadRequest, "sites.org_invalid")
 		return
 	}
 	if org != "" {
 		if o, err := h.data.DB().GetOrganization(org); err != nil || o == nil {
-			fail(w, r, http.StatusBadRequest, "sites.org_invalid")
+			kit.FailKey(w, r, http.StatusBadRequest, "sites.org_invalid")
 			return
 		}
 	}
@@ -213,7 +210,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, r, "Create site error:", err)
 		return
 	}
-	h.audit(r, "site_created", fmt.Sprintf("Created site %s (%s)", site.Name, site.ID))
+	h.d.Note(r, h.log, "site_created", fmt.Sprintf("Created site %s (%s)", site.Name, site.ID))
 	kit.OK(w, r, h.siteAnswer(site))
 }
 
@@ -246,7 +243,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if v := body.Get("name"); v.Exists() {
 		text, isText := v.Str()
 		if !isText {
-			fail(w, r, http.StatusBadRequest, "sites.name_invalid", "max", sitesvc.MaxNameLen)
+			kit.FailKey(w, r, http.StatusBadRequest, "sites.name_invalid", "max", sitesvc.MaxNameLen)
 			return
 		}
 		name = &text
@@ -260,7 +257,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, r, "Update site error:", err)
 		return
 	}
-	h.audit(r, "site_updated", fmt.Sprintf("Updated site %s (%s)", updated.Name, updated.ID))
+	h.d.Note(r, h.log, "site_updated", fmt.Sprintf("Updated site %s (%s)", updated.Name, updated.ID))
 	kit.OK(w, r, h.siteAnswer(updated))
 }
 
@@ -282,7 +279,7 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, r, "Delete site error:", err)
 		return
 	}
-	h.audit(r, "site_deleted", fmt.Sprintf("Deleted site %s (%s)", site.Name, site.ID))
+	h.d.Note(r, h.log, "site_deleted", fmt.Sprintf("Deleted site %s (%s)", site.Name, site.ID))
 	kit.JSON(w, r, http.StatusOK, done{Success: true})
 }
 
@@ -311,7 +308,7 @@ func (h *handlers) networks(w http.ResponseWriter, r *http.Request) {
 	}
 	list, isList := kit.Body(r).Get("networks").Array()
 	if !isList {
-		fail(w, r, http.StatusBadRequest, "sites.networks_required")
+		kit.FailKey(w, r, http.StatusBadRequest, "sites.networks_required")
 		return
 	}
 	nets := make([]db.SiteNetwork, 0, len(list))
@@ -342,7 +339,7 @@ func (h *handlers) networks(w http.ResponseWriter, r *http.Request) {
 		out = append(out, networkJSON{CIDR: n.CIDR, Kind: n.Kind})
 		texts = append(texts, n.CIDR+" "+n.Kind)
 	}
-	h.audit(r, "site_networks_updated", fmt.Sprintf("Networks of site %s (%s): %s", site.Name, site.ID, strings.Join(texts, ", ")))
+	h.d.Note(r, h.log, "site_networks_updated", fmt.Sprintf("Networks of site %s (%s): %s", site.Name, site.ID, strings.Join(texts, ", ")))
 	kit.OK(w, r, map[string]any{"networks": out})
 }
 

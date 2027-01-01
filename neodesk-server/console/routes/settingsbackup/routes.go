@@ -1,7 +1,7 @@
 // Package settingsbackup holds the backup routes of the settings area:
-// the full backup as a download, its scheduled form with destination and
-// SMB checks, the restore of an uploaded backup and the retention count
-// of the updater's backups. Every route needs a session and server.config.
+// the full backup as a download, its scheduled form with a destination
+// check, the restore of an uploaded backup and the retention count of the
+// updater's backups. Every route needs a session and server.config.
 //
 // The services are packages backup and scheduledbackup; the scheduled
 // backup's minute timer is the job "scheduled backups".
@@ -36,14 +36,9 @@ type handlers struct {
 	damage    damageCheck
 }
 
-// Register adds the group's routes and the scheduled backup job, on a
-// backup service of their own that takes the server's database from
-// DB_PATH (NewBackups without the server's DSN).
-func Register(d *kit.Deps) { RegisterWith(d, NewBackups(d, "")) }
-
-// RegisterWith adds the group's routes and the scheduled backup job on
+// Register adds the group's routes and the scheduled backup job on
 // backups, the service NewBackups built.
-func RegisterWith(d *kit.Deps, backups *backup.Service) {
+func Register(d *kit.Deps, backups *backup.Service) {
 	cfg := d.Config
 	scheduled := scheduledbackup.New(scheduledbackup.Options{
 		Store:   d.Store,
@@ -100,17 +95,15 @@ func NewBackups(d *kit.Deps, serverDB string) *backup.Service {
 // archive.
 func FileOptions(cfg *config.Config, serverDB string) backup.Options {
 	return backup.Options{
-		DataDir:    cfg.DataDir,
-		EnvPath:    cfg.EnvPath,
-		KeysPath:   cfg.KeysPath,
-		PubKeyPath: cfg.PubKeyPath,
-		APIKeyPath: cfg.APIKeyPath,
-		DBPath:     cfg.DBPath,
-		ServerDB:   serverDB,
-		// the folder of the chat routes (chat.FilesDir)
-		ChatFilesDir: filepath.Join(cfg.ConsoleDir, "data", "chat-files"),
-		// the folder of the ticket routes (tickets.uploadsDir)
-		AttachmentsDir: attachmentsDir(cfg),
+		DataDir:        cfg.DataDir,
+		EnvPath:        cfg.EnvPath,
+		KeysPath:       cfg.KeysPath,
+		PubKeyPath:     cfg.PubKeyPath,
+		APIKeyPath:     cfg.APIKeyPath,
+		DBPath:         cfg.DBPath,
+		ServerDB:       serverDB,
+		ChatFilesDir:   cfg.ChatFilesDir(),
+		AttachmentsDir: cfg.AttachmentsDir(),
 		FontsDir:       cfg.FontsDir,
 		CertFile:       cfg.CertFile,
 		KeyFile:        cfg.KeyFile,
@@ -122,16 +115,6 @@ func FileOptions(cfg *config.Config, serverDB string) backup.Options {
 		// the session secret's first source (session.LoadSecret)
 		SessionSecretFromEnv: cfg.Getenv != nil && cfg.Getenv("SESSION_SECRET") != "",
 	}
-}
-
-// attachmentsDir is the folder of the ticket attachments, as the ticket
-// routes pick it: data/attachments in CONSOLE_DIR, in DATA_DIR when there
-// is no CONSOLE_DIR.
-func attachmentsDir(cfg *config.Config) string {
-	if cfg.ConsoleDir != "" {
-		return filepath.Join(cfg.ConsoleDir, "data", "attachments")
-	}
-	return filepath.Join(cfg.DataDir, "attachments")
 }
 
 // archiveLimits are the limits of an uploaded archive, read once at the
@@ -204,11 +187,6 @@ func body(r *http.Request) any {
 		return branding.NewObject()
 	}
 	return v
-}
-
-// writeJS answers with JSON made by JSON.stringify.
-func writeJS(w http.ResponseWriter, r *http.Request, status int, v any) {
-	httpx.WriteJSONBytes(w, r, status, []byte(branding.Stringify(v)))
 }
 
 // success is {"success":true,"data":<data>} with data as JSON text.

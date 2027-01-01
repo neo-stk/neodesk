@@ -145,7 +145,7 @@ func (g *general) confirmPending(w http.ResponseWriter, r *http.Request, noneKey
 	}
 	if err != nil {
 		g.log.Error("Restart error:", err)
-		kit.Fail(w, r, statusOf(err), messageOr(err, kit.T(r, "errors.server_error", nil)))
+		kit.Fail(w, r, statusOf(err), err.Error())
 		return nil, "", false
 	}
 	return result, pending.ID(), true
@@ -169,7 +169,7 @@ func (g *general) advancedRestart(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := g.d.LogAction(r, "advanced_config_restart", "Confirmed restart transaction ("+fileID+"): "+id); err != nil {
 		g.log.Error("Advanced config restart error:", err)
-		kit.Fail(w, r, http.StatusInternalServerError, messageOr(err, kit.T(r, "errors.server_error", nil)))
+		kit.Fail(w, r, http.StatusInternalServerError, err.Error())
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, answerMessage{Success: true, Data: result, Message: kit.T(r, "settings.advanced_restart_started", nil)})
@@ -185,7 +185,7 @@ func (g *general) connectionModeRestart(w http.ResponseWriter, r *http.Request) 
 	}
 	if err := g.d.LogAction(r, "connection_mode_restart", "Confirmed restart transaction "+id); err != nil {
 		g.log.Error("Connection mode restart error:", err)
-		kit.Fail(w, r, http.StatusInternalServerError, messageOr(err, kit.T(r, "errors.server_error", nil)))
+		kit.Fail(w, r, http.StatusInternalServerError, err.Error())
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, answerMessage{Success: true, Data: result, Message: kit.T(r, "settings.connection_mode_restart_started", nil)})

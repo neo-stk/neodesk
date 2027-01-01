@@ -20,13 +20,10 @@ import (
 // digit.
 var safeIdentPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
-// isSafeSQLIdent reports whether name can be put into a query as it is.
-func isSafeSQLIdent(name string) bool { return safeIdentPattern.MatchString(name) }
-
 // assertSafeSQLIdent returns name when it can be put into a query as it
 // is, and an error otherwise.
 func assertSafeSQLIdent(name string) (string, error) {
-	if !isSafeSQLIdent(name) {
+	if !safeIdentPattern.MatchString(name) {
 		return "", fmt.Errorf("Unsafe SQL identifier: %s", name)
 	}
 	return name, nil

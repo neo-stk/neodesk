@@ -116,7 +116,7 @@ func registerRoutes(d *kit.Deps, backups *backup.Service) {
 	keys.Register(d)                // routes/keys.routes.js
 	settings.Register(d)            // routes/settings.routes.js: the general settings and the branding
 	// routes/settings.routes.js: backup, restore and the scheduled backups
-	settingsbackup.RegisterWith(d, backups)
+	settingsbackup.Register(d, backups)
 	// routes/settings.routes.js: the update and management routes
 	settingsupdates.Register(d)
 	generator.Register(d)      // routes/generator.routes.js

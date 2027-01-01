@@ -68,33 +68,16 @@ type answer struct {
 	Account string `json:"account,omitempty"`
 }
 
-type refusal struct {
-	Success bool   `json:"success"`
-	Error   string `json:"error"`
-	Code    string `json:"code"`
-}
-
-// fail answers the refusal code with its sentence in the request's
-// language.
-func fail(w http.ResponseWriter, r *http.Request, status int, code string) {
-	key := "device_authorize.errors." + code
-	text := kit.T(r, key, nil)
-	if text == "" || text == key {
-		text = code
-	}
-	kit.JSON(w, r, status, refusal{Error: text, Code: code})
-}
-
 // byBrowser reports whether a browser session of the account itself
 // sent the request: no API token, no one-request session of the command
 // line, no impersonation.
 func byBrowser(w http.ResponseWriter, r *http.Request) bool {
 	if admintoken.FromRequest(r) != nil || kit.Session(r).Ephemeral() {
-		fail(w, r, http.StatusForbidden, "browser_only")
+		kit.FailKeyed(w, r, http.StatusForbidden, "device_authorize.errors.", "browser_only")
 		return false
 	}
 	if kit.Impersonation(r) != nil {
-		fail(w, r, http.StatusConflict, "impersonating")
+		kit.FailKeyed(w, r, http.StatusConflict, "device_authorize.errors.", "impersonating")
 		return false
 	}
 	return true
@@ -144,10 +127,7 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	account := ""
-	if u := kit.User(r); u != nil {
-		account = u.Username
-	}
+	account := kit.UserName(r)
 	if !validID(id) {
 		kit.JSON(w, r, http.StatusOK, answer{Success: true, Request: Request{State: "expired"}, Account: account})
 		return
@@ -156,12 +136,12 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err != nil:
 		h.log.Error("Desktop sign-in request:", err)
-		fail(w, r, http.StatusBadGateway, "server_error")
+		kit.FailKeyed(w, r, http.StatusBadGateway, "device_authorize.errors.", "server_error")
 	case status == http.StatusNotFound:
 		kit.JSON(w, r, http.StatusOK, answer{Success: true, Request: Request{State: "expired"}, Account: account})
 	case status != http.StatusOK:
 		h.log.Error(fmt.Sprintf("Desktop sign-in request: the API server answered %d", status))
-		fail(w, r, http.StatusBadGateway, "server_error")
+		kit.FailKeyed(w, r, http.StatusBadGateway, "device_authorize.errors.", "server_error")
 	default:
 		kit.JSON(w, r, http.StatusOK, answer{Success: true, Request: requestOf(out), Account: account})
 	}
@@ -206,7 +186,7 @@ func (h *handlers) decide(allow bool) http.HandlerFunc {
 		}
 		id := r.PathValue("id")
 		if !validID(id) {
-			fail(w, r, http.StatusNotFound, "not_found")
+			kit.FailKeyed(w, r, http.StatusNotFound, "device_authorize.errors.", "not_found")
 			return
 		}
 		ctx := r.Context()
@@ -214,20 +194,22 @@ func (h *handlers) decide(allow bool) http.HandlerFunc {
 			map[string]int64{"account": kit.UserID(r)})
 		if err != nil {
 			h.log.Error("Desktop sign-in decision:", err)
-			fail(w, r, http.StatusBadGateway, "server_error")
+			kit.FailKeyed(w, r, http.StatusBadGateway, "device_authorize.errors.", "server_error")
 			return
 		}
 		code, _ := out["error"].(string)
 		switch {
 		case status == http.StatusNotFound:
-			fail(w, r, http.StatusNotFound, "not_found")
+			kit.FailKeyed(w, r, http.StatusNotFound, "device_authorize.errors.", "not_found")
 			return
 		case status == http.StatusConflict && code == "not_pending":
 			state, _ := out["state"].(string)
 			kit.JSON(w, r, http.StatusConflict, struct {
-				refusal
-				State string `json:"state"`
-			}{refusal{Error: kit.T(r, "device_authorize.errors.already_decided", nil), Code: "already_decided"}, state})
+				Success bool   `json:"success"`
+				Error   string `json:"error"`
+				Code    string `json:"code"`
+				State   string `json:"state"`
+			}{Error: kit.T(r, "device_authorize.errors.already_decided", nil), Code: "already_decided", State: state})
 			return
 		case status == http.StatusConflict && code == "account_refused":
 			reason, _ := out["code"].(string)
@@ -236,27 +218,20 @@ func (h *handlers) decide(allow bool) http.HandlerFunc {
 			default:
 				reason = "account_refused"
 			}
-			fail(w, r, http.StatusConflict, reason)
+			kit.FailKeyed(w, r, http.StatusConflict, "device_authorize.errors.", reason)
 			return
 		case status != http.StatusOK:
 			h.log.Error(fmt.Sprintf("Desktop sign-in decision: the API server answered %d %s", status, code))
-			fail(w, r, http.StatusBadGateway, "server_error")
+			kit.FailKeyed(w, r, http.StatusBadGateway, "device_authorize.errors.", "server_error")
 			return
 		}
 		req := requestOf(out)
-		if h.d.Audit != nil {
-			details := "Allowed the desktop sign-in of " + describe(req) + " to this account"
-			if !allow {
-				details = "Denied the desktop sign-in of " + describe(req)
-			}
-			if err := h.d.LogAction(r, action, details); err != nil {
-				h.log.Warn("Audit entry "+action+" failed:", err)
-			}
+		details := "Allowed the desktop sign-in of " + describe(req) + " to this account"
+		if !allow {
+			details = "Denied the desktop sign-in of " + describe(req)
 		}
-		account := ""
-		if u := kit.User(r); u != nil {
-			account = u.Username
-		}
+		h.d.Note(r, h.log, action, details)
+		account := kit.UserName(r)
 		kit.JSON(w, r, http.StatusOK, answer{Success: true, Request: req, Account: account})
 	}
 }

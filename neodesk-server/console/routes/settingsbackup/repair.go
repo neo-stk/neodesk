@@ -315,7 +315,7 @@ func (h *handlers) fillEmptied(w http.ResponseWriter, r *http.Request, archive [
 	for _, t := range res.Tables {
 		details += " | " + t.Table + ": " + strconv.Itoa(t.Added) + " rows back, " + strconv.Itoa(t.Kept) + " left out"
 	}
-	h.audit(r, details)
+	h.d.Note(r, h.log, "backup_restored", details)
 	return res, true
 }
 

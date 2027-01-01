@@ -279,22 +279,12 @@ func groupsText(groups []chatstore.TeamGroup) string {
 
 // idsWithout are the ids of a that b lacks.
 func idsWithout(a, b []int64) []int64 {
-	var out []int64
-	for _, x := range a {
-		if !slices.Contains(b, x) {
-			out = append(out, x)
-		}
-	}
-	return out
+	return slices.DeleteFunc(slices.Clone(a), func(x int64) bool { return slices.Contains(b, x) })
 }
 
 // withoutGroups are the user groups of a that b lacks.
 func withoutGroups(a, b []chatstore.TeamGroup) []chatstore.TeamGroup {
-	var out []chatstore.TeamGroup
-	for _, g := range a {
-		if !slices.ContainsFunc(b, func(k chatstore.TeamGroup) bool { return k.GUID == g.GUID }) {
-			out = append(out, g)
-		}
-	}
-	return out
+	return slices.DeleteFunc(slices.Clone(a), func(g chatstore.TeamGroup) bool {
+		return slices.ContainsFunc(b, func(k chatstore.TeamGroup) bool { return k.GUID == g.GUID })
+	})
 }

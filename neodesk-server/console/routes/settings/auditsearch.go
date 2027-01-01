@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
@@ -110,31 +109,16 @@ func readAuditFilter(r *http.Request) (f auditFilter, ok bool) {
 		f.kind = q.Get("type")
 	}
 	if v := strings.TrimSpace(q.Get("from")); v != "" {
-		if f.from, ok = parseAuditTime(v, false); !ok {
+		if f.from, ok = httpx.ParseTimeOrDay(v, false); !ok {
 			return f, false
 		}
 	}
 	if v := strings.TrimSpace(q.Get("to")); v != "" {
-		if f.to, ok = parseAuditTime(v, true); !ok {
+		if f.to, ok = httpx.ParseTimeOrDay(v, true); !ok {
 			return f, false
 		}
 	}
 	return f, true
-}
-
-// parseAuditTime reads an RFC 3339 time or a date; a date is the start of
-// that UTC day, or with end its last millisecond.
-func parseAuditTime(v string, end bool) (time.Time, bool) {
-	if t, err := time.Parse(time.RFC3339Nano, v); err == nil {
-		return t.UTC(), true
-	}
-	if t, err := time.Parse(time.DateOnly, v); err == nil {
-		if end {
-			t = t.Add(24*time.Hour - time.Millisecond)
-		}
-		return t, true
-	}
-	return time.Time{}, false
 }
 
 // where is the WHERE clause of the filter on audit_log a joined with
@@ -212,17 +196,6 @@ type auditPage struct {
 	Limited bool `json:"limited,omitempty"`
 }
 
-// numbered gives the entries of a limited view numbers of their own for
-// their ids: first for the newest, down to the oldest.
-func numbered(rows []*goapi.Object, view auditlog.View, first int64) {
-	if !view.Limited() {
-		return
-	}
-	for i, row := range rows {
-		row.Set("id", float64(first-int64(i)))
-	}
-}
-
 // searchAudit is a page of the entries that match f, newest first.
 func searchAudit(ctx context.Context, db *store.DB, view auditlog.View, f auditFilter, limit, offset int) (*auditPage, error) {
 	where, args := f.where(ctx, db, view)
@@ -243,7 +216,7 @@ func searchAudit(ctx context.Context, db *store.DB, view auditlog.View, f auditF
 	if err != nil {
 		return nil, fmt.Errorf("read the audit log: %w", err)
 	}
-	numbered(rows, view, page.Total-int64(offset))
+	kit.NumberEntries(view, rows, float64(page.Total-int64(offset)))
 	page.Entries = reports.Stringify(anylist.Of(rows))
 	return page, nil
 }
@@ -384,18 +357,14 @@ func (g *general) auditExport(w http.ResponseWriter, r *http.Request) {
 		_ = rows.Close()
 		// Also for a client that is gone: it has the entries sent so far
 		r = r.WithContext(context.WithoutCancel(r.Context()))
-		if err := g.d.LogAction(r, "audit_log_exported", f.exportDetails(exported)+", then the export broke off"); err != nil {
-			g.log.Error("Export audit logs error:", err)
-		}
+		g.d.Note(r, g.log, "audit_log_exported", f.exportDetails(exported)+", then the export broke off")
 		// Status 200 is out: only a dropped connection makes the download fail
 		panic(http.ErrAbortHandler)
 	}
 	_ = c.Flush()
 	_ = out.Flush()
 	_ = rows.Close()
-	if err := g.d.LogAction(r, "audit_log_exported", f.exportDetails(exported)); err != nil {
-		g.log.Error("Export audit logs error:", err)
-	}
+	g.d.Note(r, g.log, "audit_log_exported", f.exportDetails(exported))
 }
 
 // exportDetails are the details of an export's own entry: how many

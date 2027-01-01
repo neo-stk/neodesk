@@ -13,6 +13,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/webui"
 )
 
 // uploaded is the answer to an upload.
@@ -61,12 +62,12 @@ func (h *handlers) deviceDownload(w http.ResponseWriter, r *http.Request) {
 	device := kit.Device(r).DeviceID
 	name, err := findFile(h.dir, id)
 	if err != nil {
-		h.serverError(w, r, err, 0)
+		h.errors.ServerError(w, r, err, 0)
 		return
 	}
 	links, err := readLinks(h.dir, id)
 	if err != nil {
-		h.serverError(w, r, err, 0)
+		h.errors.ServerError(w, r, err, 0)
 		return
 	}
 	allowed := name != "" && (links.device == device || slices.Contains(links.conversations, device))
@@ -85,7 +86,7 @@ func (h *handlers) deviceDownload(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) store(w http.ResponseWriter, r *http.Request, uploader func(r *http.Request) link) {
 	used, err := folderSize(h.dir)
 	if err != nil {
-		h.serverError(w, r, err, 0)
+		h.errors.ServerError(w, r, err, 0)
 		return
 	}
 	if used >= h.maxFolder {
@@ -99,7 +100,7 @@ func (h *handlers) store(w http.ResponseWriter, r *http.Request, uploader func(r
 		Filename:    h.storedName,
 	})
 	if err != nil {
-		h.serverError(w, r, err, 0)
+		h.errors.ServerError(w, r, err, 0)
 		return
 	}
 	if form.File == nil {
@@ -107,11 +108,11 @@ func (h *handlers) store(w http.ResponseWriter, r *http.Request, uploader func(r
 		return
 	}
 	name := form.File.Filename
-	id := strings.TrimSuffix(name, extname(name))
+	id := strings.TrimSuffix(name, webui.Extname(name))
 	if used, err = folderSize(h.dir); err != nil || used > h.maxFolder {
 		_ = os.Remove(filepath.Join(h.dir, name))
 		if err != nil {
-			h.serverError(w, r, err, 0)
+			h.errors.ServerError(w, r, err, 0)
 			return
 		}
 		kit.Fail(w, r, http.StatusInsufficientStorage, folderFull)
@@ -120,7 +121,7 @@ func (h *handlers) store(w http.ResponseWriter, r *http.Request, uploader func(r
 	if l := uploader(r); l.Owner != 0 || l.Device != "" {
 		if err := addLink(h.dir, id, l); err != nil {
 			_ = os.Remove(filepath.Join(h.dir, name))
-			h.serverError(w, r, err, 0)
+			h.errors.ServerError(w, r, err, 0)
 			return
 		}
 	}
@@ -128,7 +129,7 @@ func (h *handlers) store(w http.ResponseWriter, r *http.Request, uploader func(r
 	meta := readMeta(filepath.Join(h.dir, name), form.File.OriginalName, form.File.Size)
 	if err := addLink(h.dir, id, link{Meta: &meta}); err != nil {
 		_ = os.Remove(filepath.Join(h.dir, name))
-		h.serverError(w, r, err, 0)
+		h.errors.ServerError(w, r, err, 0)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, uploaded{Success: true, FileID: id, Filename: name, Size: form.File.Size, URL: "/api/chat/files/" + id})
@@ -192,13 +193,13 @@ func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
 	}
 	name, err := findFile(h.dir, id)
 	if err != nil {
-		h.serverError(w, r, err, 0)
+		h.errors.ServerError(w, r, err, 0)
 		return
 	}
 	allowed := false
 	if name != "" {
 		if allowed, err = mayDownload(r.Context(), h.dir, h.scope, h.user(r), id, h.members); err != nil {
-			h.serverError(w, r, err, 0)
+			h.errors.ServerError(w, r, err, 0)
 			return
 		}
 	}

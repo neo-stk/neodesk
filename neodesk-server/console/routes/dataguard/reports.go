@@ -64,7 +64,7 @@ type reportList struct {
 func (h *handlers) deviceReports(w http.ResponseWriter, r *http.Request) {
 	failed := func(err error) {
 		h.log.Error("GET /reports error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to fetch reports")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch reports")
 	}
 	scope, err := h.scope(r)
 	if err != nil {

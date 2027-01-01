@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 )
 
 // vector is one line of testdata/query.json.gz: what the Node console made
@@ -79,7 +81,7 @@ func TestQueryVectors(t *testing.T) {
 		}
 		share, ok := trimmedText(q.get("mesh_share"))
 		check("share", v.Share, share, ok)
-		guest, ok := trimmedText(orValue(q.get("guest"), q.get("t")))
+		guest, ok := trimmedText(goapi.Or(q.get("guest"), q.get("t")))
 		check("guest", v.Guest, guest, ok)
 		if got := truthy(q.get("view_only")); got != v.ViewOnly {
 			failures++

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
@@ -69,7 +70,7 @@ func (h *handlers) relayFrom(body middleware.JSONObject, existing *object) (*obj
 	out.set("location", text(body.Get("location"), ""))
 	out.set("max_sessions", numberOr(body.Get("max_sessions"), 50))
 	out.set("max_bandwidth_bps", numberOr(body.Get("max_bandwidth_bps"), 100000000))
-	out.set("updated_at", h.isoNow())
+	out.set("updated_at", httpx.ISOTime(h.now()))
 	for _, key := range []string{"connected_devices", "active_sessions", "bandwidth_bps", "cpu_percent", "memory_percent"} {
 		out.set(key, float64(0))
 	}
@@ -89,7 +90,7 @@ func (h *handlers) fresh(existing *object) (*object, error) {
 	}
 	out := newObject()
 	out.set("id", id)
-	out.set("created_at", h.isoNow())
+	out.set("created_at", httpx.ISOTime(h.now()))
 	return out, nil
 }
 
@@ -129,7 +130,7 @@ func (h *handlers) listRelays(w http.ResponseWriter, r *http.Request) {
 	relays, err := h.load(r.Context(), keyRelays)
 	if err != nil {
 		h.log.Error("[Scaling] list relays:", err)
-		fail(w, r, http.StatusInternalServerError, "failed to load relay nodes")
+		kit.FailText(w, r, http.StatusInternalServerError, "failed to load relay nodes")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, dataAnswer{list(relays)})
@@ -140,12 +141,12 @@ func (h *handlers) getRelay(w http.ResponseWriter, r *http.Request) {
 	relays, err := h.load(r.Context(), keyRelays)
 	if err != nil {
 		h.log.Error("[Scaling] read relay:", err)
-		fail(w, r, http.StatusInternalServerError, "failed to load relay node")
+		kit.FailText(w, r, http.StatusInternalServerError, "failed to load relay node")
 		return
 	}
 	i := find(relays, r.PathValue("nodeId"))
 	if i < 0 {
-		fail(w, r, http.StatusNotFound, "not found")
+		kit.FailText(w, r, http.StatusNotFound, "not found")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, dataAnswer{relays[i]})
@@ -158,7 +159,7 @@ func (h *handlers) getRelay(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) createRelay(w http.ResponseWriter, r *http.Request) {
 	body := kit.Body(r)
 	if problem := validateRelay(body); problem != "" {
-		fail(w, r, http.StatusBadRequest, problem)
+		kit.FailText(w, r, http.StatusBadRequest, problem)
 		return
 	}
 	var relay *object
@@ -185,7 +186,7 @@ func (h *handlers) createRelay(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) updateRelay(w http.ResponseWriter, r *http.Request) {
 	body := kit.Body(r)
 	if problem := validateRelay(body); problem != "" {
-		fail(w, r, http.StatusBadRequest, problem)
+		kit.FailText(w, r, http.StatusBadRequest, problem)
 		return
 	}
 	var relay *object
@@ -239,11 +240,11 @@ func (h *handlers) knownRelay(w http.ResponseWriter, r *http.Request) bool {
 	relays, err := h.load(r.Context(), keyRelays)
 	if err != nil {
 		h.log.Error("[Scaling] read relay:", err)
-		fail(w, r, http.StatusInternalServerError, "failed to load relay node")
+		kit.FailText(w, r, http.StatusInternalServerError, "failed to load relay node")
 		return false
 	}
 	if find(relays, r.PathValue("nodeId")) < 0 {
-		fail(w, r, http.StatusNotFound, "not found")
+		kit.FailText(w, r, http.StatusNotFound, "not found")
 		return false
 	}
 	return true
@@ -282,7 +283,7 @@ func (h *handlers) capacity(w http.ResponseWriter, r *http.Request) {
 	relays, err := h.load(r.Context(), keyRelays)
 	if err != nil {
 		h.log.Error("[Scaling] capacity:", err)
-		fail(w, r, http.StatusInternalServerError, "failed to compute capacity")
+		kit.FailText(w, r, http.StatusInternalServerError, "failed to compute capacity")
 		return
 	}
 	var data capacityData

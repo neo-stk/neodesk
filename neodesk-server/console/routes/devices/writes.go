@@ -10,6 +10,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
@@ -21,7 +22,7 @@ import (
 // trimmedField is the member as String(v).trim().slice(0, n), or not set
 // when the body does not have it.
 func trimmedField(r *http.Request, name string, n int) (string, bool, error) {
-	v, ok := field(r, name)
+	v, ok := jsreq.Member(r, name)
 	if !ok {
 		return "", false, nil
 	}
@@ -29,7 +30,7 @@ func trimmedField(r *http.Request, name string, n int) (string, bool, error) {
 	if err != nil {
 		return "", false, err
 	}
-	return slice(jsTrim(s), n), true, nil
+	return jsbind.Cut(jsTrim(s), n), true, nil
 }
 
 // update answers PATCH /api/devices/{id} with {user, note, display_name}:
@@ -43,7 +44,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	}{{"user", 128}, {"note", 512}, {"display_name", 128}} {
 		s, ok, err := trimmedField(r, f.name, f.max)
 		if err != nil {
-			h.serverError(w, r, "Update device error:", err)
+			kit.ServerError(w, r, h.log, "Update device error:", err)
 			return
 		}
 		if ok {
@@ -59,9 +60,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		answer(w, r, http.StatusBadGateway, failure{Error: result.Get("error")})
 		return
 	}
-	if err := h.d.LogAction(kit.ForDevice(r, id), "device_updated", "Device "+id+" updated"); err != nil {
-		h.log.Warn("Device update audit log failed:", err)
-	}
+	h.d.Note(kit.ForDevice(r, id), h.log, "device_updated", "Device "+id+" updated")
 	answer(w, r, http.StatusOK, withData{Success: true, Data: changes{Changes: changesOf(result)}})
 }
 
@@ -98,34 +97,34 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		device = h.backend.GetDeviceByID(ctx, id, true)
 	}
 	if device == nil {
-		fail(w, r, http.StatusNotFound, "devices.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "devices.not_found")
 		return
 	}
 	if ok, err := h.inScope(w, r, device); err != nil || !ok {
 		if err != nil {
-			h.serverError(w, r, "Delete device error:", err)
+			kit.ServerError(w, r, h.log, "Delete device error:", err)
 		}
 		return
 	}
 	if opts.Cascade {
 		linked, ok, err := h.linkedInScope(r, id)
 		if err != nil {
-			h.serverError(w, r, "Delete device error:", err)
+			kit.ServerError(w, r, h.log, "Delete device error:", err)
 			return
 		}
 		if !ok {
-			fail(w, r, http.StatusForbidden, "errors.forbidden")
+			kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 			return
 		}
 		opts.CascadeOnly = linked
 	}
 	result := h.backend.DeleteDevice(ctx, id, opts)
 	if !result.Bool("success") {
-		answer(w, r, http.StatusInternalServerError, failure{Error: or(result.Get("error"), kit.T(r, "devices.delete_failed", nil))})
+		answer(w, r, http.StatusInternalServerError, failure{Error: goapi.Or(result.Get("error"), kit.T(r, "devices.delete_failed", nil))})
 		return
 	}
 	// The server names the devices it deleted with this one
-	cascaded := or(dig(result.Get("data"), "cascaded"), []any{})
+	cascaded := goapi.Or(goapi.Dig(result.Get("data"), "cascaded"), []any{})
 	gone := []string{id}
 	if list, ok := cascaded.([]any); ok {
 		for _, item := range list {
@@ -134,7 +133,7 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	failed, _ := dig(result.Get("data"), "cascade_failed").([]any)
+	failed, _ := goapi.Dig(result.Get("data"), "cascade_failed").([]any)
 	// A deleted device keeps no device token, also when it is only in the
 	// bin: a restored one registers again
 	h.revokeDeviceTokens(r, gone...)
@@ -172,7 +171,7 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		details += "; linked devices that could not be deleted: " + strings.Join(names, ", ")
 	}
 	if err := h.d.LogAction(kit.ForDevice(r, id), action, details); err != nil {
-		h.serverError(w, r, "Delete device error:", err)
+		kit.ServerError(w, r, h.log, "Delete device error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, deleted{Success: true, Revoked: opts.Revoke, Hard: opts.Hard, Cascaded: cascaded, CascadeFailed: failed})
@@ -190,7 +189,7 @@ func (h *handlers) linkedInScope(r *http.Request, id string) ([]string, bool, er
 		return nil, true, nil
 	}
 	result := h.api.GetLinkedPeers(r.Context(), id)
-	linked, isList := dig(result.Get("data"), "linked").([]any)
+	linked, isList := goapi.Dig(result.Get("data"), "linked").([]any)
 	if !result.Bool("success") || !isList {
 		return nil, false, fmt.Errorf("read the devices linked to %s: %v", id, result.Get("error"))
 	}
@@ -234,7 +233,7 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 	if existing := h.backend.GetDeviceByID(ctx, id, true); existing != nil {
 		if ok, err := h.inScope(w, r, existing); err != nil || !ok {
 			if err != nil {
-				h.serverError(w, r, "Restore device error:", err)
+				kit.ServerError(w, r, h.log, "Restore device error:", err)
 			}
 			return
 		}
@@ -245,14 +244,14 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 		if result.Get("error") == "peer not found" {
 			status = http.StatusNotFound
 		}
-		answer(w, r, status, failure{Error: or(result.Get("error"), kit.T(r, "devices.restore_failed", nil))})
+		answer(w, r, status, failure{Error: goapi.Or(result.Get("error"), kit.T(r, "devices.restore_failed", nil))})
 		return
 	}
 	if err := h.d.LogAction(kit.ForDevice(r, id), "device_restored", "Device "+id+" restored"); err != nil {
-		h.serverError(w, r, "Restore device error:", err)
+		kit.ServerError(w, r, h.log, "Restore device error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, withData{Success: true, Data: or(result.Get("data"), result)})
+	answer(w, r, http.StatusOK, withData{Success: true, Data: goapi.Or(result.Get("data"), result)})
 }
 
 // connectionMode answers POST /api/devices/{id}/connection-mode with
@@ -266,13 +265,13 @@ func (h *handlers) connectionMode(w http.ResponseWriter, r *http.Request) {
 	mode, _ := value(r, "mode").(string)
 	mode = jsTrim(mode)
 	reason, _ := value(r, "reason").(string)
-	reason = slice(jsTrim(reason), 500)
+	reason = jsbind.Cut(jsTrim(reason), 500)
 	if mode != "normal" && mode != "incoming-only" {
-		fail(w, r, http.StatusBadRequest, "device_detail.connection_mode_failed")
+		kit.FailKey(w, r, http.StatusBadRequest, "device_detail.connection_mode_failed")
 		return
 	}
 	if reason == "" {
-		fail(w, r, http.StatusBadRequest, "device_detail.connection_mode_reason")
+		kit.FailKey(w, r, http.StatusBadRequest, "device_detail.connection_mode_reason")
 		return
 	}
 	operatorID := ""
@@ -291,17 +290,17 @@ func (h *handlers) connectionMode(w http.ResponseWriter, r *http.Request) {
 		if n, ok := result.Number("status"); ok && n != 0 {
 			status = int(n)
 		}
-		answer(w, r, status, failure{Error: or(result.Get("error"), kit.T(r, "device_detail.connection_mode_failed", nil))})
+		answer(w, r, status, failure{Error: goapi.Or(result.Get("error"), kit.T(r, "device_detail.connection_mode_failed", nil))})
 		return
 	}
 	data := result.Get("data")
-	previous := or(dig(data, "command", "previous_mode"), or(dig(data, "policy", "effective_mode"), ""))
-	parts := []any{previous, mode, reason, or(dig(data, "command", "revision"), ""), or(dig(data, "command", "command_id"), "")}
+	previous := goapi.Or(goapi.Dig(data, "command", "previous_mode"), goapi.Or(goapi.Dig(data, "policy", "effective_mode"), ""))
+	parts := []any{previous, mode, reason, goapi.Or(goapi.Dig(data, "command", "revision"), ""), goapi.Or(goapi.Dig(data, "command", "command_id"), "")}
 	texts := make([]string, len(parts))
 	for i, p := range parts {
 		s, err := text(p)
 		if err != nil {
-			h.serverError(w, r, "Set connection mode error:", err)
+			kit.ServerError(w, r, h.log, "Set connection mode error:", err)
 			return
 		}
 		texts[i] = s
@@ -309,7 +308,7 @@ func (h *handlers) connectionMode(w http.ResponseWriter, r *http.Request) {
 	details := "Device " + id + " connection mode " + texts[0] + " -> " + texts[1] + "; reason: " + texts[2] +
 		"; revision: " + texts[3] + "; command: " + texts[4]
 	if err := h.d.LogAction(kit.ForDevice(r, id), "device_connection_mode", details); err != nil {
-		h.serverError(w, r, "Set connection mode error:", err)
+		kit.ServerError(w, r, h.log, "Set connection mode error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, withData{Success: true, Data: data})
@@ -317,14 +316,14 @@ func (h *handlers) connectionMode(w http.ResponseWriter, r *http.Request) {
 
 // banRefused answers that the server did not change the ban.
 func banRefused(w http.ResponseWriter, r *http.Request, result *goapi.Object) {
-	answer(w, r, http.StatusBadGateway, failure{Error: or(result.Get("error"), "The server did not change the ban")})
+	answer(w, r, http.StatusBadGateway, failure{Error: goapi.Or(result.Get("error"), "The server did not change the ban")})
 }
 
 // ban answers POST /api/devices/{id}/ban with {reason}. The audit entry
 // is where the device page reads who banned it from. A banned device
 // loses its device tokens; an unban gives none back.
 func (h *handlers) ban(w http.ResponseWriter, r *http.Request) {
-	reason := slice(jsTrim(kit.Body(r).Text("reason", "")), 500)
+	reason := jsbind.Cut(jsTrim(kit.Body(r).Text("reason", "")), 500)
 	if _, ok := h.found(w, r, "Ban device error:"); !ok {
 		return
 	}
@@ -340,7 +339,7 @@ func (h *handlers) ban(w http.ResponseWriter, r *http.Request) {
 		details += ": " + reason
 	}
 	if err := h.d.LogAction(kit.ForDevice(r, id), "device_banned", details); err != nil {
-		h.serverError(w, r, "Ban device error:", err)
+		kit.ServerError(w, r, h.log, "Ban device error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, done{Success: true})
@@ -358,15 +357,11 @@ func (h *handlers) unban(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.d.LogAction(kit.ForDevice(r, id), "device_unbanned", "Device "+id+" unbanned"); err != nil {
-		h.serverError(w, r, "Unban device error:", err)
+		kit.ServerError(w, r, h.log, "Unban device error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, done{Success: true})
 }
-
-// goIDReservedDeleted is the server's refusal of an id that a deleted
-// device still holds.
-const goIDReservedDeleted = "This ID belongs to a deleted device. Restore or permanently delete that device before reusing the ID."
 
 var newIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
@@ -382,30 +377,30 @@ func (h *handlers) changeID(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	oldID := r.PathValue("id")
 	newID, isText := value(r, "new_id").(string)
-	if n := length(newID); !isText || n < 6 || n > 16 {
-		fail(w, r, http.StatusBadRequest, "devices.invalid_id")
+	if n := jsreq.Length(newID); !isText || n < 6 || n > 16 {
+		kit.FailKey(w, r, http.StatusBadRequest, "devices.invalid_id")
 		return
 	}
 	if !newIDPattern.MatchString(newID) {
-		fail(w, r, http.StatusBadRequest, "devices.invalid_id_format")
+		kit.FailKey(w, r, http.StatusBadRequest, "devices.invalid_id_format")
 		return
 	}
 	if _, ok := h.found(w, r, "Change ID error:"); !ok {
 		return
 	}
 	if h.backend.GetDeviceByID(ctx, newID, false) != nil {
-		fail(w, r, http.StatusBadRequest, "devices.id_exists")
+		kit.FailKey(w, r, http.StatusBadRequest, "devices.id_exists")
 		return
 	}
 	if existing := h.backend.GetDeviceByID(ctx, newID, true); existing != nil && existing.Bool("soft_deleted") {
-		fail(w, r, http.StatusBadRequest, "devices.id_reserved_deleted")
+		kit.FailKey(w, r, http.StatusBadRequest, "devices.id_reserved_deleted")
 		return
 	}
 	result := h.backend.ChangePeerID(ctx, oldID, newID)
 	if !result.Bool("success") {
 		message, err := changeIDError(r, result.Get("error"))
 		if err != nil {
-			h.serverError(w, r, "Change ID error:", err)
+			kit.ServerError(w, r, h.log, "Change ID error:", err)
 			return
 		}
 		answer(w, r, http.StatusBadRequest, failure{Error: message})
@@ -413,7 +408,7 @@ func (h *handlers) changeID(w http.ResponseWriter, r *http.Request) {
 	}
 	h.groups.CascadePeerIDChange(ctx, oldID, newID)
 	if err := h.d.LogAction(kit.ForDevice(r, newID), "device_id_changed", "Device ID changed from "+oldID+" to "+newID); err != nil {
-		h.serverError(w, r, "Change ID error:", err)
+		kit.ServerError(w, r, h.log, "Change ID error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, done{Success: true})
@@ -429,7 +424,7 @@ func changeIDError(r *http.Request, refusal any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if s == goIDReservedDeleted || strings.Contains(s, "deleted device") {
+	if strings.Contains(s, "deleted device") {
 		return kit.T(r, "devices.id_reserved_deleted", nil), nil
 	}
 	if s == "Device ID already exists" {
@@ -446,14 +441,14 @@ func (h *handlers) bulkDelete(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	ids, isList := value(r, "ids").([]any)
 	if !isList || len(ids) == 0 {
-		fail(w, r, http.StatusBadRequest, "devices.no_selection")
+		kit.FailKey(w, r, http.StatusBadRequest, "devices.no_selection")
 		return
 	}
 	var targets []string
 	for _, id := range ids {
 		key, err := text(id)
 		if err != nil {
-			h.serverError(w, r, "Bulk delete error:", err)
+			kit.ServerError(w, r, h.log, "Bulk delete error:", err)
 			return
 		}
 		device := h.backend.GetDeviceByID(ctx, key, false)
@@ -463,7 +458,7 @@ func (h *handlers) bulkDelete(w http.ResponseWriter, r *http.Request) {
 		}
 		if ok, err := h.inScope(w, r, device); err != nil || !ok {
 			if err != nil {
-				h.serverError(w, r, "Bulk delete error:", err)
+				kit.ServerError(w, r, h.log, "Bulk delete error:", err)
 			}
 			return
 		}
@@ -478,7 +473,7 @@ func (h *handlers) bulkDelete(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := h.d.LogAction(r, "devices_bulk_deleted", strconv.Itoa(count)+" devices deleted"); err != nil {
-		h.serverError(w, r, "Bulk delete error:", err)
+		kit.ServerError(w, r, h.log, "Bulk delete error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, withData{Success: true, Data: deletedCount{Deleted: count}})
@@ -501,10 +496,10 @@ type notFoundDevice struct {
 func (h *handlers) rename(w http.ResponseWriter, r *http.Request) {
 	raw, err := textOr(value(r, "display_name"), "")
 	if err != nil {
-		h.serverError(w, r, "Rename device error:", err)
+		kit.ServerError(w, r, h.log, "Rename device error:", err)
 		return
 	}
-	name := slice(jsTrim(raw), 200)
+	name := jsbind.Cut(jsTrim(raw), 200)
 	if name == "" {
 		answer(w, r, http.StatusBadRequest, failure{Error: "display_name_required"})
 		return
@@ -519,7 +514,7 @@ func (h *handlers) rename(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.d.LogAction(kit.ForDevice(r, id), "device.rename", "Device "+id+" renamed to \""+name+"\""); err != nil {
-		h.serverError(w, r, "Rename device error:", err)
+		kit.ServerError(w, r, h.log, "Rename device error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, withData{Success: true, Data: renamedDevice{Changes: changesOf(result), DisplayName: name}})

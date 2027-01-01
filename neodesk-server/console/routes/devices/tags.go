@@ -24,7 +24,7 @@ import (
 func (h *handlers) tags(w http.ResponseWriter, r *http.Request) {
 	devices, err := h.visibleDevices(r)
 	if err != nil {
-		h.serverError(w, r, "Get tags error:", err)
+		kit.ServerError(w, r, h.log, "Get tags error:", err)
 		return
 	}
 	tags := devicegroups.CollectVisibleTags(anylist.Of(devices))
@@ -111,42 +111,36 @@ func (h *handlers) renameTag(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	from, to := tagName(r, "from"), tagName(r, "to")
 	if from == "" || to == "" {
-		fail(w, r, http.StatusBadRequest, "devices.tag_name_required")
+		kit.FailKey(w, r, http.StatusBadRequest, "devices.tag_name_required")
 		return
 	}
 	if from == to {
-		fail(w, r, http.StatusBadRequest, "devices.tag_rename_identical")
+		kit.FailKey(w, r, http.StatusBadRequest, "devices.tag_rename_identical")
 		return
 	}
 	devices, err := h.visibleDevices(r)
 	if err != nil {
-		h.serverError(w, r, "Rename tag error:", err)
+		kit.ServerError(w, r, h.log, "Rename tag error:", err)
 		return
 	}
 	groups, err := h.visibleGroups(r)
 	if err != nil {
-		h.serverError(w, r, "Rename tag error:", err)
+		kit.ServerError(w, r, h.log, "Rename tag error:", err)
 		return
 	}
 	setPeerTags, err := h.setPeerTags(r, devices)
 	if err != nil {
-		h.serverError(w, r, "Rename tag error:", err)
+		kit.ServerError(w, r, h.log, "Rename tag error:", err)
 		return
 	}
 	result, err := devicegroups.RenameTagAcrossScope(ctx, devices, scopeGroups(groups), from, to, setPeerTags, h.setTagFilter)
 	if err != nil {
-		h.serverError(w, r, "Rename tag error:", err)
+		kit.ServerError(w, r, h.log, "Rename tag error:", err)
 		return
-	}
-	for _, e := range result.Errors {
-		if e == "identical" {
-			fail(w, r, http.StatusBadRequest, "devices.tag_rename_identical")
-			return
-		}
 	}
 	details := fmt.Sprintf(`Tag "%s" renamed to "%s" on %d device(s), %d group(s)`, from, to, result.UpdatedDevices, result.UpdatedGroups)
 	if err := h.d.LogAction(r, "device_tag_renamed", details); err != nil {
-		h.serverError(w, r, "Rename tag error:", err)
+		kit.ServerError(w, r, h.log, "Rename tag error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, withData{Success: true, Data: renamed{
@@ -169,32 +163,32 @@ func (h *handlers) deleteTag(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	tag := tagName(r, "tag")
 	if tag == "" {
-		fail(w, r, http.StatusBadRequest, "devices.tag_name_required")
+		kit.FailKey(w, r, http.StatusBadRequest, "devices.tag_name_required")
 		return
 	}
 	devices, err := h.visibleDevices(r)
 	if err != nil {
-		h.serverError(w, r, "Delete tag error:", err)
+		kit.ServerError(w, r, h.log, "Delete tag error:", err)
 		return
 	}
 	groups, err := h.visibleGroups(r)
 	if err != nil {
-		h.serverError(w, r, "Delete tag error:", err)
+		kit.ServerError(w, r, h.log, "Delete tag error:", err)
 		return
 	}
 	setPeerTags, err := h.setPeerTags(r, devices)
 	if err != nil {
-		h.serverError(w, r, "Delete tag error:", err)
+		kit.ServerError(w, r, h.log, "Delete tag error:", err)
 		return
 	}
 	result, err := devicegroups.DeleteTagAcrossScope(ctx, devices, scopeGroups(groups), tag, setPeerTags, h.setTagFilter)
 	if err != nil {
-		h.serverError(w, r, "Delete tag error:", err)
+		kit.ServerError(w, r, h.log, "Delete tag error:", err)
 		return
 	}
 	details := fmt.Sprintf(`Tag "%s" removed from %d device(s) (%d dynamic group(s) reference it)`, tag, result.UpdatedDevices, result.AffectedGroups)
 	if err := h.d.LogAction(r, "device_tag_deleted", details); err != nil {
-		h.serverError(w, r, "Delete tag error:", err)
+		kit.ServerError(w, r, h.log, "Delete tag error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, withData{Success: true, Data: tagDeleted{
@@ -225,7 +219,7 @@ func (h *handlers) setTags(w http.ResponseWriter, r *http.Request) {
 	cleaned := []string{}
 	for _, item := range list {
 		if s, ok := item.(string); ok && jsTrim(s) != "" {
-			cleaned = append(cleaned, jsTrim(slice(jsTrim(s), 50)))
+			cleaned = append(cleaned, jsTrim(jsbind.Cut(jsTrim(s), 50)))
 		}
 	}
 	if len(cleaned) > 20 {
@@ -242,21 +236,21 @@ func (h *handlers) setTags(w http.ResponseWriter, r *http.Request) {
 		may, err = mayRetag(device, cleaned)
 	}
 	if err != nil {
-		h.serverError(w, r, "Set tags error:", err)
+		kit.ServerError(w, r, h.log, "Set tags error:", err)
 		return
 	}
 	if !may {
-		fail(w, r, http.StatusForbidden, "errors.no_permission")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.no_permission")
 		return
 	}
 	id := r.PathValue("id")
 	result := h.backend.SetPeerTags(r.Context(), id, cleaned)
 	if !result.Bool("success") {
-		answer(w, r, http.StatusBadRequest, failure{Error: or(result.Get("error"), "Failed to set tags")})
+		answer(w, r, http.StatusBadRequest, failure{Error: goapi.Or(result.Get("error"), "Failed to set tags")})
 		return
 	}
 	if err := h.d.LogAction(kit.ForDevice(r, id), "device_tags_updated", "Device "+id+" tags set to ["+strings.Join(cleaned, ", ")+"]"); err != nil {
-		h.serverError(w, r, "Set tags error:", err)
+		kit.ServerError(w, r, h.log, "Set tags error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, withData{Success: true, Data: tagSet{Tags: cleaned}})

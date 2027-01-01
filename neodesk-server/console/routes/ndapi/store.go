@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -82,9 +83,6 @@ func upsertPeer(ctx context.Context, db *store.DB, id string, uuid, pk jsbind.Va
 	}
 	var query string
 	if db.IsPostgres() {
-		if info == "" {
-			info = "{}"
-		}
 		query = `INSERT INTO peer (id, uuid, pk, info, ip, status_online, created_at)
                 VALUES (?, ?, ?, ?::jsonb, ?, TRUE, NOW())
                 ON CONFLICT(id) DO UPDATE SET
@@ -288,8 +286,8 @@ func decideRename(next *successor, newID string, uuid, pk any, ip string) (renam
 	if next == nil {
 		return renameCheck{}, nil
 	}
-	pkValue := orValue(pk, "")
-	uuidValue := orValue(uuid, "")
+	pkValue := goapi.Or(pk, "")
+	uuidValue := goapi.Or(uuid, "")
 	if truthyColumn(pkValue) && truthyColumn(next.pk) && keysEqual(pkValue, next.pk) {
 		return renameCheck{redirectID: newID}, nil
 	}
@@ -323,7 +321,7 @@ func truthyColumn(v any) bool {
 	case int64:
 		return t != 0
 	}
-	return truthyValue(v)
+	return goapi.Truthy(v)
 }
 
 // columnText is String(v) of a column value: bytes as UTF-8 text.
@@ -579,10 +577,4 @@ func auditConnections(ctx context.Context, db *store.DB, operator string, limit 
 		out = append(out, e)
 	}
 	return out, rows.Err()
-}
-
-// createdText is the time of a connection row as the session history
-// shows it, as the API writes times; "" for none.
-func createdText(t store.Time) string {
-	return t.JSONText()
 }

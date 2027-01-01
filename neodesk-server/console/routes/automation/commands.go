@@ -2,6 +2,7 @@ package automation
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -65,7 +66,7 @@ func (h *handlers) deviceKnown(w http.ResponseWriter, r *http.Request, device st
 		return false
 	}
 	if peer == nil {
-		fail(w, r, http.StatusBadRequest, "Unknown device")
+		kit.FailText(w, r, http.StatusBadRequest, "Unknown device")
 		return false
 	}
 	return true
@@ -95,16 +96,16 @@ func (h *handlers) sendCommand(w http.ResponseWriter, r *http.Request) {
 	body := kit.Body(r)
 	device := jsbind.Of(body.Get("device_id"))
 	if !device.Truthy() {
-		fail(w, r, http.StatusBadRequest, "device_id is required")
+		kit.FailText(w, r, http.StatusBadRequest, "device_id is required")
 		return
 	}
 	if !device.IsString() {
-		fail(w, r, http.StatusBadRequest, "Invalid device_id")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid device_id")
 		return
 	}
 	commandType := jsbind.Of(body.Get("command_type"))
 	if commandType.Truthy() && !oneOf(commandTypes, commandType) {
-		fail(w, r, http.StatusBadRequest, "Invalid command_type. Valid: shell, reboot")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid command_type. Valid: shell, reboot")
 		return
 	}
 	commandType = commandType.Or(jsbind.String("shell"))
@@ -112,7 +113,7 @@ func (h *handlers) sendCommand(w http.ResponseWriter, r *http.Request) {
 	script := ""
 	if commandType.Str() == "shell" {
 		if !payload.IsString() || jsbind.Trim(payload.Str()) == "" {
-			fail(w, r, http.StatusBadRequest, "payload is required")
+			kit.FailText(w, r, http.StatusBadRequest, "payload is required")
 			return
 		}
 		script = jsbind.Trim(payload.Str())
@@ -122,11 +123,11 @@ func (h *handlers) sendCommand(w http.ResponseWriter, r *http.Request) {
 	}
 	scope, err := h.deviceScope(r)
 	if err != nil {
-		h.serverError(w, r, "Command create error", err)
+		kit.InternalError(w, r, h.log, "Command create error", err)
 		return
 	}
 	if !scope.Has(device.Str()) {
-		fail(w, r, http.StatusForbidden, "Device is outside your device scope")
+		kit.FailText(w, r, http.StatusForbidden, "Device is outside your device scope")
 		return
 	}
 
@@ -140,7 +141,7 @@ func (h *handlers) sendCommand(w http.ResponseWriter, r *http.Request) {
 		CreatedBy:   creator,
 	})
 	if err != nil {
-		h.serverError(w, r, "Command create error", err)
+		kit.InternalError(w, r, h.log, "Command create error", err)
 		return
 	}
 	id := command.number("id")
@@ -169,7 +170,7 @@ func (h *handlers) sendCommand(w http.ResponseWriter, r *http.Request) {
 	var created fleetCreated
 	if err := resp.Decode(&created); err != nil || created.ID <= 0 {
 		refused()
-		h.serverError(w, r, "Command create error", errNoTask)
+		kit.InternalError(w, r, h.log, "Command create error", errNoTask)
 		return
 	}
 	if command, err = sendWithTask(ctx, h.db, id, created.ID); err != nil {
@@ -177,19 +178,15 @@ func (h *handlers) sendCommand(w http.ResponseWriter, r *http.Request) {
 		if _, cerr := h.d.GoAPI.Post(ctx, "/fleet/tasks/"+strconv.FormatInt(created.ID, 10)+"/cancel"); cerr != nil {
 			h.log.Error("Fleet task "+strconv.FormatInt(created.ID, 10)+" of a failed command can't be cancelled:", cerr)
 		}
-		h.serverError(w, r, "Command create error", err)
+		kit.InternalError(w, r, h.log, "Command create error", err)
 		return
 	}
 	h.log.Info("Command sent to " + device.Str() + " as fleet task " + strconv.FormatInt(created.ID, 10) + ": " + commandType.Str())
 	kit.JSON(w, r, http.StatusCreated, commandSent{Success: true, Command: command})
 }
 
-type commandError string
-
-func (e commandError) Error() string { return string(e) }
-
 // errNoTask is an answer of the API server to a new task without its id.
-const errNoTask = commandError("the fleet answered without a task id")
+var errNoTask = errors.New("the fleet answered without a task id")
 
 type commandList struct {
 	Commands []record `json:"commands"`
@@ -211,13 +208,13 @@ func (h *handlers) commands(w http.ResponseWriter, r *http.Request) {
 	}
 	limit, ok := limitOf(r)
 	if !ok {
-		fail(w, r, http.StatusBadRequest, "Invalid limit")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid limit")
 		return
 	}
 	filter.Limit = limit
 	scope, err := h.deviceScope(r)
 	if err != nil {
-		h.serverError(w, r, "Commands list error", err)
+		kit.InternalError(w, r, h.log, "Commands list error", err)
 		return
 	}
 	if !scope.Unlimited() {
@@ -229,7 +226,7 @@ func (h *handlers) commands(w http.ResponseWriter, r *http.Request) {
 		open.Status, open.Open, open.Limit = "", true, maxRows
 		waiting, err := listCommands(r.Context(), h.db, open)
 		if err != nil {
-			h.serverError(w, r, "Commands list error", err)
+			kit.InternalError(w, r, h.log, "Commands list error", err)
 			return
 		}
 		h.settle(r.Context(), waiting)
@@ -240,7 +237,7 @@ func (h *handlers) commands(w http.ResponseWriter, r *http.Request) {
 		commands, err = listCommands(r.Context(), h.db, filter)
 	}
 	if err != nil {
-		h.serverError(w, r, "Commands list error", err)
+		kit.InternalError(w, r, h.log, "Commands list error", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, commandList{Commands: commands, Total: len(commands)})
@@ -252,18 +249,18 @@ func (h *handlers) commands(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) command(w http.ResponseWriter, r *http.Request) {
 	id, ok := idOf(r)
 	if !ok {
-		fail(w, r, http.StatusNotFound, "Command not found")
+		kit.FailText(w, r, http.StatusNotFound, "Command not found")
 		return
 	}
 	command, err := commandByID(r.Context(), h.db, id)
 	if err != nil {
-		h.serverError(w, r, "Command get error", err)
+		kit.InternalError(w, r, h.log, "Command get error", err)
 		return
 	}
 	if command != nil {
 		scope, err := h.deviceScope(r)
 		if err != nil {
-			h.serverError(w, r, "Command get error", err)
+			kit.InternalError(w, r, h.log, "Command get error", err)
 			return
 		}
 		if !scope.Has(command.text("device_id")) {
@@ -271,12 +268,12 @@ func (h *handlers) command(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if command == nil {
-		fail(w, r, http.StatusNotFound, "Command not found")
+		kit.FailText(w, r, http.StatusNotFound, "Command not found")
 		return
 	}
 	if h.settle(r.Context(), []record{*command}) {
 		if command, err = commandByID(r.Context(), h.db, id); err != nil || command == nil {
-			h.serverError(w, r, "Command get error", err)
+			kit.InternalError(w, r, h.log, "Command get error", err)
 			return
 		}
 	}
@@ -401,10 +398,7 @@ func settleCommand(ctx context.Context, db *store.DB, id jsbind.Value, run fleet
 		if err != nil || t.IsZero() {
 			return nil
 		}
-		if db.IsPostgres() {
-			return t
-		}
-		return store.SQLiteTime(t)
+		return db.TimeArg(t)
 	}
 	started, finished := at(run.StartedAt), at(run.FinishedAt)
 	if status != "running" && finished == nil {

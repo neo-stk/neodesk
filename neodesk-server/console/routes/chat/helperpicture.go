@@ -30,7 +30,7 @@ func (h *handlers) helperPicture(w http.ResponseWriter, r *http.Request) {
 	}
 	pic, err := h.avatarStore.GetAvatar(r.Context(), assignee)
 	if err != nil {
-		h.serverError(w, r, err, http.StatusInternalServerError)
+		h.errors.ServerError(w, r, err, http.StatusInternalServerError)
 		return
 	}
 	if pic == nil || len(pic.Data) == 0 || !avatarType(pic.MimeType) {

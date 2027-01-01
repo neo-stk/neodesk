@@ -67,23 +67,23 @@ func (h *handlers) signinGuard(w http.ResponseWriter, r *http.Request, what stri
 	for _, p := range perms {
 		if !kit.HasPermission(r, p) {
 			h.signinRefused(r, what, "no permission "+p)
-			fail(w, r, http.StatusForbidden, "errors.forbidden")
+			kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 			return false
 		}
 	}
 	device := h.backend.GetDeviceByID(r.Context(), r.PathValue("id"), false)
 	if device == nil {
-		fail(w, r, http.StatusNotFound, "devices.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "devices.not_found")
 		return false
 	}
 	ok, err := h.groups.UserCanAccessDevice(r.Context(), kit.User(r), device)
 	if err != nil {
-		h.serverError(w, r, "Saved sign-in scope error:", err)
+		kit.ServerError(w, r, h.log, "Saved sign-in scope error:", err)
 		return false
 	}
 	if !ok {
 		h.signinRefused(r, what, "device outside the account's scope")
-		fail(w, r, http.StatusForbidden, "errors.forbidden")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 		return false
 	}
 	return true
@@ -92,7 +92,7 @@ func (h *handlers) signinGuard(w http.ResponseWriter, r *http.Request, what stri
 // signinStatus answers GET /api/devices/{id}/signin.
 func (h *handlers) signinStatus(w http.ResponseWriter, r *http.Request) {
 	if !kit.HasPermission(r, signinUse) && !kit.HasPermission(r, signinManage) {
-		fail(w, r, http.StatusForbidden, "errors.forbidden")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 		return
 	}
 	if _, ok := h.foundOr(w, r, h.failWith(w, r, "Saved sign-in error:", "Failed to read the saved sign-in")); !ok {
@@ -100,7 +100,7 @@ func (h *handlers) signinStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	a, err := h.askAsAccount(r, http.MethodGet, "/peers/"+url.PathEscape(r.PathValue("id"))+"/signin", nil)
 	if err != nil {
-		h.serverError(w, r, "Saved sign-in error:", err)
+		kit.ServerError(w, r, h.log, "Saved sign-in error:", err)
 		return
 	}
 	if a.status == http.StatusOK {
@@ -133,7 +133,7 @@ func (h *handlers) signinSet(w http.ResponseWriter, r *http.Request) {
 	a, err := h.askAsAccount(r, http.MethodPut, "/peers/"+url.PathEscape(r.PathValue("id"))+"/signin", body)
 	body.Password = ""
 	if err != nil {
-		h.serverError(w, r, "Saved sign-in error:", err)
+		kit.ServerError(w, r, h.log, "Saved sign-in error:", err)
 		return
 	}
 	if a.status == http.StatusOK {
@@ -168,7 +168,7 @@ func (h *handlers) signinChange(w http.ResponseWriter, r *http.Request) {
 	}
 	a, err := h.askAsAccount(r, http.MethodPatch, "/peers/"+url.PathEscape(r.PathValue("id"))+"/signin", body)
 	if err != nil {
-		h.serverError(w, r, "Saved sign-in error:", err)
+		kit.ServerError(w, r, h.log, "Saved sign-in error:", err)
 		return
 	}
 	if a.status == http.StatusOK {
@@ -197,7 +197,7 @@ func (h *handlers) signinClear(w http.ResponseWriter, r *http.Request) {
 	}
 	a, err := h.askAsAccount(r, http.MethodDelete, "/peers/"+url.PathEscape(r.PathValue("id"))+"/signin", nil)
 	if err != nil {
-		h.serverError(w, r, "Saved sign-in error:", err)
+		kit.ServerError(w, r, h.log, "Saved sign-in error:", err)
 		return
 	}
 	if a.status == http.StatusOK {
@@ -250,7 +250,7 @@ func (h *handlers) signinUseAnswer(w http.ResponseWriter, r *http.Request) {
 			// one its viewer opened, not another browser's of the account
 			"console_session": consolesession.Handle(kit.Session(r).ID())})
 	if err != nil {
-		h.serverError(w, r, "Saved sign-in error:", err)
+		kit.ServerError(w, r, h.log, "Saved sign-in error:", err)
 		return
 	}
 	if a.status != http.StatusOK {

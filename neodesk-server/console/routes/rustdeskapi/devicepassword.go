@@ -21,7 +21,7 @@ import (
 func (h *handlers) devicePasswordAnswer(w http.ResponseWriter, r *http.Request) {
 	u := authUser(r)
 	if u == nil || h.d.GoAPI == nil {
-		fail(w, r, http.StatusUnauthorized, msgAuthRequired)
+		kit.FailText(w, r, http.StatusUnauthorized, msgAuthRequired)
 		return
 	}
 	var body struct {
@@ -30,12 +30,12 @@ func (h *handlers) devicePasswordAnswer(w http.ResponseWriter, r *http.Request) 
 		Challenge string `json:"challenge"`
 	}
 	if err := kit.Bind(r, &body); err != nil {
-		fail(w, r, http.StatusBadRequest, "invalid_json")
+		kit.FailText(w, r, http.StatusBadRequest, "invalid_json")
 		return
 	}
 	id := strings.TrimSpace(body.ID)
 	if !isValidDeviceID(id) {
-		fail(w, r, http.StatusBadRequest, "invalid_id")
+		kit.FailText(w, r, http.StatusBadRequest, "invalid_id")
 		return
 	}
 	who := api.Identity{Username: u.Username, Role: u.role(), Actor: u.Username}
@@ -44,12 +44,12 @@ func (h *handlers) devicePasswordAnswer(w http.ResponseWriter, r *http.Request) 
 		goapi.Body(map[string]string{"salt": body.Salt, "challenge": body.Challenge}))
 	if err != nil {
 		h.log.Warn("Device password answer error:", err)
-		fail(w, r, http.StatusInternalServerError, "Server error")
+		kit.FailText(w, r, http.StatusInternalServerError, "Server error")
 		return
 	}
 	var out any
 	if err := json.Unmarshal(resp.Body, &out); err != nil {
-		fail(w, r, http.StatusBadGateway, "bad_answer")
+		kit.FailText(w, r, http.StatusBadGateway, "bad_answer")
 		return
 	}
 	if resp.Status == http.StatusOK {

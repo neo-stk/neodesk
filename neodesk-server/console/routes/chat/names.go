@@ -5,51 +5,14 @@ import (
 	"unicode/utf16"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/webui"
 )
-
-// extname is the extension of a file name as the old console cut it:
-// from the last dot to the end, and nothing for a name that starts with
-// its only dot or has none. A slash starts a new name.
-func extname(name string) string {
-	startDot, startPart, end := -1, 0, -1
-	matchedSlash := true
-	// preDot is 0 before a character other than a dot was seen in front
-	// of the last dot, 1 after a second dot, -1 after any other character
-	preDot := 0
-	for i := len(name) - 1; i >= 0; i-- {
-		c := name[i]
-		if c == '/' {
-			if !matchedSlash {
-				startPart = i + 1
-				break
-			}
-			continue
-		}
-		if end == -1 {
-			matchedSlash = false
-			end = i + 1
-		}
-		if c == '.' {
-			if startDot == -1 {
-				startDot = i
-			} else if preDot != 1 {
-				preDot = 1
-			}
-		} else if startDot != -1 {
-			preDot = -1
-		}
-	}
-	if startDot == -1 || end == -1 || preDot == 0 || (preDot == 1 && startDot == end-1 && startDot == startPart+1) {
-		return ""
-	}
-	return name[startDot:end]
-}
 
 // storedExtension is the extension a file is stored with: the first ten
 // characters of the uploaded name's extension, counted the way JavaScript
 // counts them (a character outside the basic plane is two).
 func storedExtension(original string) string {
-	units := utf16.Encode([]rune(extname(original)))
+	units := utf16.Encode([]rune(webui.Extname(original)))
 	if len(units) > 10 {
 		units = units[:10]
 	}

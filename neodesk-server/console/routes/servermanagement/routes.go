@@ -40,13 +40,3 @@ func Register(d *kit.Deps) {
 func (h *handlers) audit(r *http.Request, action, details string) {
 	_ = h.d.Audit.Write(r.Context(), kit.UserID(r), action, details, kit.ClientIP(r))
 }
-
-// fail answers 400 {"success":false,"error":message}, or with fallback
-// when the message is empty.
-func fail(w http.ResponseWriter, r *http.Request, status int, err error, fallback string) {
-	message := err.Error()
-	if message == "" {
-		message = fallback
-	}
-	kit.Fail(w, r, status, message)
-}

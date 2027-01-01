@@ -4,13 +4,14 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/addressbooks"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // RustDesk clients keep their address book on the server: the data is a
@@ -53,7 +54,7 @@ func (h *handlers) addressBookPeerIDs(ctx context.Context, user *tokenUser) map[
 				h.ab.Warn(fmt.Sprintf("Failed to read %s address book for user %s:", abType, user.Username), err.Error())
 				break
 			}
-			if id := jsTrim(text); id != "" {
+			if id := jsbind.Trim(text); id != "" {
 				ids[id] = true
 			}
 		}
@@ -140,9 +141,6 @@ func allowedDevice(limit map[string]bool, id string) bool {
 
 // deviceID is String(device.id).
 func deviceID(d *goapi.Object) string {
-	if d == nil {
-		return "undefined"
-	}
 	if !d.Has("id") {
 		return "undefined"
 	}
@@ -154,14 +152,6 @@ func deviceID(d *goapi.Object) string {
 // assignments it also read played no part in what its callers answered.
 func (h *handlers) visibleDevices(ctx context.Context, user *tokenUser) ([]*goapi.Object, error) {
 	return h.filterDevices(ctx, user, goapi.DeviceFilters{})
-}
-
-func anyList(devices []*goapi.Object) []any {
-	out := make([]any, len(devices))
-	for i, d := range devices {
-		out[i] = d
-	}
-	return out
 }
 
 // syncedAddressBook is buildSyncedAddressBook: the stored data as it is
@@ -184,7 +174,7 @@ func (h *handlers) syncedAddressBook(ctx context.Context, user *tokenUser, abTyp
 	if err != nil {
 		return "", err
 	}
-	merged := jsJSON(devicegroups.MergeAddressBookData(data, devicegroups.MergeOptions{Devices: anyList(devices), KnownOnly: true}))
+	merged := jsJSON(devicegroups.MergeAddressBookData(data, devicegroups.MergeOptions{Devices: anylist.Of(devices), KnownOnly: true}))
 
 	// Removed ones too: an id that is missing here counts as typed
 	all, scope, err := h.listDevices(ctx, user, goapi.DeviceFilters{IncludeDeleted: true})
@@ -194,9 +184,7 @@ func (h *handlers) syncedAddressBook(ctx context.Context, user *tokenUser, abTyp
 	if scope != nil {
 		known := make([]any, len(all))
 		for i, d := range all {
-			if d != nil {
-				known[i] = d.Get("id")
-			}
+			known[i] = d.Get("id")
 		}
 		merged = jsJSON(devicegroups.FilterAddressBookPeersByScope(merged, scope.Has, known))
 	}
@@ -220,7 +208,7 @@ func (h *handlers) syncedTags(ctx context.Context, user *tokenUser) ([]string, e
 			if err != nil {
 				return []string{}, nil
 			}
-			if text = jsTrim(text); text != "" {
+			if text = jsbind.Trim(text); text != "" {
 				tags = append(tags, text)
 			}
 		}
@@ -231,22 +219,23 @@ func (h *handlers) syncedTags(ctx context.Context, user *tokenUser) ([]string, e
 	if err != nil {
 		return nil, err
 	}
-	tags := devicegroups.CollectVisibleTags(anyList(devices))
+	tags := devicegroups.CollectVisibleTags(anylist.Of(devices))
 	seen := map[string]bool{}
 	for _, tag := range tags {
-		if key := lowerJS(jsTrim(tag)); key != "" {
+		if key := jsbind.ToLower(jsbind.Trim(tag)); key != "" {
 			seen[key] = true
 		}
 	}
 	raw, err := h.d.DeviceGroups.AddressBookTags(ctx, user.id())
 	if err == nil {
-		for _, tag := range iterate(raw) {
+		own, _ := goapi.Items(raw)
+		for _, tag := range own {
 			text, err := str(or(tag, ""))
 			if err != nil {
 				break
 			}
-			value := jsTrim(text)
-			key := lowerJS(value)
+			value := jsbind.Trim(text)
+			key := jsbind.ToLower(value)
 			if key != "" && !seen[key] {
 				seen[key] = true
 				tags = append(tags, value)
@@ -255,23 +244,6 @@ func (h *handlers) syncedTags(ctx context.Context, user *tokenUser) ([]string, e
 	}
 	devicegroups.SortLikeLocaleCompare(tags)
 	return tags, nil
-}
-
-// iterate is what for...of visits of a value: the items of a list, the
-// characters of a text; a value that cannot be iterated visits nothing
-// (the loop threw, and the caller ignored that).
-func iterate(v any) []any {
-	switch x := v.(type) {
-	case []any:
-		return x
-	case string:
-		out := make([]any, 0, utf8.RuneCountInString(x))
-		for _, r := range x {
-			out = append(out, string(r))
-		}
-		return out
-	}
-	return nil
 }
 
 // syncTags is syncAddressBookTagsToConsole: for an account that may
@@ -362,7 +334,7 @@ func (h *handlers) readAddressBook(abType string) http.HandlerFunc {
 			// No empty book: the app would take it for the account's and may
 			// send it back
 			h.ab.Error(fmt.Sprintf("Error reading %s address book:", abType), err.Error())
-			fail(w, r, http.StatusInternalServerError, msgServerError)
+			kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 			return
 		}
 		if abType == "personal" {
@@ -402,7 +374,7 @@ func (h *handlers) saveAddressBook(abType string) http.HandlerFunc {
 			}
 			if err := h.d.DeviceGroups.SaveAddressBook(ctx, user.id(), abType, text); err != nil {
 				h.ab.Error(fmt.Sprintf("Error saving %s address book:", abType), err.Error())
-				fail(w, r, http.StatusInternalServerError, msgServerError)
+				kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 				return
 			}
 			h.syncTags(ctx, user, text, abType)

@@ -17,7 +17,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/reportschedule"
 	fieldroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/devicefields"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/accountmail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
@@ -55,17 +54,17 @@ func reportID(r *http.Request) (int64, bool) {
 func (h *handlers) scheduledReport(w http.ResponseWriter, r *http.Request) (int64, *goapi.Object) {
 	id, ok := reportID(r)
 	if !ok {
-		fail(w, r, http.StatusNotFound, "Saved report not found")
+		kit.FailText(w, r, http.StatusNotFound, "Saved report not found")
 		return 0, nil
 	}
 	report, scope, err := h.savedReport(r, jsbind.Number(float64(id)))
 	if err != nil {
 		h.log.Error("schedule error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to fetch report")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch report")
 		return 0, nil
 	}
 	if report == nil || !readsSaved(r, scope, report.Get("created_by")) {
-		fail(w, r, http.StatusNotFound, "Saved report not found")
+		kit.FailText(w, r, http.StatusNotFound, "Saved report not found")
 		return 0, nil
 	}
 	return id, report
@@ -90,11 +89,6 @@ type scheduleAnswer struct {
 	Formats   []string `json:"formats"`
 }
 
-// timeZone names the server's time zone: "UTC", "Europe/Berlin".
-func (h *handlers) timeZone() string {
-	return h.location().String()
-}
-
 // location is the zone a schedule's time of day and its periods are read
 // in: loc where a test sets one, else the server's time zone.
 func (h *handlers) location() *time.Location {
@@ -107,7 +101,7 @@ func (h *handlers) location() *time.Location {
 // nextOf is when the schedule runs next: a slot that is due now, else the
 // first one after now.
 func (h *handlers) nextOf(ctx context.Context, id int64, s *Schedule) (nextRun, error) {
-	next := nextRun{TimeZone: h.timeZone()}
+	next := nextRun{TimeZone: h.location().String()}
 	if s == nil || !s.Enabled || !s.timing().Valid() {
 		return next, nil
 	}
@@ -138,10 +132,10 @@ func (h *handlers) answerSchedule(w http.ResponseWriter, r *http.Request, id int
 	}
 	if err != nil {
 		h.log.Error("schedule error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to read the schedule")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to read the schedule")
 		return
 	}
-	kit.JSON(w, r, http.StatusOK, scheduleAnswer{Schedule: s, Status: st, Next: next, MailReady: accountmail.Ready(ctx, h.d), Formats: formats})
+	kit.JSON(w, r, http.StatusOK, scheduleAnswer{Schedule: s, Status: st, Next: next, MailReady: h.d.Mail.Ready(ctx), Formats: formats})
 }
 
 // getSchedule answers GET /api/reports/saved/{id}/schedule.
@@ -260,8 +254,6 @@ func (h *handlers) scheduleFrom(ctx context.Context, body scheduleBody) (Schedul
 // fault, not the schedule's.
 type storeError struct{ error }
 
-func (e storeError) Unwrap() error { return e.error }
-
 // saveSchedule answers PUT /api/reports/saved/{id}/schedule with the body
 // {enabled?, frequency, weekday?, day?, time_of_day, recipients, format?,
 // fields?, group_by?}. The device fields count for a report that lists
@@ -276,12 +268,12 @@ func (h *handlers) saveSchedule(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var body scheduleBody
 	if err := kit.Bind(r, &body); err != nil {
-		fail(w, r, http.StatusBadRequest, "The schedule could not be read: "+err.Error())
+		kit.FailText(w, r, http.StatusBadRequest, "The schedule could not be read: "+err.Error())
 		return
 	}
 	s, err := h.scheduleFrom(ctx, body)
 	if err != nil && !errors.As(err, new(storeError)) {
-		fail(w, r, http.StatusBadRequest, err.Error())
+		kit.FailText(w, r, http.StatusBadRequest, err.Error())
 		return
 	}
 	var old *Schedule
@@ -294,7 +286,7 @@ func (h *handlers) saveSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		h.log.Error("schedule save error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to save the schedule")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to save the schedule")
 		return
 	}
 	fields, err := h.pickFields(ctx, fieldroutes.ViewerOf(h.d, r), report.Str("report_type"), cleanKeys(body.Fields), strings.TrimSpace(body.GroupBy), true)
@@ -316,7 +308,7 @@ func (h *handlers) saveSchedule(w http.ResponseWriter, r *http.Request) {
 	st.Stopped = ""
 	if err := errors.Join(storeSchedule(ctx, h.db, id, s), storeStatus(ctx, h.db, id, st)); err != nil {
 		h.log.Error("schedule save error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to save the schedule")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to save the schedule")
 		return
 	}
 	state := "on"
@@ -325,9 +317,7 @@ func (h *handlers) saveSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	details := fmt.Sprintf("Schedule of report %q (saved report %d) set: %s at %s, %d recipients, %s",
 		report.Str("title"), id, s.Frequency, s.TimeOfDay, len(s.Recipients), state)
-	if err := h.d.LogAction(r, "report_schedule_saved", details); err != nil {
-		h.log.Error("schedule save error:", err)
-	}
+	h.d.Note(r, h.log, "report_schedule_saved", details)
 	h.answerSchedule(w, r, id)
 }
 
@@ -340,7 +330,7 @@ func (h *handlers) deleteSchedule(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	old, err := loadSchedule(ctx, h.db, id)
 	if err == nil && old == nil {
-		fail(w, r, http.StatusNotFound, "This report has no schedule")
+		kit.FailText(w, r, http.StatusNotFound, "This report has no schedule")
 		return
 	}
 	if err == nil {
@@ -348,12 +338,10 @@ func (h *handlers) deleteSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		h.log.Error("schedule delete error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to remove the schedule")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to remove the schedule")
 		return
 	}
-	if err := h.d.LogAction(r, "report_schedule_removed", fmt.Sprintf("Schedule of report %q (saved report %d) removed", report.Str("title"), id)); err != nil {
-		h.log.Error("schedule delete error:", err)
-	}
+	h.d.Note(r, h.log, "report_schedule_removed", fmt.Sprintf("Schedule of report %q (saved report %d) removed", report.Str("title"), id))
 	kit.JSON(w, r, http.StatusOK, deleted{OK: true})
 }
 
@@ -379,15 +367,15 @@ func (h *handlers) sendSchedule(w http.ResponseWriter, r *http.Request) {
 	s, err := loadSchedule(ctx, h.db, id)
 	if err != nil {
 		h.log.Error("schedule send error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to read the schedule")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to read the schedule")
 		return
 	}
 	if s == nil {
-		fail(w, r, http.StatusNotFound, "This report has no schedule")
+		kit.FailText(w, r, http.StatusNotFound, "This report has no schedule")
 		return
 	}
 	if !s.timing().Valid() {
-		fail(w, r, http.StatusBadRequest, "The schedule has no valid timing. Save it again")
+		kit.FailText(w, r, http.StatusBadRequest, "The schedule has no valid timing. Save it again")
 		return
 	}
 	now := h.now()
@@ -396,7 +384,7 @@ func (h *handlers) sendSchedule(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		h.log.Error("schedule send error:", err)
-		fail(w, r, http.StatusBadRequest, err.Error())
+		kit.FailText(w, r, http.StatusBadRequest, err.Error())
 		return
 	}
 	from, to := s.timing().Period(now, h.location())
@@ -429,7 +417,7 @@ func (h *handlers) listSchedules(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		h.log.Error("schedules error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to read the schedules")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to read the schedules")
 		return
 	}
 	readable := map[int64]bool{}
@@ -452,7 +440,7 @@ func (h *handlers) listSchedules(w http.ResponseWriter, r *http.Request) {
 		}
 		if err != nil {
 			h.log.Error("schedules error:", err)
-			fail(w, r, http.StatusInternalServerError, "Failed to read the schedules")
+			kit.FailText(w, r, http.StatusInternalServerError, "Failed to read the schedules")
 			return
 		}
 		out = append(out, scheduleRow{
@@ -477,7 +465,7 @@ func (h *handlers) scheduleRecipients(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.db.Query(r.Context(), `SELECT username, email, disabled FROM users ORDER BY username`)
 	if err != nil {
 		h.log.Error("schedule recipients error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to read the accounts")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to read the accounts")
 		return
 	}
 	defer rows.Close()
@@ -488,7 +476,7 @@ func (h *handlers) scheduleRecipients(w http.ResponseWriter, r *http.Request) {
 		var disabled store.Bool
 		if err := rows.Scan(&name, &email, &disabled); err != nil {
 			h.log.Error("schedule recipients error:", err)
-			fail(w, r, http.StatusInternalServerError, "Failed to read the accounts")
+			kit.FailText(w, r, http.StatusInternalServerError, "Failed to read the accounts")
 			return
 		}
 		if !disabled.True() {

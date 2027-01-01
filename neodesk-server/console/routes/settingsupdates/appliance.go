@@ -247,8 +247,7 @@ func (h *handlers) requireApplianceStepUp(w http.ResponseWriter, r *http.Request
 	}
 	res, err := stepup.Reconfirm(r.Context(), h.d.Authn, acct, kit.ClientIP(r), password, strings.TrimSpace(code))
 	if err != nil {
-		h.log.Error("Appliance step-up error:", err)
-		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+		kit.ServerError(w, r, h.log, "Appliance step-up error:", err)
 		return nil, false
 	}
 	if !res.OK {
@@ -604,8 +603,7 @@ func (h *handlers) restartApplianceOS(w http.ResponseWriter, r *http.Request) {
 		At: time.Now().UTC(),
 	}
 	if err := updater.WriteOSRestartRequest(dir, req); err != nil {
-		h.log.Error("Write OS restart request:", err)
-		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+		kit.ServerError(w, r, h.log, "Write OS restart request:", err)
 		return
 	}
 	_ = h.d.LogAction(r, "appliance_os_restart", "Requested VM restart for OS updates")

@@ -79,9 +79,7 @@ type templateCreated struct {
 // config}: a name is needed (trimmed, at most 100 UTF-16 units), the
 // description is cut to 500, config is kept when it is an object or a
 // list. The answer 201 carries the new token, 48 hex digits. A name that is
-// taken answers 409 name_exists where the database's message says
-// "UNIQUE", which only SQLite's does; PostgreSQL's answers 500 with its
-// message (BUGS UM3).
+// taken answers 409 name_exists.
 func (h *handlers) createTemplate(w http.ResponseWriter, r *http.Request) {
 	name, err := textOr(field(r, "name"), "")
 	if err != nil {
@@ -105,11 +103,7 @@ func (h *handlers) createTemplate(w http.ResponseWriter, r *http.Request) {
 	default:
 		config = branding.NewObject()
 	}
-	token, err := newEnrollmentToken()
-	if err != nil {
-		fail(w, r, http.StatusInternalServerError, err.Error())
-		return
-	}
+	token := newEnrollmentToken()
 	var createdBy *int64
 	if id := kit.UserID(r); id != 0 {
 		createdBy = &id
@@ -145,12 +139,10 @@ func isUniqueViolation(err error) bool {
 }
 
 // newEnrollmentToken is crypto.randomBytes(24).toString('hex').
-func newEnrollmentToken() (string, error) {
+func newEnrollmentToken() string {
 	b := make([]byte, 24)
-	if _, err := rand.Read(b); err != nil {
-		return "", errors.New("could not make an enrollment token")
-	}
-	return hex.EncodeToString(b), nil
+	_, _ = rand.Read(b) // never fails
+	return hex.EncodeToString(b)
 }
 
 // deleteTemplate answers DELETE /api/companion-templates/{id}: the id must be

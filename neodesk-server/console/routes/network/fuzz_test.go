@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
@@ -59,7 +60,7 @@ func FuzzBodyValues(f *testing.F) {
 			body := kit.Body(r)
 			for _, key := range []string{"host", "port", "timeout_ms"} {
 				v := body.Get(key)
-				_ = text(v)
+				_ = jsbind.Of(v).ToString()
 				// A target takes only a whole number in range
 				if n, ok := wholeNumber(v, maxPort); ok && n != 0 && (n < 1 || n > maxPort || float64(n) != math.Trunc(float64(n))) {
 					t.Fatalf("%s: member %s is taken as the port %s", raw, key, n)

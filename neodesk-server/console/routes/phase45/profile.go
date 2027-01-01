@@ -17,14 +17,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
-// orEmpty is the column, or "" when it is empty in JavaScript's eyes.
-func orEmpty(c jsbind.Cell) any {
-	if !c.Value().Truthy() {
-		return ""
-	}
-	return c
-}
-
 // cellText is String(value || ”) of a column.
 func cellText(c jsbind.Cell) string {
 	if !c.Value().Truthy() {
@@ -71,8 +63,8 @@ func (h *handlers) profile(w http.ResponseWriter, r *http.Request) {
 	prefs := people.PrefsOf(r.Context(), h.d.Store, kit.UserID(r))
 	kit.JSON(w, r, http.StatusOK, profileAnswer{Success: true, Profile: profileData{
 		ID: user.ID, Username: user.Username, Role: user.Role,
-		FirstName: orEmpty(user.FirstName), LastName: orEmpty(user.LastName), Email: orEmpty(user.Email),
-		Phone: orEmpty(user.Phone), RoleDisplay: orEmpty(user.RoleDisplay), AvatarURL: orEmpty(user.AvatarURL),
+		FirstName: user.FirstName.Or(""), LastName: user.LastName.Or(""), Email: user.Email.Or(""),
+		Phone: user.Phone.Or(""), RoleDisplay: user.RoleDisplay.Or(""), AvatarURL: user.AvatarURL.Or(""),
 		TimeZone: prefs.TimeZone, Formats: prefs.Formats, Clock: prefs.Clock,
 	}})
 }
@@ -218,7 +210,7 @@ func (h *handlers) saveProfile(w http.ResponseWriter, r *http.Request) {
 		if status, code, message := h.changeEmail(r, before, current, newEmail); status != 0 {
 			names := savedNames(values, zoneGiven, formatsGiven, clockGiven)
 			if len(names) == 0 || code == "" {
-				kit.JSON(w, r, status, failure{Error: message, Code: code})
+				kit.FailCode(w, r, status, message, code)
 				return
 			}
 			refused = &partlySaved{Error: emailchange.RestSaved(r, message), Code: code, Saved: names}
@@ -371,7 +363,7 @@ func (h *handlers) operatorInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	kit.JSON(w, r, http.StatusOK, operatorAnswer{Success: true, SessionID: sessionID, Operator: operatorData{
 		DisplayName: display, Username: user.Username, RoleDisplay: roleDisplay,
-		Email: orEmpty(user.Email), Phone: orEmpty(user.Phone), AvatarURL: orEmpty(user.AvatarURL),
+		Email: user.Email.Or(""), Phone: user.Phone.Or(""), AvatarURL: user.AvatarURL.Or(""),
 	}})
 }
 
@@ -390,11 +382,7 @@ func (h *handlers) changeEmail(r *http.Request, user *userRow, current, next str
 	case err == nil:
 		return 0, "", ""
 	case errors.As(err, &refusal):
-		pairs := make([]any, 0, 2*len(refusal.Vars))
-		for k, v := range refusal.Vars {
-			pairs = append(pairs, k, v)
-		}
-		return refusal.Status, refusal.Code, kit.T(r, refusal.Key, kit.Vars(pairs...))
+		return refusal.Status, refusal.Code, kit.T(r, refusal.Key, kit.VarsOf(refusal.Vars))
 	}
 	h.d.Log.Error("Profile email change error:", err.Error())
 	return http.StatusInternalServerError, "", kit.T(r, "errors.server_error", nil)

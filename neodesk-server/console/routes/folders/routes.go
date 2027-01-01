@@ -42,18 +42,6 @@ func Register(d *kit.Deps) {
 	r.Patch("/api/devices/{id}/folder", h.assignDevice, d.RequireAuth, d.RequirePermission("device.edit"))
 }
 
-// serverError logs what failed and answers 500 with the request
-// language's text for a server error.
-func (h *handlers) serverError(w http.ResponseWriter, r *http.Request, what string, err error) {
-	h.log.Error(what, err)
-	kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
-}
-
-// fail answers {"success":false,"error":<text of key>}.
-func fail(w http.ResponseWriter, r *http.Request, status int, key string) {
-	kit.Fail(w, r, status, kit.T(r, key, nil))
-}
-
 // answer sends a JSON answer written as JSON.stringify writes it.
 func answer(w http.ResponseWriter, r *http.Request, status int, v any) {
 	goapipath.WriteJSON(w, r, status, v)

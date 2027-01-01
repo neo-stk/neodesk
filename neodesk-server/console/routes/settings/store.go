@@ -9,6 +9,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/reports"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -41,7 +42,7 @@ func auditLogs(ctx context.Context, db *store.DB, view auditlog.View, limit, off
 		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log a`+where, seen...).Scan(&total); err != nil {
 			return nil, fmt.Errorf("count the audit log: %w", err)
 		}
-		numbered(rows, view, total-int64(offset))
+		kit.NumberEntries(view, rows, float64(total-int64(offset)))
 	}
 	return reports.Stringify(anylist.Of(rows)), nil
 }

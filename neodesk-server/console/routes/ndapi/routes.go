@@ -39,10 +39,6 @@ type handlers struct {
 	version string
 }
 
-// configuredAppName is the name the old console's configuration gave
-// itself.
-const configuredAppName = "NeoDesk Console"
-
 // Register adds the group's routes to d.Early below the mount of d
 // (/api/nd), in the order of the old route file.
 func Register(d *kit.Deps) {
@@ -83,15 +79,11 @@ type failure struct {
 	Error string `json:"error"`
 }
 
-func fail(w http.ResponseWriter, r *http.Request, status int, message string) {
-	kit.JSON(w, r, status, failure{Error: message})
-}
-
 // serverError logs what failed and answers what the route's catch block
 // answered.
 func (h *handlers) serverError(w http.ResponseWriter, r *http.Request, what string, err error, message string) {
 	h.log.Error(what, err)
-	fail(w, r, http.StatusInternalServerError, message)
+	kit.FailText(w, r, http.StatusInternalServerError, message)
 }
 
 // done is {"success":true}.

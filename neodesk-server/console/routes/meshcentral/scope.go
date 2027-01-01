@@ -66,6 +66,5 @@ func (h *handlers) keepRecordings(r *http.Request, data any) error {
 // scopeFailed answers a failed scope check as kit.RequireDeviceInScope
 // does.
 func (h *handlers) scopeFailed(w http.ResponseWriter, r *http.Request, err error) {
-	h.deps.Log.Error("Device scope guard error:", err.Error())
-	kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+	kit.ServerError(w, r, h.deps.Log, "Device scope guard error:", err)
 }

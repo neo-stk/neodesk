@@ -20,6 +20,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
@@ -63,19 +64,10 @@ func registerDevice(r *kit.Router, h *handlers, d *kit.Deps) {
 	r.Get("/file-transfer/{id}", h.deviceTransfer, d.RequireDeviceToken)
 }
 
-// failure is the answer {"error": text} of this group.
-type failure struct {
-	Error string `json:"error"`
-}
-
-func fail(w http.ResponseWriter, r *http.Request, status int, message string) {
-	kit.JSON(w, r, status, failure{Error: message})
-}
-
 // scopeFailed answers a scope check that failed.
 func (h *handlers) scopeFailed(w http.ResponseWriter, r *http.Request, err error) {
 	h.d.Log.Error("Device scope guard error:", err.Error())
-	fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+	kit.FailText(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
 }
 
 // seesEveryDevice reports whether the account of the request has no device
@@ -132,14 +124,7 @@ func (h *handlers) visibleTransfer(r *http.Request, id string) (*filetransfer.Tr
 // bodyValue is req.body[key] as a parsed JSON value, nil when the body
 // does not have the key.
 func bodyValue(r *http.Request, key string) any {
-	raw := kit.Body(r).Get(key).Raw()
-	if raw == nil {
-		return nil
-	}
-	value, err := goapi.Parse(raw)
-	if err != nil {
-		return nil
-	}
+	value, _ := jsreq.Member(r, key)
 	return value
 }
 
@@ -152,20 +137,20 @@ func bodyValue(r *http.Request, key string) any {
 // 429 with the service's error.
 func (h *handlers) start(w http.ResponseWriter, r *http.Request) {
 	if refused := renamed.Refusal(renamed.FileTransfer, kit.Body(r).Has); refused != "" {
-		fail(w, r, http.StatusBadRequest, refused)
+		kit.FailText(w, r, http.StatusBadRequest, refused)
 		return
 	}
 	device, filename, direction := bodyValue(r, "device_id"), bodyValue(r, "filename"), bodyValue(r, "direction")
 	if !goapi.Truthy(device) || !goapi.Truthy(filename) {
-		fail(w, r, http.StatusBadRequest, "device_id and filename are required")
+		kit.FailText(w, r, http.StatusBadRequest, "device_id and filename are required")
 		return
 	}
 	if _, isText := device.(string); !isText {
-		fail(w, r, http.StatusBadRequest, "device_id must be text")
+		kit.FailText(w, r, http.StatusBadRequest, "device_id must be text")
 		return
 	}
 	if direction != "upload" && direction != "download" {
-		fail(w, r, http.StatusBadRequest, `direction must be "upload" or "download"`)
+		kit.FailText(w, r, http.StatusBadRequest, `direction must be "upload" or "download"`)
 		return
 	}
 	if user := kit.User(r); !seesEveryDevice(user) {
@@ -175,13 +160,13 @@ func (h *handlers) start(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !allowed {
-			fail(w, r, http.StatusForbidden, "Access denied")
+			kit.FailText(w, r, http.StatusForbidden, "Access denied")
 			return
 		}
 	}
 	size, err := filetransfer.ParseSize(bodyValue(r, "size_bytes"))
 	if err != nil {
-		fail(w, r, http.StatusBadRequest, err.Error())
+		kit.FailText(w, r, http.StatusBadRequest, err.Error())
 		return
 	}
 	createdBy := "admin"
@@ -197,11 +182,11 @@ func (h *handlers) start(w http.ResponseWriter, r *http.Request) {
 		CreatedBy: createdBy,
 	})
 	if errors.Is(err, filetransfer.ErrTooManyTransfers) {
-		fail(w, r, http.StatusTooManyRequests, err.Error())
+		kit.FailText(w, r, http.StatusTooManyRequests, err.Error())
 		return
 	}
 	if err != nil {
-		fail(w, r, http.StatusBadRequest, err.Error())
+		kit.FailText(w, r, http.StatusBadRequest, err.Error())
 		return
 	}
 	kit.JSON(w, r, http.StatusCreated, transfer)
@@ -251,7 +236,7 @@ func (h *handlers) progress(w http.ResponseWriter, r *http.Request) {
 		progress = h.transfers.GetProgress(id)
 	}
 	if progress == nil {
-		fail(w, r, http.StatusNotFound, "Transfer not found")
+		kit.FailText(w, r, http.StatusNotFound, "Transfer not found")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, progress)
@@ -271,7 +256,7 @@ func (h *handlers) cancel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if transfer == nil || !h.transfers.CancelTransfer(id) {
-		fail(w, r, http.StatusNotFound, "Transfer not found")
+		kit.FailText(w, r, http.StatusNotFound, "Transfer not found")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, cancelled{Status: "cancelled"})
@@ -289,16 +274,16 @@ func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if transfer == nil {
-		fail(w, r, http.StatusNotFound, "Transfer not found")
+		kit.FailText(w, r, http.StatusNotFound, "Transfer not found")
 		return
 	}
 	if transfer.Status != filetransfer.StatusCompleted {
-		fail(w, r, http.StatusBadRequest, "Transfer is not completed yet")
+		kit.FailText(w, r, http.StatusBadRequest, "Transfer is not completed yet")
 		return
 	}
 	path := h.transfers.GetCompletedFilePath(id)
 	if path == "" {
-		fail(w, r, http.StatusNotFound, "File not found on server")
+		kit.FailText(w, r, http.StatusNotFound, "File not found on server")
 		return
 	}
 	// A request the file server refuses gets its status (416 for a range
@@ -307,7 +292,7 @@ func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
 	failed := func(w http.ResponseWriter, r *http.Request, status int) {
 		w.Header().Del("Content-Type")
 		w.Header().Del("Content-Disposition")
-		fail(w, r, status, "Download failed")
+		kit.FailText(w, r, status, "Download failed")
 	}
 	files := httpx.NewStatic(filepath.Dir(path), httpx.StaticOptions{
 		NoFallthrough: true,

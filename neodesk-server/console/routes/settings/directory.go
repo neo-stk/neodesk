@@ -24,7 +24,7 @@ import (
 // with its error or fallback.
 func passOn(w http.ResponseWriter, r *http.Request, result *goapi.Object, fallback string) {
 	if !goapi.Truthy(result.Get("success")) {
-		kit.JSON(w, r, http.StatusInternalServerError, failure{Error: orText(result.Get("error"), fallback)})
+		kit.JSON(w, r, http.StatusInternalServerError, failure{Error: goapi.Or(result.Get("error"), fallback)})
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, result.Get("data"))
@@ -34,7 +34,7 @@ func passOn(w http.ResponseWriter, r *http.Request, result *goapi.Object, fallba
 // {success: true} once the audit entry is written.
 func (g *general) saved(w http.ResponseWriter, r *http.Request, result *goapi.Object, fallback, action, details, what string) {
 	if !goapi.Truthy(result.Get("success")) {
-		kit.JSON(w, r, http.StatusBadRequest, failure{Error: orText(result.Get("error"), fallback)})
+		kit.JSON(w, r, http.StatusBadRequest, failure{Error: goapi.Or(result.Get("error"), fallback)})
 		return
 	}
 	if err := g.d.LogAction(r, action, details); err != nil {
@@ -48,7 +48,7 @@ func (g *general) saved(w http.ResponseWriter, r *http.Request, result *goapi.Ob
 // {success: false} with its error or fallback.
 func tested(w http.ResponseWriter, r *http.Request, result *goapi.Object, fallback string) {
 	if !goapi.Truthy(result.Get("success")) {
-		kit.JSON(w, r, http.StatusOK, failure{Error: orText(result.Get("error"), fallback)})
+		kit.JSON(w, r, http.StatusOK, failure{Error: goapi.Or(result.Get("error"), fallback)})
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, result.Get("data"))
@@ -158,21 +158,6 @@ func jsonFields(v any) []string {
 	return names
 }
 
-// refuseNothingToSave answers 400 for a body that is no object or has
-// none of fields, which a route that saves settings would otherwise take
-// as "set the defaults". It reports whether it answered.
-func refuseNothingToSave(w http.ResponseWriter, r *http.Request, body any, fields ...string) bool {
-	if obj, ok := body.(*goapi.Object); ok {
-		for _, field := range fields {
-			if obj.Has(field) {
-				return false
-			}
-		}
-	}
-	kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.no_settings_save", nil))
-	return true
-}
-
 // withStored is the body of a save laid over the settings the server has
 // stored (a read of them that failed counts as none): a save changes only
 // the fields it names, so its checks see the settings as they will be.
@@ -199,7 +184,7 @@ func (g *general) saveLDAP(w http.ResponseWriter, r *http.Request) {
 	if refuseRenamedLDAP(w, r) {
 		return
 	}
-	if refuseNothingToSave(w, r, jsreq.Body(r), ldapFields...) {
+	if kit.RefuseNothingToSave(w, r, jsreq.Body(r), ldapFields...) {
 		return
 	}
 	stored := g.d.GoAPI.GetLDAPConfig(r.Context())
@@ -256,7 +241,7 @@ func (g *general) getOIDC(w http.ResponseWriter, r *http.Request) {
 // none of the settings is refused.
 func (g *general) saveOIDC(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
-	if refuseNothingToSave(w, r, body, oidcFields...) {
+	if kit.RefuseNothingToSave(w, r, body, oidcFields...) {
 		return
 	}
 	stored := g.d.GoAPI.GetOIDCConfig(r.Context())

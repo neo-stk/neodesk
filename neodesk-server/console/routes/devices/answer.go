@@ -31,7 +31,7 @@ func (h *handlers) connectPasswordAnswer(w http.ResponseWriter, r *http.Request)
 	}
 	a, err := h.askAsAccount(r, http.MethodPost, "/peers/"+url.PathEscape(r.PathValue("id"))+"/connect-password/answer", body)
 	if err != nil {
-		h.serverError(w, r, "Connect password answer error:", err)
+		kit.ServerError(w, r, h.log, "Connect password answer error:", err)
 		return
 	}
 	switch a.status {

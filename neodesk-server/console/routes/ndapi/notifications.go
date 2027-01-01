@@ -35,15 +35,15 @@ func helpNotification(item *helpItem, read map[string]bool) *goapi.Object {
 	obj := item.obj
 	n := goapi.NewObject(
 		"id", obj.Get("id"),
-		"title", orValue(obj.Get("hostname"), obj.Get("device_id")),
-		"message", orValue(obj.Get("message"), ""),
+		"title", goapi.Or(obj.Get("hostname"), obj.Get("device_id")),
+		"message", goapi.Or(obj.Get("message"), ""),
 		"icon", "support_agent",
 		"link", "/help-requests",
 		"read", read[item.id],
 		"created_at", isoTime(item.created),
 		"kind", "help_request",
-		"device_id", orValue(obj.Get("device_id"), ""),
-		"hostname", orValue(obj.Get("hostname"), ""),
+		"device_id", goapi.Or(obj.Get("device_id"), ""),
+		"hostname", goapi.Or(obj.Get("hostname"), ""),
 	)
 	if obj.Has("status") {
 		n.Set("status", obj.Get("status"))

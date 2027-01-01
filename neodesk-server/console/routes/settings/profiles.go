@@ -61,8 +61,7 @@ func (h *handlers) profileError(w http.ResponseWriter, r *http.Request, what str
 	case errors.As(err, &refusal) && refusal.Err == nil:
 		kit.Fail(w, r, http.StatusBadRequest, inCallersLanguage(r, refusal.Message))
 	default:
-		h.log.Error(what+" error:", err)
-		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+		kit.ServerError(w, r, h.log, what+" error:", err)
 	}
 }
 

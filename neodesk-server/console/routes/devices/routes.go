@@ -24,9 +24,7 @@
 // terminal) ask it over its signal socket (console/ndrelay); agent.go.
 //
 // GET /api/devices shares its address with the RustDesk client API, which
-// answers a request with a bearer token. That API has not moved: the list
-// passes such a request on, and the front door hands it to the Node
-// console, where the client API answers it.
+// answers a request with a bearer token.
 package devices
 
 import (
@@ -184,18 +182,6 @@ func (h *handlers) deviceInScope(next http.Handler) http.Handler {
 		}
 		checked.ServeHTTP(w, r)
 	})
-}
-
-// serverError logs what failed and answers 500 with the request
-// language's text for a server error.
-func (h *handlers) serverError(w http.ResponseWriter, r *http.Request, what string, err error) {
-	h.log.Error(what, err)
-	fail(w, r, http.StatusInternalServerError, "errors.server_error")
-}
-
-// fail answers {"success":false,"error":<text of key>}.
-func fail(w http.ResponseWriter, r *http.Request, status int, key string) {
-	kit.Fail(w, r, status, kit.T(r, key, nil))
 }
 
 // answer sends a JSON answer written as JSON.stringify writes it.

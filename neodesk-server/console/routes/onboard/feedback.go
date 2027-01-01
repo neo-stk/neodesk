@@ -241,9 +241,6 @@ func (h *handlers) saveFeedbackForm(w http.ResponseWriter, r *http.Request) {
 			limits = i18n.V("min", onboard.MinChoiceOptions, "max", onboard.MaxChoiceOptions)
 		}
 		out := formRefusal{Error: kit.T(r, "quick_support_feedback.errors."+bad.Reason, limits), Code: "invalid_form", Reason: bad.Reason}
-		if out.Error == "" || out.Error == "quick_support_feedback.errors."+bad.Reason {
-			out.Error = bad.Reason
-		}
 		if bad.Index >= 0 {
 			i := bad.Index
 			out.Index = &i
@@ -259,7 +256,7 @@ func (h *handlers) saveFeedbackForm(w http.ResponseWriter, r *http.Request) {
 	if form.Enabled {
 		state = "on"
 	}
-	h.audit(r, "quick_support_feedback_form", "Feedback after quick support: "+state+", "+strconv.Itoa(len(form.Questions))+" questions")
+	h.d.Note(r, h.log, "quick_support_feedback_form", "Feedback after quick support: "+state+", "+strconv.Itoa(len(form.Questions))+" questions")
 	kit.JSON(w, r, http.StatusOK, formAnswer{Success: true, Form: consoleForm{Enabled: form.Enabled, Questions: form.Questions}})
 }
 
@@ -406,6 +403,6 @@ func (h *handlers) saveCompanionOffer(w http.ResponseWriter, r *http.Request) {
 	if *body.Enabled {
 		state = "on"
 	}
-	h.audit(r, "quick_support_receiver_offer", "Offer to install after quick support: "+state)
+	h.d.Note(r, h.log, "quick_support_receiver_offer", "Offer to install after quick support: "+state)
 	kit.JSON(w, r, http.StatusOK, companionOfferSetting{Success: true, Enabled: *body.Enabled})
 }

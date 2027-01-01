@@ -102,10 +102,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	by := ""
-	if u := kit.User(r); u != nil {
-		by = u.Username
-	}
+	by := kit.UserName(r)
 	m, err := s.Create(r.Context(), in, by)
 	if h.refused(w, r, err) {
 		return
@@ -247,6 +244,5 @@ func (h *handlers) refused(w http.ResponseWriter, r *http.Request, err error) bo
 }
 
 func (h *handlers) fail(w http.ResponseWriter, r *http.Request, err error) {
-	h.log.Error("Mail intake error:", err)
-	kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+	kit.ServerError(w, r, h.log, "Mail intake error:", err)
 }

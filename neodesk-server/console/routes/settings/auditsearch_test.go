@@ -1,6 +1,7 @@
 package settings_test
 
 import (
+	"context"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
@@ -322,7 +323,7 @@ func TestAuditExportThatBreaksOffFails(t *testing.T) {
 	// The name of account 5 can't be read; one entry of October is newer than its last
 	exec(t, db, `ALTER TABLE users RENAME COLUMN last_name TO last_name_was`)
 	exec(t, db, `ALTER TABLE users ADD COLUMN last_name TEXT GENERATED ALWAYS AS (CASE WHEN id = 5 THEN json('{') END) VIRTUAL`)
-	if res, err := s.As("admin").Try(http.MethodGet, "/api/settings/audit/export?to=2026-10-31", ""); err == nil {
+	if res, err := s.As("admin").TryContext(context.Background(), http.MethodGet, "/api/settings/audit/export?to=2026-10-31", ""); err == nil {
 		t.Errorf("the download ended well: %d, %d bytes", res.Status, len(res.Body))
 	}
 	// The client may try a dropped request again, so there can be two entries

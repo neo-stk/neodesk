@@ -10,7 +10,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
 
@@ -56,14 +55,6 @@ func textOr(v any, fallback string) (string, error) {
 	return text(v)
 }
 
-// orValue is a || b.
-func orValue(a, b any) any {
-	if goapi.Truthy(a) {
-		return a
-	}
-	return b
-}
-
 // cut is s.substring(0, n) and s.slice(0, n): the first n UTF-16 units. A
 // pair cut in half keeps its first half, which reaches the database, the
 // API server and every answer as U+FFFD.
@@ -103,17 +94,6 @@ func trim(s string) string { return jsbind.Trim(s) }
 // sent more than once joined with ", ", each byte a character (Latin-1).
 func headerText(r *http.Request, name string) string {
 	return httpx.Latin1(strings.Join(r.Header.Values(name), ", "))
-}
-
-// clientIP is the address the group records and the rename guard
-// matches: the client's address as TRUST_PROXY gives it, so
-// X-Forwarded-For and X-Real-IP count only from a trusted proxy;
-// "unknown" without one.
-func clientIP(r *http.Request) string {
-	if ip := kit.ClientIP(r); ip != "" {
-		return ip
-	}
-	return "unknown"
 }
 
 // bearerToken is extractBearerToken of the route file: the rest of an

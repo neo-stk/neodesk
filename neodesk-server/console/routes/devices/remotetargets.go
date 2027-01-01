@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
 
@@ -20,7 +21,7 @@ func (h *handlers) remoteTargets(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	targets, err := h.visible(r, h.backend.GetAllRemoteTargets(ctx, "", jsreq.Query(r, "include_disabled") == "true"))
 	if err != nil {
-		h.serverError(w, r, "Get remote targets error:", err)
+		kit.ServerError(w, r, h.log, "Get remote targets error:", err)
 		return
 	}
 	for _, target := range targets {
@@ -76,12 +77,12 @@ func (h *handlers) remoteTargetReadiness(w http.ResponseWriter, r *http.Request)
 func (h *handlers) target(w http.ResponseWriter, r *http.Request, what string) (*goapi.Object, bool) {
 	target := h.backend.GetRemoteTarget(r.Context(), r.PathValue("id"))
 	if target == nil {
-		fail(w, r, http.StatusNotFound, "devices.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "devices.not_found")
 		return nil, false
 	}
 	ok, err := h.inScope(w, r, target)
 	if err != nil {
-		h.serverError(w, r, what, err)
+		kit.ServerError(w, r, h.log, what, err)
 		return nil, false
 	}
 	return target, ok
@@ -149,7 +150,7 @@ func (h *handlers) acceptRemoteTargetCertificate(w http.ResponseWriter, r *http.
 	}
 	fingerprint, err := textOr(value(r, "fingerprint"), "")
 	if err != nil {
-		h.serverError(w, r, "Accept remote target certificate error:", err)
+		kit.ServerError(w, r, h.log, "Accept remote target certificate error:", err)
 		return
 	}
 	accept := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

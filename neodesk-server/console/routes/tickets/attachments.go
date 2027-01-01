@@ -2,7 +2,6 @@ package tickets
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -23,8 +22,6 @@ import (
 
 // maxAttachmentSize is the largest file a ticket takes: 25 MB.
 const maxAttachmentSize = 25_000_000
-
-func randomBytes(b []byte) (int, error) { return rand.Read(b) }
 
 // makeUploads creates the folder of the attachment files.
 func (h *handlers) makeUploads() {
@@ -55,7 +52,7 @@ func (h *handlers) hiddenBelow(path string) bool {
 		root = h.uploads
 	}
 	below, err := filepath.Rel(root, path)
-	return err != nil || hasDotPart(below)
+	return err != nil || httpx.ContainsDotFile(strings.Split(filepath.ToSlash(below), "/"))
 }
 
 // removeFile deletes the file of an attachment. A file that is gone, or a
@@ -92,24 +89,6 @@ func fileBytes(data jsbind.Value) ([]byte, error) {
 	return file, nil
 }
 
-// safeName replaces every character of a file name that is not a letter
-// of a to z, a digit, a dot, a dash or an underscore by an underscore. A
-// character outside the basic plane becomes two.
-func safeName(filename string) string {
-	var b strings.Builder
-	for _, r := range filename {
-		switch {
-		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '.', r == '_', r == '-':
-			b.WriteRune(r)
-		case r > 0xFFFF:
-			b.WriteString("__")
-		default:
-			b.WriteByte('_')
-		}
-	}
-	return b.String()
-}
-
 type attached struct {
 	Success    bool           `json:"success"`
 	Attachment attachedDetail `json:"attachment"`
@@ -128,41 +107,41 @@ type attachedDetail struct {
 func (h *handlers) attach(w http.ResponseWriter, r *http.Request) {
 	t, err := h.ticketOf(r)
 	if err != nil {
-		h.serverError(w, r, "Attachment upload error", err)
+		kit.InternalError(w, r, h.log, "Attachment upload error", err)
 		return
 	}
 	if t == nil {
-		fail(w, r, http.StatusNotFound, "Ticket not found")
+		kit.FailText(w, r, http.StatusNotFound, "Ticket not found")
 		return
 	}
 	body := kit.Body(r)
 	filename, data := jsbind.Of(body.Get("filename")), jsbind.Of(body.Get("data"))
 	if !filename.Truthy() || !data.Truthy() {
-		fail(w, r, http.StatusBadRequest, "Filename and data (base64) are required")
+		kit.FailText(w, r, http.StatusBadRequest, "Filename and data (base64) are required")
 		return
 	}
 	if !filename.IsString() {
-		fail(w, r, http.StatusBadRequest, "Invalid filename")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid filename")
 		return
 	}
 	file, err := fileBytes(data)
 	if err != nil {
-		fail(w, r, http.StatusBadRequest, "Filename and data (base64) are required")
+		kit.FailText(w, r, http.StatusBadRequest, "Filename and data (base64) are required")
 		return
 	}
 	mimetype := jsbind.Of(body.Get("mimetype"))
 	if !mimetype.IsString() && !mimetype.IsNull() && !mimetype.IsUndefined() {
-		fail(w, r, http.StatusBadRequest, "Invalid mimetype")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid mimetype")
 		return
 	}
 	if len(file) > maxAttachmentSize {
-		fail(w, r, http.StatusRequestEntityTooLarge, "Attachment too large. Max "+humanize.System(time.UTC).Bytes(maxAttachmentSize))
+		kit.FailText(w, r, http.StatusRequestEntityTooLarge, "Attachment too large. Max "+humanize.System(time.UTC).Bytes(maxAttachmentSize))
 		return
 	}
-	name := safeName(filename.Str())
-	id, err := h.storeFile(r, t, name, mimetype.Str(), file, kit.User(r).Username, jsbind.Undefined)
+	name := httpx.SafeFileName(filename.Str())
+	id, err := h.keepFile(r.Context(), t, name, mimetype.Str(), file, kit.User(r).Username, jsbind.Undefined)
 	if err != nil {
-		h.serverError(w, r, "Attachment upload error", err)
+		kit.InternalError(w, r, h.log, "Attachment upload error", err)
 		return
 	}
 	h.log.Info("Attachment " + name + " uploaded to ticket #" + number(t.ID))
@@ -170,16 +149,11 @@ func (h *handlers) attach(w http.ResponseWriter, r *http.Request) {
 	kit.JSON(w, r, http.StatusCreated, attached{Success: true, Attachment: attachedDetail{ID: id, Filename: name, SizeBytes: len(file)}})
 }
 
-// storeFile writes a file of the ticket to the attachment folder under
+// keepFile writes a file of the ticket to the attachment folder under
 // the ticket's id, 16 random hex digits and its cleaned name, and then
 // its row, which names that file. A type that is no media type is stored
 // as application/octet-stream. commentID is the comment the file came
 // with, undefined for none.
-func (h *handlers) storeFile(r *http.Request, t *ticket, name, mimetype string, file []byte, uploadedBy string, commentID jsbind.Value) (jsbind.Cell, error) {
-	return h.keepFile(r.Context(), t, name, mimetype, file, uploadedBy, commentID)
-}
-
-// keepFile is storeFile for a file no request brought (a mail's).
 func (h *handlers) keepFile(ctx context.Context, t *ticket, name, mimetype string, file []byte, uploadedBy string, commentID jsbind.Value) (jsbind.Cell, error) {
 	random := make([]byte, 8)
 	if _, err := h.random(random); err != nil {
@@ -194,11 +168,7 @@ func (h *handlers) keepFile(ctx context.Context, t *ticket, name, mimetype strin
 		_ = os.Remove(storagePath) // what fitted on a full disk
 		return jsbind.Cell{}, err
 	}
-	mediatype := "application/octet-stream"
-	if mediaType(mimetype) {
-		mediatype = mimetype
-	}
-	id, err := addAttachment(ctx, h.db, t.id(), name, jsbind.String(mediatype), len(file), stored, uploadedBy, commentID)
+	id, err := addAttachment(ctx, h.db, t.id(), name, jsbind.String(servedType(mimetype)), len(file), stored, uploadedBy, commentID)
 	if err != nil {
 		// A file without a row is reached by nothing
 		_ = os.Remove(storagePath)
@@ -230,7 +200,7 @@ func (h *handlers) attachments(w http.ResponseWriter, r *http.Request) {
 	if ok {
 		t, err := h.readable(r, id)
 		if err != nil {
-			h.serverError(w, r, "Attachments list error", err)
+			kit.InternalError(w, r, h.log, "Attachments list error", err)
 			return
 		}
 		ok = t != nil
@@ -241,7 +211,7 @@ func (h *handlers) attachments(w http.ResponseWriter, r *http.Request) {
 	}
 	attachments, err := ticketAttachments(r.Context(), h.db, id)
 	if err != nil {
-		h.serverError(w, r, "Attachments list error", err)
+		kit.InternalError(w, r, h.log, "Attachments list error", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, attachmentList{Attachments: attachments})
@@ -266,11 +236,11 @@ func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err == nil && a == nil {
-		fail(w, r, http.StatusNotFound, "Attachment not found")
+		kit.FailText(w, r, http.StatusNotFound, "Attachment not found")
 		return
 	}
 	if err != nil {
-		h.serverError(w, r, "Attachment download error", err)
+		kit.InternalError(w, r, h.log, "Attachment download error", err)
 		return
 	}
 	h.send(w, r, a)
@@ -280,27 +250,23 @@ func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) send(w http.ResponseWriter, r *http.Request, a *attachment) {
 	path, err := h.confined(a.StoragePath)
 	if err != nil {
-		h.serverError(w, r, "Attachment download error", err)
+		kit.InternalError(w, r, h.log, "Attachment download error", err)
 		return
 	}
 	info, statErr := os.Stat(path)
 	if statErr != nil {
-		fail(w, r, http.StatusNotFound, "Attachment file missing")
+		kit.FailText(w, r, http.StatusNotFound, "Attachment file missing")
 		return
 	}
 	// A stored type that is no media type, which rows from before the
 	// check can hold, goes out as a plain download
 	disposition, okName := headerValue(`attachment; filename="` + a.Filename + `"`)
 	if !okName {
-		h.serverError(w, r, "Attachment download error", errors.New("invalid characters in the name of the stored attachment"))
+		kit.InternalError(w, r, h.log, "Attachment download error", errors.New("invalid characters in the name of the stored attachment"))
 		return
 	}
 	w.Header().Set("Content-Disposition", disposition)
-	contentType := "application/octet-stream"
-	if a.Mimetype.Valid && mediaType(a.Mimetype.String) {
-		contentType = a.Mimetype.String
-	}
-	w.Header()["Content-Type"] = []string{contentType}
+	w.Header()["Content-Type"] = []string{servedType(a.Mimetype.String)}
 
 	failed := func(w http.ResponseWriter, r *http.Request, status int, err error) { h.fileError(w, r, status, err) }
 	if info.IsDir() || h.hiddenBelow(path) {
@@ -314,14 +280,13 @@ func (h *handlers) send(w http.ResponseWriter, r *http.Request, a *attachment) {
 	}))
 }
 
-// hasDotPart reports whether a part of the path starts with a dot.
-func hasDotPart(path string) bool {
-	for _, part := range strings.Split(filepath.ToSlash(path), "/") {
-		if len(part) > 1 && part[0] == '.' {
-			return true
-		}
+// servedType is the media type a file is stored and sent with: text when
+// it is one, else application/octet-stream.
+func servedType(text string) string {
+	if mediaType(text) {
+		return text
 	}
-	return false
+	return "application/octet-stream"
 }
 
 // mediaType reports whether text is a media type a header can carry:

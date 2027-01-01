@@ -50,11 +50,6 @@ func (p Properties) Args() []string {
 	return out
 }
 
-// Command is the silent install as an admin types it next to the MSI.
-func Command(p Properties) string {
-	return strings.Join(append([]string{"msiexec", "/i", MSIName, "/qn"}, p.Args()...), " ")
-}
-
 // InstallCmd is install.cmd: it runs the silent install with the MSI next
 // to it and stops when it is not run as administrator. A percent sign is
 // doubled, the only character a batch file reads in a quoted value.

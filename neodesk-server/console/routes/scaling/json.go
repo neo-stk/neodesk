@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
 
@@ -256,35 +257,14 @@ func text(v middleware.Value, fallback string) string {
 	if !v.Truthy() {
 		return fallback
 	}
-	return strings.TrimFunc(stringOf(v), httpx.IsJSSpace)
-}
-
-func stringOf(v middleware.Value) string {
-	switch v.Kind() {
-	case middleware.KindString, middleware.KindNumber, middleware.KindBool:
-		return v.Text("")
-	case middleware.KindArray:
-		items, _ := v.Array()
-		parts := make([]string, len(items))
-		for i, item := range items {
-			if item.Kind() != middleware.KindNull {
-				parts[i] = stringOf(item)
-			}
-		}
-		return strings.Join(parts, ",")
-	case middleware.KindObject:
-		return "[object Object]"
-	case middleware.KindNull:
-		return "null"
-	}
-	return "undefined"
+	return strings.TrimFunc(jsbind.Of(v).ToString(), httpx.IsJSSpace)
 }
 
 // parseInt is parseInt(value, 10) for a body member: white space, a sign
 // and digits from the start of its text. ok is false when there are none
 // (NaN).
 func parseInt(v middleware.Value) (n float64, ok bool) {
-	return parseIntText(stringOf(v))
+	return parseIntText(jsbind.Of(v).ToString())
 }
 
 func parseIntText(s string) (n float64, ok bool) {

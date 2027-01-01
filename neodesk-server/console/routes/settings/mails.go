@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"database/sql"
 	"errors"
 	"html"
 	"net/http"
@@ -11,6 +10,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/poweredby"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/mailcatalog"
 )
@@ -75,8 +75,7 @@ func (h *handlers) saveIdentity(w http.ResponseWriter, r *http.Request) {
 			kit.JSON(w, r, http.StatusBadRequest, smtpRefused{Error: kit.T(r, identityRefusals[refused.Err], nil), Field: refused.Field})
 			return
 		}
-		h.log.Error("Save the mail identity:", err.Error())
-		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+		kit.ServerError(w, r, h.log, "Save the mail identity:", err)
 		return
 	}
 	_ = h.d.LogAction(r, "mail_identity_saved", "Saved the sender and footer of the mails")
@@ -101,18 +100,16 @@ func (h *handlers) previewList(w http.ResponseWriter, r *http.Request) {
 		kinds = append(kinds, previewKind{Kind: k, Title: kit.T(r, "settings.email.preview_kind_"+strings.ReplaceAll(k, "-", "_"), nil)})
 	}
 	var langs []language
-	if h.d.I18n != nil && h.d.I18n.Bundle != nil {
-		for _, l := range h.d.I18n.Bundle.AvailableList() {
-			code, _ := l.Get("code")
-			name, _ := l.Get("native")
-			c, _ := code.(string)
-			n, _ := name.(string)
-			if n == "" {
-				n = c
-			}
-			if c != "" {
-				langs = append(langs, language{Code: c, Name: n})
-			}
+	for _, l := range h.d.I18n.Bundle.AvailableList() {
+		code, _ := l.Get("code")
+		name, _ := l.Get("native")
+		c, _ := code.(string)
+		n, _ := name.(string)
+		if n == "" {
+			n = c
+		}
+		if c != "" {
+			langs = append(langs, language{Code: c, Name: n})
 		}
 	}
 	kit.JSON(w, r, http.StatusOK, map[string]any{"kinds": kinds, "languages": langs, "default_language": kit.Lang(r)})
@@ -123,17 +120,9 @@ func (h *handlers) previewList(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) source(r *http.Request) mailcatalog.Source {
 	base := h.d.Mail.GetPanelBaseURL()
 	if base == "" {
-		scheme := "http"
-		if kit.Secure(r) {
-			scheme = "https"
-		}
-		base = scheme + "://" + r.Host
+		base = kit.Origin(r)
 	}
-	user := ""
-	if u := kit.User(r); u != nil {
-		user = u.Username
-	}
-	return mailcatalog.Source{Bundle: h.d.I18n.Bundle, Mail: h.d.Mail, Base: base, Server: h.d.Mail.Branding(r.Context()).Name(), Reader: user, Now: time.Now()}
+	return mailcatalog.Source{Bundle: h.d.I18n.Bundle, Mail: h.d.Mail, Base: base, Server: h.d.Mail.Branding(r.Context()).Name(), Reader: kit.UserName(r), Now: time.Now()}
 }
 
 type previewAnswer struct {
@@ -150,13 +139,8 @@ type previewAnswer struct {
 // the mail as the reader gets it with the branding of now, its HTML with
 // the images inline and in the light or dark palette.
 func (h *handlers) preview(w http.ResponseWriter, r *http.Request) {
-	m, err := h.source(r).Build(r.Context(), r.PathValue("kind"), h.previewLang(r, r.URL.Query().Get("lang")))
-	if errors.Is(err, mailcatalog.ErrUnknown) {
-		kit.FailCode(w, r, http.StatusNotFound, kit.T(r, "api_errors.no_such_mail", nil), "not_found")
-		return
-	}
-	if err != nil {
-		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+	m, ok := h.sample(w, r, r.URL.Query().Get("lang"))
+	if !ok {
 		return
 	}
 	ctx := r.Context()
@@ -169,6 +153,20 @@ func (h *handlers) preview(w http.ResponseWriter, r *http.Request) {
 		Kind: r.PathValue("kind"), Lang: built.Lang, From: mail.FromName(h.d.Mail.LoadIdentity(ctx), h.d.Mail.Branding(ctx)),
 		Subject: built.Subject, Preheader: built.Preheader, HTML: brandmail.Preview(built, r.URL.Query().Get("scheme") == "dark"), Text: built.Text,
 	})
+}
+
+// sample builds the mail of the path in the language asked for; ok is
+// false when it answered a failure itself.
+func (h *handlers) sample(w http.ResponseWriter, r *http.Request, lang string) (m brandmail.Mail, ok bool) {
+	m, err := h.source(r).Build(r.Context(), r.PathValue("kind"), h.previewLang(r, lang))
+	if errors.Is(err, mailcatalog.ErrUnknown) {
+		kit.FailCode(w, r, http.StatusNotFound, kit.T(r, "api_errors.no_such_mail", nil), "not_found")
+		return m, false
+	}
+	if err != nil {
+		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+	}
+	return m, err == nil
 }
 
 // previewLang is the language asked for when the console has it, else
@@ -187,18 +185,13 @@ func (h *handlers) sendPreview(w http.ResponseWriter, r *http.Request) {
 		Lang string `json:"lang"`
 	}
 	_ = kit.Bind(r, &body)
-	to := h.ownEmail(r)
+	to := people.EmailOf(r.Context(), h.d.Store, kit.UserID(r))
 	if to == "" {
 		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "settings.email.preview_no_address", nil), "no_address")
 		return
 	}
-	m, err := h.source(r).Build(r.Context(), r.PathValue("kind"), h.previewLang(r, body.Lang))
-	if errors.Is(err, mailcatalog.ErrUnknown) {
-		kit.FailCode(w, r, http.StatusNotFound, kit.T(r, "api_errors.no_such_mail", nil), "not_found")
-		return
-	}
-	if err != nil {
-		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+	m, ok := h.sample(w, r, body.Lang)
+	if !ok {
 		return
 	}
 	if h.d.Mail.LoadSMTPConfig(r.Context()) == nil {
@@ -213,18 +206,6 @@ func (h *handlers) sendPreview(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = h.d.LogAction(r, "mail_preview_sent", "Sent the mail "+r.PathValue("kind")+" to their own address")
 	kit.JSON(w, r, http.StatusOK, map[string]any{"success": true, "to": to})
-}
-
-// ownEmail is the signed-in account's address.
-func (h *handlers) ownEmail(r *http.Request) string {
-	if h.d.Store == nil || kit.UserID(r) == 0 {
-		return ""
-	}
-	var email sql.NullString
-	if err := h.d.Store.QueryRow(r.Context(), `SELECT email FROM users WHERE id = ?`, kit.UserID(r)).Scan(&email); err != nil {
-		return ""
-	}
-	return strings.TrimSpace(email.String)
 }
 
 // unsubscribedList answers GET /api/settings/email/unsubscribed.

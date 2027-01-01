@@ -2,9 +2,9 @@ package devices
 
 import (
 	"errors"
+	fieldroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/devicefields"
 	oldnames "github.com/neodeskapp/neodesk/neodesk-server/renamed"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -22,14 +22,6 @@ import (
 // optional list of the accounts and user groups that may see them. The groups that carry a
 // folder's access list are left to the folder routes.
 
-var groupGUIDPattern = regexp.MustCompile(`^[A-Za-z0-9_.:-]+$`)
-
-// validGroupGUID is isValidGroupGuid: text of 1 to 80 letters, digits and
-// _ . : -.
-func validGroupGUID(guid string) bool {
-	return guid != "" && len(guid) <= 80 && groupGUIDPattern.MatchString(guid)
-}
-
 // errNoGroup is the TypeError of reading the name of a group that is
 // gone.
 var errNoGroup = errors.New("Cannot read properties of null (reading 'name')")
@@ -39,17 +31,17 @@ var errNoGroup = errors.New("Cannot read properties of null (reading 'name')")
 func (h *handlers) deviceGroups(w http.ResponseWriter, r *http.Request) {
 	devices, err := h.visibleDevices(r)
 	if err != nil {
-		h.serverError(w, r, "Get device groups error:", err)
+		kit.ServerError(w, r, h.log, "Get device groups error:", err)
 		return
 	}
 	groups, err := h.visibleGroups(r)
 	if err != nil {
-		h.serverError(w, r, "Get device groups error:", err)
+		kit.ServerError(w, r, h.log, "Get device groups error:", err)
 		return
 	}
 	enriched, err := h.maskFieldFilters(r, h.groups.EnrichGroups(r.Context(), groups, devices))
 	if err != nil {
-		h.serverError(w, r, "Get device groups error:", err)
+		kit.ServerError(w, r, h.log, "Get device groups error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, withData{Success: true, Data: groupList{Groups: enriched, Total: len(enriched)}})
@@ -108,59 +100,55 @@ func (h *handlers) saveDeviceGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if payload.Name == "" {
-		fail(w, r, http.StatusBadRequest, "common.name_required")
+		kit.FailKey(w, r, http.StatusBadRequest, "common.name_required")
 		return
 	}
 	if payload.NameTooLong {
-		fail(w, r, http.StatusBadRequest, "webhooks.problem_name_long")
+		kit.FailKey(w, r, http.StatusBadRequest, "webhooks.problem_name_long")
 		return
 	}
 	if payload.SourceType == "tag" && payload.TagFilter == "" {
-		fail(w, r, http.StatusBadRequest, "devices.group_tag_required")
+		kit.FailKey(w, r, http.StatusBadRequest, "devices.group_tag_required")
 		return
 	}
 	var stored *goapi.Object
-	if payload.GUID != "" && validGroupGUID(payload.GUID) {
+	if payload.GUID != "" && devicegroups.ValidGUID(payload.GUID) {
 		var err error
 		if stored, err = h.groups.DeviceGroupByGUID(ctx, payload.GUID); err != nil {
-			h.serverError(w, r, "Save device group error:", err)
+			kit.ServerError(w, r, h.log, "Save device group error:", err)
 			return
 		}
 	}
 	if err := h.checkFieldFilter(r, &payload, stored); err != nil {
-		h.refuseField(w, r, err)
+		fieldroutes.Refuse(h.d, w, r, err)
 		return
 	}
 	for _, guid := range payload.AllowedGroups {
-		if !validGroupGUID(guid) {
-			fail(w, r, http.StatusBadRequest, "devices.group_invalid")
+		if !devicegroups.ValidGUID(guid) {
+			kit.FailKey(w, r, http.StatusBadRequest, "devices.group_invalid")
 			return
 		}
 	}
 	if payload.GUID != "" {
-		if !validGroupGUID(payload.GUID) {
-			fail(w, r, http.StatusBadRequest, "devices.group_invalid")
+		if !devicegroups.ValidGUID(payload.GUID) {
+			kit.FailKey(w, r, http.StatusBadRequest, "devices.group_invalid")
 			return
 		}
 		if _, folder := devicegroups.FolderIDFromGroupGUID(payload.GUID); folder {
-			fail(w, r, http.StatusBadRequest, "devices.folder_group_readonly")
+			kit.FailKey(w, r, http.StatusBadRequest, "devices.folder_group_readonly")
 			return
 		}
 	}
 	if ok, err := h.groupSaveInScope(r, payload, stored); err != nil || !ok {
 		if err != nil {
-			h.serverError(w, r, "Save device group error:", err)
+			kit.ServerError(w, r, h.log, "Save device group error:", err)
 			return
 		}
-		fail(w, r, http.StatusForbidden, "errors.forbidden")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 		return
 	}
 	if h.writesToGo() {
-		saved, err := h.saveGroupToGo(r, groupPayload(groupFields{
-			guid: payload.GUID, name: payload.Name, note: payload.Note, teamID: payload.TeamID,
-			sourceType: payload.SourceType, tagFilter: payload.TagFilter,
-			allowedUsers: payload.AllowedUsers, allowedGroups: payload.AllowedGroups,
-		}))
+		saved, err := h.saveGroupToGo(r, groupPayload(payload))
 		if err != nil {
 			h.groupWriteFailed(w, r, "Save device group error:", err)
 			return
@@ -175,7 +163,7 @@ func (h *handlers) saveDeviceGroup(w http.ResponseWriter, r *http.Request) {
 				}
 				masked, err := h.maskFieldFilters(r, []*goapi.Object{row})
 				if err != nil {
-					h.serverError(w, r, "Save device group error:", err)
+					kit.ServerError(w, r, h.log, "Save device group error:", err)
 					return
 				}
 				saved = masked[0]
@@ -185,7 +173,7 @@ func (h *handlers) saveDeviceGroup(w http.ResponseWriter, r *http.Request) {
 				err = h.d.LogAction(r, "device_group_saved", "Device group "+name+" saved")
 			}
 			if err != nil {
-				h.serverError(w, r, "Save device group error:", err)
+				kit.ServerError(w, r, h.log, "Save device group error:", err)
 				return
 			}
 			answer(w, r, http.StatusOK, withData{Success: true, Data: saved})
@@ -197,7 +185,7 @@ func (h *handlers) saveDeviceGroup(w http.ResponseWriter, r *http.Request) {
 	if payload.GUID != "" {
 		group, err = h.groups.UpdateDeviceGroup(ctx, payload.GUID, groupData(payload.UpdateFields()))
 		if err == nil && group == nil {
-			fail(w, r, http.StatusNotFound, "devices.group_not_found")
+			kit.FailKey(w, r, http.StatusNotFound, "devices.group_not_found")
 			return
 		}
 	} else {
@@ -227,7 +215,7 @@ func (h *handlers) saveDeviceGroup(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
-		h.serverError(w, r, "Save device group error:", err)
+		kit.ServerError(w, r, h.log, "Save device group error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, withData{Success: true, Data: group})
@@ -303,7 +291,7 @@ func (h *handlers) groupWriteFailed(w http.ResponseWriter, r *http.Request, what
 		answer(w, r, refused.status, failure{Error: refused.message})
 		return
 	}
-	h.serverError(w, r, what, err)
+	kit.ServerError(w, r, h.log, what, err)
 }
 
 // groupGUID is the guid of a group row as text.
@@ -320,29 +308,29 @@ func groupGUID(group *goapi.Object) string {
 func (h *handlers) deleteDeviceGroup(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	guid := r.PathValue("guid")
-	if !validGroupGUID(guid) {
-		fail(w, r, http.StatusBadRequest, "devices.group_invalid")
+	if !devicegroups.ValidGUID(guid) {
+		kit.FailKey(w, r, http.StatusBadRequest, "devices.group_invalid")
 		return
 	}
 	group, err := h.groups.DeviceGroupByGUID(ctx, guid)
 	if err != nil {
-		h.serverError(w, r, "Delete device group error:", err)
+		kit.ServerError(w, r, h.log, "Delete device group error:", err)
 		return
 	}
 	if group == nil {
-		fail(w, r, http.StatusNotFound, "devices.group_not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "devices.group_not_found")
 		return
 	}
 	if _, folder := devicegroups.FolderIDFromGroupGUID(guid); folder {
-		fail(w, r, http.StatusBadRequest, "devices.folder_group_readonly")
+		kit.FailKey(w, r, http.StatusBadRequest, "devices.folder_group_readonly")
 		return
 	}
 	if rights, err := h.groupRights(r, group); err != nil || !rights.Delete {
 		if err != nil {
-			h.serverError(w, r, "Delete device group error:", err)
+			kit.ServerError(w, r, h.log, "Delete device group error:", err)
 			return
 		}
-		fail(w, r, http.StatusForbidden, "errors.forbidden")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 		return
 	}
 	deleted := false
@@ -360,7 +348,7 @@ func (h *handlers) deleteDeviceGroup(w http.ResponseWriter, r *http.Request) {
 		err = h.d.LogAction(r, "device_group_deleted", "Device group "+name+" deleted")
 	}
 	if err != nil {
-		h.serverError(w, r, "Delete device group error:", err)
+		kit.ServerError(w, r, h.log, "Delete device group error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, done{Success: true})
@@ -383,32 +371,32 @@ func (h *handlers) memberships(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	device := h.backend.GetDeviceByID(ctx, id, false)
 	if device == nil {
-		fail(w, r, http.StatusNotFound, "devices.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "devices.not_found")
 		return
 	}
 	all, err := h.visibleDevices(r)
 	if err != nil {
-		h.serverError(w, r, "Get device memberships error:", err)
+		kit.ServerError(w, r, h.log, "Get device memberships error:", err)
 		return
 	}
 	ok, err := h.canSee(r, device, all)
 	if err != nil {
-		h.serverError(w, r, "Get device memberships error:", err)
+		kit.ServerError(w, r, h.log, "Get device memberships error:", err)
 		return
 	}
 	if !ok {
-		fail(w, r, http.StatusForbidden, "errors.forbidden")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 		return
 	}
 	visible, err := h.visibleGroups(r)
 	if err != nil {
-		h.serverError(w, r, "Get device memberships error:", err)
+		kit.ServerError(w, r, h.log, "Get device memberships error:", err)
 		return
 	}
 	groups := h.groups.EnrichGroups(ctx, visible, all)
 	byFields, err := h.fieldGroupsOf(r, groups, id)
 	if err != nil {
-		h.serverError(w, r, "Get device memberships error:", err)
+		kit.ServerError(w, r, h.log, "Get device memberships error:", err)
 		return
 	}
 	tags := access.NormalizeTags(devicegroups.Plain(device.Get("tags")))
@@ -418,7 +406,7 @@ func (h *handlers) memberships(w http.ResponseWriter, r *http.Request) {
 		if jsTextOf(devicegroups.Plain(group.Get("source_type"))) != "tag" {
 			continue
 		}
-		filter := jsbind.ToLower(jsTextOf(or(devicegroups.Plain(group.Get("tag_filter")), "")))
+		filter := jsbind.ToLower(jsTextOf(goapi.Or(devicegroups.Plain(group.Get("tag_filter")), "")))
 		for _, tag := range tags {
 			if jsbind.ToLower(tag) == filter {
 				memberships = append(memberships, group)
@@ -433,7 +421,7 @@ func (h *handlers) memberships(w http.ResponseWriter, r *http.Request) {
 	}
 	manual, err := h.groups.DeviceGroupsForPeer(ctx, id)
 	if err != nil {
-		h.serverError(w, r, "Get device memberships error:", err)
+		kit.ServerError(w, r, h.log, "Get device memberships error:", err)
 		return
 	}
 	stored := map[string]bool{}
@@ -450,7 +438,7 @@ func (h *handlers) memberships(w http.ResponseWriter, r *http.Request) {
 		memberships, err = h.maskFieldFilters(r, memberships)
 	}
 	if err != nil {
-		h.serverError(w, r, "Get device memberships error:", err)
+		kit.ServerError(w, r, h.log, "Get device memberships error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, withData{Success: true, Data: membershipList{Groups: groups, Memberships: memberships}})
@@ -476,48 +464,48 @@ func (h *handlers) setMemberships(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	list, isList := value(r, "group_guids").([]any)
 	if !isList {
-		fail(w, r, http.StatusBadRequest, "devices.group_invalid")
+		kit.FailKey(w, r, http.StatusBadRequest, "devices.group_invalid")
 		return
 	}
 	var guids []string
 	for _, item := range list {
 		s, err := text(item)
 		if err != nil {
-			h.serverError(w, r, "Update device memberships error:", err)
+			kit.ServerError(w, r, h.log, "Update device memberships error:", err)
 			return
 		}
 		guids = append(guids, s)
 	}
 	invalid := len(guids) > 100
 	for _, guid := range guids {
-		invalid = invalid || !validGroupGUID(guid)
+		invalid = invalid || !devicegroups.ValidGUID(guid)
 	}
 	if invalid {
-		fail(w, r, http.StatusBadRequest, "devices.group_invalid")
+		kit.FailKey(w, r, http.StatusBadRequest, "devices.group_invalid")
 		return
 	}
 	device := h.backend.GetDeviceByID(ctx, id, false)
 	if device == nil {
-		fail(w, r, http.StatusNotFound, "devices.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "devices.not_found")
 		return
 	}
 	all, err := h.visibleDevices(r)
 	if err != nil {
-		h.serverError(w, r, "Update device memberships error:", err)
+		kit.ServerError(w, r, h.log, "Update device memberships error:", err)
 		return
 	}
 	ok, err := h.canSee(r, device, all)
 	if err != nil {
-		h.serverError(w, r, "Update device memberships error:", err)
+		kit.ServerError(w, r, h.log, "Update device memberships error:", err)
 		return
 	}
 	if !ok {
-		fail(w, r, http.StatusForbidden, "errors.forbidden")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 		return
 	}
 	groups, err := h.visibleGroups(r)
 	if err != nil {
-		h.serverError(w, r, "Update device memberships error:", err)
+		kit.ServerError(w, r, h.log, "Update device memberships error:", err)
 		return
 	}
 	var manual []string
@@ -541,11 +529,7 @@ func (h *handlers) setMemberships(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(selected) > 1 {
-		message := kit.T(r, "devices.group_one_only", nil)
-		if message == "" {
-			message = "A device can belong to only one group"
-		}
-		answer(w, r, http.StatusBadRequest, failure{Error: message})
+		kit.FailKey(w, r, http.StatusBadRequest, "devices.group_one_only")
 		return
 	}
 	saved := false
@@ -565,7 +549,7 @@ func (h *handlers) setMemberships(w http.ResponseWriter, r *http.Request) {
 			err = h.groups.RemoveDeviceFromGroup(ctx, guid, id)
 		}
 		if err != nil {
-			h.serverError(w, r, "Update device memberships error:", err)
+			kit.ServerError(w, r, h.log, "Update device memberships error:", err)
 			return
 		}
 	}
@@ -578,7 +562,7 @@ func (h *handlers) setMemberships(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := h.d.LogAction(kit.ForDevice(r, id), "device_group_membership_updated", "Device "+id+" groups set to ["+strings.Join(names, ", ")+"]"); err != nil {
-		h.serverError(w, r, "Update device memberships error:", err)
+		kit.ServerError(w, r, h.log, "Update device memberships error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, withData{Success: true, Data: groupGUIDs{GroupGUIDs: selected}})

@@ -54,22 +54,11 @@ func Register(d *kit.Deps) {
 	r.Patch("/api/folders/{id}/site", h.pinFolder, pin...)
 }
 
-// fail answers {"success":false,"error":<text of key>}.
-func fail(w http.ResponseWriter, r *http.Request, status int, key string, vars ...any) {
-	kit.Fail(w, r, status, kit.T(r, key, kit.Vars(vars...)))
-}
-
-// serverError logs what failed and answers 500.
-func (h *handlers) serverError(w http.ResponseWriter, r *http.Request, what string, err error) {
-	h.log.Error(what, err)
-	fail(w, r, http.StatusInternalServerError, "errors.server_error")
-}
-
 // ready answers 503 when the console has no server database, and then
 // reports false.
 func (h *handlers) ready(w http.ResponseWriter, r *http.Request) bool {
 	if h.data == nil {
-		fail(w, r, http.StatusServiceUnavailable, "sites.unavailable")
+		kit.FailKey(w, r, http.StatusServiceUnavailable, "sites.unavailable")
 		return false
 	}
 	return true
@@ -79,12 +68,12 @@ func (h *handlers) ready(w http.ResponseWriter, r *http.Request) bool {
 func (h *handlers) scope(w http.ResponseWriter, r *http.Request) (sitedata.Scope, bool) {
 	user := kit.User(r)
 	if user == nil {
-		fail(w, r, http.StatusUnauthorized, "errors.unauthorized")
+		kit.FailKey(w, r, http.StatusUnauthorized, "errors.unauthorized")
 		return sitedata.Scope{}, false
 	}
 	sc, err := h.data.ScopeFor(user.ID, user.Role)
 	if err != nil {
-		h.serverError(w, r, "Sites scope error:", err)
+		kit.ServerError(w, r, h.log, "Sites scope error:", err)
 		return sitedata.Scope{}, false
 	}
 	return sc, true
@@ -93,17 +82,13 @@ func (h *handlers) scope(w http.ResponseWriter, r *http.Request) (sitedata.Scope
 // site reads the site of the path when the account may see it; it
 // answers 404 or 500 otherwise and reports nil.
 func (h *handlers) site(w http.ResponseWriter, r *http.Request, sc sitedata.Scope, id string) *db.Site {
-	if id == "" {
-		fail(w, r, http.StatusNotFound, "sites.not_found")
-		return nil
-	}
 	site, err := h.data.DB().GetSite(id)
 	if err != nil && !errors.Is(err, db.ErrSiteNotFound) {
-		h.serverError(w, r, "Get site error:", err)
+		kit.ServerError(w, r, h.log, "Get site error:", err)
 		return nil
 	}
 	if site == nil || !sc.Has(site.OrgID) {
-		fail(w, r, http.StatusNotFound, "sites.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "sites.not_found")
 		return nil
 	}
 	return site
@@ -111,27 +96,22 @@ func (h *handlers) site(w http.ResponseWriter, r *http.Request, sc sitedata.Scop
 
 // node reads the node of the path when the account may see its site.
 func (h *handlers) node(w http.ResponseWriter, r *http.Request, sc sitedata.Scope) *db.RelayNode {
-	id := r.PathValue("id")
-	var n *db.RelayNode
-	var err error
-	if id != "" {
-		n, err = h.data.DB().GetRelayNode(id)
-	}
+	n, err := h.data.DB().GetRelayNode(r.PathValue("id"))
 	if err != nil && !errors.Is(err, db.ErrSiteNotFound) {
-		h.serverError(w, r, "Get relay node error:", err)
+		kit.ServerError(w, r, h.log, "Get relay node error:", err)
 		return nil
 	}
 	if n != nil {
 		site, err := h.data.DB().GetSite(n.SiteID)
 		if err != nil && !errors.Is(err, db.ErrSiteNotFound) {
-			h.serverError(w, r, "Get site error:", err)
+			kit.ServerError(w, r, h.log, "Get site error:", err)
 			return nil
 		}
 		if site != nil && sc.Has(site.OrgID) {
 			return n
 		}
 	}
-	fail(w, r, http.StatusNotFound, "sites.node_not_found")
+	kit.FailKey(w, r, http.StatusNotFound, "sites.node_not_found")
 	return nil
 }
 
@@ -139,25 +119,15 @@ func (h *handlers) node(w http.ResponseWriter, r *http.Request, sc sitedata.Scop
 func (h *handlers) writeError(w http.ResponseWriter, r *http.Request, what string, err error) {
 	switch {
 	case errors.Is(err, sitesvc.ErrNotFound):
-		fail(w, r, http.StatusNotFound, "sites.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "sites.not_found")
 	case errors.Is(err, sitesvc.ErrInvalidName):
-		fail(w, r, http.StatusBadRequest, "sites.name_invalid", "max", sitesvc.MaxNameLen)
+		kit.FailKey(w, r, http.StatusBadRequest, "sites.name_invalid", "max", sitesvc.MaxNameLen)
 	case errors.Is(err, sitesvc.ErrOtherOrg):
-		fail(w, r, http.StatusBadRequest, "sites.pin_other_org")
+		kit.FailKey(w, r, http.StatusBadRequest, "sites.pin_other_org")
 	case errors.Is(err, sitesvc.ErrInvalidPin):
-		fail(w, r, http.StatusBadRequest, "sites.pin_invalid")
+		kit.FailKey(w, r, http.StatusBadRequest, "sites.pin_invalid")
 	default:
-		h.serverError(w, r, what, err)
-	}
-}
-
-// audit writes the audit log; a failure is logged only.
-func (h *handlers) audit(r *http.Request, action, details string) {
-	if h.d.Audit == nil {
-		return
-	}
-	if err := h.d.LogAction(r, action, details); err != nil {
-		h.log.Error("Audit log error:", err)
+		kit.ServerError(w, r, h.log, what, err)
 	}
 }
 

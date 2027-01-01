@@ -28,7 +28,7 @@ func (h *handlers) pinTarget(w http.ResponseWriter, r *http.Request) (site *db.S
 	v := kit.Body(r).Get("site_id")
 	id, isText := v.Str()
 	if k := v.Kind(); k != middleware.KindUndefined && k != middleware.KindNull && !isText {
-		fail(w, r, http.StatusBadRequest, "sites.pin_invalid")
+		kit.FailKey(w, r, http.StatusBadRequest, "sites.pin_invalid")
 		return nil, false
 	}
 	id = strings.TrimSpace(id)
@@ -54,14 +54,14 @@ func (h *handlers) pinDevice(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	device := h.d.Backend.GetDeviceByID(ctx, id, false)
 	if device == nil {
-		fail(w, r, http.StatusNotFound, "devices.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "devices.not_found")
 		return
 	}
 	if allowed, err := h.d.DeviceGroups.UserCanAccessDevice(ctx, kit.User(r), device); err != nil {
-		h.serverError(w, r, "Device scope error:", err)
+		kit.ServerError(w, r, h.log, "Device scope error:", err)
 		return
 	} else if !allowed {
-		fail(w, r, http.StatusForbidden, "errors.forbidden")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 		return
 	}
 	site, ok := h.pinTarget(w, r)
@@ -79,9 +79,9 @@ func (h *handlers) pinDevice(w http.ResponseWriter, r *http.Request) {
 	out := pinAnswer{Site: h.data.DeviceSite(id, device.Str("ip"))}
 	if site != nil {
 		out.Pin = &sitedata.SiteRef{ID: site.ID, Name: site.Name}
-		h.audit(kit.ForDevice(r, id), "device_site_pinned", fmt.Sprintf("Pinned device %s to site %s (%s)", id, site.Name, site.ID))
+		h.d.Note(kit.ForDevice(r, id), h.log, "device_site_pinned", fmt.Sprintf("Pinned device %s to site %s (%s)", id, site.Name, site.ID))
 	} else {
-		h.audit(kit.ForDevice(r, id), "device_site_pinned", fmt.Sprintf("Removed the site pin of device %s", id))
+		h.d.Note(kit.ForDevice(r, id), h.log, "device_site_pinned", fmt.Sprintf("Removed the site pin of device %s", id))
 	}
 	kit.OK(w, r, out)
 }
@@ -95,25 +95,25 @@ func (h *handlers) pinFolder(w http.ResponseWriter, r *http.Request) {
 	raw := r.PathValue("id")
 	n, err := strconv.ParseInt(raw, 10, 32)
 	if err != nil || n <= 0 {
-		fail(w, r, http.StatusNotFound, "folders.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "folders.not_found")
 		return
 	}
 	folder, err := h.d.DeviceGroups.FolderByID(r.Context(), jsbind.Number(float64(n)))
 	if err != nil {
-		h.serverError(w, r, "Get folder error:", err)
+		kit.ServerError(w, r, h.log, "Get folder error:", err)
 		return
 	}
 	if folder == nil {
-		fail(w, r, http.StatusNotFound, "folders.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "folders.not_found")
 		return
 	}
 	// As for putting devices into it: an account pins only the folders open
 	// to it
 	if _, open, err := placement.Folder(r.Context(), h.d, kit.User(r), n); err != nil {
-		h.serverError(w, r, "Folder rights error:", err)
+		kit.ServerError(w, r, h.log, "Folder rights error:", err)
 		return
 	} else if !open {
-		fail(w, r, http.StatusForbidden, "errors.forbidden")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 		return
 	}
 	site, ok := h.pinTarget(w, r)
@@ -132,9 +132,9 @@ func (h *handlers) pinFolder(w http.ResponseWriter, r *http.Request) {
 	out := pinAnswer{}
 	if site != nil {
 		out.Pin = &sitedata.SiteRef{ID: site.ID, Name: site.Name}
-		h.audit(r, "folder_site_pinned", fmt.Sprintf("Pinned folder %s to site %s (%s)", ref, site.Name, site.ID))
+		h.d.Note(r, h.log, "folder_site_pinned", fmt.Sprintf("Pinned folder %s to site %s (%s)", ref, site.Name, site.ID))
 	} else {
-		h.audit(r, "folder_site_pinned", fmt.Sprintf("Removed the site pin of folder %s", ref))
+		h.d.Note(r, h.log, "folder_site_pinned", fmt.Sprintf("Removed the site pin of folder %s", ref))
 	}
 	kit.OK(w, r, out)
 }

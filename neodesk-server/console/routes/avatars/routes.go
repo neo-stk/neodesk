@@ -35,9 +35,6 @@ type handlers struct {
 // Register adds the group's routes.
 func Register(d *kit.Deps) {
 	h := &handlers{avatars: d.Avatars, db: d.Store, log: d.Log.Child("Avatar"), audit: d.LogAction}
-	if d.Audit == nil {
-		h.audit = func(*http.Request, string, string) error { return nil }
-	}
 	r := d.Router
 	r.Get("/api/users/avatars", h.list, d.RequireAuth, d.Limits.PanelRead.Middleware)
 	// Every account asks for pictures, like the list: the users section,

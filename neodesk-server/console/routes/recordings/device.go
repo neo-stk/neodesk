@@ -130,6 +130,10 @@ func (h *handlers) clientRefuse(w http.ResponseWriter, r *http.Request, err erro
 	httpx.WriteJSON(w, r, status, clientError{Error: "The server could not store the recording.", Code: "recording_failed"})
 }
 
+// webRemotePeer is the peer id the console's browser viewer connects
+// with (peer_connection_sessions.peer_id).
+const webRemotePeer = "panel-web-remote"
+
 // clientUpload answers POST /api/record?type=&file=, the record upload
 // of the RustDesk client, with the device's token: the NeoDesk app on a
 // computer uploads the recording it makes of a session there.
@@ -143,10 +147,6 @@ func (h *handlers) clientRefuse(w http.ResponseWriter, r *http.Request, err erro
 // Every answer is JSON; a refusal has "error", which stops the app's
 // upload. Recording off for the device refuses "new" with
 // recording_off.
-// webRemotePeer is the peer id the console's browser viewer connects
-// with (peer_connection_sessions.peer_id).
-const webRemotePeer = "panel-web-remote"
-
 func (h *handlers) clientUpload(w http.ResponseWriter, r *http.Request) {
 	device := kit.Device(r)
 	if device == nil {
@@ -329,7 +329,7 @@ func (h *handlers) clientUpload(w http.ResponseWriter, r *http.Request) {
 // noteNotSealed writes to the audit log that an upload of the computer was
 // refused because it wasn't sealed, and what ends that, once an hour.
 func (h *handlers) noteNotSealed(r *http.Request, deviceID string) {
-	now := h.now()
+	now := time.Now()
 	h.mu.Lock()
 	last, noted := h.unsealed[deviceID]
 	fresh := !noted || now.Sub(last) >= time.Hour

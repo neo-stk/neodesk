@@ -8,6 +8,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 )
@@ -23,20 +24,11 @@ const (
 // and strategies takes more (requirePanelAdmin).
 var adminRoles = map[string]bool{"admin": true, "super_admin": true, "server_admin": true, "global_admin": true}
 
-type errorBody struct {
-	Error string `json:"error"`
-}
-
-// fail answers {"error": message}.
-func fail(w http.ResponseWriter, r *http.Request, status int, message string) {
-	kit.JSON(w, r, status, errorBody{Error: message})
-}
-
 // serverFailure answers a request whose token check or device lookup
 // failed in the database: 500 {"error":"Server error"}.
 func (h *handlers) serverFailure(w http.ResponseWriter, r *http.Request, what string, err error) {
 	h.log.Error(what, err)
-	fail(w, r, http.StatusInternalServerError, msgServerError)
+	kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 }
 
 // bearerToken is extractBearerToken: the Authorization header as Node read
@@ -51,7 +43,7 @@ func bearerToken(r *http.Request) string {
 	if !ok {
 		return ""
 	}
-	return jsTrim(rest)
+	return jsbind.Trim(rest)
 }
 
 // tokenUser is the account behind a token, as the routes read it
@@ -107,7 +99,7 @@ func (h *handlers) requireAuth(next http.Handler) http.Handler {
 			}
 		}
 		if user == nil {
-			fail(w, r, http.StatusUnauthorized, msgAuthRequired)
+			kit.FailText(w, r, http.StatusUnauthorized, msgAuthRequired)
 			return
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), authUserKey{}, user)))
@@ -132,12 +124,12 @@ func unlessBearer(next http.Handler) http.Handler {
 func (h *handlers) tokenOrFail(w http.ResponseWriter, r *http.Request) *tokenUser {
 	token := bearerToken(r)
 	if token == "" {
-		fail(w, r, http.StatusUnauthorized, msgAuthRequired)
+		kit.FailText(w, r, http.StatusUnauthorized, msgAuthRequired)
 		return nil
 	}
 	user, ok := h.validate(w, r, token)
 	if ok && user == nil {
-		fail(w, r, http.StatusUnauthorized, msgInvalidToken)
+		kit.FailText(w, r, http.StatusUnauthorized, msgInvalidToken)
 	}
 	return user
 }

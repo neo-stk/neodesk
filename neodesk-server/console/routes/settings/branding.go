@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
 
@@ -41,8 +42,7 @@ type appearanceAnswer struct {
 // serverError is the answer of a read that failed: 500 with the
 // translated "server error".
 func (h *handlers) serverError(w http.ResponseWriter, r *http.Request, what string, err error) {
-	h.log.Error(what+" error:", err)
-	kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+	kit.ServerError(w, r, h.log, what+" error:", err)
 }
 
 // model returns the stored settings with their appearance model and
@@ -157,7 +157,7 @@ func (h *handlers) searchFonts(w http.ResponseWriter, r *http.Request) {
 	category, err2 := queryText(r, "category", "all", 20)
 	source, err3 := queryText(r, "source", "curated", 20)
 	var fonts []any
-	err := firstError(err1, err2, err3)
+	err := cmp.Or(err1, err2, err3)
 	if err == nil {
 		if source == "google" {
 			fonts, err = h.d.Branding.SearchGoogleFonts(query, category)
@@ -185,15 +185,6 @@ func queryText(r *http.Request, name, fallback string, limit int) (string, error
 		}
 	}
 	return goapipath.Slice(text, limit), nil
-}
-
-func firstError(errs ...error) error {
-	for _, err := range errs {
-		if err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // localFonts answers GET /api/settings/fonts/local: the fonts installed on

@@ -80,7 +80,6 @@ type handlers struct {
 	d   *kit.Deps
 	rec *recordings.Service
 	log *kit.Logger
-	now func() time.Time
 
 	// watched remembers who watched which recording when, so seeking
 	// (many range requests) writes one audit entry, not one per request
@@ -97,7 +96,7 @@ func Register(d *kit.Deps) {
 	if d.Recordings == nil {
 		return
 	}
-	h := &handlers{d: d, rec: d.Recordings, log: d.Log.Child("RECORDINGS"), now: time.Now, watched: map[string]time.Time{}, unsealed: map[string]time.Time{}}
+	h := &handlers{d: d, rec: d.Recordings, log: d.Log.Child("RECORDINGS"), watched: map[string]time.Time{}, unsealed: map[string]time.Time{}}
 	r := d.Router
 	connect := d.RequireAnyPermission(permissionsOf("")...)
 
@@ -200,12 +199,11 @@ func (h *handlers) refuse(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	var problem *recordings.SettingsProblem
-	if asProblem(err, &problem) {
+	if errors.As(err, &problem) {
 		kit.FailCode(w, r, http.StatusBadRequest, problem.Field+" "+problem.Reason, "recording_bad_setting")
 		return
 	}
-	h.log.Error("Recordings error:", err.Error())
-	kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+	kit.ServerError(w, r, h.log, "Recordings error:", err)
 }
 
 // device is a device or remote target the request may reach, with what
@@ -213,7 +211,6 @@ func (h *handlers) refuse(w http.ResponseWriter, r *http.Request, err error) {
 type target struct {
 	id, name, org string
 	orgs, groups  []string
-	object        *goapi.Object
 }
 
 // reach finds the device and checks the account sees it: 404 for a device
@@ -286,7 +283,7 @@ func (h *handlers) targetOf(ctx context.Context, id string, device *goapi.Object
 // readTarget is targetOf that says when the organizations or the groups of the
 // device couldn't be read; the target lacks those.
 func (h *handlers) readTarget(ctx context.Context, id string, device *goapi.Object) (*target, error) {
-	t := &target{id: id, object: device}
+	t := &target{id: id}
 	var unread error
 	if device != nil {
 		t.org = device.Str("org_id")
@@ -343,9 +340,6 @@ func (h *handlers) computerRule(ctx context.Context, id string) (*target, record
 // orgOf is the organization of a device as the API server has it (the
 // console's device object leaves it out), "" for none.
 func (h *handlers) orgOf(ctx context.Context, id string) (string, error) {
-	if h.d.GoAPI == nil {
-		return "", nil
-	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	resp, err := h.d.GoAPI.Get(ctx, "/peers/"+goapi.EncodeURIComponent(id))
@@ -399,7 +393,7 @@ type policyUnread struct{ error }
 // read, or only in part (policies_incomplete), it answers true with a
 // *policyUnread.
 func (h *handlers) policyForbids(ctx context.Context, deviceID string) (bool, error) {
-	if h.d.GoAPI == nil || strings.HasPrefix(deviceID, "rt_") {
+	if strings.HasPrefix(deviceID, "rt_") {
 		return false, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)

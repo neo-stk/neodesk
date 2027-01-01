@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/netmonitor"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -16,40 +17,9 @@ import (
 // whatever their type. The functions here are the JavaScript expressions
 // they applied to them.
 
-// text is String(v).
-func text(v middleware.Value) string {
-	switch v.Kind() {
-	case middleware.KindUndefined:
-		return "undefined"
-	case middleware.KindNull:
-		return "null"
-	case middleware.KindBool:
-		if b, _ := v.Bool(); b {
-			return "true"
-		}
-		return "false"
-	case middleware.KindNumber:
-		f, _ := v.Float()
-		return netmonitor.Number(f).String()
-	case middleware.KindString:
-		s, _ := v.Str()
-		return s
-	case middleware.KindArray:
-		items, _ := v.Array()
-		parts := make([]string, len(items))
-		for i, item := range items {
-			if k := item.Kind(); k != middleware.KindNull && k != middleware.KindUndefined {
-				parts[i] = text(item)
-			}
-		}
-		return strings.Join(parts, ",")
-	}
-	return "[object Object]"
-}
-
 // parseInt is parseInt(v, 10).
 func parseInt(v middleware.Value) netmonitor.Number {
-	return netmonitor.ParseInt(text(v))
+	return netmonitor.ParseInt(jsbind.Of(v).ToString())
 }
 
 // stringify is JSON.stringify(v) for a value that came out of JSON.parse:

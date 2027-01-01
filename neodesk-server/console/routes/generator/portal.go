@@ -67,7 +67,7 @@ func (h *handlers) manifest(w http.ResponseWriter, r *http.Request) {
 			if b.ArtifactSHA256 != "" {
 				sum = b.ArtifactSHA256
 			}
-			entry.Set("status", statusValue(b))
+			entry.Set("status", b.Status)
 			entry.Set("size_bytes", b.Size())
 			entry.Set("sha256", sum)
 		} else {
@@ -83,9 +83,6 @@ func (h *handlers) manifest(w http.ResponseWriter, r *http.Request) {
 		"platforms", platforms,
 	))
 }
-
-// statusValue is the build row's status column as it was stored.
-func statusValue(b *gen.Build) any { return b.Status }
 
 // page answers GET /api/d/{publicId}/page: what the download page shows.
 // The bundle's colour is used for the button only when white text on it
@@ -113,8 +110,12 @@ func (h *handlers) page(w http.ResponseWriter, r *http.Request) {
 	for _, b := range h.filterAvailableBuilds(builds) {
 		statusOf[b.Key()] = b.Status
 	}
-	gb := h.currentBranding(r)
-	logo := jsString(or(prop(brand, "logo_data_url"), pick(gb.Text("logo_type") == "image", or(gb.Text("logo_url"), ""), "")))
+	gb := h.branding.GetBranding()
+	own := ""
+	if gb.Text("logo_type") == "image" {
+		own = gb.Text("logo_url")
+	}
+	logo := jsString(or(prop(brand, "logo_data_url"), own))
 	background, _ := branding.BuildBackgroundValue(value(gb, "agent_bg_type"), value(gb, "agent_bg_color"), value(gb, "agent_bg_gradient"), value(gb, "agent_bg_image_url"))
 	accent := ""
 	if gen.ReadableOnWhite(prop(brand, "primary_color")) {
@@ -159,27 +160,11 @@ func (h *handlers) page(w http.ResponseWriter, r *http.Request) {
 	))
 }
 
-// currentBranding is the console's appearance settings in effect: the
-// defaults in NeoDesk mode.
-func (h *handlers) currentBranding(r *http.Request) *branding.Object {
-	if h.branding == nil {
-		return branding.DefaultBranding()
-	}
-	return h.branding.GetBranding()
-}
-
 // value is a setting as JavaScript read it: undefined (nil) when it is
 // not there.
 func value(o *branding.Object, key string) any {
 	v, _ := o.Get(key)
 	return v
-}
-
-func pick(cond bool, a, b any) any {
-	if cond {
-		return a
-	}
-	return b
 }
 
 // pendingAnswer is the answer while an installer is not built.

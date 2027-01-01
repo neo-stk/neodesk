@@ -102,7 +102,7 @@ func (h *handlers) mayRespond(w http.ResponseWriter, r *http.Request, action str
 // a host is protected), which the panel shows.
 func (h *handlers) passResponse(w http.ResponseWriter, r *http.Request, a apiAnswer, err error) {
 	if err != nil {
-		h.serverError(w, r, "Response action error:", err)
+		kit.ServerError(w, r, h.log, "Response action error:", err)
 		return
 	}
 	var data any

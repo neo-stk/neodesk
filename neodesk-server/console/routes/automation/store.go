@@ -1,7 +1,6 @@
 package automation
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -24,14 +23,6 @@ import (
 // list gives SQLite one value per element, and text PostgreSQL cannot read
 // as a number fails there and is stored as text on SQLite.
 
-// record is a row as the old console's driver returned it: the columns
-// in the order of the table, each with the value that goes into JSON.
-//
-// On SQLite a column goes out with whatever it holds: a column declared
-// INTEGER or REAL can hold fractions and text. On PostgreSQL a time is an
-// ISO text with milliseconds, a flag true or false, and condition_value
-// the number its column holds: eight bytes since store.Migrate widened
-// the Node console's four-byte real (BUGS AE4).
 // apiNames are the API names of columns named without the unit of the
 // formats standard: a rule's cooldown is cooldown_seconds.
 var apiNames = map[string]string{"cooldown_secs": "cooldown_seconds"}
@@ -44,16 +35,14 @@ func apiNameOf(column string) string {
 	return column
 }
 
-// columnOf is the column of a field of a rule's body.
-func columnOf(field string) string {
-	for column, name := range apiNames {
-		if name == field {
-			return column
-		}
-	}
-	return field
-}
-
+// record is a row as the old console's driver returned it: the columns
+// in the order of the table, each with the value that goes into JSON.
+//
+// On SQLite a column goes out with whatever it holds: a column declared
+// INTEGER or REAL can hold fractions and text. On PostgreSQL a time is an
+// ISO text with milliseconds, a flag true or false, and condition_value
+// the number its column holds: eight bytes since store.Migrate widened
+// the Node console's four-byte real (BUGS AE4).
 type record struct {
 	columns []string
 	values  []any // each a json.Marshaler and an sql.Scanner
@@ -61,25 +50,7 @@ type record struct {
 
 // MarshalJSON writes the row as an object.
 func (r record) MarshalJSON() ([]byte, error) {
-	var b bytes.Buffer
-	b.WriteByte('{')
-	for i, column := range r.columns {
-		if i > 0 {
-			b.WriteByte(',')
-		}
-		if name, ok := apiNames[column]; ok {
-			column = name
-		}
-		b.Write(jsjson.AppendQuoted(nil, column))
-		b.WriteByte(':')
-		value, err := r.values[i].(json.Marshaler).MarshalJSON()
-		if err != nil {
-			return nil, err
-		}
-		b.Write(value)
-	}
-	b.WriteByte('}')
-	return b.Bytes(), nil
+	return jsjson.Row(r.columns, r.values, apiNames)
 }
 
 // number returns a column as the JavaScript value the old console had for
@@ -263,7 +234,7 @@ func createRule(ctx context.Context, db *store.DB, rule newRule) (*record, error
 	q.add(`INSERT INTO alert_rules (name, description, enabled, condition_type, condition_op, condition_value,
                     severity, scope_device_id, cooldown_secs, notify_emails, created_by)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		rule.Name, rule.Description, flag(db, rule.Enabled),
+		rule.Name, rule.Description, jsbind.FlagFor(db, rule.Enabled),
 		rule.ConditionType, rule.ConditionOp, rule.ConditionValue.Or(jsbind.Number(0)),
 		rule.Severity, rule.ScopeDeviceID,
 		rule.CooldownSecs, rule.NotifyEmails, jsbind.String(rule.CreatedBy))
@@ -375,7 +346,7 @@ func withDeviceNames(ctx context.Context, db *store.DB, alerts []record) []recor
 	for i, a := range alerts {
 		if name := names[ids[i]]; name != "" {
 			alerts[i] = record{columns: append(append([]string(nil), a.columns...), "device_name"),
-				values: append(append([]any(nil), a.values...), jsonText(name))}
+				values: append(append([]any(nil), a.values...), jsonValue{name})}
 		}
 	}
 	return alerts
@@ -500,21 +471,15 @@ func withMarks(ctx context.Context, db *store.DB, alerts []record) ([]record, er
 		values := append([]any(nil), a.values...)
 		if m.kind == "window" {
 			columns = append(columns, "held_by", "held_window_id")
-			values = append(values, jsonText(m.windowName), jsonText(m.windowID))
+			values = append(values, jsonValue{m.windowName}, jsonValue{m.windowID})
 		} else {
 			columns = append(columns, "quiet")
-			values = append(values, jsonFlag(true))
+			values = append(values, jsonValue{true})
 		}
 		alerts[i] = record{columns: columns, values: values}
 	}
 	return alerts, nil
 }
-
-// jsonText is a column that goes out as a text.
-type jsonText string
-
-// MarshalJSON implements json.Marshaler.
-func (t jsonText) MarshalJSON() ([]byte, error) { return json.Marshal(string(t)) }
 
 // acknowledgeAlert marks the alert as acknowledged by username, now,
 // unless it is acknowledged already: the first acknowledgement stays.
@@ -617,16 +582,10 @@ func listCommands(ctx context.Context, db *store.DB, filter commandFilter) ([]re
 	commands, err := q.rows(ctx, db, "list remote commands")
 	for _, command := range commands {
 		last := len(command.values) - 1
-		command.values[last] = jsonFlag(command.number("has_result").ToNumber() == 1)
+		command.values[last] = jsonValue{command.number("has_result").ToNumber() == 1}
 	}
 	return commands, err
 }
-
-// jsonFlag is a column that goes out as true or false.
-type jsonFlag bool
-
-// MarshalJSON implements json.Marshaler.
-func (f jsonFlag) MarshalJSON() ([]byte, error) { return json.Marshal(bool(f)) }
 
 // commandByID returns the command with the id, nil when there is none.
 func commandByID(ctx context.Context, db *store.DB, id jsbind.Value) (*record, error) {

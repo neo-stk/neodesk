@@ -12,8 +12,7 @@
 // The MSI is the release's own, unchanged: the console can't write the
 // signed custom.txt into the template MSI's cabinet (no MSI or cabinet
 // writer, and the package would lose its signature), so the server
-// settings travel as MSI properties. The property contract is in
-// lead/receiver-app/MSI-CONTRACT.md and the PR that added this package.
+// settings travel as MSI properties (see Properties).
 // Both routes need enrollment.manage, as the device tokens do.
 package silentinstall
 
@@ -149,23 +148,6 @@ func (h *handlers) setup(w http.ResponseWriter, r *http.Request) {
 	kit.JSON(w, r, http.StatusOK, setupAnswer{Success: true, Server: h.serverOf(r), Release: h.msiOf()})
 }
 
-// refusal is {success:false, error, code}: error in the request's
-// language (silent_install.errors.<code>), the code itself without one.
-type refusal struct {
-	Success bool   `json:"success"`
-	Error   string `json:"error"`
-	Code    string `json:"code"`
-}
-
-func fail(w http.ResponseWriter, r *http.Request, status int, code string) {
-	key := "silent_install.errors." + code
-	text := kit.T(r, key, nil)
-	if text == "" || text == key {
-		text = code
-	}
-	kit.JSON(w, r, status, refusal{Error: text, Code: code})
-}
-
 // tokenPattern is what an enrollment token looks like: the console makes
 // 32 hex digits; older and scripted ones may use base64url.
 var tokenPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
@@ -232,26 +214,26 @@ func (h *handlers) installer(w http.ResponseWriter, r *http.Request) {
 		Arch  string `json:"arch"`
 	}
 	if err := kit.Bind(r, &body); err != nil {
-		fail(w, r, http.StatusBadRequest, "invalid_body")
+		kit.FailKeyed(w, r, http.StatusBadRequest, "silent_install.errors.", "invalid_body")
 		return
 	}
 	token := strings.TrimSpace(body.Token)
 	if !tokenPattern.MatchString(token) {
-		fail(w, r, http.StatusBadRequest, "invalid_token")
+		kit.FailKeyed(w, r, http.StatusBadRequest, "silent_install.errors.", "invalid_token")
 		return
 	}
 	group, ok := h.folderID(r.Context(), body.Group)
 	if !ok {
-		fail(w, r, http.StatusBadRequest, "invalid_group")
+		kit.FailKeyed(w, r, http.StatusBadRequest, "silent_install.errors.", "invalid_group")
 		return
 	}
 	if group > 0 && h.d.DeviceGroups != nil && h.d.Access != nil {
 		if _, open, err := placement.Folder(r.Context(), h.d, kit.User(r), group); err != nil {
 			h.log.Error("Read the folder of the installer:", err)
-			fail(w, r, http.StatusInternalServerError, "server_error")
+			kit.FailKeyed(w, r, http.StatusInternalServerError, "silent_install.errors.", "server_error")
 			return
 		} else if !open {
-			fail(w, r, http.StatusForbidden, "folder_forbidden")
+			kit.FailKeyed(w, r, http.StatusForbidden, "silent_install.errors.", "folder_forbidden")
 			return
 		}
 	}
@@ -260,11 +242,11 @@ func (h *handlers) installer(w http.ResponseWriter, r *http.Request) {
 		arch = Archs[0]
 	}
 	if err := h.checkToken(r.Context(), token); errors.Is(err, errTokenUnknown) || errors.Is(err, errTokenUsed) || errors.Is(err, errTokenFull) {
-		fail(w, r, http.StatusBadRequest, err.Error())
+		kit.FailKeyed(w, r, http.StatusBadRequest, "silent_install.errors.", err.Error())
 		return
 	} else if err != nil {
 		h.log.Error("Check the enrollment token:", err)
-		fail(w, r, http.StatusInternalServerError, "server_error")
+		kit.FailKeyed(w, r, http.StatusInternalServerError, "silent_install.errors.", "server_error")
 		return
 	}
 	rel := h.msiOf()
@@ -277,13 +259,13 @@ func (h *handlers) installer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if pkg == nil {
-		fail(w, r, http.StatusConflict, "no_release")
+		kit.FailKeyed(w, r, http.StatusConflict, "silent_install.errors.", "no_release")
 		return
 	}
 	msi, err := safepath.OpenRegular(h.releases.ResolveAsset(rel.Tag, pkg.Name))
 	if err != nil {
 		h.log.Error("Open the Companion MSI:", err)
-		fail(w, r, http.StatusInternalServerError, "server_error")
+		kit.FailKeyed(w, r, http.StatusInternalServerError, "silent_install.errors.", "server_error")
 		return
 	}
 	defer msi.Close()

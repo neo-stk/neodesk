@@ -3,19 +3,14 @@ package ndapi
 import (
 	"context"
 	"net/http"
-	"regexp"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 )
 
 // The route file's own checks of a request. They read the Authorization
 // header more loosely than the device guards of package kit: it has to
 // start with "Bearer ", and the rest is the token after trimming.
-
-var deviceIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{3,64}$`)
-
-// deviceIDPattern is /^[A-Za-z0-9_-]{3,64}$/ (DEVICE_ID_RE).
-func deviceIDPattern(id string) bool { return deviceIDRe.MatchString(id) }
 
 type callerKey struct{}
 
@@ -69,7 +64,7 @@ func (h *handlers) requireDeviceAuth(next http.Handler) http.Handler {
 			}
 			if err == nil && row == nil {
 				var bound string
-				if bound, err = h.d.Authn.ServerDeviceToken(r.Context(), token); err == nil && deviceIDPattern(bound) {
+				if bound, err = h.d.Authn.ServerDeviceToken(r.Context(), token); err == nil && authn.IsDeviceID(bound) {
 					next.ServeHTTP(w, withCaller(r, &caller{deviceID: bound, byDeviceToken: true}))
 					return
 				}
@@ -82,8 +77,8 @@ func (h *handlers) requireDeviceAuth(next http.Handler) http.Handler {
 		if r.Header.Get("Authorization") != "" {
 			present = "[present-invalid]"
 		}
-		h.log.Warn("Auth FAILED " + r.Method + " " + r.URL.EscapedPath() + " — Bearer=" + present + " ip=" + clientIP(r))
-		fail(w, r, http.StatusUnauthorized, "Missing or invalid Bearer access token")
+		h.log.Warn("Auth FAILED " + r.Method + " " + r.URL.EscapedPath() + " — Bearer=" + present + " ip=" + kit.KnownIP(r))
+		kit.FailText(w, r, http.StatusUnauthorized, "Missing or invalid Bearer access token")
 	})
 }
 
@@ -95,7 +90,7 @@ func (h *handlers) requireDeviceAuth(next http.Handler) http.Handler {
 func requireOperatorRole(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if c := callerOf(r); c.token.IsDeviceToken() || !isOperator(c.user) {
-			fail(w, r, http.StatusForbidden, "Insufficient permissions")
+			kit.FailText(w, r, http.StatusForbidden, "Insufficient permissions")
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -120,7 +115,7 @@ func (h *handlers) identifyDevice(next http.Handler) http.Handler {
 		if token, ok := bearerToken(r); ok {
 			row, err := h.d.Authn.LookupAccessToken(r.Context(), token)
 			if err == nil && row != nil {
-				if bound := row.ClientID.String; row.IsDeviceToken() && deviceIDPattern(bound) {
+				if bound := row.ClientID.String; row.IsDeviceToken() && authn.IsDeviceID(bound) {
 					c.deviceID, c.byDeviceToken = bound, true
 				}
 				c.token = row
@@ -130,7 +125,7 @@ func (h *handlers) identifyDevice(next http.Handler) http.Handler {
 				}
 			}
 			if err == nil && row == nil {
-				if bound, err := h.d.Authn.ServerDeviceToken(r.Context(), token); err == nil && deviceIDPattern(bound) {
+				if bound, err := h.d.Authn.ServerDeviceToken(r.Context(), token); err == nil && authn.IsDeviceID(bound) {
 					c.deviceID, c.byDeviceToken = bound, true
 					next.ServeHTTP(w, withCaller(r, c))
 					return
@@ -138,11 +133,11 @@ func (h *handlers) identifyDevice(next http.Handler) http.Handler {
 			}
 			c.byDeviceToken = false
 		}
-		if header := headerText(r, "X-Device-Id"); header != "" && deviceIDPattern(header) {
+		if header := headerText(r, "X-Device-Id"); header != "" && authn.IsDeviceID(header) {
 			c.deviceID = header
 			next.ServeHTTP(w, withCaller(r, c))
 			return
 		}
-		fail(w, r, http.StatusUnauthorized, "Missing device identification")
+		kit.FailText(w, r, http.StatusUnauthorized, "Missing device identification")
 	})
 }

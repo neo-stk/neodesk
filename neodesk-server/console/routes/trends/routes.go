@@ -103,8 +103,7 @@ func (h *handlers) trends(w http.ResponseWriter, r *http.Request) {
 	days := daysOf(jsreq.Query(r, "days"))
 	scope, err := h.scope(r)
 	if err != nil {
-		h.log.Error("Trends device scope error:", err)
-		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+		kit.ServerError(w, r, h.log, "Trends device scope error:", err)
 		return
 	}
 	entry, err := h.collected(r.Context(), days)

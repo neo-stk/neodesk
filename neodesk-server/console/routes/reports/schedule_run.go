@@ -242,7 +242,7 @@ func (h *handlers) sendReport(ctx context.Context, id int64, s Schedule, from, t
 		// an account limited to some devices reads the reports it saved
 		return 0, &stopError{"owner_no_access", "the account that set up the schedule (" + owner.Username + ") may no longer read this report"}
 	}
-	if !accountmail.Ready(ctx, h.d) {
+	if !h.d.Mail.Ready(ctx) {
 		return 0, mail.ErrNoSMTP
 	}
 	typ := row.Str("report_type")

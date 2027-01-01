@@ -233,21 +233,17 @@ func unzip(t *testing.T, body string) map[string]string {
 	return out
 }
 
-// The command and install.cmd quote what msiexec would split, and the
-// batch file doubles a percent sign.
-func TestSilentInstallCommandQuotesValues(t *testing.T) {
+// install.cmd quotes what msiexec would split and doubles a percent sign.
+func TestInstallCmdQuotesValues(t *testing.T) {
 	p := silentinstall.Properties{
 		Server: silentinstall.Server{IDServer: "support.example.com:21116", Key: "abc+/=", APIServer: "https://support.example.com/a b"},
 		Token:  "tok%en", Group: 12,
 	}
-	want := `msiexec /i neodesk-companion.msi /qn SERVER=support.example.com:21116 KEY=abc+/= API="https://support.example.com/a b" TOKEN=tok%en GROUP=12`
-	if got := silentinstall.Command(p); got != want {
-		t.Errorf("Command:\n got  %s\n want %s", got, want)
+	want := `neodesk-companion.msi" /qn SERVER=support.example.com:21116 KEY=abc+/= API="https://support.example.com/a b" TOKEN=tok%%en GROUP=12`
+	if cmd := silentinstall.InstallCmd(p); !strings.Contains(cmd, want) {
+		t.Errorf("install.cmd:\n%s\n want %s", cmd, want)
 	}
-	if cmd := silentinstall.InstallCmd(p); !strings.Contains(cmd, ` TOKEN=tok%%en GROUP=12`) {
-		t.Errorf("install.cmd does not double the percent sign:\n%s", cmd)
-	}
-	if got := silentinstall.Command(silentinstall.Properties{Server: silentinstall.Server{IDServer: "h", Key: "k"}, Token: "t"}); got != "msiexec /i neodesk-companion.msi /qn SERVER=h KEY=k TOKEN=t" {
-		t.Errorf("without API and GROUP: %s", got)
+	if cmd := silentinstall.InstallCmd(silentinstall.Properties{Server: silentinstall.Server{IDServer: "h", Key: "k"}, Token: "t"}); !strings.Contains(cmd, `.msi" /qn SERVER=h KEY=k TOKEN=t`+"\r\n") {
+		t.Errorf("without API and GROUP:\n%s", cmd)
 	}
 }

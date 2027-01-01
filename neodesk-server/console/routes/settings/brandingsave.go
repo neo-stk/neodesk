@@ -48,7 +48,8 @@ func (h *handlers) saveBranding(w http.ResponseWriter, r *http.Request) {
 	}
 	// The settings are an object; a list names no setting and would only
 	// be stored as a new revision and audited as a change
-	if _, isObject := updates.(*branding.Object); !isObject {
+	settings, isObject := updates.(*branding.Object)
+	if !isObject {
 		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.invalid_branding_data", nil))
 		return
 	}
@@ -57,8 +58,8 @@ func (h *handlers) saveBranding(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mode, setMode := "", false
-	if o, ok := updates.(*branding.Object); ok && o.Has(modeField) {
-		value, _ := o.Get(modeField)
+	if settings.Has(modeField) {
+		value, _ := settings.Get(modeField)
 		text, isText := value.(string)
 		if !isText || !brandmode.Valid(text) {
 			kit.Fail(w, r, http.StatusBadRequest, inCallersLanguage(r, "Invalid branding mode"))
@@ -94,12 +95,7 @@ func (h *handlers) saveBranding(w http.ResponseWriter, r *http.Request) {
 	}
 	action, details := "branding_update", "Updated branding configuration"
 	if themeOnly(updates) {
-		mode, err := branding.ToString(branding.Field(updates, "theme_mode"))
-		if err != nil {
-			h.serverError(w, r, "Save branding", err)
-			return
-		}
-		action, details = "theme_toggle", "Theme switched to "+mode
+		action, details = "theme_toggle", "Theme switched to "+settings.Text("theme_mode")
 	}
 	if !modeOnly(updates) {
 		_ = h.d.LogAction(r, action, details)

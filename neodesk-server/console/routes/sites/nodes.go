@@ -87,15 +87,10 @@ func (h *handlers) enrollmentToken(w http.ResponseWriter, r *http.Request) {
 	}
 	glue := h.data.Glue()
 	if glue == nil || glue.ControlPort == 0 || glue.Pin == "" {
-		fail(w, r, http.StatusServiceUnavailable, "sites.nodes_off")
+		kit.FailKey(w, r, http.StatusServiceUnavailable, "sites.nodes_off")
 		return
 	}
-	user := kit.User(r)
-	createdBy := ""
-	if user != nil {
-		createdBy = user.Username
-	}
-	token, t, err := h.data.Sites().CreateEnrollmentToken(site.ID, createdBy)
+	token, t, err := h.data.Sites().CreateEnrollmentToken(site.ID, kit.User(r).Username)
 	if err != nil {
 		h.writeError(w, r, "Create enrollment token error:", err)
 		return
@@ -103,7 +98,7 @@ func (h *handlers) enrollmentToken(w http.ResponseWriter, r *http.Request) {
 	server := net.JoinHostPort(h.controlHost(r), strconv.Itoa(glue.ControlPort))
 	join := wire.Join{Server: server, Pin: glue.Pin, Token: token}.Encode()
 	cmds := commandsFor(join)
-	h.audit(r, "relay_node_token_created", fmt.Sprintf("Enrollment token for site %s (%s), expires %s", site.Name, site.ID, t.ExpiresAt.Format(time.RFC3339)))
+	h.d.Note(r, h.log, "relay_node_token_created", fmt.Sprintf("Enrollment token for site %s (%s), expires %s", site.Name, site.ID, t.ExpiresAt.Format(time.RFC3339)))
 	kit.OK(w, r, tokenAnswer{Token: token, Join: join, Server: server, Command: cmds.Linux, Commands: cmds, ExpiresAt: t.ExpiresAt})
 }
 
@@ -127,7 +122,7 @@ func (h *handlers) revokeNode(w http.ResponseWriter, r *http.Request) {
 			h.writeError(w, r, "Revoke relay node error:", err)
 			return
 		}
-		h.audit(r, "relay_node_revoked", fmt.Sprintf("Revoked relay node %s (%s)", n.Name, n.ID))
+		h.d.Note(r, h.log, "relay_node_revoked", fmt.Sprintf("Revoked relay node %s (%s)", n.Name, n.ID))
 	}
 	kit.JSON(w, r, http.StatusOK, done{Success: true})
 }
@@ -147,7 +142,7 @@ func (h *handlers) renameNode(w http.ResponseWriter, r *http.Request) {
 	}
 	name, isText := kit.Body(r).Get("name").Str()
 	if !isText {
-		fail(w, r, http.StatusBadRequest, "sites.name_invalid", "max", sitesvc.MaxNameLen)
+		kit.FailKey(w, r, http.StatusBadRequest, "sites.name_invalid", "max", sitesvc.MaxNameLen)
 		return
 	}
 	if err := h.data.Sites().RenameNode(n.ID, name); err != nil {
@@ -156,10 +151,10 @@ func (h *handlers) renameNode(w http.ResponseWriter, r *http.Request) {
 	}
 	renamed, err := h.data.DB().GetRelayNode(n.ID)
 	if err != nil || renamed == nil {
-		h.serverError(w, r, "Get relay node error:", err)
+		kit.ServerError(w, r, h.log, "Get relay node error:", err)
 		return
 	}
-	h.audit(r, "relay_node_renamed", fmt.Sprintf("Renamed relay node %s (%s) to %s", n.Name, n.ID, renamed.Name))
+	h.d.Note(r, h.log, "relay_node_renamed", fmt.Sprintf("Renamed relay node %s (%s) to %s", n.Name, n.ID, renamed.Name))
 	kit.OK(w, r, h.nodeOf(*renamed))
 }
 
@@ -187,17 +182,17 @@ func (h *handlers) reachability(w http.ResponseWriter, r *http.Request) {
 	store := h.data.DB()
 	results, err := store.ListSiteReachability()
 	if err != nil {
-		h.serverError(w, r, "List reachability error:", err)
+		kit.ServerError(w, r, h.log, "List reachability error:", err)
 		return
 	}
 	nodes, err := store.ListRelayNodes("")
 	if err != nil {
-		h.serverError(w, r, "List relay nodes error:", err)
+		kit.ServerError(w, r, h.log, "List relay nodes error:", err)
 		return
 	}
 	allSites, err := store.ListSites("", true)
 	if err != nil {
-		h.serverError(w, r, "List sites error:", err)
+		kit.ServerError(w, r, h.log, "List sites error:", err)
 		return
 	}
 	visibleSite := map[string]bool{}

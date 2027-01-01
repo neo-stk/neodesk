@@ -16,10 +16,6 @@ import (
 // and a time on PostgreSQL. On SQLite created_at is declared DATETIME,
 // which the Go driver would turn into a time; the second created_at
 // (+created_at has no declared type) puts the stored text in its place.
-//
-// Ids are bound as Number(req.params.id) was: NaN finds nothing on SQLite
-// and is an error on PostgreSQL, like a fraction or a number beyond the
-// column's range.
 
 // savedReports is getSavedReports(): every saved report, newest first.
 func savedReports(ctx context.Context, db *store.DB) ([]*goapi.Object, error) {

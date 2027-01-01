@@ -29,7 +29,7 @@ func isFieldGroupRow(group *goapi.Object) bool {
 // isDynamicGroupRow reports whether a group row takes its members from a
 // rule (a tag or a field filter) rather than from stored members.
 func isDynamicGroupRow(group *goapi.Object) bool {
-	kind := jsTextOf(or(devicegroups.Plain(group.Get("source_type")), "manual"))
+	kind := jsTextOf(goapi.Or(devicegroups.Plain(group.Get("source_type")), "manual"))
 	return kind == "tag" || kind == devicefields.GroupSource
 }
 
@@ -58,16 +58,10 @@ func (h *handlers) maskFieldFilters(r *http.Request, groups []*goapi.Object) ([]
 
 // maskFieldFilter is maskFieldFilters for one field group.
 func (h *handlers) maskFieldFilter(r *http.Request, viewer *devicefields.Viewer, group *goapi.Object) (*goapi.Object, error) {
-	stored := jsTextOf(or(devicegroups.Plain(group.Get("tag_filter")), ""))
-	var visible []devicefields.Condition
-	hidden := 0
-	if h.d.DeviceFields != nil {
-		var err error
-		if visible, hidden, err = h.d.DeviceFields.FilterFor(r.Context(), viewer, stored); err != nil {
-			return nil, err
-		}
-	} else if conds, err := devicefields.ParseGroupFilter(stored); err == nil {
-		hidden = len(conds)
+	stored := jsTextOf(goapi.Or(devicegroups.Plain(group.Get("tag_filter")), ""))
+	visible, hidden, err := h.d.DeviceFields.FilterFor(r.Context(), viewer, stored)
+	if err != nil {
+		return nil, err
 	}
 	list := make([]any, len(visible))
 	for i, c := range visible {
@@ -91,17 +85,14 @@ func (h *handlers) checkFieldFilter(r *http.Request, p *devicegroups.GroupPayloa
 	var storedConds []devicefields.Condition
 	storedText := ""
 	if isFieldGroupRow(stored) {
-		storedText = jsTextOf(or(devicegroups.Plain(stored.Get("tag_filter")), ""))
+		storedText = jsTextOf(goapi.Or(devicegroups.Plain(stored.Get("tag_filter")), ""))
 		storedConds, _ = devicefields.ParseGroupFilter(storedText)
 	}
 	viewer := fieldroutes.ViewerOf(h.d, r)
 	if storedText != "" {
-		visible, hidden := storedConds, 0
-		if h.d.DeviceFields != nil {
-			var err error
-			if visible, hidden, err = h.d.DeviceFields.FilterFor(r.Context(), viewer, storedText); err != nil {
-				return err
-			}
+		visible, hidden, err := h.d.DeviceFields.FilterFor(r.Context(), viewer, storedText)
+		if err != nil {
+			return err
 		}
 		if hidden > 0 {
 			if p.SourceType != devicefields.GroupSource || p.FieldFilterErr != nil || !slices.Equal(p.FieldFilter, visible) {
@@ -122,9 +113,6 @@ func (h *handlers) checkFieldFilter(r *http.Request, p *devicegroups.GroupPayloa
 		p.TagFilter = storedText
 		return nil
 	}
-	if h.d.DeviceFields == nil {
-		return &devicefields.Refusal{Status: http.StatusBadRequest, Code: "group_filter_required", English: "Device fields are not available"}
-	}
 	text, err := h.d.DeviceFields.CheckGroupFilter(r.Context(), viewer, p.FieldFilter)
 	if err != nil {
 		return err
@@ -133,22 +121,14 @@ func (h *handlers) checkFieldFilter(r *http.Request, p *devicegroups.GroupPayloa
 	return nil
 }
 
-// refuseField answers a refusal of a field filter.
-func (h *handlers) refuseField(w http.ResponseWriter, r *http.Request, err error) {
-	fieldroutes.Refuse(h.d, w, r, err)
-}
-
 // fieldGroupsOf are the field groups of rows that take in the device.
 func (h *handlers) fieldGroupsOf(r *http.Request, groups []*goapi.Object, id string) ([]*goapi.Object, error) {
-	if h.d.DeviceFields == nil {
-		return nil, nil
-	}
 	var out []*goapi.Object
 	for _, group := range groups {
 		if !isFieldGroupRow(group) {
 			continue
 		}
-		matched, err := h.d.DeviceFields.GroupMembers(r.Context(), jsTextOf(or(devicegroups.Plain(group.Get("tag_filter")), "")), []string{id})
+		matched, err := h.d.DeviceFields.GroupMembers(r.Context(), jsTextOf(goapi.Or(devicegroups.Plain(group.Get("tag_filter")), "")), []string{id})
 		if err != nil {
 			return nil, err
 		}
@@ -163,7 +143,7 @@ func (h *handlers) fieldGroupsOf(r *http.Request, groups []*goapi.Object, id str
 // each device of ids, as rows of guid, name and kind (no filter), for the
 // device list's groups. A failed read gives none.
 func (h *handlers) fieldMemberships(r *http.Request, ids []string) map[string][]*goapi.Object {
-	if h.d.DeviceFields == nil || len(ids) == 0 {
+	if len(ids) == 0 {
 		return nil
 	}
 	groups, err := h.visibleGroups(r)
@@ -175,7 +155,7 @@ func (h *handlers) fieldMemberships(r *http.Request, ids []string) map[string][]
 		if !isFieldGroupRow(group) {
 			continue
 		}
-		matched, err := h.d.DeviceFields.GroupMembers(r.Context(), jsTextOf(or(devicegroups.Plain(group.Get("tag_filter")), "")), ids)
+		matched, err := h.d.DeviceFields.GroupMembers(r.Context(), jsTextOf(goapi.Or(devicegroups.Plain(group.Get("tag_filter")), "")), ids)
 		if err != nil || len(matched) == 0 {
 			continue
 		}

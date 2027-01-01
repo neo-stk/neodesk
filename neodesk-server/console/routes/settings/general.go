@@ -84,28 +84,6 @@ type failure struct {
 	Error   any  `json:"error"`
 }
 
-// serverError answers 500 with the translated "server error".
-func (g *general) serverError(w http.ResponseWriter, r *http.Request, what string, err error) {
-	g.log.Error(what+":", err)
-	kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
-}
-
-// messageOr is err.message || fallback.
-func messageOr(err error, fallback string) string {
-	if msg := err.Error(); msg != "" {
-		return msg
-	}
-	return fallback
-}
-
-// orText is "value || text" for a value from the API client.
-func orText(value any, text string) any {
-	if goapi.Truthy(value) {
-		return value
-	}
-	return text
-}
-
 // statusOf is err.statusCode || 500.
 func statusOf(err error) int {
 	var refusal *restart.Error
@@ -113,32 +91,6 @@ func statusOf(err error) int {
 		return refusal.StatusCode()
 	}
 	return http.StatusInternalServerError
-}
-
-// nodePlatform is process.platform for the system Go runs on.
-func nodePlatform() string {
-	switch runtime.GOOS {
-	case "windows":
-		return "win32"
-	case "solaris", "illumos":
-		return "sunos"
-	}
-	return runtime.GOOS
-}
-
-// nodeArch is process.arch for the processor Go runs on.
-func nodeArch() string {
-	switch runtime.GOARCH {
-	case "amd64":
-		return "x64"
-	case "386":
-		return "ia32"
-	case "mipsle":
-		return "mipsel"
-	case "ppc64le":
-		return "ppc64"
-	}
-	return runtime.GOARCH
 }
 
 // hostname is os.hostname().
@@ -156,4 +108,9 @@ func heapUsed() uint64 {
 	var mem runtime.MemStats
 	runtime.ReadMemStats(&mem)
 	return mem.HeapAlloc
+}
+
+// serverError is kit.ServerError with the log of the group.
+func (g *general) serverError(w http.ResponseWriter, r *http.Request, what string, err error) {
+	kit.ServerError(w, r, g.log, what+":", err)
 }

@@ -22,6 +22,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/guestaccess"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
 )
 
@@ -90,7 +91,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	body := kit.Body(r)
 	list, _ := body.Get("peer_ids").Array()
 	if len(list) == 0 {
-		kit.JSON(w, r, http.StatusBadRequest, failure{Error: "peer_ids required"})
+		kit.FailText(w, r, http.StatusBadRequest, "peer_ids required")
 		return
 	}
 	peerIDs := make([]any, len(list))
@@ -99,29 +100,29 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		value, err := goapi.Parse(item.Raw())
 		text, isText := guestaccess.JSText(value)
 		if err != nil || !isText {
-			kit.JSON(w, r, http.StatusInternalServerError, failure{Error: guestaccess.ErrNotText.Error()})
+			kit.FailText(w, r, http.StatusInternalServerError, guestaccess.ErrNotText.Error())
 			return
 		}
 		peerIDs[i], ids[i] = text, text
 	}
-	ttl, hasTTL := bodyValue(r, "ttl_minutes")
-	label, _ := bodyValue(r, "label")
-	uses, _ := bodyValue(r, "max_uses")
+	ttl, hasTTL := jsreq.Member(r, "ttl_minutes")
+	label, _ := jsreq.Member(r, "label")
+	uses, _ := jsreq.Member(r, "max_uses")
 	if problem := linkTypes(ttl, label, uses); problem != "" {
-		kit.JSON(w, r, http.StatusBadRequest, failure{Error: problem})
+		kit.FailText(w, r, http.StatusBadRequest, problem)
 		return
 	}
 
 	devices, missing := h.scopeDevices(r.Context(), ids)
 	scope, err := h.scope(r.Context(), scopeUser(r), devices)
 	if err != nil {
-		kit.JSON(w, r, http.StatusInternalServerError, failure{Error: err.Error()})
+		kit.FailText(w, r, http.StatusInternalServerError, err.Error())
 		return
 	}
 	if !scope.Unlimited() {
 		for _, device := range devices {
 			if missing[device.ID] || !scope.Has(device.ID) {
-				kit.JSON(w, r, http.StatusForbidden, failure{Error: "One or more devices are outside your device scope"})
+				kit.FailText(w, r, http.StatusForbidden, "One or more devices are outside your device scope")
 				return
 			}
 		}
@@ -131,14 +132,14 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	if viewOnly {
 		for _, id := range ids {
 			if !watchable(h.device(r.Context(), id)) {
-				kit.JSON(w, r, http.StatusBadRequest, failure{Error: viewOnlyRefused})
+				kit.FailText(w, r, http.StatusBadRequest, viewOnlyRefused)
 				return
 			}
 		}
 	}
 	if len(missing) > 0 {
 		// A link to an id that is no device opens nothing
-		kit.JSON(w, r, http.StatusNotFound, failure{Error: kit.T(r, "devices.not_found", nil)})
+		kit.FailText(w, r, http.StatusNotFound, kit.T(r, "devices.not_found", nil))
 		return
 	}
 
@@ -240,20 +241,6 @@ func scopeUser(r *http.Request) *access.ScopeUser {
 	return &access.ScopeUser{ID: user.ID, Username: user.Username, Role: user.Role}
 }
 
-// bodyValue is req.body[key] as a parsed JSON value. defined is false
-// when the body does not have the key.
-func bodyValue(r *http.Request, key string) (value any, defined bool) {
-	raw := kit.Body(r).Get(key).Raw()
-	if raw == nil {
-		return nil, false
-	}
-	value, err := goapi.Parse(raw)
-	if err != nil {
-		return nil, false
-	}
-	return value, true
-}
-
 // guestAdmin reports a role that sees and takes back the links of every
 // account, the roles the API server's guest handlers count as guest
 // admins.
@@ -325,7 +312,7 @@ func (h *handlers) revoke(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			if createdBy(grant) != user.Username {
-				kit.JSON(w, r, http.StatusForbidden, failure{Error: "forbidden"})
+				kit.FailText(w, r, http.StatusForbidden, "forbidden")
 				return
 			}
 		}
@@ -413,7 +400,7 @@ func (h *handlers) peers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if token == "" {
-		kit.JSON(w, r, http.StatusBadRequest, failure{Error: "token required"})
+		kit.FailText(w, r, http.StatusBadRequest, "token required")
 		return
 	}
 	resp, err := h.api.Get(r.Context(), "/guest/access-links/peers", goapi.Query("token", token))
@@ -444,7 +431,7 @@ func (h *handlers) desktop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if guest == "" {
-		kit.JSON(w, r, http.StatusUnauthorized, failure{Error: "guest token required"})
+		kit.FailText(w, r, http.StatusUnauthorized, "guest token required")
 		return
 	}
 	query := reqquery.Of(r)
@@ -456,7 +443,7 @@ func (h *handlers) desktop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if grant == nil || !guestaccess.PeerAllowed(grant.Data, peerID) {
-		kit.JSON(w, r, http.StatusForbidden, failure{Error: "Invalid or expired guest link"})
+		kit.FailText(w, r, http.StatusForbidden, "Invalid or expired guest link")
 		return
 	}
 	goapipath.ProxyToGo(h.api, w, r, http.MethodPost, func() (string, error) {

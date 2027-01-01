@@ -31,6 +31,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -132,7 +133,7 @@ func (h *handlers) alertFilter(w http.ResponseWriter, r *http.Request) (core.Ale
 		return f, false
 	}
 	for name, v := range map[string]string{"about_neodesk": f.AboutNeoDesk, "linked": f.Linked} {
-		if !oneOf(v, "", "yes", "no") {
+		if !slices.Contains([]string{"", "yes", "no"}, v) {
 			h.badQuery(w, r, name)
 			return f, false
 		}

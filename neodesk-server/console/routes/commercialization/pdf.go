@@ -53,8 +53,7 @@ func (h *handlers) reportsExport(csv http.HandlerFunc) http.HandlerFunc {
 				return
 			}
 		}
-		h.log.Error("Billing reports PDF error:", err)
-		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+		kit.ServerError(w, r, h.log, "Billing reports PDF error:", err)
 	}
 }
 

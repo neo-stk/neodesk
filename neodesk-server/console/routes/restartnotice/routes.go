@@ -12,9 +12,9 @@ package restartnotice
 
 import (
 	"net/http"
-	"regexp"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/restartnotices"
@@ -77,24 +77,16 @@ func (h *handlers) fromViewer(w http.ResponseWriter, r *http.Request) {
 	}
 	answer, err := h.d.RestartNotices.Watch(r.Context(), restartnotices.Request{UserID: kit.UserID(r), DeviceID: id, Mail: body.Mail})
 	if err != nil {
-		h.log.Error("Restart notice error:", err)
-		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+		kit.ServerError(w, r, h.log, "Restart notice error:", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, viewerAnswer{Success: true, Answer: answer, At: httpx.ISOTime(answer.At)})
 }
 
-var deviceIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{3,64}$`)
-
 // watchable reports whether the id can be a device's: well formed, and
 // not a remote target's (rt_...), which registers with no signal server.
 func watchable(id string) bool {
-	return deviceIDRe.MatchString(id) && !strings.HasPrefix(id, "rt_")
-}
-
-// failure is Desktop's error answer.
-type failure struct {
-	Error string `json:"error"`
+	return authn.IsDeviceID(id) && !strings.HasPrefix(id, "rt_")
 }
 
 // account is who a Desktop's token belongs to: an access token of the
@@ -142,7 +134,7 @@ func (h *handlers) account(r *http.Request) (user *session.User, ok bool) {
 //	403 {"error":"forbidden"}                  no Connect to devices, or not the account's device
 //	404 {"error":"not_found"}
 func (h *handlers) fromDesktop(w http.ResponseWriter, r *http.Request) {
-	fail := func(status int, message string) { kit.JSON(w, r, status, failure{Error: message}) }
+	fail := func(status int, message string) { kit.FailText(w, r, status, message) }
 	user, ok := h.account(r)
 	if !ok {
 		fail(http.StatusInternalServerError, "Server error")

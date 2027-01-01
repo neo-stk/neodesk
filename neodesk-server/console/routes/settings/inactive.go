@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
@@ -39,7 +40,7 @@ func (g *general) getInactive(w http.ResponseWriter, r *http.Request) {
 // MaxInactiveDays turns it on.
 func (g *general) setInactive(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
-	if refuseNothingToSave(w, r, body, "days") {
+	if kit.RefuseNothingToSave(w, r, body, "days") {
 		return
 	}
 	days, ok := jsreq.Prop(body, "days").(float64)
@@ -49,7 +50,7 @@ func (g *general) setInactive(w http.ResponseWriter, r *http.Request) {
 	}
 	n := int(days)
 	if result, ok := g.setConfigs(r, []configPair{{lifecycle.InactiveDaysKey, strconv.Itoa(n)}}); !ok {
-		kit.JSON(w, r, http.StatusInternalServerError, failure{Error: orText(result.Get("error"), "Failed to save the inactive accounts rule")})
+		kit.JSON(w, r, http.StatusInternalServerError, failure{Error: goapi.Or(result.Get("error"), "Failed to save the inactive accounts rule")})
 		return
 	}
 	details := "Disable accounts that have not signed in: off"

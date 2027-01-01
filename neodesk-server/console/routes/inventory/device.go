@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
@@ -48,10 +49,6 @@ func member(r *http.Request, name string) (jsjson.Value, error) {
 func (h *handlers) failUpload(w http.ResponseWriter, r *http.Request, log *kit.Logger, err error) {
 	log.Error("Upload error:", jsbind.Message(err))
 	kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "api_errors.internal_server_error", nil))
-}
-
-type done struct {
-	Success bool `json:"success"`
 }
 
 // upload answers POST inventory with the body {device_id?, hardware,
@@ -120,7 +117,7 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.log.Info(fmt.Sprintf("Full inventory received from %s (HW + %d apps)", device, len(software.Get("apps").Items())))
-	kit.JSON(w, r, http.StatusOK, done{Success: true})
+	kit.OK(w, r, nil)
 }
 
 // updatePeerInfo writes what a report says about the device into the info
@@ -182,8 +179,7 @@ func (h *handlers) updatePeerInfo(ctx context.Context, id string, hardware jsjso
 }
 
 // object is an object built in a route, its keys in the order JavaScript
-// keeps them. A member that is undefined stays in its place and is left
-// out of the JSON.
+// keeps them.
 type object struct {
 	keys    []string
 	members map[string]jsjson.Value
@@ -210,19 +206,13 @@ func (o *object) set(key string, value jsjson.Value) {
 // json is JSON.stringify(o).
 func (o *object) json() string {
 	b := []byte{'{'}
-	first := true
-	for _, key := range o.keys {
-		value := o.members[key]
-		if value.Kind() == jsjson.Undefined {
-			continue
-		}
-		if !first {
+	for i, key := range o.keys {
+		if i > 0 {
 			b = append(b, ',')
 		}
-		first = false
 		b = jsjson.AppendQuoted(b, key)
 		b = append(b, ':')
-		text, _ := value.MarshalJSON()
+		text, _ := o.members[key].MarshalJSON()
 		b = append(b, text...)
 	}
 	return string(append(b, '}'))
@@ -269,10 +259,10 @@ func (h *handlers) telemetry(w http.ResponseWriter, r *http.Request) {
 	}
 	cpu, used, total := values["cpu_usage_percent"], values["memory_used_bytes"], values["memory_total_bytes"]
 	err := upsertTelemetry(r.Context(), h.db, device, deviceTelemetry{
-		CPUUsagePercent:  orZero(cpu),
-		MemoryUsedBytes:  orZero(used),
-		MemoryTotalBytes: orZero(total),
-		UptimeSecs:       orZero(values["uptime_secs"]),
+		CPUUsagePercent:  cpu.Or(jsbind.Number(0)),
+		MemoryUsedBytes:  used.Or(jsbind.Number(0)),
+		MemoryTotalBytes: total.Or(jsbind.Number(0)),
+		UptimeSecs:       values["uptime_secs"].Or(jsbind.Number(0)),
 		Timestamp:        timestamp,
 	})
 	if err != nil {
@@ -284,7 +274,7 @@ func (h *handlers) telemetry(w http.ResponseWriter, r *http.Request) {
 			return h.alerts.EvaluateTelemetry(ctx, jsbind.String(device), alerts.Telemetry{CPUUsagePercent: cpu, MemoryUsedBytes: used, MemoryTotalBytes: total})
 		})
 	}
-	kit.JSON(w, r, http.StatusOK, done{Success: true})
+	kit.OK(w, r, nil)
 }
 
 // maxBytes is the largest number of bytes the uploads take: the largest
@@ -330,7 +320,7 @@ func timeOf(v middleware.Value) (jsbind.Value, bool) {
 // storable reports whether a report's part holds no U+0000 and no half of
 // a surrogate pair, in its texts or in the names of its members.
 func storable(v jsjson.Value) bool {
-	text := func(s string) bool { return !strings.ContainsRune(s, 0) && jsjson.WellFormed(s) == s }
+	text := func(s string) bool { return !strings.ContainsRune(s, 0) && utf8.ValidString(s) }
 	switch v.Kind() {
 	case jsjson.String:
 		return text(v.Str())
@@ -348,14 +338,6 @@ func storable(v jsjson.Value) bool {
 		}
 	}
 	return true
-}
-
-// orZero is v ?? 0.
-func orZero(v jsbind.Value) jsbind.Value {
-	if v.IsUndefined() || v.IsNull() {
-		return jsbind.Number(0)
-	}
-	return v
 }
 
 // entry is a device's last report as the agent reads it back.
@@ -377,11 +359,11 @@ func (h *handlers) ownReport(w http.ResponseWriter, r *http.Request) {
 	}
 	inv, err := inventoryOf(r.Context(), h.db, id)
 	if err != nil {
-		h.serverError(w, r, "Get error", err)
+		kit.InternalError(w, r, h.log, "Get error", err)
 		return
 	}
 	if inv == nil {
-		fail(w, r, http.StatusNotFound, "No inventory data for this device")
+		kit.FailText(w, r, http.StatusNotFound, "No inventory data for this device")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, entry{

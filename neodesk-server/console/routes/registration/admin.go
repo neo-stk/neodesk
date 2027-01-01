@@ -53,7 +53,7 @@ func (h *handlers) audit(r *http.Request, action, details string) {
 	if user := kit.User(r); user != nil {
 		id = user.ID
 	}
-	ip := clientIP(r)
+	ip := kit.KnownIP(r)
 	if err := h.d.Audit.WriteEntry(r.Context(), auditlog.Entry{UserID: &id, Action: action, Details: &details, IP: &ip}); err != nil {
 		h.log.Debug("Audit entry not written:", err.Error())
 	}
@@ -260,12 +260,12 @@ func (h *handlers) approve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body := jsreq.Body(r)
-	displayName, err := textOr(jsreq.Prop(body, "display_name"), "")
+	displayName, err := textOr(jsreq.Prop(body, "display_name"))
 	if err != nil {
 		failure(w, r, http.StatusBadRequest, "Invalid display_name")
 		return
 	}
-	tags, err := textOr(jsreq.Prop(body, "tags"), "")
+	tags, err := textOr(jsreq.Prop(body, "tags"))
 	if err != nil {
 		failure(w, r, http.StatusBadRequest, "Invalid tags")
 		return
@@ -447,8 +447,6 @@ func splitHost(s string) (host, port string) {
 	return strings.TrimSuffix(strings.TrimPrefix(s, "["), "]"), ""
 }
 
-// assignFolder puts the device into the folder parseInt(folderID, 10)
-// names when that is a number above 0, and returns why it could not.
 // folderOpen reports whether an approval may put the device into the
 // folder of the body: no folder (what assignFolder leaves alone), or one
 // that is there and open to the approver for putting devices into it
@@ -495,6 +493,8 @@ func (h *handlers) folderOpen(w http.ResponseWriter, r *http.Request, deviceID, 
 	return true
 }
 
+// assignFolder puts the device into the folder parseInt(folderID, 10)
+// names when that is a number above 0, and returns why it could not.
 func (h *handlers) assignFolder(r *http.Request, deviceID string, folderID any) error {
 	n, ok := jsreq.ParseInt(folderID, 10)
 	if !ok || !(n > 0) {
@@ -563,7 +563,7 @@ func (h *handlers) giveFields(r *http.Request, known *goapi.Object, deviceID, di
 // is the 500 of a TypeError, before the registration is looked up.
 func (h *handlers) reject(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	reason, err := textOr(jsreq.Prop(jsreq.Body(r), "reason"), "")
+	reason, err := textOr(jsreq.Prop(jsreq.Body(r), "reason"))
 	if err != nil {
 		h.serverError(w, r, "Reject registration error:", err)
 		return

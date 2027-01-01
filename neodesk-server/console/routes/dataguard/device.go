@@ -23,7 +23,7 @@ func (h *handlers) activePolicies(w http.ResponseWriter, r *http.Request) {
 	policies, err := listActivePolicies(r.Context(), h.db, kit.Device(r).DeviceID)
 	if err != nil {
 		h.log.Error("GET /dlp-policies error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to fetch policies")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch policies")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, policies)
@@ -44,18 +44,18 @@ func (h *handlers) report(w http.ResponseWriter, r *http.Request) {
 	body := kit.Body(r)
 	source, isText := body.String("event_source")
 	if !isText || source == "" {
-		fail(w, r, http.StatusBadRequest, "event_source is required (usb | file)")
+		kit.FailText(w, r, http.StatusBadRequest, "event_source is required (usb | file)")
 		return
 	}
 	for _, name := range []string{"event_type", "policy_name", "action"} {
 		if v := jsbind.Of(body.Get(name)); !v.IsUndefined() && !v.IsNull() && !v.IsString() {
-			fail(w, r, http.StatusBadRequest, "Invalid "+name)
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid "+name)
 			return
 		}
 	}
 	policyID, ok, err := h.policyOf(r, jsbind.Of(body.Get("policy_id")))
 	if err == nil && !ok {
-		fail(w, r, http.StatusBadRequest, "Invalid policy_id")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid policy_id")
 		return
 	}
 	details := jsbind.Of(body.Get("details"))
@@ -65,7 +65,7 @@ func (h *handlers) report(w http.ResponseWriter, r *http.Request) {
 	case details.IsObject():
 		details = jsbind.String(details.JSON())
 	default:
-		fail(w, r, http.StatusBadRequest, "Invalid details")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid details")
 		return
 	}
 	var id jsbind.Cell
@@ -82,7 +82,7 @@ func (h *handlers) report(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		h.log.Error("POST /dlp-events error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to record event")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to record event")
 		return
 	}
 	kit.JSON(w, r, http.StatusCreated, reported{OK: true, ID: id})

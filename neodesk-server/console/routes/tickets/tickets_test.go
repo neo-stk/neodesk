@@ -416,7 +416,7 @@ func TestFileBytes(t *testing.T) {
 	if _, err := fileBytes(jsbind.Bool(true)); err == nil {
 		t.Error("a flag is no file")
 	}
-	if got := safeName("a b/c\\d.txt\U0001F4CEü-_.Z9"); got != "a_b_c_d.txt___-_.Z9" {
+	if got := httpx.SafeFileName("a b/c\\d.txt\U0001F4CEü-_.Z9"); got != "a_b_c_d.txt___-_.Z9" {
 		t.Errorf("safeName = %q", got)
 	}
 }
@@ -827,8 +827,8 @@ func FuzzFileBytes(f *testing.F) {
 		if got, err := fileBytes(jsbind.String(text)); err == nil && len(got) > len(text)*3/4 {
 			t.Errorf("fileBytes(%q) has %d bytes", text, len(got))
 		}
-		if name := safeName(text); strings.ContainsAny(name, "/\\\x00") || len(name) < len([]rune(text)) {
-			t.Errorf("safeName(%q) = %q", text, name)
+		if name := httpx.SafeFileName(text); strings.ContainsAny(name, "/\\\x00") || len(name) < len([]rune(text)) {
+			t.Errorf("httpx.SafeFileName(%q) = %q", text, name)
 		}
 	})
 }

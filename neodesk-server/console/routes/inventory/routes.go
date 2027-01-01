@@ -65,21 +65,6 @@ func Register(d *kit.Deps) {
 	r.Get("/{id}", h.detail, devicemount.Not, d.RequireAuth, canRead)
 }
 
-// failure is the group's error answer: {"error":"..."}.
-type failure struct {
-	Error string `json:"error"`
-}
-
-func fail(w http.ResponseWriter, r *http.Request, status int, message string) {
-	kit.JSON(w, r, status, failure{Error: message})
-}
-
-// serverError answers what every route's catch block answered.
-func (h *handlers) serverError(w http.ResponseWriter, r *http.Request, what string, err error) {
-	h.log.Error(what+":", err)
-	fail(w, r, http.StatusInternalServerError, "Internal server error")
-}
-
 // maxSafeInteger is Number.MAX_SAFE_INTEGER, the largest page there is.
 const maxSafeInteger = 1<<53 - 1
 
@@ -128,17 +113,17 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	page, pageOK := pageNumber(jsbind.Query(query, "page"), 1, maxSafeInteger)
 	limit, limitOK := pageNumber(jsbind.Query(query, "limit"), 50, 100)
 	if !pageOK || !limitOK {
-		fail(w, r, http.StatusBadRequest, "Invalid pagination parameters")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid pagination parameters")
 		return
 	}
 	scope, err := h.scope(r)
 	if err != nil {
-		h.serverError(w, r, "List error", err)
+		kit.InternalError(w, r, h.log, "List error", err)
 		return
 	}
 	inventories, err := allInventories(r.Context(), h.db)
 	if err != nil {
-		h.serverError(w, r, "List error", err)
+		kit.InternalError(w, r, h.log, "List error", err)
 		return
 	}
 	devices := []any{}
@@ -239,11 +224,11 @@ func (h *handlers) detail(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	scope, err := h.scope(r)
 	if err != nil {
-		h.serverError(w, r, "Detail error", err)
+		kit.InternalError(w, r, h.log, "Detail error", err)
 		return
 	}
 	if !scope.Has(id) {
-		fail(w, r, http.StatusForbidden, kit.T(r, "errors.forbidden", nil))
+		kit.FailText(w, r, http.StatusForbidden, kit.T(r, "errors.forbidden", nil))
 		return
 	}
 	inv, err := inventoryOf(r.Context(), h.db, id)
@@ -252,11 +237,11 @@ func (h *handlers) detail(w http.ResponseWriter, r *http.Request) {
 		last, err = telemetryOf(r.Context(), h.db, id)
 	}
 	if err != nil {
-		h.serverError(w, r, "Detail error", err)
+		kit.InternalError(w, r, h.log, "Detail error", err)
 		return
 	}
 	if inv == nil {
-		fail(w, r, http.StatusNotFound, "No inventory data for this device")
+		kit.FailText(w, r, http.StatusNotFound, "No inventory data for this device")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, report{

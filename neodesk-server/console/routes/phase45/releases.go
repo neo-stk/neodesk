@@ -313,10 +313,7 @@ func (h *handlers) setAutoImport(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	user := ""
-	if u := kit.User(r); u != nil {
-		user = u.Username
-	}
+	user := kit.UserName(r)
 	state, err := h.releases.SetPaused(paused, user)
 	if err != nil {
 		h.d.WebUI.ServerError(w, r, err, http.StatusInternalServerError)
@@ -370,10 +367,6 @@ func (h *handlers) activate(w http.ResponseWriter, r *http.Request) {
 	waiting := false
 	data, _ := pending.Get("data").([]any)
 	for _, item := range data {
-		if item == nil {
-			fail(w, r, http.StatusBadGateway, "Cannot read properties of null (reading 'device_id')")
-			return
-		}
 		if jsreq.StringOr(goapi.Dig(item, "device_id"), "") == deviceID {
 			waiting = true
 			break
@@ -411,8 +404,7 @@ func (h *handlers) activate(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) mayRename(w http.ResponseWriter, r *http.Request, deviceID string) bool {
 	allowed, err := h.d.MayReachDevice(r, deviceID)
 	if err != nil {
-		h.d.Log.Error("Agent activation scope error:", err.Error())
-		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+		kit.ServerError(w, r, h.d.Log, "Agent activation scope error:", err)
 		return false
 	}
 	if !allowed {
@@ -436,8 +428,7 @@ func (h *handlers) mayMove(w http.ResponseWriter, r *http.Request, deviceID stri
 		may, err = h.d.DeviceGroups.MayTakeFromFolder(ctx, kit.User(r), deviceID)
 	}
 	if err != nil {
-		h.d.Log.Error("Agent activation scope error:", err.Error())
-		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+		kit.ServerError(w, r, h.d.Log, "Agent activation scope error:", err)
 		return false
 	}
 	if !may {
@@ -480,11 +471,7 @@ type installerList struct {
 // cache folder), or the cache holds no usable release. It counts against
 // the file limit (fileAccessLimiter), as the downloads do.
 func (h *handlers) installers(w http.ResponseWriter, r *http.Request) {
-	scheme := "http"
-	if kit.Secure(r) {
-		scheme = "https"
-	}
-	base := scheme + "://" + r.Host
+	base := kit.Origin(r)
 	cached := h.releases.ListCached()
 	missing := !h.releases.CacheExists()
 	answer := installerList{Success: true, Installers: []any{}}
@@ -497,29 +484,21 @@ func (h *handlers) installers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	latest := cached[0]
-	assets, ok := goapi.Dig(latest.Manifest, "assets").([]any)
-	if !ok {
-		// Node failed here without an answer
-		h.d.WebUI.ServerError(w, r, errors.New("latest.manifest.assets.map is not a function"), http.StatusInternalServerError)
-		return
-	}
+	// An import has checked its manifest; what a folder filled by hand has
+	// beside that is no installer
+	assets, _ := goapi.Dig(latest.Manifest, "assets").([]any)
 	for _, asset := range assets {
 		object, isObject := asset.(*goapi.Object)
-		if asset == nil {
-			h.d.WebUI.ServerError(w, r, errors.New("Cannot read properties of null (reading 'platform')"), http.StatusInternalServerError)
-			return
+		if !isObject {
+			continue
 		}
 		item := goapi.NewObject()
 		for _, key := range []string{"platform", "arch"} {
-			if isObject && object.Has(key) {
+			if object.Has(key) {
 				item.Set(key, object.Get(key))
 			}
 		}
-		name := "undefined"
-		if isObject && object.Has("name") {
-			name = jsreq.String(object.Get("name"))
-		}
-		item.Set("url", base+DownloadPrefix+goapi.EncodeURIComponent(latest.Tag)+"/"+goapi.EncodeURIComponent(name))
+		item.Set("url", base+DownloadPrefix+goapi.EncodeURIComponent(latest.Tag)+"/"+goapi.EncodeURIComponent(jsreq.String(object.Get("name"))))
 		format := goapi.Dig(asset, "format")
 		if !goapi.Truthy(format) {
 			format = "portable"

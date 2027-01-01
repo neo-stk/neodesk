@@ -2,6 +2,7 @@ package devices
 
 import (
 	"context"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"net/http"
 	"regexp"
 	"strings"
@@ -151,32 +152,16 @@ func panelRole(ctx context.Context, db *store.DB, subject, claimed string) strin
 // groupPayload is the group saveGroupToGo sends: the payload's fields in
 // the order of the route, a note and a team id only when the body had
 // them.
-func groupPayload(p groupFields) *goapi.Object {
-	out := goapi.NewObject("guid", p.guid, "name", p.name)
-	if p.note != nil {
-		out.Set("note", *p.note)
+func groupPayload(p devicegroups.GroupPayload) *goapi.Object {
+	out := goapi.NewObject("guid", p.GUID, "name", p.Name)
+	if p.Note != nil {
+		out.Set("note", *p.Note)
 	}
-	if p.teamID != nil {
-		out.Set("team_id", *p.teamID)
+	if p.TeamID != nil {
+		out.Set("team_id", *p.TeamID)
 	}
-	return out.Set("source_type", p.sourceType).Set("tag_filter", p.tagFilter).
-		Set("allowed_users", listOf(p.allowedUsers)).Set("allowed_groups", listOf(p.allowedGroups))
-}
-
-// groupFields are the fields of a normalized group payload that go to the
-// API server.
-type groupFields struct {
-	guid, name, sourceType, tagFilter string
-	note, teamID                      *string
-	allowedUsers, allowedGroups       []string
-}
-
-func listOf(values []string) []any {
-	out := make([]any, len(values))
-	for i, v := range values {
-		out[i] = v
-	}
-	return out
+	return out.Set("source_type", p.SourceType).Set("tag_filter", p.TagFilter).
+		Set("allowed_users", p.AllowedUsers).Set("allowed_groups", p.AllowedGroups)
 }
 
 // savedName is String(saved.name) of what the API server saved: "undefined"

@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mailintake"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync"
 )
 
@@ -144,7 +145,7 @@ func (s *Sync) Update(ctx context.Context, id int64, patch ticketsync.LocalTicke
 
 	if patch.Title != nil {
 		title := strings.TrimSpace(*patch.Title)
-		if title != "" && utf16Length(title) <= maxTitle && title != t.Title {
+		if title != "" && jsreq.Length(title) <= maxTitle && title != t.Title {
 			changes = append(changes, change{column: "title", value: jsbind.String(title)})
 			cols = append(cols, "title")
 		}
@@ -253,7 +254,7 @@ func (s *Sync) Attach(ctx context.Context, ticketID, commentID int64, by string,
 	if commentID > 0 {
 		cid = idValue(commentID)
 	}
-	name := safeName(f.Name)
+	name := httpx.SafeFileName(f.Name)
 	cell, err := h.keepFile(ctx, t, name, f.Type, f.Data, by, cid)
 	if err != nil {
 		return 0, err

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
@@ -129,7 +130,7 @@ func (h *handlers) verifyProof(r *http.Request, deviceID string, publicKey any) 
 	if length(nonce) > nonceMaxLength {
 		return "nonce_too_long"
 	}
-	if !deviceIDPattern(deviceID) {
+	if !authn.IsDeviceID(deviceID) {
 		return "invalid_device_id"
 	}
 	signedAt, ok := jsreq.ParseDate(timestamp, time.UTC)

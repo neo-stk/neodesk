@@ -12,14 +12,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
 
-// failure is {success: false, error}.
-type failure struct {
-	Success bool   `json:"success"`
-	Error   string `json:"error"`
-}
-
 func fail(w http.ResponseWriter, r *http.Request, status int, err error) {
-	kit.JSON(w, r, status, failure{Error: jsbind.Message(err)})
+	kit.Fail(w, r, status, jsbind.Message(err))
 }
 
 type clockAnswer struct {
@@ -67,7 +61,7 @@ type savedClock struct {
 // its message.
 func (h *handlers) saveClockSettings(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
-	if refuseNothingToSave(w, r, body, "ntp_servers", "max_skew_ms", "require_synced_clock", "trust_os_ntp", "server_timezone") {
+	if kit.RefuseNothingToSave(w, r, body, "ntp_servers", "max_skew_ms", "require_synced_clock", "trust_os_ntp", "server_timezone") {
 		return
 	}
 	previous, err := h.clock.GetRuntimeClockSettings(r.Context())

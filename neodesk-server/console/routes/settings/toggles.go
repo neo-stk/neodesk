@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -59,7 +60,7 @@ func scopeMode(restricted bool) string {
 // either is refused.
 func (g *general) setDeviceScope(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
-	if refuseNothingToSave(w, r, body, "mode", "tickets_without_device") {
+	if kit.RefuseNothingToSave(w, r, body, "mode", "tickets_without_device") {
 		return
 	}
 	obj, _ := body.(*goapi.Object)
@@ -142,20 +143,10 @@ func (g *general) getAvailabilityHistory(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	days := float64(defaultRetentionDays)
-	if parsed, ok := retentionDays(saved[1]); ok {
+	if parsed, ok := savedDays(saved[1], maxRetentionDays); ok {
 		days = parsed
 	}
 	kit.OK(w, r, availabilityData{Enabled: parseTruthy(saved[0]), RetentionDays: days})
-}
-
-// retentionDays is the saved number of days of the availability history,
-// capped at maxRetentionDays; ok is false when it is none.
-func retentionDays(value any) (float64, bool) {
-	parsed, ok := jsreq.ParseInt(value, 10)
-	if !ok || math.IsInf(parsed, 0) || parsed <= 0 {
-		return 0, false
-	}
-	return math.Min(parsed, maxRetentionDays), true
 }
 
 // savedSwitch says a switch of the server's configuration is saved: the
@@ -185,7 +176,7 @@ func (g *general) setAvailabilityHistory(w http.ResponseWriter, r *http.Request)
 
 	daysText := jsreq.String(days)
 	if res, ok := g.setConfigs(r, []configPair{{availabilityEnabledKey, strconv.FormatBool(enabled)}, {availabilityRetentionKey, daysText}}); !ok {
-		kit.JSON(w, r, http.StatusBadGateway, failure{Error: orText(res.Get("error"), kit.T(r, "errors.server_error", nil))})
+		kit.JSON(w, r, http.StatusBadGateway, failure{Error: goapi.Or(res.Get("error"), kit.T(r, "errors.server_error", nil))})
 		return
 	}
 	details := "Availability history: enabled=" + strconv.FormatBool(enabled) + ", retention_days=" + daysText
@@ -351,20 +342,12 @@ func (g *general) getEnrollment(w http.ResponseWriter, r *http.Request) {
 	}
 	var pendingCount any = float64(0)
 	if pending := g.d.GoAPI.GetEnrollmentPending(r.Context()); goapi.Truthy(pending.Get("success")) {
-		pendingCount = orAny(pending.Get("count"), float64(0))
+		pendingCount = goapi.Or(pending.Get("count"), float64(0))
 	}
 	kit.OK(w, r, enrollmentWithPending{
 		enrollmentData: enrollmentData{Mode: mode, RequireApproval: mode == "managed", RichApprove: rich, TagPicker: tags},
 		PendingCount:   pendingCount,
 	})
-}
-
-// orAny is "value || fallback".
-func orAny(value, fallback any) any {
-	if goapi.Truthy(value) {
-		return value
-	}
-	return fallback
 }
 
 // setEnrollment answers PUT /api/settings/enrollment with {mode,
@@ -393,7 +376,7 @@ func (g *general) setEnrollment(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if result := g.d.GoAPI.SetEnrollmentMode(r.Context(), mode); !goapi.Truthy(result.Get("success")) || result.Has("status") {
-			kit.JSON(w, r, http.StatusInternalServerError, failure{Error: orText(result.Get("error"), "Failed to set enrollment mode")})
+			kit.JSON(w, r, http.StatusInternalServerError, failure{Error: goapi.Or(result.Get("error"), "Failed to set enrollment mode")})
 			return
 		}
 	}
@@ -435,27 +418,25 @@ func (g *general) setEnrollment(w http.ResponseWriter, r *http.Request) {
 // clampSessionDays is clampClientSessionDays: whole days from 1 to 365,
 // fallback for anything that is no number or below 1.
 func clampSessionDays(value any, fallback float64) float64 {
-	if n, ok := sessionDays(value); ok {
+	if n, ok := savedDays(value, 365); ok {
 		return n
 	}
 	return fallback
 }
 
-// sessionDays is a saved number of days, capped at 365; ok is false when
+// savedDays is a saved number of days, at most longest; ok is false when
 // the value is none, so the default applies.
-func sessionDays(value any) (float64, bool) {
+func savedDays(value any, longest float64) (float64, bool) {
 	n, ok := jsreq.ParseInt(value, 10)
 	if !ok || math.IsInf(n, 0) || n < 1 {
 		return 0, false
 	}
-	return math.Min(n, 365), true
+	return math.Min(n, longest), true
 }
 
 // The defaults of the client session settings and of the two-factor rule.
 const (
-	defaultSessionExpiryDays = 7 // authn.DefaultTokenExpiryDays
 	defaultSessionSliding    = true
-	defaultSessionMaxDays    = 30
 	defaultTwoFactorRequired = false
 )
 
@@ -516,9 +497,9 @@ func (g *general) getClientSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.OK(w, r, clientSessionsData{
-		ExpiryDays: clampSessionDays(saved[0], defaultSessionExpiryDays),
+		ExpiryDays: clampSessionDays(saved[0], authn.DefaultTokenExpiryDays),
 		Sliding:    parseSessionBool(saved[1], defaultSessionSliding),
-		MaxDays:    clampSessionDays(saved[2], defaultSessionMaxDays),
+		MaxDays:    clampSessionDays(saved[2], authn.DefaultSessionMaxDays),
 	})
 }
 
@@ -532,7 +513,7 @@ func (g *general) getClientSessions(w http.ResponseWriter, r *http.Request) {
 // none of the values, or with a sliding that is no boolean, is refused.
 func (g *general) setClientSessions(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
-	if refuseNothingToSave(w, r, body, "expiry_days", "sliding", "max_days") {
+	if kit.RefuseNothingToSave(w, r, body, "expiry_days", "sliding", "max_days") {
 		return
 	}
 	refuse := func(field, code string) {
@@ -562,8 +543,8 @@ func (g *general) setClientSessions(w http.ResponseWriter, r *http.Request) {
 			longest = saved[2]
 		}
 	}
-	expiryDays := clampSessionDays(expiry, defaultSessionExpiryDays)
-	maxDays := clampSessionDays(longest, defaultSessionMaxDays)
+	expiryDays := clampSessionDays(expiry, authn.DefaultTokenExpiryDays)
+	maxDays := clampSessionDays(longest, authn.DefaultSessionMaxDays)
 	if sliding && maxDays < expiryDays {
 		refuse("max_days", "max_below_duration")
 		return
@@ -573,7 +554,7 @@ func (g *general) setClientSessions(w http.ResponseWriter, r *http.Request) {
 		{"client_session_sliding", strconv.FormatBool(sliding)},
 		{"client_session_max_days", jsreq.String(maxDays)},
 	}); !ok {
-		kit.JSON(w, r, http.StatusInternalServerError, failure{Error: orText(result.Get("error"), "Failed to save client session settings")})
+		kit.JSON(w, r, http.StatusInternalServerError, failure{Error: goapi.Or(result.Get("error"), "Failed to save client session settings")})
 		return
 	}
 	g.writeExpiryToEnv(jsreq.String(expiryDays))

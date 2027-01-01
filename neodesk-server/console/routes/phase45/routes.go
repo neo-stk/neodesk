@@ -96,13 +96,7 @@ func textOr(v any, fallback string) (string, error) {
 	return branding.ToString(v)
 }
 
-// failure is {success: false, error}, with code when the refusal has one.
-type failure struct {
-	Success bool   `json:"success"`
-	Error   string `json:"error"`
-	Code    string `json:"code,omitempty"`
-}
-
+// fail is kit.Fail with a fixed text, which apps read as it is.
 func fail(w http.ResponseWriter, r *http.Request, status int, message string) {
-	kit.JSON(w, r, status, failure{Error: message})
+	kit.Fail(w, r, status, message)
 }

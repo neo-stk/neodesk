@@ -25,11 +25,6 @@ type vectors struct {
 		Int10  *string         `json:"int10"`
 		Int    *string         `json:"int"`
 	} `json:"queries"`
-	IDs []struct {
-		Input string  `json:"input"`
-		Safe  *string `json:"safe"`
-		Error *string `json:"error"`
-	} `json:"ids"`
 	Values []struct {
 		JSON          string  `json:"json"`
 		String        string  `json:"string"`
@@ -50,8 +45,8 @@ func loadVectors(t *testing.T) vectors {
 	if err := json.Unmarshal(raw, &v); err != nil {
 		t.Fatal(err)
 	}
-	if len(v.Queries) < 1000 || len(v.IDs) < 20 || len(v.Values) < 20 {
-		t.Fatalf("testdata/query.json holds %d queries, %d ids and %d values", len(v.Queries), len(v.IDs), len(v.Values))
+	if len(v.Queries) < 1000 || len(v.Values) < 20 {
+		t.Fatalf("testdata/query.json holds %d queries and %d values", len(v.Queries), len(v.Values))
 	}
 	return v
 }
@@ -261,20 +256,6 @@ func TestClampedInt(t *testing.T) {
 	}
 }
 
-func TestSafeSegmentMatchesNode(t *testing.T) {
-	for _, vec := range loadVectors(t).IDs {
-		got, err := SafeSegment(vec.Input, "deviceId")
-		switch {
-		case vec.Error != nil:
-			if err == nil || err.Error() != *vec.Error {
-				t.Errorf("SafeSegment(%q) = %q, %v; Node threw %q", vec.Input, got, err, *vec.Error)
-			}
-		case err != nil || got != *vec.Safe:
-			t.Errorf("SafeSegment(%q) = %q, %v; Node gave %q", vec.Input, got, err, *vec.Safe)
-		}
-	}
-}
-
 func TestBody(t *testing.T) {
 	read := func(contentType, body string) any {
 		var got any
@@ -303,72 +284,6 @@ func TestBody(t *testing.T) {
 		}
 		if peer := StringOr(Prop(got, "peer_id"), ""); peer != tc.peer {
 			t.Errorf("peer_id of %q = %q, want %q", tc.body, peer, tc.peer)
-		}
-	}
-}
-
-// fakeAPI answers the paths the proxy tests ask for.
-func fakeAPI(w http.ResponseWriter, r *http.Request) {
-	switch r.URL.Path {
-	case "/api/peers/900100001":
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusAccepted)
-		_, _ = w.Write([]byte(`{"id":"900100001","z":1,"a":2}`))
-	case "/api/peers/missing":
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusNotFound)
-		_, _ = w.Write([]byte(`{"error":"Peer not found"}`))
-	case "/api/peers/text":
-		http.Error(w, "plain refusal", http.StatusConflict)
-	case "/api/peers/empty":
-		w.WriteHeader(http.StatusServiceUnavailable)
-	case "/api/peers/silent":
-		w.WriteHeader(http.StatusNoContent)
-	case "/api/peers/echo":
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"method":"` + r.Method + `"}`))
-	default:
-		panic(http.ErrAbortHandler)
-	}
-}
-
-func TestProxyToGo(t *testing.T) {
-	client := goapi.New(http.HandlerFunc(fakeAPI))
-	call := func(method string, path func() (string, error)) *httptest.ResponseRecorder {
-		rec := httptest.NewRecorder()
-		ProxyToGo(rec, httptest.NewRequest(http.MethodGet, "/x", nil), client, method, path)
-		return rec
-	}
-	device := func(id string) func() (string, error) {
-		return func() (string, error) {
-			seg, err := SafeSegment(id, "deviceId")
-			if err != nil {
-				return "", err
-			}
-			return "/peers/" + seg, nil
-		}
-	}
-	for _, tc := range []struct {
-		name   string
-		method string
-		path   func() (string, error)
-		status int
-		body   string
-	}{
-		{"an answer keeps its status and key order", "GET", device("900100001"), 202, `{"id":"900100001","z":1,"a":2}`},
-		{"an error answer is passed on", "GET", device("missing"), 404, `{"error":"Peer not found"}`},
-		{"an error in plain text becomes a JSON string", "GET", device("text"), 409, `"plain refusal\n"`},
-		{"an error without a body", "GET", device("empty"), 503, `{"error":"Go server unreachable"}`},
-		{"an empty answer is an empty string", "GET", device("silent"), 204, ``},
-		{"no answer", "GET", device("gone"), 500, `{"error":"Go server unreachable"}`},
-		{"a refused part of the path", "GET", device("a/b"), 400, `{"error":"Invalid deviceId"}`},
-		{"a path the client refuses", "GET", func() (string, error) { return "/peers/a\\b", nil }, 400, `{"error":"Invalid API path"}`},
-		{"a path the client refuses for another reason", "GET", func() (string, error) { return "/peers/../x", nil }, 500, `{"error":"Go server unreachable"}`},
-		{"the method is passed on", "DELETE", device("echo"), 200, `{"method":"DELETE"}`},
-	} {
-		rec := call(tc.method, tc.path)
-		if rec.Code != tc.status || rec.Body.String() != tc.body {
-			t.Errorf("%s: %d %s, want %d %s", tc.name, rec.Code, rec.Body.String(), tc.status, tc.body)
 		}
 	}
 }

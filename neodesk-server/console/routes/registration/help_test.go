@@ -2,7 +2,6 @@ package registration
 
 import (
 	"testing"
-	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
@@ -27,7 +26,7 @@ func TestNormalizeHelpRequest(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		item, err := normalizeHelpRequest(v, 0, time.UTC)
+		item, err := normalizeHelpRequest(v, 0)
 		if err != nil {
 			t.Errorf("%s: %v", c.in, err)
 			continue

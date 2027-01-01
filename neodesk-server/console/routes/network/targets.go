@@ -66,17 +66,6 @@ func wholeNumber(v middleware.Value, max float64) (n netmonitor.Number, ok bool)
 	return netmonitor.Number(f), true
 }
 
-// flag reads enabled: true or false, or 1 or 0.
-func flag(v middleware.Value) (on, ok bool) {
-	if b, isBool := v.Bool(); isBool {
-		return b, true
-	}
-	if f, isNumber := v.Float(); isNumber && (f == 0 || f == 1) {
-		return f == 1, true
-	}
-	return false, false
-}
-
 // textOrNull is a member that must be text, or null where null may be
 // stored.
 func textOrNull(v middleware.Value) (netmonitor.Param, bool) {
@@ -150,7 +139,7 @@ func (h *handlers) listTargets(w http.ResponseWriter, r *http.Request) {
 	}
 	checkType, _, err := jsbind.QueryText(r.URL.RawQuery, "check_type")
 	if err != nil {
-		fail(w, r, http.StatusBadRequest, "Invalid check_type")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid check_type")
 		return
 	}
 	if checkType != "" {
@@ -159,7 +148,7 @@ func (h *handlers) listTargets(w http.ResponseWriter, r *http.Request) {
 	}
 	targets, err := netmonitor.ListTargets(r.Context(), h.db, filter)
 	if err != nil {
-		fail(w, r, http.StatusInternalServerError, netmonitor.DriverMessage(err))
+		kit.FailText(w, r, http.StatusInternalServerError, netmonitor.DriverMessage(err))
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, targets)
@@ -171,27 +160,27 @@ func (h *handlers) createTarget(w http.ResponseWriter, r *http.Request) {
 	body := kit.Body(r)
 	name, host, url, checkType := body.Get("name"), body.Get("host"), body.Get("url"), body.Get("check_type")
 	if !name.Truthy() || !checkType.Truthy() {
-		fail(w, r, http.StatusBadRequest, "name and check_type are required")
+		kit.FailText(w, r, http.StatusBadRequest, "name and check_type are required")
 		return
 	}
 	if !validCheckType(checkType) {
-		fail(w, r, http.StatusBadRequest, invalidCheckType)
+		kit.FailText(w, r, http.StatusBadRequest, invalidCheckType)
 		return
 	}
 	if !host.Truthy() && !url.Truthy() {
-		fail(w, r, http.StatusBadRequest, "host or url is required")
+		kit.FailText(w, r, http.StatusBadRequest, "host or url is required")
 		return
 	}
 
 	data, problem := newTarget(body)
 	if problem != "" {
-		fail(w, r, http.StatusBadRequest, problem)
+		kit.FailText(w, r, http.StatusBadRequest, problem)
 		return
 	}
 	target, err := netmonitor.CreateTarget(detached(r), h.db, data)
 	if err != nil {
 		h.logError("create a network target:", err)
-		fail(w, r, http.StatusBadRequest, notSaved)
+		kit.FailText(w, r, http.StatusBadRequest, notSaved)
 		return
 	}
 	kit.JSON(w, r, http.StatusCreated, target)
@@ -247,7 +236,7 @@ func newTarget(body middleware.JSONObject) (netmonitor.NewTarget, string) {
 		return data, intervalNoRange
 	}
 	if body.Has("enabled") {
-		if data.Enabled, ok = flag(body.Get("enabled")); !ok {
+		if data.Enabled, ok = jsbind.Of(body.Get("enabled")).Flag(); !ok {
 			return data, enabledNotFlag
 		}
 	}
@@ -323,7 +312,7 @@ func targetChanges(body middleware.JSONObject) (netmonitor.TargetChanges, string
 		*m.into = &p
 	}
 	if body.Has("enabled") {
-		on, ok := flag(body.Get("enabled"))
+		on, ok := jsbind.Of(body.Get("enabled")).Flag()
 		if !ok {
 			return changes, enabledNotFlag
 		}
@@ -343,16 +332,16 @@ func (h *handlers) logError(what string, err error) {
 func (h *handlers) getTarget(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(r)
 	if !ok {
-		fail(w, r, http.StatusNotFound, targetNotFound)
+		kit.FailText(w, r, http.StatusNotFound, targetNotFound)
 		return
 	}
 	target, err := netmonitor.GetTarget(r.Context(), h.db, id)
 	if err != nil {
-		fail(w, r, http.StatusInternalServerError, netmonitor.DriverMessage(err))
+		kit.FailText(w, r, http.StatusInternalServerError, netmonitor.DriverMessage(err))
 		return
 	}
 	if target == nil {
-		fail(w, r, http.StatusNotFound, targetNotFound)
+		kit.FailText(w, r, http.StatusNotFound, targetNotFound)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, target)
@@ -364,23 +353,23 @@ func (h *handlers) getTarget(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) updateTarget(w http.ResponseWriter, r *http.Request) {
 	changes, problem := targetChanges(kit.Body(r))
 	if problem != "" {
-		fail(w, r, http.StatusBadRequest, problem)
+		kit.FailText(w, r, http.StatusBadRequest, problem)
 		return
 	}
 	id, ok := pathID(r)
 	if !ok {
-		fail(w, r, http.StatusNotFound, targetNotFound)
+		kit.FailText(w, r, http.StatusNotFound, targetNotFound)
 		return
 	}
 	// A target keeps a host or a URL, as a new one needs
 	if changes.Host != nil || changes.URL != nil {
 		existing, err := netmonitor.GetTarget(r.Context(), h.db, id)
 		if err != nil {
-			fail(w, r, http.StatusInternalServerError, netmonitor.DriverMessage(err))
+			kit.FailText(w, r, http.StatusInternalServerError, netmonitor.DriverMessage(err))
 			return
 		}
 		if existing == nil {
-			fail(w, r, http.StatusNotFound, targetNotFound)
+			kit.FailText(w, r, http.StatusNotFound, targetNotFound)
 			return
 		}
 		host, url := existing.Host.String, existing.URL.String
@@ -391,18 +380,18 @@ func (h *handlers) updateTarget(w http.ResponseWriter, r *http.Request) {
 			url = changes.URL.TextOrEmpty()
 		}
 		if strings.TrimSpace(host) == "" && strings.TrimSpace(url) == "" {
-			fail(w, r, http.StatusBadRequest, "host or url is required")
+			kit.FailText(w, r, http.StatusBadRequest, "host or url is required")
 			return
 		}
 	}
 	target, err := netmonitor.UpdateTarget(detached(r), h.db, id, changes)
 	if err != nil {
 		h.logError("update a network target:", err)
-		fail(w, r, http.StatusBadRequest, notSaved)
+		kit.FailText(w, r, http.StatusBadRequest, notSaved)
 		return
 	}
 	if target == nil {
-		fail(w, r, http.StatusNotFound, targetNotFound)
+		kit.FailText(w, r, http.StatusNotFound, targetNotFound)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, target)
@@ -416,16 +405,16 @@ type deleted struct {
 func (h *handlers) deleteTarget(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(r)
 	if !ok {
-		fail(w, r, http.StatusNotFound, targetNotFound)
+		kit.FailText(w, r, http.StatusNotFound, targetNotFound)
 		return
 	}
 	ok, err := netmonitor.DeleteTarget(detached(r), h.db, id)
 	if err != nil {
-		fail(w, r, http.StatusInternalServerError, netmonitor.DriverMessage(err))
+		kit.FailText(w, r, http.StatusInternalServerError, netmonitor.DriverMessage(err))
 		return
 	}
 	if !ok {
-		fail(w, r, http.StatusNotFound, targetNotFound)
+		kit.FailText(w, r, http.StatusNotFound, targetNotFound)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, deleted{Status: "deleted"})
@@ -446,7 +435,7 @@ type statsAnswer struct {
 func (h *handlers) stats(w http.ResponseWriter, r *http.Request) {
 	targets, err := netmonitor.ListTargets(r.Context(), h.db, netmonitor.TargetFilter{})
 	if err != nil {
-		fail(w, r, http.StatusInternalServerError, netmonitor.DriverMessage(err))
+		kit.FailText(w, r, http.StatusInternalServerError, netmonitor.DriverMessage(err))
 		return
 	}
 	answer := statsAnswer{Total: len(targets)}

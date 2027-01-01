@@ -32,33 +32,33 @@ func (h *handlers) alerts(w http.ResponseWriter, r *http.Request) {
 	}
 	if text, given, err := jsbind.QueryText(r.URL.RawQuery, "acknowledged"); given {
 		if err != nil || text != "true" && text != "false" {
-			fail(w, r, http.StatusBadRequest, "Invalid acknowledged")
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid acknowledged")
 			return
 		}
-		filter.Acknowledged = flag(h.db, text == "true")
+		filter.Acknowledged = jsbind.FlagFor(h.db, text == "true")
 	}
 	if text, given, err := jsbind.QueryText(r.URL.RawQuery, "held"); given {
 		if err != nil || text != "" && text != "include" && text != "only" {
-			fail(w, r, http.StatusBadRequest, "Invalid held")
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid held")
 			return
 		}
 		filter.Held = text
 	}
 	limit, ok := limitOf(r)
 	if !ok {
-		fail(w, r, http.StatusBadRequest, "Invalid limit")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid limit")
 		return
 	}
 	filter.Limit = limit
 	scope, err := h.deviceScope(r)
 	if err != nil {
-		h.serverError(w, r, "Alerts list error", err)
+		kit.InternalError(w, r, h.log, "Alerts list error", err)
 		return
 	}
 	filter.Scope = scope
 	alerts, err := listAlerts(r.Context(), h.db, filter)
 	if err != nil {
-		h.serverError(w, r, "Alerts list error", err)
+		kit.InternalError(w, r, h.log, "Alerts list error", err)
 		return
 	}
 	// A Wazuh alert's external_id names its connection and manager: only
@@ -67,7 +67,7 @@ func (h *handlers) alerts(w http.ResponseWriter, r *http.Request) {
 	if h.d.Wazuh != nil {
 		x, err := wazuhroutes.ReachOf(h.d, r)
 		if err != nil {
-			h.serverError(w, r, "Alerts list reach", err)
+			kit.InternalError(w, r, h.log, "Alerts list reach", err)
 			return
 		}
 		if !x.ServerWide() {
@@ -86,25 +86,25 @@ func (h *handlers) acknowledge(w http.ResponseWriter, r *http.Request) {
 	username := kit.User(r).Username
 	id, ok := idOf(r)
 	if !ok {
-		fail(w, r, http.StatusNotFound, "Alert not found")
+		kit.FailText(w, r, http.StatusNotFound, "Alert not found")
 		return
 	}
 	visible, err := h.seesAlert(r, id)
 	if err != nil {
-		h.serverError(w, r, "Ack error", err)
+		kit.InternalError(w, r, h.log, "Ack error", err)
 		return
 	}
 	if !visible {
-		fail(w, r, http.StatusNotFound, "Alert not found")
+		kit.FailText(w, r, http.StatusNotFound, "Alert not found")
 		return
 	}
 	found, changed, err := acknowledgeAlert(r.Context(), h.db, id, username)
 	if err != nil {
-		h.serverError(w, r, "Ack error", err)
+		kit.InternalError(w, r, h.log, "Ack error", err)
 		return
 	}
 	if !found {
-		fail(w, r, http.StatusNotFound, "Alert not found")
+		kit.FailText(w, r, http.StatusNotFound, "Alert not found")
 		return
 	}
 	h.log.Info("Alert #" + id.ToString() + " acknowledged by " + username)

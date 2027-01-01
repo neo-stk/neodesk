@@ -5,7 +5,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
@@ -15,25 +14,6 @@ import (
 
 // trim is String.prototype.trim.
 func trim(s string) string { return strings.TrimFunc(s, httpx.IsJSSpace) }
-
-// fields is s.split(/\s+/): unlike strings.Fields it keeps an empty first
-// or last field when the text starts or ends with white space.
-func fields(s string) []string {
-	var out []string
-	start, inSpace := 0, false
-	for i, r := range s {
-		if httpx.IsJSSpace(r) {
-			if !inSpace {
-				out = append(out, s[start:i])
-				inSpace = true
-			}
-			start = i + utf8.RuneLen(r)
-			continue
-		}
-		inSpace = false
-	}
-	return append(out, s[start:])
-}
 
 // parseFloat is parseFloat(s) || 0: the number at the start of the text,
 // 0 when there is none.
@@ -145,42 +125,6 @@ func substring(s string, n int) string {
 	return s
 }
 
-// jsText is a text that goes into a JSON answer the way JSON.stringify
-// writes it: control characters escaped, everything else as it is.
-type jsText string
-
-const hexDigits = "0123456789abcdef"
-
-// MarshalJSON writes the text as JSON.stringify would.
-func (t jsText) MarshalJSON() ([]byte, error) {
-	s := string(t)
-	out := make([]byte, 0, len(s)+2)
-	out = append(out, '"')
-	for i := 0; i < len(s); i++ {
-		switch c := s[i]; {
-		case c == '"':
-			out = append(out, '\\', '"')
-		case c == '\\':
-			out = append(out, '\\', '\\')
-		case c == '\b':
-			out = append(out, '\\', 'b')
-		case c == '\f':
-			out = append(out, '\\', 'f')
-		case c == '\n':
-			out = append(out, '\\', 'n')
-		case c == '\r':
-			out = append(out, '\\', 'r')
-		case c == '\t':
-			out = append(out, '\\', 't')
-		case c < 0x20:
-			out = append(out, '\\', 'u', '0', '0', hexDigits[c>>4], hexDigits[c&0xF])
-		default:
-			out = append(out, c)
-		}
-	}
-	return append(out, '"'), nil
-}
-
 // queryValue is req.query[name] for the shapes a query string gives it:
 //
 //	absent                         nil
@@ -262,8 +206,8 @@ func (o orderedObject) MarshalJSON() ([]byte, error) {
 		if i > 0 {
 			out = append(out, ',')
 		}
-		k, _ := jsText(key).MarshalJSON()
-		v, _ := jsText(o.values[key]).MarshalJSON()
+		k, _ := httpx.Marshal(key)
+		v, _ := httpx.Marshal(o.values[key])
 		out = append(append(append(out, k...), ':'), v...)
 	}
 	return append(out, '}'), nil

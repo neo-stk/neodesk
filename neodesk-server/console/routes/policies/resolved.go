@@ -9,6 +9,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // sessionFeatures are the features group's settings the NeoDesk apps
@@ -154,8 +155,8 @@ func (h *handlers) resolved(w http.ResponseWriter, r *http.Request) {
 	out := goapi.NewObject()
 	for _, group := range api.PolicyFields() {
 		values, _ := stored.Get(group.Group).(*goapi.Object)
-		desktop, companion := names(desktopAppApplies[group.Group]), names(companionApplies[group.Group])
-		headless, server := names(headlessApplies[group.Group]), names(serverApplies[group.Group])
+		desktop, companion := anylist.Of(desktopAppApplies[group.Group]), anylist.Of(companionApplies[group.Group])
+		headless, server := anylist.Of(headlessApplies[group.Group]), anylist.Of(serverApplies[group.Group])
 		appliedBy, timing := "device", "device_next_check"
 		switch {
 		case len(server) == len(group.Fields):
@@ -194,15 +195,6 @@ func (h *handlers) resolved(w http.ResponseWriter, r *http.Request) {
 		))
 	}
 	goapipath.WriteJSON(w, r, http.StatusOK, out)
-}
-
-// names is a list of setting names as JSON values, [] for none.
-func names(list []string) []any {
-	out := []any{}
-	for _, name := range list {
-		out = append(out, name)
-	}
-	return out
 }
 
 // relayOnly is the server's connection strategy as true for "Always

@@ -31,15 +31,6 @@ func requestQuery(r *http.Request) *query {
 	return parseQuery(httpx.Latin1(raw))
 }
 
-// get is the value of a parameter, nil when the query has none.
-func (q *query) get(name string) any {
-	v, ok := q.values.get(name)
-	if !ok {
-		return nil
-	}
-	return v
-}
-
 // set gives a parameter a text value. A new parameter goes to the end.
 func (q *query) set(name, value string) {
 	q.values.set(name, value)
