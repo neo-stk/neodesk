@@ -1197,6 +1197,8 @@ test_backup_uses_the_servers_backup() (
 #!/bin/bash
 # Stands in for the binary: upgrade-env --from FILE, backup [--out DIR],
 # verify-release --manifest FILE (its commands)
+# The question before old backups go has a file of its own
+[ "\$1" != repair-database ] || { printf '%s|%s\n' "\$*" "\$NEODESK_ENV_FILE" > "$TEST_DIR/args-rows"; exit 0; }
 printf '%s|%s\n' "\$*" "\$NEODESK_ENV_FILE" > "$TEST_DIR/args"
 [ -f "$TEST_DIR/backup-fails" ] && { cat "$TEST_DIR/backup-fails" >&2; exit 1; }
 printf 'archive\n' > "\$3/neodesk-full-backup.zip"
@@ -1208,6 +1210,8 @@ FAKE
     case "$out" in *"Backup saved: $BACKUP_DIR/neodesk_backup_"*) ;; *) fail "the backup does not say where it is: $out" ;; esac
     [ "$(cut -d'|' -f2 "$TEST_DIR/args")" = "$CONSOLE_PATH/.env" ] || fail "the server's backup did not get the env file: $(cat "$TEST_DIR/args")"
     case "$(cut -d'|' -f1 "$TEST_DIR/args")" in "backup --out $RUSTDESK_PATH/.backup."*) ;; *) fail "the server's backup ran as: $(cat "$TEST_DIR/args")" ;; esac
+    [ "$(cat "$TEST_DIR/args-rows")" = "repair-database --rows-before|$CONSOLE_PATH/.env" ] \
+        || fail "the server was not asked which backup has to stay: $(cat "$TEST_DIR/args-rows" 2>&1)"
     [ -z "$(find "$RUSTDESK_PATH" -name '.backup.*')" ] || fail "the backup left its folder: $(ls -A "$RUSTDESK_PATH")"
     list=$(tar -tzf "$BACKUP_DIR"/neodesk_backup_*.tar.gz)
     case "$list" in *neodesk-full-backup.zip*) ;; *) fail "the backup has no archive of the server: $list" ;; esac
