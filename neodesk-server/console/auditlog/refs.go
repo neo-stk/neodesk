@@ -60,8 +60,8 @@ func ForDevice(ctx context.Context, deviceID string) context.Context {
 	return WithRefs(ctx, deviceID, "")
 }
 
-// WithRefs gives every entry written with ctx the device and organization: a route of one device sets them once
-// for all its entries.
+// WithRefs gives every entry written with ctx the device and organization:
+// a route of one device sets them once for all its entries.
 func WithRefs(ctx context.Context, deviceID, orgID string) context.Context {
 	return context.WithValue(ctx, refsKey{}, Refs{DeviceID: strings.TrimSpace(deviceID), OrgID: strings.TrimSpace(orgID)})
 }

@@ -92,8 +92,8 @@ func GroupFilterInput(v any) (conds []Condition, ok bool, err error) {
 }
 
 // CheckGroupFilter checks the filter of a field group the viewer sets: at
-// least one condition, each on a field the viewer sees and with an operator and a value that fit it. It returns the
-// filter as the group stores it.
+// least one condition, each on a field the viewer sees and with an operator
+// and a value that fit it. It returns the filter as the group stores it.
 func (s *Service) CheckGroupFilter(ctx context.Context, v *Viewer, conds []Condition) (string, error) {
 	if len(conds) == 0 {
 		return "", bad("group_filter_required", "A field group needs at least one condition")

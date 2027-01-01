@@ -16,12 +16,12 @@
 //
 // # Three layers
 //
-// The methods named after the functions of services/neodeskApi.js
-// (GetPeer for getPeer, ChangePeerID for changePeerId) return what those functions returned: see wrap.go for the
-// shapes. The methods never return an error, because the functions never
-// threw; the one exception is GetPeerConnectPassword. A failed call shows
-// in the result, and for some methods it looks like an empty list or a
-// missing device.
+// The methods named after the functions of services/neodeskApi.js (GetPeer
+// for getPeer, ChangePeerID for changePeerId) return what those functions
+// returned: see wrap.go for the shapes. The methods never return an error,
+// because the functions never threw; the one exception is
+// GetPeerConnectPassword. A failed call shows in the result, and for some
+// methods it looks like an empty list or a missing device.
 //
 // Backend is services/serverBackend.js: the device list and the device
 // calls most routes use, with the console's own tables behind a Store.

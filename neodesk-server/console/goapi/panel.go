@@ -6,9 +6,9 @@ import (
 )
 
 // The panel grouping of the API server (/api/panel/...): device groups and
-// the group of a device. The API server writes these; the console's device group routes send their
-// writes here. opts carry As with the operator's identity while the panel
-// trust bridge is on.
+// the group of a device. The API server writes these; the console's device
+// group routes send their writes here. opts carry As with the operator's
+// identity while the panel trust bridge is on.
 
 // SavePanelDeviceGroup calls POST /api/panel/device-groups with payload:
 // a group without guid is created, one with a guid changed. W or F4.

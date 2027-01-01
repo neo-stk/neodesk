@@ -46,7 +46,7 @@ func (in *install) repair(t *testing.T, free func(string) (int64, error), tables
 
 func (in *install) text(t *testing.T, query string, args ...any) string {
 	t.Helper()
-	out, err := readStrings(t.Context(), in.db, query, args...)
+	out, err := store.ReadStrings(t.Context(), in.db, query, args...)
 	if err != nil {
 		t.Fatalf("%s: %v", query, err)
 	}

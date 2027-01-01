@@ -709,9 +709,9 @@ func (s *Service) GetCompletedFilePath(id string) string {
 // for no transfer ("Transfer not found"). Anything else, and every
 // failure, is {action: "error", error}.
 //
-// The second result is the HTTP status of the answer: 429 (Too Many Requests) for an init refused because of
-// MaxOpenTransfersPerDevice, MaxKeptPerDevice or MaxOpenTransfers, 200 for
-// every other answer.
+// The second result is the HTTP status of the answer: 429 (Too Many
+// Requests) for an init refused because of MaxOpenTransfersPerDevice,
+// MaxKeptPerDevice or MaxOpenTransfers, 200 for every other answer.
 func (s *Service) HandleMessageStatus(deviceID string, message any) (*goapi.Object, int) {
 	answer, err := s.handleMessage(deviceID, message)
 	if errors.Is(err, ErrTooManyTransfers) {

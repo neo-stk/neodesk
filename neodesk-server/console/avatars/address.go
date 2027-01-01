@@ -32,9 +32,8 @@ var privateV4 = []netip.Prefix{
 
 // refusedAddr reports whether the console must not fetch a picture from
 // this address. With private set the addresses of private networks are
-// refused too: privateV4, IPv6
-// unique local (fc00::/7) and site-local (fec0::/10) addresses, and
-// addresses that carry a private IPv4 address.
+// refused too: privateV4, IPv6 unique local (fc00::/7) and site-local
+// (fec0::/10) addresses, and addresses that carry a private IPv4 address.
 func refusedAddr(addr netip.Addr, private bool) bool {
 	if !addr.IsValid() {
 		return true

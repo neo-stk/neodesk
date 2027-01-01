@@ -58,7 +58,8 @@ type Logger interface {
 type Options struct {
 	// DB is the console's database.
 	DB *store.DB
-	// Fetch is the network access of picture fetches. The zero value is what the console uses.
+	// Fetch is the network access of picture fetches. The zero value is what
+	// the console uses.
 	Fetch FetchOptions
 	// Now is the clock of the directory cache. Nil means time.Now.
 	Now func() time.Time
