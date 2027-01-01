@@ -521,7 +521,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	// goes through this service. Font downloads go through its outbound
 	// guard.
 	s.deps.Branding, err = branding.New(branding.Options{
-		DB: opts.Store, UploadsDir: cfg.UploadsDir, FontsDir: cfg.FontsDir, FontCacheFile: cfg.FontCacheFile,
+		DB: opts.Store, UploadsDir: cfg.UploadsDir, FontsDir: cfg.FontsDir,
 		TempDir: cfg.TempDir, ThemesDir: cfg.ThemesDir, PalettesFile: cfg.PalettesFile, FaviconFile: cfg.FaviconFile,
 		Files:    cfg.Static,
 		OnChange: func() { events.SettingsChanged(opts.Settings, events.SettingsBranding, nil) },

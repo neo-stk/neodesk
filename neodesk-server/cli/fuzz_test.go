@@ -17,7 +17,7 @@ import (
 // lists, adds only what is missing, leaves the loader's value of every
 // other key alone, and a second run changes nothing.
 func FuzzUpgradeEnv(f *testing.F) {
-	for _, seed := range []string{"", "PORT=5000\n", "A=1\r\nGOCACHE=x\r\n", byteOrderMark + "HOST=0.0.0.0", "PORT=99999",
+	for _, seed := range []string{"", "PORT=5000\n", "A=1\r\nWEB_UI_DIR=x\r\n", byteOrderMark + "HOST=0.0.0.0", "PORT=99999",
 		"  NODE_EXTRA_CA_CERTS = x\n#PORT=1\n=x\nWEB_UI_DIR\nWEB_UI_DIR=\n", "CONSOLE_PORT=0\nPORT=abc\n", "\r\n\r\n", "A=\xff\xfe\n"} {
 		f.Add(seed)
 	}

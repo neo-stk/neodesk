@@ -22,32 +22,9 @@ const upgradeEnvUsage = "Usage: neodesk-server upgrade-env --from FILE [--write]
 // has those listeners), the installer's own keys and the server's.
 var (
 	// commentedKeys are commented out with a note: the web app's build on
-	// disk (WEB_UI_DIR, group C) and what only the Node console's updater
-	// and build workers read (group D).
+	// disk (group C).
 	commentedKeys = map[string]string{
-		"WEB_UI_DIR":                    "the web app is built into the server; this would serve an old build from disk",
-		"NEODESK_GOTOOLCHAIN":           "only the old console's updater built the server from source",
-		"GOTOOLCHAIN":                   "only the old console's updater built the server from source",
-		"GOCACHE":                       "only the old console's updater built the server from source",
-		"GOMODCACHE":                    "only the old console's updater built the server from source",
-		"HOME":                          "only the old console's updater built the server from source",
-		"USERPROFILE":                   "only the old console's updater built the server from source",
-		"AGENT_CLIENT_ARTIFACT_DIR":     "no build worker reads it",
-		"AGENT_CLIENT_BUILD_POLL_MS":    "no build worker reads it",
-		"AGENT_CLIENT_BUILD_TIMEOUT_MS": "no build worker reads it",
-		"AGENT_CLIENT_SOURCE_DIR":       "no build worker reads it",
-		"AGENT_LIB_DIR":                 "no build worker reads it",
-		"BUILD_CACHE_DIR":               "no build worker reads it",
-		"BUILD_USER":                    "no build worker reads it",
-		"CARGO_BIN":                     "no build worker reads it",
-		"CARGO_HOME":                    "no build worker reads it",
-		"CARGO_TARGET_DIR":              "no build worker reads it",
-		"GO_BIN":                        "no build worker reads it",
-		"NPM_BIN":                       "no build worker reads it",
-		"RDCLIENT_ARTIFACT_DIR":         "no build worker reads it",
-		"RDCLIENT_BUILD_POLL_MS":        "no build worker reads it",
-		"RDCLIENT_BUILD_TIMEOUT_MS":     "no build worker reads it",
-		"RUSTUP_HOME":                   "no build worker reads it",
+		"WEB_UI_DIR": "the web app is built into the server; this would serve an old build from disk",
 	}
 	// removedKeys are taken out: they belonged to Node itself or to the
 	// time Node ran behind the Go console.

@@ -21,7 +21,7 @@ func folders(cfg *Config) map[string]string {
 	return map[string]string{
 		"ConsoleDir": cfg.ConsoleDir, "DataDir": cfg.DataDir, "WebUIDir": cfg.WebUIDir, "WallpapersDir": cfg.WallpapersDir,
 		"UploadsDir": cfg.UploadsDir, "TransfersDir": cfg.TransfersDir, "FontsDir": cfg.FontsDir, "OldFontsDir": cfg.OldFontsDir,
-		"FontCacheFile": cfg.FontCacheFile, "TempDir": cfg.TempDir, "StaticDir": cfg.StaticDir, "LangDir": cfg.LangDir,
+		"TempDir": cfg.TempDir, "StaticDir": cfg.StaticDir, "LangDir": cfg.LangDir,
 		"PublicDir": cfg.PublicDir, "ProtosDir": cfg.ProtosDir, "ThemesDir": cfg.ThemesDir, "PalettesFile": cfg.PalettesFile,
 		"FaviconFile": cfg.FaviconFile,
 	}
@@ -149,11 +149,10 @@ func TestLoadValues(t *testing.T) {
 		"WallpapersDir": filepath.Join("/console", "wallpapers"),
 		// The installed fonts go with DATA_DIR; the transfers, the font
 		// list and uploaded fonts stay in the console's folder
-		"FontsDir":      filepath.Join("/data", "fonts"),
-		"OldFontsDir":   filepath.Join("/console", "public", "fonts"),
-		"TransfersDir":  filepath.Join("/console", "data", "transfers"),
-		"FontCacheFile": filepath.Join("/console", "data", "google-fonts-cache.json"),
-		"TempDir":       filepath.Join("/console", "data", "tmp"),
+		"FontsDir":     filepath.Join("/data", "fonts"),
+		"OldFontsDir":  filepath.Join("/console", "public", "fonts"),
+		"TransfersDir": filepath.Join("/console", "data", "transfers"),
+		"TempDir":      filepath.Join("/console", "data", "tmp"),
 		// The language files come from CONSOLE_LANG_DIR, the other
 		// files of the console from the binary
 		"LangDir": "/langs", "StaticDir": "", "PublicDir": "", "ProtosDir": "",

@@ -118,7 +118,6 @@
 //	DATA_DIR/fonts                             installed fonts, served as /fonts/. At the first start without
 //	                                           it, the fonts of CONSOLE_DIR/public/fonts, where the Node console
 //	                                           installed them, are copied into it.
-//	CONSOLE_DIR/data/google-fonts-cache.json   optional list of more font families for the search
 //	CONSOLE_DIR/data/tmp                       an uploaded font before it is installed
 //
 // The console's own files ship in the binary (package static), or come
@@ -142,7 +141,7 @@
 //	                                               90 days; 0 turns "Remember me" off.
 //	RATE_LIMIT_WINDOW_MS     60000                 limits.NewSet lists the rate limit settings:
 //	RATE_LIMIT_MAX           100                   LOGIN_RATE_LIMIT_MAX, PANEL_READ_RATE_LIMIT_MAX,
-//	...                                            WIDGET_RATE_LIMIT_MAX, PANEL_PREFERENCE_RATE_LIMIT_MAX,
+//	...                                            WIDGET_RATE_LIMIT_MAX,
 //	                                               VIEWER_PAGE_RATE_LIMIT_MAX, UPLOAD_RATE_LIMIT_MAX,
 //	                                               FILE_ACCESS_RATE_LIMIT_MAX.
 //	DEFAULT_ADMIN_USERNAME   admin                 authn.SettingsFromEnv lists the sign-in settings: the first account

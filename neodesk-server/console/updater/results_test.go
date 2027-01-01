@@ -50,15 +50,11 @@ func TestResultForDisplay(t *testing.T) {
 	if d.resultForDisplay(full, full) != nil || d.readResult() != nil {
 		t.Error("an old target is still shown")
 	}
-	// Non-critical failures only.
-	writeRecord(t, d, `{"sha":"bbbbbbb","failed":[{"file":"neodesk-server-deploy"},{"file":"x","nonCritical":true}]}`)
-	if d.resultForDisplay(full, "") != nil || d.readResult() != nil {
-		t.Error("non-critical failures are shown")
-	}
-	// Critical ones stay, split from the others, keys in their order.
-	writeRecord(t, d, `{"savedAt":"t","sha":"bbbbbbb","failed":[{"file":"web-nodejs/services/dbAdapter.js","error":"e"},{"file":"neodesk-server-deploy"}],"servicesFailed":[]}`)
+	// A failure is shown as it was stored.
+	stored := `{"savedAt":"t","sha":"bbbbbbb","failed":[{"file":"neodesk-server-update","error":"e"}],"servicesFailed":[]}`
+	writeRecord(t, d, stored)
 	got := d.resultForDisplay(full, "")
-	if s := mustJSON(t, got); s != `{"savedAt":"t","sha":"bbbbbbb","failed":[{"file":"web-nodejs/services/dbAdapter.js","error":"e"}],"servicesFailed":[],"nonCriticalFailures":[{"file":"neodesk-server-deploy"}]}` {
+	if s := mustJSON(t, got); s != stored {
 		t.Errorf("display %s", s)
 	}
 	// A restart that could not happen is shown.
@@ -72,28 +68,6 @@ func TestResultForDisplay(t *testing.T) {
 	writeRecord(t, d, `{broken`)
 	if d.resultForDisplay(full, "") != nil {
 		t.Error("a broken file is shown")
-	}
-}
-
-// The failures that never block an install, by name or marked so. The
-// old Node.js console's repairs of files it never loaded are failures like
-// any other.
-func TestSplitFailures(t *testing.T) {
-	for file, want := range map[string]bool{
-		"neodesk-server.service": true, "support-agent-source-sync": true, "support-agent-rebuild-defer": true,
-		"web-nodejs/routes.js": false, "web-nodejs/scripts/scripts/foo.js": false,
-		"web-nodejs/services/dbAdapter.js": false, "neodesk-server-update": false,
-	} {
-		if got := failureNonCritical(goapi.NewObject("file", file)); got != want {
-			t.Errorf("%s: non-critical %v", file, got)
-		}
-	}
-	critical, nonCritical := splitFailures([]any{
-		goapi.NewObject("file", "web-nodejs/services/dbAdapter.js"), goapi.NewObject("file", "neodesk-server-deploy"),
-		goapi.NewObject("file", "web-ui build"), nil,
-	})
-	if len(critical) != 2 || len(nonCritical) != 2 {
-		t.Errorf("critical %d, non-critical %d", len(critical), len(nonCritical))
 	}
 }
 

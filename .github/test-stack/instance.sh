@@ -41,7 +41,7 @@ fi
 # Test suites send everything from one address: no rate limit may stop them
 export RATE_LIMIT_MAX=1000000 PANEL_READ_RATE_LIMIT_MAX=1000000 WIDGET_RATE_LIMIT_MAX=1000000
 export LOGIN_RATE_LIMIT_MAX=1000000 UPLOAD_RATE_LIMIT_MAX=1000000 FILE_ACCESS_RATE_LIMIT_MAX=1000000
-export PANEL_PREFERENCE_RATE_LIMIT_MAX=1000000 RDCLIENT_PAGE_RATE_LIMIT_MAX=1000000 ND_REGISTER_RATE_LIMIT_MAX=1000000
+export RDCLIENT_PAGE_RATE_LIMIT_MAX=1000000 ND_REGISTER_RATE_LIMIT_MAX=1000000
 # The contract suite's goldens hold one session per account; the e2e
 # instance runs with the product's default (several, SESSION_MAX_PER_USER
 # given empty by up.sh)

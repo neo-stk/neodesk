@@ -39,9 +39,6 @@ type Options struct {
 	// FontsDir holds one folder per installed font, served as
 	// /fonts/<name>/: DATA_DIR/fonts. Node: <console>/public/fonts.
 	FontsDir string
-	// FontCacheFile is an optional JSON list of further font families for
-	// the font search. Node: <console>/data/google-fonts-cache.json.
-	FontCacheFile string
 	// TempDir takes an uploaded font file before it is installed. Node:
 	// <console>/data/tmp.
 	TempDir string

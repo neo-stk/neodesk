@@ -16,13 +16,12 @@ read" is a GET or HEAD with a session.
 
 | `Set` field | Node name | Window | Maximum (variable, default) | Key | Skips | 429 text |
 |---|---|---|---|---|---|---|
-| `API` | `apiLimiter` | `W` | `RATE_LIMIT_MAX`, 100 | address | signed-in reads, GET and HEAD of poll paths and of paths below `/api/dashboard/` and `/api/panel/`, GET and HEAD of settings read paths and profile pictures, `POST /api/desktop/layout` | Too many requests. Please try again later. |
+| `API` | `apiLimiter` | `W` | `RATE_LIMIT_MAX`, 100 | address | signed-in reads, GET and HEAD of poll paths and of paths below `/api/dashboard/` and `/api/panel/`, GET and HEAD of settings read paths and profile pictures | Too many requests. Please try again later. |
 | `SessionRead` | `sessionReadLimiter` | `W` | `PANEL_READ_RATE_LIMIT_MAX`, 600 | `session-read:<user>` | everything that is not a signed-in read | Too many requests. Please slow down. |
 | `Widget` | `widgetLimiter` | 60 s | `WIDGET_RATE_LIMIT_MAX`, 600 | address | signed-in reads | Too many widget requests. Please slow down. |
 | `PanelRead` | `panelReadLimiter` | `W` | `PANEL_READ_RATE_LIMIT_MAX`, 600 | `panel-read:<user>`, signed out the address | everything that is not a GET or HEAD | Too many panel read requests. Please slow down. |
 | `TelemetryKey` | `telemetryKeyLimiter` (Go only) | `W` | 600, or `RATE_LIMIT_MAX` when it is higher | address | everything but `GET /api/telemetry/key` | Too many requests. Please try again later. |
 | `Sealed` | `sealedLimiter` (Go only) | `W` | 600, or `RATE_LIMIT_MAX` when it is higher | address | nothing | Too many requests. Please try again later. |
-| `PanelPreference` | `panelPreferenceLimiter` | 60 s | `PANEL_PREFERENCE_RATE_LIMIT_MAX`, 30 | `pref:<user>`, signed out the address | nothing | Too many layout save requests. Please slow down. |
 | `ViewerPage` | `rdClientPageLimiter` | 60 s | `VIEWER_PAGE_RATE_LIMIT_MAX` (or the old `RDCLIENT_PAGE_RATE_LIMIT_MAX`), 120 | address | nothing | Too many remote page requests. Please slow down. |
 | `Login` | `loginLimiter` | `W` | `LOGIN_RATE_LIMIT_MAX`, 5 | address | nothing | Too many login attempts. Please try again in a minute. |
 | `TOTPVerify` | `totpVerifyLimiter` | `W` | `LOGIN_RATE_LIMIT_MAX`, 5 | address | nothing | Too many verification attempts. Please try again in a minute. |
@@ -68,9 +67,8 @@ request.
 | 2 | each poll path (below) | `Widget` |
 | 3 | each settings read path (below) | `PanelRead` |
 | 4 | `/api/panel`, `/api/dashboard` | `Widget` |
-| 5 | `/api/desktop/layout` | `PanelPreference` |
-| 6 | `/api/telemetry/key` | `TelemetryKey` |
-| 7 | `/api/` | `API` |
+| 5 | `/api/telemetry/key` | `TelemetryKey` |
+| 6 | `/api/` | `API` |
 
 An API request in an envelope (`X-NeoDesk-Envelope: 1`) passes `Sealed`
 before it is opened, and these limiters after it, as its sender's.
@@ -95,8 +93,7 @@ Settings read paths: `/api/settings/` followed by `audit`, `info`,
 What that adds up to:
 
 - A signed-in person's GET or HEAD below `/api`: `SessionRead` only, plus
-  `PanelRead` on the settings read paths and `PanelPreference` on
-  `/api/desktop/layout`.
+  `PanelRead` on the settings read paths.
 - Anything else below `/api` (writes, and everything without a session):
   `API` per address, unless `API` skips it. Requests at or below a poll
   path, `/api/panel` or `/api/dashboard` also count against `Widget`.

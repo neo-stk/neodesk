@@ -115,43 +115,6 @@ func (d dataFiles) readResult() any { return d.readJSON(lastResultFile) }
 
 func (d dataFiles) clearResult() bool { return d.remove(lastResultFile) }
 
-// nonCriticalFailures are the failures of the old updater that never
-// blocked an install (updateFailurePolicy.js).
-var nonCriticalFailures = map[string]bool{
-	"neodesk-server": true, "neodesk-server-deploy": true, "neodesk-server.service": true,
-	"server-source": true, "npm install": true, "web-ui": true, "web-ui source": true, "web-ui build": true,
-	"web-ui env": true, "support-agent-source-sync": true, "support-agent-rebuild-defer": true,
-	"neodesk.sh": true, "neodesk.ps1": true, "neodesk-docker.sh": true, "docker-compose.yml": true,
-	"docker-compose.single.yml": true, "docker-compose.quick.yml": true, "docker-compose.quick.single.yml": true,
-	"docker-compose.quick.single.macvlan.yml": true, "Dockerfile": true, "Dockerfile.server": true,
-	"Dockerfile.console": true, "VERSION": true,
-}
-
-// splitFailures sorts the failures of a stored result into critical and
-// non-critical ones (splitUpdateFailures).
-func splitFailures(failed []any) (critical, nonCritical []any) {
-	critical, nonCritical = []any{}, []any{}
-	for _, entry := range failed {
-		if failureNonCritical(entry) {
-			nonCritical = append(nonCritical, entry)
-		} else {
-			critical = append(critical, entry)
-		}
-	}
-	return critical, nonCritical
-}
-
-func failureNonCritical(entry any) bool {
-	if !goapi.Truthy(entry) {
-		return false
-	}
-	if goapi.Truthy(goapi.Dig(entry, "nonCritical")) {
-		return true
-	}
-	file, _ := goapi.Dig(entry, "file").(string)
-	return nonCriticalFailures[file]
-}
-
 // resultForDisplay is resolveLastUpdateResultForDisplay: the stored
 // result when it still has something to show, else nil (and a result
 // that has nothing to show any more is removed).
@@ -162,7 +125,6 @@ func (d dataFiles) resultForDisplay(localSHA, remoteSHA string) any {
 	}
 	recordSHA, _ := goapi.Dig(record, "sha").(string)
 	failed, _ := goapi.Dig(record, "failed").([]any)
-	critical, nonCritical := splitFailures(failed)
 	services, _ := goapi.Dig(record, "servicesFailed").([]any)
 	hasServiceFailures := len(services) > 0
 	hasRestartBlock := goapi.Truthy(goapi.Dig(record, "consoleRestartBlocked"))
@@ -175,20 +137,10 @@ func (d dataFiles) resultForDisplay(localSHA, remoteSHA string) any {
 		d.clearResult()
 		return nil
 	}
-	if len(critical) == 0 && !hasServiceFailures && !hasRestartBlock {
-		if len(failed) > 0 || len(nonCritical) > 0 {
-			d.clearResult()
-		}
+	if len(failed) == 0 && !hasServiceFailures && !hasRestartBlock {
 		return nil
 	}
-	obj, ok := record.(*goapi.Object)
-	if !ok {
-		return record
-	}
-	out := obj.Clone()
-	out.Set("failed", critical)
-	out.Set("nonCriticalFailures", nonCritical)
-	return out
+	return record
 }
 
 // ---- the stale binary marker ----

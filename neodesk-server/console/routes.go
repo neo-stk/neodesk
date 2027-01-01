@@ -21,7 +21,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/dashboard"
 	dashboardroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/dashboards"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/dataguard"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/desktop"
 	devicefieldroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/devicelogin"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/devices"
@@ -167,7 +166,6 @@ func registerRoutes(d *kit.Deps, backups *backup.Service) {
 	meshcentral.Register(d)                   // routes/meshcentral.routes.js
 	chat.Register(d)                          // routes/chat.routes.js
 	tokens.Register(d)                        // routes/tokens.routes.js
-	desktop.Register(d.At("/api/desktop"))    // routes/desktop.routes.js at /api/desktop
 	organizations.Register(d)                 // routes/organizations.routes.js
 	policies.Register(d)                      // routes/policies.routes.js
 	policies.Register(d.At("/api/nd"))        // its second mount: /api/nd/api/panel/policies/...
