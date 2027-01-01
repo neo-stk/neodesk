@@ -73,6 +73,25 @@ func First(query jsjson.Value, name string) string {
 	return v.Str()
 }
 
+// Encode writes the parameters of a query out again, as URLSearchParams
+// does: each once, form encoded, a list as its elements joined by commas and
+// an object as "[object Object]". The error is jsjson.ErrNotPrimitive for a
+// value that has no text, an object with a member named toString.
+func Encode(query jsjson.Value) (string, error) {
+	pairs := make([]string, len(query.Keys()))
+	for i, name := range query.Keys() {
+		text, err := query.Get(name).Text()
+		if err != nil {
+			return "", err
+		}
+		pairs[i] = formEscape.Replace(url.QueryEscape(name) + "=" + url.QueryEscape(text))
+	}
+	return strings.Join(pairs, "&"), nil
+}
+
+// formEscape is where a form's encoding differs from url.QueryEscape.
+var formEscape = strings.NewReplacer("%2A", "*", "~", "%7E")
+
 // Parse reads a raw query string as an object of its parameters.
 func Parse(raw string) jsjson.Value {
 	if raw == "" {

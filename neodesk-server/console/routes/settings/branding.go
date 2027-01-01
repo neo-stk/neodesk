@@ -9,6 +9,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/gate"
 )
 
@@ -176,7 +177,7 @@ func (h *handlers) searchFonts(w http.ResponseWriter, r *http.Request) {
 // queryText is String(req.query[name] || fallback).substring(0, limit).
 // It fails where JavaScript cannot make text of the value.
 func queryText(r *http.Request, name, fallback string, limit int) (string, error) {
-	value := goapipath.Query(r, name)
+	value := qs.Of(r).Get(name)
 	text := fallback
 	if value.Truthy() {
 		var err error

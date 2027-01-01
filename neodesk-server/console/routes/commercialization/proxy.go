@@ -2,11 +2,11 @@ package commercialization
 
 import (
 	"net/http"
-	"net/url"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 )
 
 // The routes that pass a call on to the API server. A path parameter
@@ -66,7 +66,7 @@ func search(r *http.Request) string {
 			plain = append(plain, part)
 		}
 	}
-	text, _ := reqquery.Of(&http.Request{URL: &url.URL{RawQuery: strings.Join(plain, "&")}}).Search()
+	text, _ := qs.Encode(qs.Parse(httpx.Latin1(strings.Join(plain, "&"))))
 	if text == "" {
 		return ""
 	}

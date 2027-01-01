@@ -207,27 +207,6 @@ func TestGuardsAnswerPagesWithTheWebApp(t *testing.T) {
 	}
 }
 
-func TestSingleQueryValue(t *testing.T) {
-	for query, want := range map[string]string{
-		"return=/remote/a":            "/remote/a",
-		"x=1&return=%2Fremote%2Fa":    "/remote/a",
-		"return=a+b":                  "a b",
-		"return=/a&return=/b":         "",
-		"return[]=/a":                 "",
-		"return[x]=/a&return=/b":      "",
-		"other=/a":                    "",
-		"":                            "",
-		"return":                      "",
-		"return=%zz":                  "%zz",
-		"%72eturn=/remote/a":          "/remote/a",
-		"returned=/remote/a&return=x": "x",
-	} {
-		if got := singleQueryValue(query, "return"); got != want {
-			t.Errorf("singleQueryValue(%q) = %q, want %q", query, got, want)
-		}
-	}
-}
-
 func TestCookie(t *testing.T) {
 	cases := []struct {
 		header string

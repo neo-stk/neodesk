@@ -14,10 +14,11 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
@@ -71,16 +72,16 @@ func (h *handlers) users(w http.ResponseWriter, r *http.Request) {
 // what neither has.
 type filterParams struct {
 	body  middleware.JSONObject
-	query *reqquery.Query
+	query jsjson.Value
 }
 
 func (h *handlers) filterParams(r *http.Request) filterParams {
-	return filterParams{body: kit.Body(r), query: reqquery.Of(r)}
+	return filterParams{body: kit.Body(r), query: qs.Of(r)}
 }
 
 func (p filterParams) get(name string) any {
-	if p.query.Has(name) {
-		return p.query.Get(name).JSON()
+	if value := p.query.Get(name); value.Kind() != jsjson.Undefined {
+		return goapi.FromJS(value)
 	}
 	if p.body.Has(name) {
 		return member(p.body, name)
@@ -864,12 +865,12 @@ func (h *handlers) devices(w http.ResponseWriter, r *http.Request) {
 		kit.JSON(w, r, http.StatusOK, devicesAnswer{Data: []deviceRef{}})
 		return
 	}
-	q := reqquery.Of(r)
-	id := sanitize(or(q.Get("id").JSON(), ""), 64)
+	q := qs.Of(r)
+	id := sanitize(or(goapi.FromJS(q.Get("id")), ""), 64)
 	size := 50.0
-	if value := q.Get("pageSize"); value.Defined() {
-		text, ok := value.Text()
-		if !ok {
+	if value := q.Get("pageSize"); value.Kind() != jsjson.Undefined {
+		text, err := value.Text()
+		if err != nil {
 			kit.JSON(w, r, http.StatusOK, devicesAnswer{Data: []deviceRef{}})
 			return
 		}
@@ -877,7 +878,7 @@ func (h *handlers) devices(w http.ResponseWriter, r *http.Request) {
 			size = math.Min(math.Max(n, 1), 1000)
 		}
 	}
-	current := parseInt10(q.Get("current").JSON())
+	current := parseInt10(goapi.FromJS(q.Get("current")))
 	if math.IsNaN(current) || current < 1 {
 		current = 1
 	}

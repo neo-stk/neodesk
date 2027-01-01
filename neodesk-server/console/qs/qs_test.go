@@ -117,6 +117,27 @@ func TestText(t *testing.T) {
 	}
 }
 
+func TestEncodeWritesTheQueryOutAgain(t *testing.T) {
+	for raw, want := range map[string]string{
+		"":                     "",
+		"b=2&a=1&5=five&1=one": "1=one&5=five&b=2&a=1",
+		"a=1&a=2":              "a=1%2C2",
+		"a[]=x&a[]=y":          "a=x%2Cy",
+		"a[k]=v":               "a=%5Bobject+Object%5D",
+		"a=b%20c%26d":          "a=b+c%26d",
+		"a":                    "a=",
+		"a=%E4%B8%96*-._~":     "a=%E4%B8%96*-._%7E",
+		"a=%2A%7E&b=%252A":     "a=*%7E&b=%252A",
+	} {
+		if got, err := Encode(Parse(raw)); err != nil || got != want {
+			t.Errorf("Encode(%q) = %q, %v; want %q", raw, got, err, want)
+		}
+	}
+	if _, err := Encode(Parse("a[toString]=1")); !errors.Is(err, jsjson.ErrNotPrimitive) {
+		t.Errorf("a value without a text: %v", err)
+	}
+}
+
 // parseWithin parses a query and fails when that allocates more than limit
 // bytes.
 func parseWithin(t *testing.T, raw string, limit uint64) jsjson.Value {

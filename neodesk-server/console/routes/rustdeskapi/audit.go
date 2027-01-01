@@ -14,9 +14,10 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -389,10 +390,10 @@ type auditList struct {
 // pageNumbers are limit and offset of a list query:
 // Math.min(200, Math.max(1, parseInt(limit) || 100)) and
 // Math.max(0, parseInt(offset) || 0). ok is false where parseInt threw.
-func pageNumbers(q *reqquery.Query) (limit, offset float64, ok bool) {
-	limitText, ok1 := q.Get("limit").Text()
-	offsetText, ok2 := q.Get("offset").Text()
-	if !ok1 || !ok2 {
+func pageNumbers(q jsjson.Value) (limit, offset float64, ok bool) {
+	limitText, err1 := q.Get("limit").Text()
+	offsetText, err2 := q.Get("offset").Text()
+	if err1 != nil || err2 != nil {
 		return 0, 0, false
 	}
 	return math.Min(200, math.Max(1, orNaN(parseIntText(limitText), 100))), math.Max(0, orNaN(parseIntText(offsetText), 0)), true
@@ -411,7 +412,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request, user *session.Us
 		return
 	}
 	ctx := view.Context(r.Context())
-	q := reqquery.Of(r)
+	q := qs.Of(r)
 	empty := auditListAnswer{Data: []any{}, Total: float64(0)}
 	limit, offset, ok := pageNumbers(q)
 	if !ok {
@@ -422,9 +423,9 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request, user *session.Us
 	var filters []auditFilter
 	if alarm {
 		value := q.Get("alarm_type")
-		if value.Defined() {
-			text, ok := value.Text()
-			if !ok {
+		if value.Kind() != jsjson.Undefined {
+			text, err := value.Text()
+			if err != nil {
 				kit.JSON(w, r, http.StatusOK, empty)
 				return
 			}
@@ -436,9 +437,8 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request, user *session.Us
 		}
 	}
 	for _, key := range keys {
-		value := q.Get(key)
-		text, isText := value.IsText()
-		if value.Defined() && !isText {
+		text, _, err := qs.Text(q, key)
+		if err != nil {
 			kit.JSON(w, r, http.StatusOK, empty)
 			return
 		}

@@ -12,7 +12,6 @@ them: when a fix changes an answer on purpose, the vector goes into
 | File | What it holds | Replayed by |
 |---|---|---|
 | `paths.json` | the path checks | `TestPathVectors` |
-| `query.json` | `req.query` for raw query strings | `TestQueryVectors` |
 | `js.json` | `parseInt`, the text of a number, `slice`, `URLSearchParams` | `TestJavaScriptVectors` |
 | `proxy.json` | `proxyToGo` and `proxyBinaryToGo` behind three small routes, with the real API client in front of a scripted API server | `TestProxyVectors` |
 | `proxy_fixed.json` | written by the Go test: the answers of the vectors a fix changed | `TestProxyVectors` |

@@ -47,6 +47,7 @@ import (
 	"sync"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 )
 
 // oldBase is where the console lived while old and new pages ran side by
@@ -365,7 +366,7 @@ func (h *Host) servePage(w http.ResponseWriter, r *http.Request, req request) bo
 	// start. An account with the role "pro" has no console and stays.
 	if isSegment(sub, "/login") && signedIn && role != "pro" {
 		target := "/"
-		if wanted, ok := queryString(req.query, "return"); ok {
+		if wanted, _, err := qs.Text(qs.Parse(req.query), "return"); err == nil {
 			if safe, ok := httpx.SafeReturnPath(wanted); ok {
 				target = safe
 			}

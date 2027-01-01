@@ -89,81 +89,6 @@ func TestPathVectors(t *testing.T) {
 	}
 }
 
-// rawBytes turns a vector's text into the bytes of a request: every
-// character stands for one byte.
-func rawBytes(s string) string {
-	out := make([]byte, 0, len(s))
-	for _, c := range s {
-		out = append(out, byte(c))
-	}
-	return string(out)
-}
-
-func TestQueryVectors(t *testing.T) {
-	var vectors [][]json.RawMessage
-	loadVectors(t, "query.json", &vectors)
-	if len(vectors) < 6000 {
-		t.Fatalf("only %d vectors", len(vectors))
-	}
-	kinds := map[string]int{}
-	failures := 0
-	for _, v := range vectors {
-		var raw string
-		var want [][]any
-		if err := json.Unmarshal(v[0], &raw); err != nil {
-			t.Fatal(err)
-		}
-		if err := json.Unmarshal(v[1], &want); err != nil {
-			t.Fatal(err)
-		}
-		for i, name := range []string{"a", "b"} {
-			value := QueryOf(rawBytes(raw), name)
-			text, err := value.Text()
-			exists, truthy := want[i][0].(bool), want[i][1].(bool)
-			problem := ""
-			switch {
-			case value.Exists() != exists:
-				problem = "Exists"
-			case value.Truthy() != truthy:
-				problem = "Truthy"
-			case want[i][2] == nil:
-				kinds["throws"]++
-				if err == nil || err.Error() != want[i][3].(string) {
-					problem = "Text error"
-				}
-			default:
-				switch {
-				case !exists:
-					kinds["missing"]++
-				case value.node.kind == queryString:
-					kinds["text"]++
-				case value.node.kind == queryArray:
-					kinds["list"]++
-				default:
-					kinds["object"]++
-				}
-				if err != nil || text != want[i][2].(string) {
-					problem = "Text"
-				}
-			}
-			if problem != "" {
-				failures++
-				if failures <= 20 {
-					t.Errorf("query %q, name %s: %s differs: got exists=%v truthy=%v text=%q err=%v, Node has %v", raw, name, problem, value.Exists(), value.Truthy(), text, err, want[i])
-				}
-			}
-		}
-	}
-	if failures > 20 {
-		t.Errorf("%d values differ", failures)
-	}
-	for _, kind := range []string{"missing", "text", "list", "object", "throws"} {
-		if kinds[kind] < 50 {
-			t.Errorf("only %d vectors of the kind %q", kinds[kind], kind)
-		}
-	}
-}
-
 func TestJavaScriptVectors(t *testing.T) {
 	var vectors []struct {
 		Fn     string `json:"fn"`
@@ -172,7 +97,6 @@ func TestJavaScriptVectors(t *testing.T) {
 		Limit  string `json:"limit"`
 		Offset string `json:"offset"`
 		Cut    string `json:"cut"`
-		Form   string `json:"form"`
 	}
 	loadVectors(t, "js.json", &vectors)
 	if len(vectors) < 2500 {
@@ -201,9 +125,6 @@ func TestJavaScriptVectors(t *testing.T) {
 			cut := Slice(v.Text, 64)
 			if cut != v.Cut {
 				t.Errorf("Slice(%q, 64) = %q, Node has %q", v.Text, cut, v.Cut)
-			}
-			if got := FormEncode("status", cut, "org id", Slice(v.Text, 5)); got != v.Form {
-				t.Errorf("FormEncode of %q = %q, Node has %q", v.Text, got, v.Form)
 			}
 		default:
 			t.Fatalf("unknown function %q", v.Fn)

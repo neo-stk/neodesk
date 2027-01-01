@@ -8,10 +8,10 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 )
 
 // The guards of the routes devices call (agents, NeoDesk Desktop) are
@@ -144,7 +144,7 @@ func matchDevice(device *authn.DeviceAuth, claims []authn.DeviceClaim) error {
 func deviceClaims(r *http.Request) []authn.DeviceClaim {
 	return []authn.DeviceClaim{
 		bodyClaim(Body(r).Get("device_id")),
-		queryClaim(goapipath.Query(r, "device_id")),
+		queryClaim(r),
 		authn.ClaimFromText(DeviceIDHeader(r)),
 	}
 }
@@ -179,12 +179,10 @@ func bodyClaim(v middleware.Value) authn.DeviceClaim {
 // queryClaim is the claim of the query's device_id: its text when the
 // query gives it once as text, a claim without text for a list or an
 // object.
-func queryClaim(v goapipath.QueryValue) authn.DeviceClaim {
-	if !v.Exists() {
-		return authn.DeviceClaim{}
+func queryClaim(r *http.Request) authn.DeviceClaim {
+	text, given, err := qs.Text(qs.Of(r), "device_id")
+	if err != nil {
+		return authn.ClaimWithoutText()
 	}
-	if text, ok := v.OneText(); ok {
-		return authn.ClaimFromText(text, true)
-	}
-	return authn.ClaimWithoutText()
+	return authn.ClaimFromText(text, given)
 }

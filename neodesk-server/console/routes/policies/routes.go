@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 )
 
@@ -207,12 +208,11 @@ func (h *handlers) attestations(w http.ResponseWriter, r *http.Request) {
 // value starts with none or with 0. ok is false for a value that is no
 // single text.
 func queryInt(r *http.Request, name string, fallback float64) (n float64, ok bool) {
-	value := goapipath.Query(r, name)
-	if !value.Exists() {
+	text, given, err := qs.Text(qs.Of(r), name)
+	if !given {
 		return fallback, true
 	}
-	text, ok := value.OneText()
-	if !ok {
+	if err != nil {
 		return 0, false
 	}
 	n = goapipath.ParseInt(text)

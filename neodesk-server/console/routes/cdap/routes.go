@@ -22,9 +22,9 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/restart"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
 )
 
 type handlers struct {
@@ -341,7 +341,7 @@ func (h *handlers) save(r *http.Request, value string) any {
 // of one device with ?device_id=, of the devices the account may see.
 func (h *handlers) alerts(w http.ResponseWriter, r *http.Request) {
 	var opts []goapi.CallOption
-	if device := reqquery.Of(r).Get("device_id").JSON(); goapi.Truthy(device) {
+	if device := goapi.FromJS(qs.Of(r).Get("device_id")); goapi.Truthy(device) {
 		opts = append(opts, goapi.Query("device_id", device))
 	}
 	result, err := h.fetch(r, http.MethodGet, "/cdap/alerts", opts...)

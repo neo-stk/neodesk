@@ -11,7 +11,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/guestaccess"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -118,7 +118,7 @@ func (h *handlers) viewer(w http.ResponseWriter, r *http.Request) {
 		readPeerType(peer, target, &caps)
 	}
 
-	value, ok := queryText(reqquery.Of(r), "transport", "")
+	value, ok := queryText(qs.Of(r), "transport", "")
 	if !ok {
 		badQuery(w, r, "transport")
 		return
