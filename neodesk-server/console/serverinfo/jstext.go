@@ -70,15 +70,6 @@ func sliceUnits(s string, from, to int) string {
 	return b.String()
 }
 
-// validText returns s with every broken UTF-8 sequence replaced by U+FFFD,
-// which is what a JavaScript string holds after such bytes were decoded.
-func validText(s string) string {
-	if utf8.ValidString(s) {
-		return s
-	}
-	return httpx.DecodeUTF8([]byte(s))
-}
-
 // jsUpper is String.prototype.toUpperCase: the full Unicode mapping, in
 // which one letter can become several ("ß" is "SS").
 func jsUpper(s string) string {

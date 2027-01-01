@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
@@ -47,18 +48,22 @@ func ParseOIDCRedirectURL(raw string) OIDCRedirectURL {
 	if trimmed == "" {
 		return OIDCRedirectURL{Reason: "empty"}
 	}
-	u, ok := parseAbsoluteURL(trimmed)
+	u, ok := weburl.Parse(trimmed)
 	if !ok {
 		return OIDCRedirectURL{Reason: "invalid"}
 	}
-	if u.scheme != "http" && u.scheme != "https" {
+	if u.Protocol != "http:" && u.Protocol != "https:" {
 		return OIDCRedirectURL{Reason: "scheme"}
 	}
-	pathname := strings.TrimRight(u.path, "/")
+	pathname := strings.TrimRight(u.Pathname, "/")
 	if pathname != oidcCallbackPath && pathname != oidcShortCallbackPath {
 		return OIDCRedirectURL{Reason: "path"}
 	}
-	return OIDCRedirectURL{OK: true, Pathname: pathname, Origin: u.origin()}
+	origin := u.Protocol + "//" + u.Hostname
+	if u.Port != "" {
+		origin += ":" + u.Port
+	}
+	return OIDCRedirectURL{OK: true, Pathname: pathname, Origin: origin}
 }
 
 // IsValidOIDCRedirectURL reports whether raw passes ParseOIDCRedirectURL.
