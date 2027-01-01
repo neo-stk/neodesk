@@ -3,6 +3,8 @@ package backup
 import (
 	"context"
 	"os"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // The parts of a full backup, in the order the contents panel lists them.
@@ -109,22 +111,15 @@ func (s *Service) plan(p paths) []planEntry {
 	)
 }
 
-// readableFile says a backup takes the file at path: a regular file that
-// opens for reading.
+// readableFile says a backup takes the file at path: a regular file this
+// process may read. The server's open database is one of them (plan), so it
+// must not be opened here (files.Readable).
 func readableFile(path string) bool {
 	if path == "" {
 		return false
 	}
 	info, err := os.Stat(path)
-	if err != nil || !info.Mode().IsRegular() {
-		return false
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return false
-	}
-	_ = f.Close()
-	return true
+	return err == nil && info.Mode().IsRegular() && files.Readable(path)
 }
 
 // folderFiles counts the files below dir a backup takes, walked as
