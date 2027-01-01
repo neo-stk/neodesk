@@ -264,7 +264,7 @@
        "id": "900400001",
        "joined_at": "<volatile>",
        "name": "Contract desk",
-       "online": true,
+       "online": false,
        "platform": "Linux"
       }
      ],
