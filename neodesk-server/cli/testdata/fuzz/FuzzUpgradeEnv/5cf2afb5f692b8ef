@@ -1,2 +1,2 @@
 go test fuzz v1
-string("GOCACHE=\r")
+string("WEB_UI_DIR=\r")

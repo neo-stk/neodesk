@@ -57,8 +57,8 @@ func TestUpgradeEnvOnAnInstallersFile(t *testing.T) {
 		{Key: "SSL_KEY_PATH", Value: "/opt/neodesk/ssl/neodesk.key"},
 	}
 	old := serverinfo.ApplySubstitutions(managedconfig.Template(), subs) +
-		"WEB_UI_DIR=/opt/NeoDeskConsole/web-ui/build\nNODE_EXTRA_CA_CERTS=/opt/neodesk/ssl/neodesk.crt\nGOCACHE=/var/cache/go\n" +
-		"CONSOLE_NODE_UPSTREAM=http://127.0.0.1:5001\n# GOMODCACHE=/x\n"
+		"WEB_UI_DIR=/opt/NeoDeskConsole/web-ui/build\nNODE_EXTRA_CA_CERTS=/opt/neodesk/ssl/neodesk.crt\n" +
+		"CONSOLE_NODE_UPSTREAM=http://127.0.0.1:5001\n# PORT=1\n"
 	plan, err := planUpgrade(old, "/opt/NeoDeskConsole/.env", "systemd")
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestUpgradeEnvOnAnInstallersFile(t *testing.T) {
 	if plan.FromPort != "3375" {
 		t.Errorf("CONSOLE_PORT from PORT: %q", plan.FromPort)
 	}
-	if !slices.Equal(plan.Commented, []string{"WEB_UI_DIR", "GOCACHE"}) {
+	if !slices.Equal(plan.Commented, []string{"WEB_UI_DIR"}) {
 		t.Errorf("commented %v", plan.Commented)
 	}
 	if !slices.Equal(plan.Removed, []string{"NODE_EXTRA_CA_CERTS", "CONSOLE_NODE_UPSTREAM"}) {
@@ -142,11 +142,11 @@ func TestUpgradeEnvRules(t *testing.T) {
 		{name: "no line end", in: "A=1", port: "", text: "A=1\n\n# Added by neodesk-server upgrade-env: the console runs inside the server\nHOST=127.0.0.1\n"},
 		{name: "empty", in: "", port: "", text: "# Added by neodesk-server upgrade-env: the console runs inside the server\nHOST=127.0.0.1\n"},
 		{name: "bom", in: byteOrderMark + "PORT=5200\n", port: "5200", text: byteOrderMark + "PORT=5200\n\n# Added"},
-		{name: "bom before a commented key", in: byteOrderMark + "GOCACHE=x\n", port: "", text: byteOrderMark + "# Commented out by neodesk-server upgrade-env: "},
+		{name: "bom before a commented key", in: byteOrderMark + "WEB_UI_DIR=x\n", port: "", text: byteOrderMark + "# Commented out by neodesk-server upgrade-env: "},
 		{name: "bom alone", in: byteOrderMark, port: "", text: byteOrderMark + "# Added by neodesk-server upgrade-env: the console runs inside the server\n"},
-		{name: "commented", in: "  GOCACHE=a\nGOCACHE=b\n# GOCACHE=c\n", port: "",
-			text: "# Commented out by neodesk-server upgrade-env: only the old console's updater built the server from source\n#   GOCACHE=a\n" +
-				"# Commented out by neodesk-server upgrade-env: only the old console's updater built the server from source\n# GOCACHE=b\n# GOCACHE=c\n"},
+		{name: "commented", in: "  WEB_UI_DIR=a\nWEB_UI_DIR=b\n# WEB_UI_DIR=c\n", port: "",
+			text: "# Commented out by neodesk-server upgrade-env: the web app is built into the server; this would serve an old build from disk\n#   WEB_UI_DIR=a\n" +
+				"# Commented out by neodesk-server upgrade-env: the web app is built into the server; this would serve an old build from disk\n# WEB_UI_DIR=b\n# WEB_UI_DIR=c\n"},
 		{name: "removed", in: "NODE_EXTRA_CA_CERTS=x\nA=1\nNODE_EXTRA_CA_CERTS=y", port: "", text: "A=1\n\n# Added"},
 	} {
 		plan, err := planUpgrade(c.in, file, "nssm")
