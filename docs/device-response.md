@@ -75,8 +75,8 @@ What the server does for a device that lacks one:
   is enforced on the server alone (the signal server brokers no session,
   the relay pairs none). The API answer and the console say
   `device_enforced: false`. An installed NeoDesk app takes no connection by IP
-  address anyway, since it can't be encrypted. RustDesk, and a NeoDesk app
-  that isn't installed, still take one, and it isn't blocked.
+  address anyway, since it can't be encrypted. RustDesk, and NeoDesk Desktop
+  when it isn't installed, still take one, and it isn't blocked.
 - **Lock, message, isolate** without their capability: the request is
   refused at once with HTTP 409 and the code `capability_missing`, naming
   the capability. Nothing is queued.

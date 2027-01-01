@@ -4293,7 +4293,7 @@
     "block_enforced": "Thiết bị cũng tự áp dụng việc chặn.",
     "block_not_on_device": "Thiết bị không còn thực thi việc chặn; máy chủ vẫn từ chối các phiên mới.",
     "block_not_reported": "Thiết bị chưa báo cáo việc chặn.",
-    "block_server_only": "Chỉ máy chủ thực thi việc chặn: RustDesk, hoặc ứng dụng NeoDesk chưa được cài đặt, vẫn nhận kết nối qua địa chỉ IP.",
+    "block_server_only": "Chỉ máy chủ thực thi việc chặn: RustDesk, hoặc NeoDesk Desktop chưa được cài đặt, vẫn nhận kết nối qua địa chỉ IP.",
     "blocked": "Phiên mới bị {by} chặn, {time}",
     "by_other_org": "một tổ chức khác",
     "code_action_not_found": "Không có hành động đó trên thiết bị này.",

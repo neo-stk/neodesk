@@ -4287,7 +4287,7 @@
     "block_enforced": "장치도 차단을 직접 적용하고 있습니다.",
     "block_not_on_device": "장치가 더 이상 차단을 적용하지 않습니다. 서버는 여전히 새 세션을 거부합니다.",
     "block_not_reported": "장치가 아직 차단을 보고하지 않았습니다.",
-    "block_server_only": "차단은 서버만 적용합니다. RustDesk나 설치되지 않은 NeoDesk 앱은 IP 주소로 들어오는 연결을 계속 받습니다.",
+    "block_server_only": "차단은 서버만 적용합니다. RustDesk나 설치되지 않은 NeoDesk Desktop은 IP 주소로 들어오는 연결을 계속 받습니다.",
     "blocked": "{by}이(가) 새 세션 차단, {time}",
     "by_other_org": "다른 조직",
     "code_action_not_found": "이 장치에 그런 작업이 없습니다.",

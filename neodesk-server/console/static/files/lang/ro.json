@@ -4314,7 +4314,7 @@
     "block_enforced": "Dispozitivul aplică și el blocarea.",
     "block_not_on_device": "Dispozitivul nu mai aplică blocarea; serverul refuză în continuare sesiunile noi.",
     "block_not_reported": "Dispozitivul nu a raportat încă blocarea.",
-    "block_server_only": "Doar serverul aplică blocarea: RustDesk sau o aplicație NeoDesk neinstalată acceptă în continuare conexiuni prin adresa IP.",
+    "block_server_only": "Doar serverul aplică blocarea: RustDesk sau NeoDesk Desktop neinstalat acceptă în continuare conexiuni prin adresa IP.",
     "blocked": "Sesiuni noi blocate de {by}, {time}",
     "by_other_org": "altă organizație",
     "code_action_not_found": "Nu există o astfel de acțiune pe acest dispozitiv.",
