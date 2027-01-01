@@ -2,7 +2,11 @@
 // and the console.
 package envvar
 
-import "strings"
+import (
+	"os"
+	"runtime"
+	"strings"
+)
 
 // SwitchValues names the values Switch takes, for messages.
 const SwitchValues = "1/0, true/false, yes/no, y/n or on/off"
@@ -27,4 +31,14 @@ func SwitchOr(value string, fallback bool) bool {
 		return on
 	}
 	return fallback
+}
+
+// InContainer reports whether this process runs in a container: DOCKER says
+// so, or Docker's mark is in the root folder (never on Windows).
+func InContainer() bool {
+	if SwitchOr(os.Getenv("DOCKER"), false) {
+		return true
+	}
+	_, err := os.Stat("/.dockerenv")
+	return err == nil && runtime.GOOS != "windows"
 }

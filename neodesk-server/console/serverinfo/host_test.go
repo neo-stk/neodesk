@@ -428,3 +428,31 @@ func TestClientFacingHostFromRelayServers(t *testing.T) {
 		t.Errorf("without a request: %q, want the RELAY_SERVERS host", got)
 	}
 }
+
+// TestClientFacingHostInAContainer: without RELAY_SERVERS, clients get the
+// public address the server found, as they got the one the container's start
+// looked up before. Any address that is set comes first, and outside a
+// container the request's host stays the answer.
+func TestClientFacingHostInAContainer(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		container bool
+		found     string
+		env       map[string]string
+		host      string
+		source    string
+	}{
+		{"an address was found", true, "203.0.113.10", nil, "203.0.113.10", SourceDetected},
+		{"RELAY_SERVERS is set", true, "203.0.113.10", map[string]string{"RELAY_SERVERS": "198.51.100.7"}, "198.51.100.7", SourceRelayServers},
+		{"the panel's host is set", true, "203.0.113.10", map[string]string{"PANEL_PUBLIC_HOST": "desk.example.com"}, "desk.example.com", SourcePanelHost},
+		{"none was found", true, "", nil, "127.0.0.1", SourceRequest},
+		{"not in a container", false, "203.0.113.10", nil, "127.0.0.1", SourceRequest},
+	} {
+		s := New(Options{APIURL: "http://127.0.0.1:21114/api", GoAPIPort: 21114, DataDir: t.TempDir(), EnvPath: filepath.Join(t.TempDir(), ".env"),
+			Getenv: envMap(c.env), IsDocker: c.container, PublicIP: func() string { return c.found }})
+		got := s.ResolveRustDeskEndpoints(&RequestHost{Host: "127.0.0.1:3375"}, "")
+		if got.Host != c.host || got.Relay != c.host+":21117" || got.Sources.Host != c.source || got.API != "http://"+c.host+":21114" {
+			t.Errorf("%s: %+v, want %s from %s", c.name, got, c.host, c.source)
+		}
+	}
+}

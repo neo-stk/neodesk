@@ -3732,10 +3732,11 @@ func (s *Server) getLANRelayServer(defaultRelay string, peers ...*net.UDPAddr) s
 	// gateway's NAT, so whether it reaches the LAN IP is unknown: on Docker
 	// Desktop every client comes from the bridge gateway and none reaches
 	// the container's own address. Such a pair gets the named relay only
-	// when RELAY_SERVERS or the console's Public relay server names one;
-	// otherwise the LAN IP rule below applies as for any peer.
-	if gw := s.peerAtGateway(peers...); gw != "" && len(s.cfg.GetRelayServers()) > 0 {
-		log.Printf("[signal] peer at the gateway %s; using configured relay=%s, not the LAN IP", gw, defaultRelay)
+	// when RELAY_SERVERS or the console's Public relay server names one, or
+	// in a container the public address the server found; otherwise the LAN
+	// IP rule below applies as for any peer.
+	if gw := s.peerAtGateway(peers...); gw != "" && (len(s.cfg.GetRelayServers()) > 0 || s.inContainer && s.PublicIP() != "") {
+		log.Printf("[signal] peer at the gateway %s; using relay=%s, not the LAN IP", gw, defaultRelay)
 		return defaultRelay
 	}
 

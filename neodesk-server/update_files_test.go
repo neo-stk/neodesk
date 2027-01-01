@@ -57,7 +57,7 @@ func TestUpdateFilesOnTheAPIPortAreLimited(t *testing.T) {
 	}
 	apiSrv := api.New(cfg, database, peer.NewMap(), nil, "test")
 	stop, err := startConsole(t.Context(), cfg, database, apiSrv, nil, nil,
-		func(signal.ControllerFeatures) {}, func(http.Handler) {}, console.ClientSockets{}, func() {}, nil)
+		func(signal.ControllerFeatures) {}, func(http.Handler) {}, console.ClientSockets{}, nil, func() {}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1035,7 +1035,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 		sig.SetAPIProxy(apiSrv.PortHandler())
 		unlockStart()
 		stopConsole := withoutConsoleOnError(startConsole(ctx, cfg, database, apiSrv, sig.EventBus(), sig.PanelProofForBrowser, sig.SetControllerFeatures, sig.SetAPIProxy,
-			console.ClientSockets{Signal: sig.WSHandler(), Relay: relaySrv.WSHandler()}, requestRestart, clusterRT))
+			console.ClientSockets{Signal: sig.WSHandler(), Relay: relaySrv.WSHandler()}, sig.PublicIP, requestRestart, clusterRT))
 		defer stopConsole()
 
 	default:

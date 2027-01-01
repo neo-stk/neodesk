@@ -54,7 +54,7 @@ import (
 // relay, which the console's port serves as well.
 // rt hands the console the installation's leases and whether it runs
 // clustered; nil runs it alone.
-func startConsole(ctx context.Context, cfg *config.Config, database db.Database, apiSrv *api.Server, bus *events.Bus, signalProof func(userID int64, consoleSession string, https bool, clientIP string) []byte, setFeatures func(signal.ControllerFeatures), setAPIProxy func(http.Handler), clientSockets console.ClientSockets, requestRestart func(), rt *clusterRuntime) (func(), error) {
+func startConsole(ctx context.Context, cfg *config.Config, database db.Database, apiSrv *api.Server, bus *events.Bus, signalProof func(userID int64, consoleSession string, https bool, clientIP string) []byte, setFeatures func(signal.ControllerFeatures), setAPIProxy func(http.Handler), clientSockets console.ClientSockets, publicIP func() string, requestRestart func(), rt *clusterRuntime) (func(), error) {
 	// Until the console runs, a computer's chat at the API port answers
 	// "starting" (503); a server that ends up without one answers 404
 	// (L536)
@@ -116,6 +116,7 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 		SignalProof:   signalProof,
 		ClientSockets: clientSockets,
 		PublicRelay:   cfg.SetPublicRelayServer,
+		PublicIP:      publicIP,
 		Leases:        rt.consoleLeases(),
 		Clustered:     rt != nil && rt.cfg.Enabled(),
 		Settings:      rt.settingsBus(),

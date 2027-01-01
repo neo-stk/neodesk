@@ -349,14 +349,16 @@ test_banner_names_the_moved_ports() (
 
 test_banner_names_the_moved_ports
 
-# L225: when the relay address is not found, the entrypoint says to set
-# RELAY_SERVERS in .env, which every compose file reads, not in
+# L225: when the public address is not found, the server in the container
+# says to set RELAY_SERVERS in .env, which every compose file reads, not in
 # docker-compose.single.yml, which the published image's install does not
-# have.
+# have. The entrypoint leaves the lookup to the server, which keeps the
+# address and asks again.
 test_relay_hint_names_the_env_file() (
     local ep="$SCRIPT_ROOT/docker/entrypoint.sh" hints
-    hints=$(grep -n 'Set RELAY_SERVERS' "$ep" || true)
-    [ "$(printf '%s\n' "$hints" | grep -c .)" -ge 2 ] || fail "the entrypoint has fewer relay hints than before: $hints"
+    ! grep -qE 'checkip|ipify|ifconfig' "$ep" || fail "the entrypoint looks up the public address"
+    hints=$(grep -n 'Set RELAY_SERVERS' "$SCRIPT_ROOT/neodesk-server/signal/server.go" || true)
+    [ -n "$hints" ] || fail "the server has no hint about RELAY_SERVERS"
     if printf '%s\n' "$hints" | grep -q 'docker-compose'; then fail "a relay hint names a compose file: $hints"; fi
     if printf '%s\n' "$hints" | grep -qv '\.env'; then fail "a relay hint does not name .env: $hints"; fi
 )

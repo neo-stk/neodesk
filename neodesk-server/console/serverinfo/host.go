@@ -231,6 +231,7 @@ const (
 	SourceQuery        = "query"
 	SourcePanelHost    = "panel_host"
 	SourceRelayServers = "relay_servers"
+	SourceDetected     = "detected"
 	SourceConfig       = "config"
 	SourceRequest      = "request"
 	SourceDefault      = "default"
@@ -245,10 +246,11 @@ const EnvRelayServers = "RELAY_SERVERS"
 // endpoint setting saved in the console, "env" for one the environment or
 // the console's env file sets, "query" for the host a caller asked for,
 // "panel_host" for PANEL_PUBLIC_HOST, "relay_servers" for the first
-// address in RELAY_SERVERS, "config" for the host of the configured API
-// address, "request" for the request's own host, "default" for
-// localhost. The API address is "derived" when it was built from a host
-// that is a public endpoint setting.
+// address in RELAY_SERVERS, "detected" for the public address a server in a
+// container found, "config" for the host of the configured API address,
+// "request" for the request's own host, "default" for localhost. The API
+// address is "derived" when it was built from a host that is a public
+// endpoint setting.
 type EndpointSources struct {
 	Host  string `json:"host"`
 	Relay string `json:"relay"`
@@ -319,6 +321,13 @@ func (s *Service) clientFacingHost(req *RequestHost, queryHost string, public Pu
 	if _, relayHost := s.relayServersEntry(); relayHost != "" && (req == nil || !IsMachineLocalHost(relayHost)) {
 		return relayHost, SourceRelayServers
 	}
+	// In a container the console's own address says nothing about where
+	// clients reach the server, and the request's host can be localhost
+	if s.opts.IsDocker && s.opts.PublicIP != nil {
+		if ip := s.opts.PublicIP(); ip != "" {
+			return ip, SourceDetected
+		}
+	}
 	if fromAPI := s.DefaultServerHost(); fromAPI != "" && (req == nil || !IsMachineLocalHost(fromAPI)) {
 		return fromAPI, SourceConfig
 	}
@@ -335,9 +344,10 @@ func (s *Service) clientFacingHost(req *RequestHost, queryHost string, public Pu
 // ResolveClientFacingHost returns the host a client should use, the first
 // of: the public server ID setting, queryHost when it is a valid host,
 // PANEL_PUBLIC_HOST when it is one, the host of the first address in
-// RELAY_SERVERS and then the host of the configured API address, each
-// unless a request came and that host is one only this machine reaches,
-// the host of the request, "localhost". req may be nil.
+// RELAY_SERVERS, in a container the public address the server found, and
+// then the host of the configured API address, the first and the last of
+// these three unless a request came and that host is one only this machine
+// reaches, the host of the request, "localhost". req may be nil.
 func (s *Service) ResolveClientFacingHost(req *RequestHost, queryHost string) string {
 	settings := s.readPublicEnv()
 	public, from := settings.endpoints()

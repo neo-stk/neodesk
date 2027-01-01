@@ -33,7 +33,7 @@
 # Settings go into .env next to this file, one KEY=value per line; every
 # key reaches the server (Docker Compose 2.24 or newer reads it):
 #   RELAY_SERVERS=203.0.113.10     the address clients reach this server at
-#                                  (found by itself at every start when empty)
+#                                  (found by itself when empty)
 #   NEODESK_CONSOLE_PORT=5080   the host port of the web console (3375; 5000 up to 3.6.0-rc.4)
 #   NEODESK_CONSOLE_BIND=127.0.0.1  publish the console on this host
 #                                  address only (behind a reverse proxy;
@@ -162,8 +162,8 @@ services:
       - DATABASE_URL=${DATABASE_URL:-}
       - DB_URL=${DATABASE_URL:-}
       # The address clients reach this server at: the host's public IP or
-      # DNS name, or its LAN address for a LAN-only server. Found at every
-      # start when empty.
+      # DNS name, or its LAN address for a LAN-only server. Found by itself
+      # when empty.
       - RELAY_SERVERS=${RELAY_SERVERS:-}
       - SIGNAL_RATE_LIMIT_PER_IP=${SIGNAL_RATE_LIMIT_PER_IP:-20}
       - ALLOW_LEGACY_OUTBOUND=${ALLOW_LEGACY_OUTBOUND:-N}
