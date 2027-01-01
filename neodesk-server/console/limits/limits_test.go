@@ -23,7 +23,7 @@ func (c *clock) now() time.Time { return time.UnixMilli(c.ms) }
 
 // All lists the limiters.
 func (s *Set) All() []*Limiter {
-	return []*Limiter{s.API, s.SessionRead, s.TelemetryKey, s.Sealed, s.Widget, s.PanelRead, s.PanelPreference, s.ViewerPage, s.Login, s.TOTPVerify, s.PasswordChange, s.Upload, s.FileAccess, s.Register, s.Invitation, s.recordings.limiters[0], s.recordings.limiters[1]}
+	return []*Limiter{s.API, s.SessionRead, s.TelemetryKey, s.Sealed, s.Widget, s.PanelRead, s.ViewerPage, s.Login, s.TOTPVerify, s.PasswordChange, s.Upload, s.FileAccess, s.Register, s.Invitation, s.recordings.limiters[0], s.recordings.limiters[1]}
 }
 
 func ok(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }
@@ -87,7 +87,7 @@ func TestLoginLimiterHeadersAndAnswer(t *testing.T) {
 func TestEveryLimiterHasItsOwnAnswer(t *testing.T) {
 	c := &clock{}
 	set := newSet(c, map[string]string{"RATE_LIMIT_MAX": "1", "LOGIN_RATE_LIMIT_MAX": "1", "PANEL_READ_RATE_LIMIT_MAX": "1", "WIDGET_RATE_LIMIT_MAX": "1",
-		"PANEL_PREFERENCE_RATE_LIMIT_MAX": "1", "RDCLIENT_PAGE_RATE_LIMIT_MAX": "1", "UPLOAD_RATE_LIMIT_MAX": "1", "FILE_ACCESS_RATE_LIMIT_MAX": "1", "ND_REGISTER_RATE_LIMIT_MAX": "1"})
+		"RDCLIENT_PAGE_RATE_LIMIT_MAX": "1", "UPLOAD_RATE_LIMIT_MAX": "1", "FILE_ACCESS_RATE_LIMIT_MAX": "1", "ND_REGISTER_RATE_LIMIT_MAX": "1"})
 	want := map[string]string{
 		"apiLimiter":              "Too many requests. Please try again later.",
 		"sessionReadLimiter":      "Too many requests. Please slow down.",
@@ -95,7 +95,6 @@ func TestEveryLimiterHasItsOwnAnswer(t *testing.T) {
 		"sealedLimiter":           "Too many requests. Please try again later.",
 		"widgetLimiter":           "Too many widget requests. Please slow down.",
 		"panelReadLimiter":        "Too many panel read requests. Please slow down.",
-		"panelPreferenceLimiter":  "Too many layout save requests. Please slow down.",
 		"rdClientPageLimiter":     "Too many remote page requests. Please slow down.",
 		"loginLimiter":            "Too many login attempts. Please try again in a minute.",
 		"totpVerifyLimiter":       "Too many verification attempts. Please try again in a minute.",
@@ -336,7 +335,7 @@ func TestSetFromEnvironment(t *testing.T) {
 	}
 	defaults := map[string]row{
 		"apiLimiter": {time.Minute, 100}, "sessionReadLimiter": {time.Minute, 600}, "widgetLimiter": {time.Minute, 600}, "panelReadLimiter": {time.Minute, 600},
-		"panelPreferenceLimiter": {time.Minute, 30}, "rdClientPageLimiter": {time.Minute, 120}, "loginLimiter": {time.Minute, 5}, "totpVerifyLimiter": {time.Minute, 5},
+		"rdClientPageLimiter": {time.Minute, 120}, "loginLimiter": {time.Minute, 5}, "totpVerifyLimiter": {time.Minute, 5},
 		"passwordChangeLimiter": {5 * time.Minute, 3}, "uploadLimiter": {time.Minute, 30}, "fileAccessLimiter": {time.Minute, 120},
 		"registerLimiter": {time.Minute, 20}, "invitationLimiter": {15 * time.Minute, 20}, "telemetryKeyLimiter": {time.Minute, 600}, "sealedLimiter": {time.Minute, 600},
 		"recordingLimiter": {time.Minute, 240}, "recordingAddressLimiter": {time.Minute, 6000},
@@ -347,11 +346,11 @@ func TestSetFromEnvironment(t *testing.T) {
 		}
 	}
 	set = newSet(&clock{}, map[string]string{"RATE_LIMIT_WINDOW_MS": "2000", "RATE_LIMIT_MAX": "11", "LOGIN_RATE_LIMIT_MAX": "12", "PANEL_READ_RATE_LIMIT_MAX": "13",
-		"WIDGET_RATE_LIMIT_MAX": "14", "PANEL_PREFERENCE_RATE_LIMIT_MAX": "15", "RDCLIENT_PAGE_RATE_LIMIT_MAX": "16", "UPLOAD_RATE_LIMIT_MAX": "17", "FILE_ACCESS_RATE_LIMIT_MAX": "18", "ND_REGISTER_RATE_LIMIT_MAX": "19"})
+		"WIDGET_RATE_LIMIT_MAX": "14", "RDCLIENT_PAGE_RATE_LIMIT_MAX": "16", "UPLOAD_RATE_LIMIT_MAX": "17", "FILE_ACCESS_RATE_LIMIT_MAX": "18", "ND_REGISTER_RATE_LIMIT_MAX": "19"})
 	custom := map[string]row{
 		// RATE_LIMIT_WINDOW_MS is the window of seven limiters; the others keep theirs
 		"apiLimiter": {2 * time.Second, 11}, "sessionReadLimiter": {2 * time.Second, 13}, "widgetLimiter": {time.Minute, 14}, "panelReadLimiter": {2 * time.Second, 13},
-		"panelPreferenceLimiter": {time.Minute, 15}, "rdClientPageLimiter": {time.Minute, 16}, "loginLimiter": {2 * time.Second, 12}, "totpVerifyLimiter": {2 * time.Second, 12},
+		"rdClientPageLimiter": {time.Minute, 16}, "loginLimiter": {2 * time.Second, 12}, "totpVerifyLimiter": {2 * time.Second, 12},
 		"passwordChangeLimiter": {5 * time.Minute, 3}, "uploadLimiter": {time.Minute, 17}, "fileAccessLimiter": {time.Minute, 18},
 		"registerLimiter": {time.Minute, 19}, "invitationLimiter": {15 * time.Minute, 20}, "telemetryKeyLimiter": {2 * time.Second, 600}, "sealedLimiter": {2 * time.Second, 600},
 		"recordingLimiter": {time.Minute, 240}, "recordingAddressLimiter": {time.Minute, 6000},
@@ -394,11 +393,8 @@ func TestKeys(t *testing.T) {
 	if got := set.PanelRead.cfg.Key(r); got != "203.0.113.5" {
 		t.Errorf("PanelRead signed out: %q", got)
 	}
-	if got := set.PanelPreference.cfg.Key(r); got != "203.0.113.5" {
-		t.Errorf("PanelPreference signed out: %q", got)
-	}
 	r.Header.Set("X-User", "7")
-	for l, want := range map[*Limiter]string{set.SessionRead: "session-read:7", set.PanelRead: "panel-read:7", set.PanelPreference: "pref:7",
+	for l, want := range map[*Limiter]string{set.SessionRead: "session-read:7", set.PanelRead: "panel-read:7",
 		set.API: "203.0.113.5", set.Widget: "203.0.113.5", set.Login: "203.0.113.5", set.Upload: "203.0.113.5", set.FileAccess: "203.0.113.5", set.Register: "203.0.113.5",
 		set.ViewerPage: "203.0.113.5", set.PasswordChange: "password:7"} {
 		if got := l.cfg.Key(r); got != want {
@@ -441,7 +437,6 @@ func TestPathClassification(t *testing.T) {
 	get := func(method string) *http.Request { return httptest.NewRequest(method, "/", nil) }
 	poll := func(method, p string) bool { return IsPanelPoll(get(method), p) }
 	read := func(method, p string) bool { return IsPanelRead(get(method), p) }
-	pref := func(method, p string) bool { return IsPanelPreferenceWrite(get(method), p) }
 
 	if !poll("GET", "/api/dashboard/client-config") {
 		t.Error("dashboard client-config GET is a panel poll")
@@ -465,9 +460,6 @@ func TestPathClassification(t *testing.T) {
 	}
 	if poll("GET", "/api/settings/info") || poll("GET", "/api/panel") || poll("GET", "/api/devices/") || poll("GET", "/api/Devices") {
 		t.Error("unrelated or differently spelled paths are no panel poll")
-	}
-	if !pref("POST", "/api/desktop/layout") || pref("GET", "/api/desktop/layout") || pref("POST", "/api/devices") || pref("POST", "/api/desktop/layout/") {
-		t.Error("the layout save")
 	}
 	for p, want := range map[string]bool{"/api/users/avatars": true, "/api/users/7/avatar": true, "/api/users/x/avatar": false, "/api/users/7/avatar/": false, "/api/users": false} {
 		if read("GET", p) != want {
@@ -562,9 +554,6 @@ func TestAppLevelMounts(t *testing.T) {
 		{"GET", "/api/settings/branding/profiles", "", "panelReadLimiter"},
 		{"GET", "/api/panel/x", "", "widgetLimiter"},
 		{"POST", "/api/panel/x", "", "widgetLimiter apiLimiter"},
-		{"POST", "/api/desktop/layout", "7", "panelPreferenceLimiter"},
-		{"GET", "/api/desktop/layout", "7", "sessionReadLimiter panelPreferenceLimiter"},
-		{"GET", "/api/desktop/layout", "", "panelPreferenceLimiter apiLimiter"},
 		{"GET", "/api/dashboard/anything", "", "widgetLimiter"},
 		{"POST", "/api/dashboard/anything", "", "widgetLimiter apiLimiter"},
 		{"GET", "/api/dashboard/activity", "", "widgetLimiter"},

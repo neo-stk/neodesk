@@ -363,8 +363,6 @@ console-http	GET /api/dataguard/policies	console/routes/dataguard/routes.go	tena
 console-http	GET /api/dataguard/policies/{id}	console/routes/dataguard/routes.go	tenant-resource
 console-http	GET /api/dataguard/reports	console/routes/dataguard/reports.go	tenant-resource
 console-http	GET /api/dataguard/stats	console/routes/dataguard/routes.go	tenant-resource
-console-http	GET /api/desktop/layout	console/routes/desktop/routes.go	tenant-resource
-console-http	GET /api/desktop/wallpapers	console/routes/desktop/routes.go	tenant-resource
 console-http	GET /api/device-fields	console/routes/devicefields/routes.go	device
 console-http	GET /api/device-fields/export	console/routes/devicefields/routes.go	device
 console-http	GET /api/device-fields/tag-conversion	console/routes/devicefields/routes.go	device
@@ -901,7 +899,6 @@ console-http	POST /api/companion-releases/sync	console/routes/phase45/routes.go	
 console-http	POST /api/companion-templates	console/routes/phase45/routes.go	tenant-resource
 console-http	POST /api/dataguard/dlp-events	console/routes/dataguard/routes.go	history
 console-http	POST /api/dataguard/policies	console/routes/dataguard/routes.go	tenant-resource
-console-http	POST /api/desktop/layout	console/routes/desktop/routes.go	tenant-resource
 console-http	POST /api/device-fields	console/routes/devicefields/routes.go	device
 console-http	POST /api/device-fields/bulk	console/routes/devicefields/routes.go	device
 console-http	POST /api/device-fields/import	console/routes/devicefields/routes.go	device

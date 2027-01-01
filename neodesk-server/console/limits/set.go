@@ -126,11 +126,6 @@ func IsPanelRead(r *http.Request, apiPath string) bool {
 	return isRead(r) && (slices.Contains(readPaths, apiPath) || avatarPaths.MatchString(apiPath))
 }
 
-// IsPanelPreferenceWrite reports the save of the desktop layout.
-func IsPanelPreferenceWrite(r *http.Request, apiPath string) bool {
-	return strings.ToUpper(r.Method) == http.MethodPost && apiPath == "/api/desktop/layout"
-}
-
 // Set holds the console's limiters. limits.md lists each with its window,
 // maximum, key and where it applies.
 type Set struct {
@@ -149,8 +144,6 @@ type Set struct {
 	Widget *Limiter
 	// PanelRead is the limit of the settings read paths.
 	PanelRead *Limiter
-	// PanelPreference is the limit of desktop layout saves.
-	PanelPreference *Limiter
 	// ViewerPage is the limit of the pages of NeoDesk Viewer (/remote).
 	ViewerPage *Limiter
 	// Login is the limit of sign-in attempts.
@@ -190,7 +183,6 @@ type Set struct {
 //	LOGIN_RATE_LIMIT_MAX             5      Login and TOTPVerify
 //	PANEL_READ_RATE_LIMIT_MAX        600    SessionRead and PanelRead
 //	WIDGET_RATE_LIMIT_MAX            600    Widget
-//	PANEL_PREFERENCE_RATE_LIMIT_MAX  30     PanelPreference
 //	VIEWER_PAGE_RATE_LIMIT_MAX       120    ViewerPage (RDCLIENT_PAGE_RATE_LIMIT_MAX before)
 //	UPLOAD_RATE_LIMIT_MAX            30     Upload
 //	FILE_ACCESS_RATE_LIMIT_MAX       120    FileAccess
@@ -228,7 +220,7 @@ func NewSet(opts Options) *Set {
 
 	s.API = limiter("apiLimiter", window, env("RATE_LIMIT_MAX", 100), "Too many requests. Please try again later.", s.addressKey,
 		func(r *http.Request, apiPath string) bool {
-			return signedInRead(r) || isTelemetryKeyFetch(r, apiPath) || IsPanelPoll(r, apiPath) || IsPanelRead(r, apiPath) || IsPanelPreferenceWrite(r, apiPath)
+			return signedInRead(r) || isTelemetryKeyFetch(r, apiPath) || IsPanelPoll(r, apiPath) || IsPanelRead(r, apiPath)
 		})
 	s.SessionRead = limiter("sessionReadLimiter", window, panelReads, "Too many requests. Please slow down.",
 		func(r *http.Request) string { return "session-read:" + opts.UserKey(r) },
@@ -241,8 +233,6 @@ func NewSet(opts Options) *Set {
 	s.TelemetryKey = limiter("telemetryKeyLimiter", window, max(TelemetryKeysPerAddress, env("RATE_LIMIT_MAX", 0)), "Too many requests. Please try again later.", s.addressKey,
 		func(r *http.Request, apiPath string) bool { return !isTelemetryKeyFetch(r, apiPath) })
 	s.Sealed = limiter("sealedLimiter", window, max(sealedPerAddress, env("RATE_LIMIT_MAX", 0)), "Too many requests. Please try again later.", s.addressKey, nil)
-	s.PanelPreference = limiter("panelPreferenceLimiter", minute, env("PANEL_PREFERENCE_RATE_LIMIT_MAX", 30), "Too many layout save requests. Please slow down.",
-		func(r *http.Request) string { return s.userOrAddressKey("pref:", r) }, nil)
 	// VIEWER_PAGE_RATE_LIMIT_MAX was RDCLIENT_PAGE_RATE_LIMIT_MAX before the
 	// remote client became NeoDesk Viewer; the old name is read when the
 	// new one is not set.
@@ -315,9 +305,8 @@ type mount struct {
 //  2. Widget under each poll path
 //  3. PanelRead under each settings read path
 //  4. Widget under /api/panel and /api/dashboard
-//  5. PanelPreference under /api/desktop/layout
-//  6. TelemetryKey for GET /api/telemetry/key
-//  7. API under /api/
+//  5. TelemetryKey for GET /api/telemetry/key
+//  6. API under /api/
 //
 // A recording upload with the right to its recording counts against its own
 // budget (recordingBudget) and none of these.
@@ -338,7 +327,7 @@ func (s *Set) AppLevel() func(http.Handler) http.Handler {
 	for _, p := range readPaths {
 		mounts = append(mounts, mount{p, s.PanelRead})
 	}
-	mounts = append(mounts, mount{"/api/panel", s.Widget}, mount{"/api/dashboard", s.Widget}, mount{"/api/desktop/layout", s.PanelPreference}, mount{telemetryKeyPath, s.TelemetryKey}, mount{"/api/", s.API})
+	mounts = append(mounts, mount{"/api/panel", s.Widget}, mount{"/api/dashboard", s.Widget}, mount{telemetryKeyPath, s.TelemetryKey}, mount{"/api/", s.API})
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

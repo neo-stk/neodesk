@@ -88,7 +88,6 @@ var unitExceptions = []timeException{
 	{`(?i).*companion.*`, "size", "the signed Companion release manifest (DEVICE-PROTOCOL.md, must not change)"},
 	{`(POST|openapi) /api/toolkit/jwt-decode`, "*", "the claims of any token as it holds them (exp, iat: RFC 7519)"},
 	{`(GET|openapi) /api/cdap-studio/templates.*`, "*", "a flow's node settings, the flow's own data"},
-	{`([A-Z]+|openapi) /api/desktop/layout.*`, "*", "the desktop layout a person saved, their own data"},
 	{`(POST|openapi) /api/network/http`, "*", "what the checked address answered"},
 	{`(GET|openapi) /api/chat/messages/\{?[^/]*\}?/trail`, "size", "a chat attachment's size: the chat WebSocket's attachments change with the client (DEVICE-PROTOCOL.md, part 6)"},
 	{`GET /ws/chat.*`, "file_size", "the chat WebSocket changes with the client (DEVICE-PROTOCOL.md, part 6)"},
