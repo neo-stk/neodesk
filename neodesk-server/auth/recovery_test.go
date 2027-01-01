@@ -92,6 +92,11 @@ func TestHashPasswordFrom(t *testing.T) {
 	if !VerifyPassword(cheap, "pw") || !NeedsRehash(cheap) {
 		t.Errorf("a hash of fewer iterations: %q", cheap)
 	}
+	for _, old := range []string{"$2b$10$" + strings.Repeat("a", 53), strings.Repeat("ab", 16) + ":" + strings.Repeat("cd", 32)} {
+		if !NeedsRehash(old) {
+			t.Errorf("the next sign-in keeps the old hash %q", old)
+		}
+	}
 	if _, err := HashPasswordFrom(strings.NewReader("short"), PasswordIterations, "pw"); err == nil {
 		t.Error("a salt source without 16 bytes gives a hash")
 	}

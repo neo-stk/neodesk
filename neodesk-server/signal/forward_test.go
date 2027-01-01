@@ -543,3 +543,17 @@ func TestARequestFindsThePeerThatCameItsWay(t *testing.T) {
 		t.Errorf("a request through a node of its organization: %q %v", id, ok)
 	}
 }
+
+// TestARelayAnswerComesFromTheComputersAddress: a computer without a UDP
+// address, connected over a WebSocket, answers from the address it connected
+// with, and nobody else answers for it.
+func TestARelayAnswerComesFromTheComputersAddress(t *testing.T) {
+	srv, _ := newTestSignalServer(t, config.EnrollmentModeOpen)
+	srv.peers.Put(&peer.Entry{ID: "WEBPC1", IP: "203.0.113.9:40000", ConnType: peer.ConnWS, LastReg: time.Now()})
+	if !srv.relayResponseSourceMatchesTarget("WEBPC1", udpAddr("203.0.113.9", 50000)) {
+		t.Error("the computer's own answer is refused")
+	}
+	if srv.relayResponseSourceMatchesTarget("WEBPC1", udpAddr("203.0.113.10", 40000)) {
+		t.Error("an answer from another address counts as the computer's")
+	}
+}

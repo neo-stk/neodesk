@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"encoding/json"
 	"net"
 	"os"
@@ -86,5 +87,17 @@ func TestCheckIssuerAddresses(t *testing.T) {
 		if got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
+	}
+}
+
+// A list of allowed private networks with a wrong entry is refused, and the
+// answer names the entry, also while the sign-in is switched off.
+func TestCheckOIDCConfigNamesTheWrongNetwork(t *testing.T) {
+	err := CheckOIDCConfig(context.Background(), &OIDCConfig{AllowedPrivateCIDRs: "10.0.0.0/8, 10.0.0.0/33"})
+	if err == nil || err.Field != "allowed_private_cidrs" || err.Code != "network_invalid" || err.Text != "10.0.0.0/33" {
+		t.Errorf("10.0.0.0/33: %+v", err)
+	}
+	if err := CheckOIDCConfig(context.Background(), &OIDCConfig{AllowedPrivateCIDRs: "10.0.0.0/8"}); err != nil {
+		t.Errorf("10.0.0.0/8: %+v", err)
 	}
 }
