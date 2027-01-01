@@ -133,7 +133,7 @@ func (h *handlers) bootstrap(w http.ResponseWriter, r *http.Request) {
 		IsSuperAdmin:   superAdmin,
 		EmergencyMode:  sessionFlag(kit.Session(r), "emergencyMode"),
 		Nav:            nav.Bootstrap(),
-		Lang:           bootstrapLang{Code: lang.(string), Dir: dir.(string), StringsURL: stringsURL.(string), Available: languageList(h.d.I18n.Bundle)},
+		Lang:           bootstrapLang{Code: lang.(string), Dir: dir.(string), StringsURL: stringsURL.(string), Available: h.d.I18n.Bundle.Listed()},
 		Branding:       h.d.Branding.BootstrapBranding(h.appName),
 		Palettes:       palettes,
 		SessionPolicy:  kit.Session(r).Policy(),
@@ -193,28 +193,6 @@ func sessionFlag(s *session.Session, key string) bool {
 		return v != ""
 	}
 	return true
-}
-
-// languageList is every language as the web app lists them: code, name,
-// native name, flag and whether it is written right to left, sorted by
-// the native name.
-func languageList(bundle *i18n.Bundle) []*i18n.Object {
-	entries := bundle.AvailableList()
-	out := make([]*i18n.Object, 0, len(entries))
-	for _, entry := range entries {
-		l := i18n.NewObject()
-		for _, key := range []string{"code", "name", "native", "flag"} {
-			// The bundle gives every language a code, and a name, native
-			// name and flag that are not empty
-			if v, ok := entry.Get(key); ok {
-				l.Set(key, v)
-			}
-		}
-		rtl, _ := entry.Get("rtl")
-		l.Set("rtl", rtl == true)
-		out = append(out, l)
-	}
-	return out
 }
 
 // customRoleLabel is the label of a custom role, "" for any other role.

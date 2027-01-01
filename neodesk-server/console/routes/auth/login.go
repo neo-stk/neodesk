@@ -270,7 +270,7 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 
 	lockout, err := h.authn.CheckBruteForceFor(r.Context(), name, kit.ClientIP(r))
 	if err != nil {
-		h.serverError(w, r, "Login error:", err)
+		kit.ServerError(w, r, h.log, "Login error:", err)
 		return
 	}
 	if lockout.Blocked {
@@ -280,7 +280,7 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 
 	outcome, err := h.authenticate(r, username, password)
 	if err != nil {
-		h.serverError(w, r, "Login error:", err)
+		kit.ServerError(w, r, h.log, "Login error:", err)
 		return
 	}
 	client := "; ip=" + meta.IP + "; ua=" + cutUTF16(meta.UserAgent, 160)
@@ -299,7 +299,7 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 	if outcome.Failure == authn.FailureAccountDisabled {
 		h.recordAttempt(r, name, false)
 		if err := h.audit(r, 0, "login_failed", "Account disabled: "+auditlog.RedactUsername(jsString(username))+client); err != nil {
-			h.serverError(w, r, "Login error:", err)
+			kit.ServerError(w, r, h.log, "Login error:", err)
 			return
 		}
 		refuseDisabled(w, r)
@@ -317,7 +317,7 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 	// does not count towards a lockout
 	if outcome.Failure == authn.FailureDirectoryTimeout {
 		if err := h.audit(r, 0, "login_failed", "Directory timeout: "+auditlog.RedactUsername(jsString(username))+client); err != nil {
-			h.serverError(w, r, "Login error:", err)
+			kit.ServerError(w, r, h.log, "Login error:", err)
 			return
 		}
 		kit.FailCode(w, r, http.StatusGatewayTimeout, kit.T(r, "auth.directory_timeout", nil), authn.FailureDirectoryTimeout)
@@ -346,7 +346,7 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 			details = "Username collision: " + auditlog.RedactUsername(jsString(username)) + client
 		}
 		if err := h.audit(r, 0, "login_failed", details); err != nil {
-			h.serverError(w, r, "Login error:", err)
+			kit.ServerError(w, r, h.log, "Login error:", err)
 			return
 		}
 		if outcome.Failure == authn.FailureUsernameCollision {
@@ -389,7 +389,7 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 		sess.Set(pendingSince, h.now().UnixMilli())
 		factors, err := h.authn.SecondFactorsOf(r.Context(), user.ID.V)
 		if err != nil {
-			h.serverError(w, r, "Login error:", err)
+			kit.ServerError(w, r, h.log, "Login error:", err)
 			return
 		}
 		// the password was right; the second factor is the next step
@@ -523,7 +523,7 @@ func (h *handlers) totpVerify(w http.ResponseWriter, r *http.Request) {
 	// lockout there ends the waiting sign-in
 	lockout, err := h.authn.CheckBruteForce(r.Context(), who.username, kit.ClientIP(r))
 	if err != nil {
-		h.serverError(w, r, "TOTP verify error:", err)
+		kit.ServerError(w, r, h.log, "TOTP verify error:", err)
 		return
 	}
 	if lockout.Blocked {
@@ -562,7 +562,7 @@ func (h *handlers) totpVerify(w http.ResponseWriter, r *http.Request) {
 		case answer.Bool("rejected"):
 			h.wrongCode(r, sess, who)
 			if err := h.audit(r, userID, "totp_failed", "Go server rejected TOTP"); err != nil {
-				h.serverError(w, r, "TOTP verify error:", err)
+				kit.ServerError(w, r, h.log, "TOTP verify error:", err)
 				return
 			}
 			kit.Fail(w, r, http.StatusUnauthorized, kit.T(r, "auth.totp_invalid_code", nil))
@@ -588,14 +588,14 @@ func (h *handlers) totpVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		h.serverError(w, r, "TOTP verify error:", err)
+		kit.ServerError(w, r, h.log, "TOTP verify error:", err)
 		return
 	}
 	h.authn.CountSecondFactor(verified)
 	if !verified {
 		h.wrongCode(r, sess, who)
 		if err := h.audit(r, userID, "totp_failed", "Method: "+method); err != nil {
-			h.serverError(w, r, "TOTP verify error:", err)
+			kit.ServerError(w, r, h.log, "TOTP verify error:", err)
 			return
 		}
 		kit.Fail(w, r, http.StatusUnauthorized, kit.T(r, "auth.totp_invalid_code", nil))
@@ -623,7 +623,7 @@ func (h *handlers) refusedCodes(w http.ResponseWriter, r *http.Request, userID i
 	}
 	user, err := h.authn.UserByID(r.Context(), userID)
 	if err != nil || user == nil {
-		h.serverError(w, r, "TOTP verify error:", err)
+		kit.ServerError(w, r, h.log, "TOTP verify error:", err)
 		return true
 	}
 	stepup.Refuse(w, r, h.authn, user, stepup.CodesRefused(limit))
@@ -706,7 +706,7 @@ func (h *handlers) finishSecondFactor(w http.ResponseWriter, r *http.Request, wh
 	body := kit.Body(r)
 	current, err := h.authn.UserByID(r.Context(), who.id)
 	if err != nil {
-		h.serverError(w, r, "TOTP verify error:", err)
+		kit.ServerError(w, r, h.log, "TOTP verify error:", err)
 		return
 	}
 	switch {
@@ -730,7 +730,7 @@ func (h *handlers) finishSecondFactor(w http.ResponseWriter, r *http.Request, wh
 	// An account that must choose a new password does that now, with its
 	// second factor given
 	if due, err := h.passwordChangeDue(r, who.id); err != nil {
-		h.serverError(w, r, "TOTP verify error:", err)
+		kit.ServerError(w, r, h.log, "TOTP verify error:", err)
 		return
 	} else if due {
 		h.recordAttempt(r, who.username, true)
@@ -741,7 +741,7 @@ func (h *handlers) finishSecondFactor(w http.ResponseWriter, r *http.Request, wh
 	// A role that must sign in with a passkey adds one now, with its
 	// second factor given
 	if due, err := h.passkeySetupDueFor(r, who.id); err != nil {
-		h.serverError(w, r, "TOTP verify error:", err)
+		kit.ServerError(w, r, h.log, "TOTP verify error:", err)
 		return
 	} else if due {
 		endPending(kit.Session(r))

@@ -126,8 +126,6 @@ func Register(d *kit.Deps) {
 	r.Post("/api/auth/saml/acs", h.samlACS, d.Limits.Login.Middleware, h.allowedNetwork("saml", answerPage))
 	r.Get("/api/auth/saml/metadata", h.samlMetadata)
 
-	// The Node console runs the same clean-up while it is still there. Both
-	// delete by a rule on time, so a second run finds nothing left to do.
 	d.Jobs.Add("sign-in housekeeping", func(ctx context.Context) { h.housekeeping(ctx, housekeepingInterval) })
 }
 
@@ -156,13 +154,6 @@ func (h *handlers) housekeeping(ctx context.Context, interval time.Duration) {
 			h.authn.CleanupHousekeeping(ctx)
 		}
 	}
-}
-
-// serverError answers 500 with the request language's text for a server
-// error, which is what most failures of these routes answer.
-func (h *handlers) serverError(w http.ResponseWriter, r *http.Request, what string, err error) {
-	h.log.Error(what, err)
-	kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
 }
 
 // audit writes an audit entry for an account (0 for none) with the

@@ -155,12 +155,12 @@ func (h *handlers) passkeyListRoute(w http.ResponseWriter, r *http.Request) {
 	userID := kit.UserID(r)
 	user, err := h.authn.UserByID(ctx, userID)
 	if err != nil || user == nil {
-		h.serverError(w, r, "Passkey list error:", err)
+		kit.ServerError(w, r, h.log, "Passkey list error:", err)
 		return
 	}
 	list, err := h.passkeyStore().List(ctx, userID)
 	if err != nil {
-		h.serverError(w, r, "Passkey list error:", err)
+		kit.ServerError(w, r, h.log, "Passkey list error:", err)
 		return
 	}
 	data := passkeyListData{Passkeys: list, NeedsPassword: !authn.IsExternalAccount(user)}
@@ -174,7 +174,7 @@ func (h *handlers) passkeyListRoute(w http.ResponseWriter, r *http.Request) {
 		data.RecoveryCodesLeft, err = h.authn.RecoveryCodesLeft(ctx, userID)
 	}
 	if err != nil {
-		h.serverError(w, r, "Passkey list error:", err)
+		kit.ServerError(w, r, h.log, "Passkey list error:", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, passkeyList{Success: true, Data: data})
@@ -209,7 +209,7 @@ func (h *handlers) passkeyRegisterOptions(w http.ResponseWriter, r *http.Request
 	}
 	user, err := h.authn.UserByID(ctx, who.id)
 	if err != nil || user == nil {
-		h.serverError(w, r, "Passkey registration error:", err)
+		kit.ServerError(w, r, h.log, "Passkey registration error:", err)
 		return
 	}
 	if !pending && !h.provenForPasskey(w, r, user) {
@@ -226,7 +226,7 @@ func (h *handlers) passkeyRegisterOptions(w http.ResponseWriter, r *http.Request
 		failPasskey(w, r, http.StatusConflict, "passkey_limit", "auth.passkey_limit")
 		return
 	case err != nil:
-		h.serverError(w, r, "Passkey registration error:", err)
+		kit.ServerError(w, r, h.log, "Passkey registration error:", err)
 		return
 	}
 	keepCeremony(kit.Session(r), c)
@@ -253,7 +253,7 @@ func (h *handlers) provenForPasskey(w http.ResponseWriter, r *http.Request, user
 	ip := kit.ClientIP(r)
 	lockout, err := h.authn.CheckBruteForce(ctx, user.Username, ip)
 	if err != nil {
-		h.serverError(w, r, "Passkey registration error:", err)
+		kit.ServerError(w, r, h.log, "Passkey registration error:", err)
 		return false
 	}
 	if lockout.Blocked {
@@ -262,7 +262,7 @@ func (h *handlers) provenForPasskey(w http.ResponseWriter, r *http.Request, user
 	}
 	valid, err := h.authn.VerifyPassword(ctx, password, user.PasswordHash.String)
 	if err != nil {
-		h.serverError(w, r, "Passkey registration error:", err)
+		kit.ServerError(w, r, h.log, "Passkey registration error:", err)
 		return false
 	}
 	if !valid {
@@ -313,7 +313,7 @@ func (h *handlers) passkeyRegister(w http.ResponseWriter, r *http.Request) {
 	}
 	user, err := h.authn.UserByID(ctx, who.id)
 	if err != nil || user == nil {
-		h.serverError(w, r, "Passkey registration error:", err)
+		kit.ServerError(w, r, h.log, "Passkey registration error:", err)
 		return
 	}
 	if user.Disabled.True() {
@@ -322,7 +322,7 @@ func (h *handlers) passkeyRegister(w http.ResponseWriter, r *http.Request) {
 	}
 	hadFactor, err := h.authn.HasTwoFactor(ctx, who.id)
 	if err != nil {
-		h.serverError(w, r, "Passkey registration error:", err)
+		kit.ServerError(w, r, h.log, "Passkey registration error:", err)
 		return
 	}
 	rp, err := h.passkeyRP(r)
@@ -342,13 +342,13 @@ func (h *handlers) passkeyRegister(w http.ResponseWriter, r *http.Request) {
 		failPasskey(w, r, http.StatusConflict, "passkey_limit", "auth.passkey_limit")
 		return
 	case err != nil:
-		h.serverError(w, r, "Passkey registration error:", err)
+		kit.ServerError(w, r, h.log, "Passkey registration error:", err)
 		return
 	}
 	var codes []string
 	if !hadFactor {
 		if codes, err = h.authn.NewRecoveryCodes(ctx, who.id); err != nil {
-			h.serverError(w, r, "Passkey registration error:", err)
+			kit.ServerError(w, r, h.log, "Passkey registration error:", err)
 			return
 		}
 	}
@@ -357,7 +357,7 @@ func (h *handlers) passkeyRegister(w http.ResponseWriter, r *http.Request) {
 		how = " (required at sign-in)"
 	}
 	if err := h.audit(r, who.id, "passkey_added", "Passkey added: "+p.Name+how); err != nil {
-		h.serverError(w, r, "Passkey registration error:", err)
+		kit.ServerError(w, r, h.log, "Passkey registration error:", err)
 		return
 	}
 	h.notices.TwoFactorChanged(ctx, who.id, securitymail.PasskeyAdded)
@@ -422,11 +422,11 @@ func (h *handlers) passkeyRename(w http.ResponseWriter, r *http.Request) {
 		failPasskey(w, r, http.StatusNotFound, "passkey_not_found", "auth.passkey_not_found")
 		return
 	case err != nil:
-		h.serverError(w, r, "Passkey rename error:", err)
+		kit.ServerError(w, r, h.log, "Passkey rename error:", err)
 		return
 	}
 	if err := h.audit(r, userID, "passkey_renamed", "Passkey renamed: "+p.Name); err != nil {
-		h.serverError(w, r, "Passkey rename error:", err)
+		kit.ServerError(w, r, h.log, "Passkey rename error:", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, passkeyAnswer{Success: true, Data: p})
@@ -445,22 +445,22 @@ func (h *handlers) passkeyRemove(w http.ResponseWriter, r *http.Request) {
 		failPasskey(w, r, http.StatusNotFound, "passkey_not_found", "auth.passkey_not_found")
 		return
 	} else if err != nil {
-		h.serverError(w, r, "Passkey remove error:", err)
+		kit.ServerError(w, r, h.log, "Passkey remove error:", err)
 		return
 	}
 	user, err := h.authn.UserByID(ctx, userID)
 	if err != nil || user == nil {
-		h.serverError(w, r, "Passkey remove error:", err)
+		kit.ServerError(w, r, h.log, "Passkey remove error:", err)
 		return
 	}
 	required, err := h.authn.PasskeyRequiredFor(ctx, user.Role.String)
 	if err != nil {
-		h.serverError(w, r, "Passkey remove error:", err)
+		kit.ServerError(w, r, h.log, "Passkey remove error:", err)
 		return
 	}
 	if required {
 		if n, err := store.Count(ctx, userID); err != nil {
-			h.serverError(w, r, "Passkey remove error:", err)
+			kit.ServerError(w, r, h.log, "Passkey remove error:", err)
 			return
 		} else if n <= 1 {
 			failPasskey(w, r, http.StatusConflict, "passkey_last_required", "auth.passkey_last_required")
@@ -468,7 +468,7 @@ func (h *handlers) passkeyRemove(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if ok, err := stepup.Reconfirmed(w, r, h.authn, user); err != nil {
-		h.serverError(w, r, "Passkey remove error:", err)
+		kit.ServerError(w, r, h.log, "Passkey remove error:", err)
 		return
 	} else if !ok {
 		return
@@ -482,7 +482,7 @@ func (h *handlers) passkeyRemove(w http.ResponseWriter, r *http.Request) {
 		err = h.audit(r, userID, "passkey_removed", "Passkey removed: "+p.Name)
 	}
 	if err != nil {
-		h.serverError(w, r, "Passkey remove error:", err)
+		kit.ServerError(w, r, h.log, "Passkey remove error:", err)
 		return
 	}
 	h.notices.TwoFactorChanged(ctx, userID, securitymail.PasskeyRemoved)
@@ -514,7 +514,7 @@ func (h *handlers) passkeySignInOptions(w http.ResponseWriter, r *http.Request) 
 		}
 		purpose, userID = passkeys.PurposeSecondFactor, who.id
 	} else if allowed, err := h.authn.PasskeySignInAllowed(ctx); err != nil {
-		h.serverError(w, r, "Passkey sign-in error:", err)
+		kit.ServerError(w, r, h.log, "Passkey sign-in error:", err)
 		return
 	} else if !allowed {
 		failPasskey(w, r, http.StatusForbidden, "passkey_signin_off", "auth.passkey_signin_off")
@@ -526,7 +526,7 @@ func (h *handlers) passkeySignInOptions(w http.ResponseWriter, r *http.Request) 
 		failPasskey(w, r, http.StatusConflict, "passkey_none_here", "auth.passkey_none_here")
 		return
 	case err != nil:
-		h.serverError(w, r, "Passkey sign-in error:", err)
+		kit.ServerError(w, r, h.log, "Passkey sign-in error:", err)
 		return
 	}
 	keepCeremony(sess, c)
@@ -581,7 +581,7 @@ func (h *handlers) passkeySignIn(w http.ResponseWriter, r *http.Request) {
 		}
 		lockout, err := h.authn.CheckBruteForce(ctx, who.username, kit.ClientIP(r))
 		if err != nil {
-			h.serverError(w, r, "Passkey sign-in error:", err)
+			kit.ServerError(w, r, h.log, "Passkey sign-in error:", err)
 			return
 		}
 		if lockout.Blocked {
@@ -595,7 +595,7 @@ func (h *handlers) passkeySignIn(w http.ResponseWriter, r *http.Request) {
 		}
 		if _, err := h.passkeyStore().FinishSignIn(ctx, rp, c, passkeys.PurposeSecondFactor, who.id, answer); err != nil {
 			if !errors.Is(err, passkeys.ErrCeremony) {
-				h.serverError(w, r, "Passkey sign-in error:", err)
+				kit.ServerError(w, r, h.log, "Passkey sign-in error:", err)
 				return
 			}
 			h.authn.CountSecondFactor(false)
@@ -612,7 +612,7 @@ func (h *handlers) passkeySignIn(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if allowed, err := h.authn.PasskeySignInAllowed(ctx); err != nil {
-		h.serverError(w, r, "Passkey sign-in error:", err)
+		kit.ServerError(w, r, h.log, "Passkey sign-in error:", err)
 		return
 	} else if !allowed {
 		failPasskey(w, r, http.StatusForbidden, "passkey_signin_off", "auth.passkey_signin_off")
@@ -627,7 +627,7 @@ func (h *handlers) passkeySignIn(w http.ResponseWriter, r *http.Request) {
 	res, err := h.passkeyStore().FinishSignIn(ctx, rp, c, passkeys.PurposeSignIn, 0, answer)
 	if err != nil {
 		if !errors.Is(err, passkeys.ErrCeremony) {
-			h.serverError(w, r, "Passkey sign-in error:", err)
+			kit.ServerError(w, r, h.log, "Passkey sign-in error:", err)
 			return
 		}
 		if err := h.audit(r, 0, "login_failed", "Passkey not accepted"+client); err != nil {
@@ -638,7 +638,7 @@ func (h *handlers) passkeySignIn(w http.ResponseWriter, r *http.Request) {
 	}
 	user, err := h.authn.UserByID(ctx, res.UserID)
 	if err != nil {
-		h.serverError(w, r, "Passkey sign-in error:", err)
+		kit.ServerError(w, r, h.log, "Passkey sign-in error:", err)
 		return
 	}
 	if user == nil {
@@ -647,7 +647,7 @@ func (h *handlers) passkeySignIn(w http.ResponseWriter, r *http.Request) {
 	}
 	lockout, err := h.authn.CheckBruteForce(ctx, user.Username, kit.ClientIP(r))
 	if err != nil {
-		h.serverError(w, r, "Passkey sign-in error:", err)
+		kit.ServerError(w, r, h.log, "Passkey sign-in error:", err)
 		return
 	}
 	if lockout.Blocked {
@@ -668,7 +668,7 @@ func (h *handlers) passkeySignIn(w http.ResponseWriter, r *http.Request) {
 	}
 	who := newAccount(user.ID, user.Username, user.Role, user.PreferredLanguage)
 	if due, err := h.passwordChangeDue(r, who.id); err != nil {
-		h.serverError(w, r, "Passkey sign-in error:", err)
+		kit.ServerError(w, r, h.log, "Passkey sign-in error:", err)
 		return
 	} else if due {
 		h.recordAttempt(r, who.username, true)
@@ -761,7 +761,7 @@ func (h *handlers) passkeyConfirmOptions(w http.ResponseWriter, r *http.Request)
 		failPasskey(w, r, http.StatusConflict, "passkey_none_here", "auth.passkey_none_here")
 		return
 	case err != nil:
-		h.serverError(w, r, "Passkey confirmation error:", err)
+		kit.ServerError(w, r, h.log, "Passkey confirmation error:", err)
 		return
 	}
 	keepCeremony(kit.Session(r), c)
@@ -778,12 +778,12 @@ func (h *handlers) passkeyConfirm(w http.ResponseWriter, r *http.Request) {
 	c := takeCeremony(kit.Session(r))
 	user, err := h.authn.UserByID(ctx, userID)
 	if err != nil || user == nil {
-		h.serverError(w, r, "Passkey confirmation error:", err)
+		kit.ServerError(w, r, h.log, "Passkey confirmation error:", err)
 		return
 	}
 	lockout, err := h.authn.CheckBruteForce(ctx, user.Username, kit.ClientIP(r))
 	if err != nil {
-		h.serverError(w, r, "Passkey confirmation error:", err)
+		kit.ServerError(w, r, h.log, "Passkey confirmation error:", err)
 		return
 	}
 	if lockout.Blocked {
@@ -802,7 +802,7 @@ func (h *handlers) passkeyConfirm(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err := h.passkeyStore().FinishSignIn(ctx, rp, c, passkeys.PurposeConfirm, userID, answer); err != nil {
 		if !errors.Is(err, passkeys.ErrCeremony) {
-			h.serverError(w, r, "Passkey confirmation error:", err)
+			kit.ServerError(w, r, h.log, "Passkey confirmation error:", err)
 			return
 		}
 		h.recordAttempt(r, user.Username, false)
@@ -813,7 +813,7 @@ func (h *handlers) passkeyConfirm(w http.ResponseWriter, r *http.Request) {
 	}
 	proof, err := h.authn.IssuePasskeyProof(ctx, userID)
 	if err != nil {
-		h.serverError(w, r, "Passkey confirmation error:", err)
+		kit.ServerError(w, r, h.log, "Passkey confirmation error:", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, proofAnswer{Success: true, Data: proofData{Proof: proof, ExpiresIn: int(authn.PasskeyProofLifetime.Seconds())}})

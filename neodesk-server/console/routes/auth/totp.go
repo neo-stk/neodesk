@@ -25,7 +25,7 @@ func (h *handlers) totpSetup(w http.ResponseWriter, r *http.Request) {
 	userID := kit.UserID(r)
 	enabled, err := h.authn.IsTOTPEnabled(r.Context(), userID)
 	if err != nil {
-		h.serverError(w, r, "TOTP setup error:", err)
+		kit.ServerError(w, r, h.log, "TOTP setup error:", err)
 		return
 	}
 	if enabled {
@@ -38,7 +38,7 @@ func (h *handlers) totpSetup(w http.ResponseWriter, r *http.Request) {
 	case errors.As(err, &refusal):
 		refuse(w, r, refusal)
 	case err != nil:
-		h.serverError(w, r, "TOTP setup error:", err)
+		kit.ServerError(w, r, h.log, "TOTP setup error:", err)
 	default:
 		kit.JSON(w, r, http.StatusOK, totpSetupAnswer{Success: true, TOTPSetup: setup})
 	}
@@ -76,7 +76,7 @@ func (h *handlers) totpEnable(w http.ResponseWriter, r *http.Request) {
 		err = h.audit(r, kit.UserID(r), "totp_enabled", "2FA enabled")
 	}
 	if err != nil {
-		h.serverError(w, r, "TOTP enable error:", err)
+		kit.ServerError(w, r, h.log, "TOTP enable error:", err)
 		return
 	}
 	h.notices.TwoFactorChanged(r.Context(), kit.UserID(r), securitymail.TwoFactorOn)
@@ -105,7 +105,7 @@ func (h *handlers) totpDisable(w http.ResponseWriter, r *http.Request) {
 	userID := kit.UserID(r)
 	user, err := h.authn.UserByID(r.Context(), userID)
 	if err != nil {
-		h.serverError(w, r, "TOTP disable error:", err)
+		kit.ServerError(w, r, h.log, "TOTP disable error:", err)
 		return
 	}
 	if user == nil {
@@ -129,7 +129,7 @@ func (h *handlers) totpDisable(w http.ResponseWriter, r *http.Request) {
 	ip := kit.ClientIP(r)
 	lockout, err := h.authn.CheckBruteForce(r.Context(), user.Username, ip)
 	if err != nil {
-		h.serverError(w, r, "TOTP disable error:", err)
+		kit.ServerError(w, r, h.log, "TOTP disable error:", err)
 		return
 	}
 	if lockout.Blocked {
@@ -148,12 +148,12 @@ func (h *handlers) totpDisable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		h.serverError(w, r, "TOTP disable error:", err)
+		kit.ServerError(w, r, h.log, "TOTP disable error:", err)
 		return
 	}
 	if !valid {
 		if err := h.authn.RecordAttempt(r.Context(), user.Username, ip, false); err != nil {
-			h.serverError(w, r, "TOTP disable error:", err)
+			kit.ServerError(w, r, h.log, "TOTP disable error:", err)
 			return
 		}
 		// 400, not 401: the person is still signed in, and a 401 would
@@ -174,7 +174,7 @@ func (h *handlers) totpDisable(w http.ResponseWriter, r *http.Request) {
 		err = h.audit(r, userID, "totp_disabled", "2FA disabled")
 	}
 	if err != nil {
-		h.serverError(w, r, "TOTP disable error:", err)
+		kit.ServerError(w, r, h.log, "TOTP disable error:", err)
 		return
 	}
 	h.notices.TwoFactorChanged(r.Context(), userID, securitymail.TwoFactorOff)
@@ -196,7 +196,7 @@ func (h *handlers) totpRecoveryCodes(w http.ResponseWriter, r *http.Request) {
 	userID := kit.UserID(r)
 	user, err := h.authn.UserByID(r.Context(), userID)
 	if err != nil {
-		h.serverError(w, r, "TOTP recovery codes error:", err)
+		kit.ServerError(w, r, h.log, "TOTP recovery codes error:", err)
 		return
 	}
 	if user == nil {
@@ -206,7 +206,7 @@ func (h *handlers) totpRecoveryCodes(w http.ResponseWriter, r *http.Request) {
 	ip := kit.ClientIP(r)
 	lockout, err := h.authn.CheckBruteForce(r.Context(), user.Username, ip)
 	if err != nil {
-		h.serverError(w, r, "TOTP recovery codes error:", err)
+		kit.ServerError(w, r, h.log, "TOTP recovery codes error:", err)
 		return
 	}
 	if lockout.Blocked {
@@ -222,7 +222,7 @@ func (h *handlers) totpRecoveryCodes(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, authn.ErrInvalidTOTPCode):
 		if err := h.authn.RecordAttempt(r.Context(), user.Username, ip, false); err != nil {
-			h.serverError(w, r, "TOTP recovery codes error:", err)
+			kit.ServerError(w, r, h.log, "TOTP recovery codes error:", err)
 			return
 		}
 		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "auth.totp_invalid_code", nil))
@@ -234,7 +234,7 @@ func (h *handlers) totpRecoveryCodes(w http.ResponseWriter, r *http.Request) {
 		err = h.audit(r, userID, "totp_recovery_codes", "New recovery codes")
 	}
 	if err != nil {
-		h.serverError(w, r, "TOTP recovery codes error:", err)
+		kit.ServerError(w, r, h.log, "TOTP recovery codes error:", err)
 		return
 	}
 	h.notices.TwoFactorChanged(r.Context(), userID, securitymail.RecoveryCodesRenewed)
@@ -254,7 +254,7 @@ type totpStatusAnswer struct {
 func (h *handlers) totpStatus(w http.ResponseWriter, r *http.Request) {
 	user, err := h.authn.UserByID(r.Context(), kit.UserID(r))
 	if err != nil {
-		h.serverError(w, r, "TOTP status error:", err)
+		kit.ServerError(w, r, h.log, "TOTP status error:", err)
 		return
 	}
 	answer := totpStatusAnswer{Success: true, DisableWith: "password"}

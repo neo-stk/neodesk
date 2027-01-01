@@ -127,12 +127,12 @@ type samlStatusAnswer struct {
 func (h *handlers) samlStatus(w http.ResponseWriter, r *http.Request) {
 	c, err := h.samlService().Load(r.Context())
 	if err != nil {
-		h.serverError(w, r, "SAML status error:", err)
+		kit.ServerError(w, r, h.log, "SAML status error:", err)
 		return
 	}
 	off, err := h.authn.PasswordSignInOff(r.Context())
 	if err != nil {
-		h.serverError(w, r, "SAML status error:", err)
+		kit.ServerError(w, r, h.log, "SAML status error:", err)
 		return
 	}
 	// A stored icon is checked again: only an image leaves here
@@ -175,7 +175,7 @@ func (h *handlers) samlTest(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) samlMetadata(w http.ResponseWriter, r *http.Request) {
 	meta, err := h.samlService().Metadata(r.Context(), h.samlBase(r))
 	if err != nil {
-		h.serverError(w, r, "SAML metadata error:", err)
+		kit.ServerError(w, r, h.log, "SAML metadata error:", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/samlmetadata+xml")

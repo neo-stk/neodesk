@@ -9,10 +9,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 )
 
-// configuredAppName is the name the old console's configuration gave
-// itself, the sign-in page's app_name when the branding has none.
-const configuredAppName = "NeoDesk Console"
-
 // loginPageAnswer is the answer of GET /api/auth/login-page, with the keys
 // in the order the web app has always received them.
 type loginPageAnswer struct {
@@ -47,45 +43,20 @@ func (h *handlers) loginPage(w http.ResponseWriter, r *http.Request) {
 	badge := attestation.SignInBadge(ctx, attestation.StoreSettings(h.d.Store), s.GetBranding().Text("app_name"), func(key string) string { return kit.T(r, key, nil) })
 	desktop, _ := kit.Cookie(r, "neodesk_desktop_mode")
 	user := kit.User(r)
-	setupNeeded := false
-	if h.authn != nil {
-		setupNeeded, _ = h.authn.SetupNeeded(ctx)
-	}
+	setupNeeded, _ := h.authn.SetupNeeded(ctx)
 	answer := loginPageAnswer{
 		Success:     true,
 		CSRFToken:   kit.CSRFToken(r),
-		AppName:     s.AppName(configuredAppName),
+		AppName:     s.AppName(branding.ConsoleName),
 		AppVersion:  h.appVersion,
 		DesktopMode: desktop == "true",
 		SignedIn:    kit.UserID(r) != 0 && (user == nil || user.Role != "pro"),
 		Branding:    s.SignInBranding(),
-		Languages:   languageList(h.d.I18n.Bundle),
+		Languages:   h.d.I18n.Bundle.Listed(),
 		Attestation: badge,
 		RememberOff: h.d.Sessions.Policy().RememberMs == 0,
 		SetupNeeded: setupNeeded,
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	kit.JSON(w, r, http.StatusOK, answer)
-}
-
-// languageList is every language as the sign-in page lists them: code,
-// name, native name, flag and whether it is written right to left, sorted
-// by the native name.
-func languageList(bundle *i18n.Bundle) []*i18n.Object {
-	entries := bundle.AvailableList()
-	out := make([]*i18n.Object, 0, len(entries))
-	for _, entry := range entries {
-		l := i18n.NewObject()
-		for _, key := range []string{"code", "name", "native", "flag"} {
-			// The bundle gives every language a code, and a name, native
-			// name and flag that are not empty
-			if v, ok := entry.Get(key); ok {
-				l.Set(key, v)
-			}
-		}
-		rtl, _ := entry.Get("rtl")
-		l.Set("rtl", rtl == true)
-		out = append(out, l)
-	}
-	return out
 }

@@ -98,7 +98,7 @@ func (h *handlers) requiredSetup(w http.ResponseWriter, r *http.Request) {
 	case errors.As(err, &refusal):
 		refuse(w, r, refusal)
 	case err != nil:
-		h.serverError(w, r, "TOTP setup error:", err)
+		kit.ServerError(w, r, h.log, "TOTP setup error:", err)
 	default:
 		kit.JSON(w, r, http.StatusOK, totpSetupAnswer{Success: true, TOTPSetup: setup})
 	}
@@ -125,7 +125,7 @@ func (h *handlers) requiredEnable(w http.ResponseWriter, r *http.Request) {
 	}
 	current, err := h.authn.UserByID(r.Context(), who.id)
 	if err != nil {
-		h.serverError(w, r, "TOTP enable error:", err)
+		kit.ServerError(w, r, h.log, "TOTP enable error:", err)
 		return
 	}
 	switch {
@@ -140,7 +140,7 @@ func (h *handlers) requiredEnable(w http.ResponseWriter, r *http.Request) {
 	}
 	lockout, err := h.authn.CheckBruteForce(r.Context(), who.username, kit.ClientIP(r))
 	if err != nil {
-		h.serverError(w, r, "TOTP enable error:", err)
+		kit.ServerError(w, r, h.log, "TOTP enable error:", err)
 		return
 	}
 	if lockout.Blocked {
@@ -173,7 +173,7 @@ func (h *handlers) requiredEnable(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, refusal)
 		return
 	case err != nil:
-		h.serverError(w, r, "TOTP enable error:", err)
+		kit.ServerError(w, r, h.log, "TOTP enable error:", err)
 		return
 	}
 

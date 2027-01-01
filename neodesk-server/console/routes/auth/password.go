@@ -78,7 +78,7 @@ func (h *handlers) changePassword(w http.ResponseWriter, r *http.Request) {
 	// its directory or provider; one stored here would never be asked for
 	user, err := h.authn.UserByID(r.Context(), kit.UserID(r))
 	if err != nil {
-		h.serverError(w, r, "Password change error:", err)
+		kit.ServerError(w, r, h.log, "Password change error:", err)
 		return
 	}
 	if authn.IsExternalAccount(user) {
@@ -107,7 +107,7 @@ func (h *handlers) changePassword(w http.ResponseWriter, r *http.Request) {
 		err = h.audit(r, kit.UserID(r), "password_changed", "Password changed")
 	}
 	if err != nil {
-		h.serverError(w, r, "Password change error:", err)
+		kit.ServerError(w, r, h.log, "Password change error:", err)
 		return
 	}
 	h.notices.PasswordChanged(r.Context(), kit.UserID(r), securitymail.PasswordBySelf)

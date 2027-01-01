@@ -3,7 +3,10 @@
 // a signed-in account and the strings of a language.
 package console
 
-import "github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+import (
+	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+)
 
 type handlers struct {
 	d *kit.Deps
@@ -14,13 +17,9 @@ type handlers struct {
 	appVersion string
 }
 
-// configuredAppName is the name the old console's configuration gave
-// itself.
-const configuredAppName = "NeoDesk Console"
-
 // Register adds the group's routes.
 func Register(d *kit.Deps) {
-	h := &handlers{d: d, appName: configuredAppName, appVersion: d.Config.Version}
+	h := &handlers{d: d, appName: branding.ConsoleName, appVersion: d.Config.Version}
 	r := d.Router
 	r.Get("/console-boot.js", h.bootScript)
 	r.Get("/api/console/strings/{code}", d.I18n.Strings)
