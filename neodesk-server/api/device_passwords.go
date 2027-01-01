@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/crypto/devicevault"
@@ -910,7 +911,7 @@ func (s *Server) processDevicePasswordReport(deviceID string, report *devicePass
 	if report == nil || report.Serial <= 0 {
 		return
 	}
-	reason := truncStr(report.Reason, 64)
+	reason := clientaudit.Cut(report.Reason, 64)
 	row, changed, err := s.db.AckDevicePassword(deviceID, report.Serial, report.State, reason, s.now().UTC().Format(time.RFC3339))
 	if err != nil {
 		log.Printf("[device-password] report of %s: %v", deviceID, err)

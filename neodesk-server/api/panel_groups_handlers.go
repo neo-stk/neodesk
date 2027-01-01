@@ -29,6 +29,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"net/http"
 	"slices"
@@ -193,14 +194,14 @@ func (s *Server) handlePanelDeviceGroupsSave(w http.ResponseWriter, r *http.Requ
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "name is required"})
 		return
 	}
-	body.Name = truncStr(body.Name, 80)
+	body.Name = clientaudit.Cut(body.Name, 80)
 	sourceType := "manual"
 	if body.SourceType == "tag" || body.SourceType == devicefields.GroupSource {
 		sourceType = body.SourceType
 	}
 	tagFilter := ""
 	if sourceType == "tag" {
-		tagFilter = truncStr(strings.TrimSpace(body.TagFilter), 50)
+		tagFilter = clientaudit.Cut(strings.TrimSpace(body.TagFilter), 50)
 	}
 	var fieldFilter any = body.TagFilter
 	if body.FieldFilter != nil {
@@ -208,10 +209,10 @@ func (s *Server) handlePanelDeviceGroupsSave(w http.ResponseWriter, r *http.Requ
 	}
 	var note, teamID string
 	if body.Note != nil {
-		note = truncStr(*body.Note, 512)
+		note = clientaudit.Cut(*body.Note, 512)
 	}
 	if body.TeamID != nil {
-		teamID = truncStr(strings.TrimSpace(*body.TeamID), 64)
+		teamID = clientaudit.Cut(strings.TrimSpace(*body.TeamID), 64)
 	}
 	// The form may send either arrays or one comma-separated field.
 	users, usersSent := accessList(body.AllowedUsers, body.AllowedUsersRaw)
@@ -635,7 +636,7 @@ func (s *Server) handlePanelFoldersCreate(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
 		return
 	}
-	body.Name = truncStr(strings.TrimSpace(body.Name), 80)
+	body.Name = clientaudit.Cut(strings.TrimSpace(body.Name), 80)
 	if body.Name == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "name is required"})
 		return
@@ -667,7 +668,7 @@ func (s *Server) handlePanelFoldersUpdate(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
 		return
 	}
-	body.Name = truncStr(strings.TrimSpace(body.Name), 80)
+	body.Name = clientaudit.Cut(strings.TrimSpace(body.Name), 80)
 	if body.Name == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "name is required"})
 		return

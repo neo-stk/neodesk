@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
@@ -37,7 +38,7 @@ func strategyPayload(st *db.Strategy, summary *db.StrategyAssignmentSummary) map
 
 // handleStrategiesGetByGUID returns one strategy with direct assignment summary.
 func (s *Server) handleStrategiesGetByGUID(w http.ResponseWriter, r *http.Request) {
-	guid := truncStr(r.PathValue("guid"), maxGUIDLen)
+	guid := clientaudit.Cut(r.PathValue("guid"), maxGUIDLen)
 	if guid == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "guid is required"})
 		return
@@ -73,7 +74,7 @@ func (s *Server) handleStrategiesAssign(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	strategyGUID := truncStr(body.Strategy, maxGUIDLen)
+	strategyGUID := clientaudit.Cut(body.Strategy, maxGUIDLen)
 	if len(body.Peers) == 0 && len(body.Users) == 0 && len(body.Groups) == 0 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "at least one target is required"})
 		return
@@ -128,7 +129,7 @@ func resolveStrategyRefs(resolver func(string) (string, error), refs []string) (
 // handleStrategiesStatus turns a strategy on or off. The body is the bare
 // JSON value or the object the console's route takes.
 func (s *Server) handleStrategiesStatus(w http.ResponseWriter, r *http.Request) {
-	guid := truncStr(r.PathValue("guid"), maxGUIDLen)
+	guid := clientaudit.Cut(r.PathValue("guid"), maxGUIDLen)
 	if guid == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "guid is required"})
 		return
@@ -200,7 +201,7 @@ func (s *Server) proDevicesFor(r *http.Request, id string, limit, offset int) ([
 
 // handleProDevicesList returns {total,data:[{id,guid}]} for RustDesk Pro admin scripts.
 func (s *Server) handleProDevicesList(w http.ResponseWriter, r *http.Request) {
-	idFilter := truncStr(r.URL.Query().Get("id"), maxIDLen)
+	idFilter := clientaudit.Cut(r.URL.Query().Get("id"), maxIDLen)
 	limit := 50
 	if v := r.URL.Query().Get("pageSize"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
@@ -235,7 +236,7 @@ func (s *Server) handleProDevicesList(w http.ResponseWriter, r *http.Request) {
 
 // handleProDeviceAssign assigns metadata to a device (strategy_name, note, etc.).
 func (s *Server) handleProDeviceAssign(w http.ResponseWriter, r *http.Request) {
-	guid := truncStr(r.PathValue("guid"), maxGUIDLen)
+	guid := clientaudit.Cut(r.PathValue("guid"), maxGUIDLen)
 	if guid == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "guid is required"})
 		return
@@ -300,7 +301,7 @@ func (s *Server) handleProDeviceAssign(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "device not found"})
 			return
 		}
-		if err := s.db.UpdatePeerFields(peerID, map[string]string{"note": truncStr(body.Value, 1024)}); err != nil {
+		if err := s.db.UpdatePeerFields(peerID, map[string]string{"note": clientaudit.Cut(body.Value, 1024)}); err != nil {
 			writeInternalError(w, err, "UpdatePeerFields")
 			return
 		}

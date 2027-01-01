@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
@@ -143,7 +144,7 @@ func (s *Server) BanByRule(b AddressBan) AutoResult {
 	until := time.Now().Add(time.Duration(minutes) * time.Minute).UTC()
 	entry.Until = until.Format(time.RFC3339)
 	reason := autoBanReason + entry.Until + ": " + b.SourceName
-	if err := s.blocklist.BlockIP(addr, truncStr(reason, 200)); err != nil {
+	if err := s.blocklist.BlockIP(addr, clientaudit.Cut(reason, 200)); err != nil {
 		entry.Until = ""
 		return finish(db.ResponseAutoRefused, err.Error())
 	}

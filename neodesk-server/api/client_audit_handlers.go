@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
@@ -32,14 +31,6 @@ var connTypes = map[int]bool{0: true, 1: true, connTypePortForward: true, 3: tru
 
 // connTypePortForward is the kind of a TCP or Remote Desktop tunnel.
 const connTypePortForward = 2
-
-// truncStr cuts s to at most max characters, never inside a letter.
-func truncStr(s string, max int) string {
-	if utf8.RuneCountInString(s) <= max {
-		return s
-	}
-	return string([]rune(s)[:max])
-}
 
 // coerceStr converts arbitrary JSON scalars (string or number) to a string,
 // matching the Node.js `String(value)` coercion used for host_id/peer_id.
@@ -87,16 +78,7 @@ func queryLimitOffset(r *http.Request) (int, int) {
 	if limit < 1 {
 		limit = defaultLimit
 	}
-	if limit > maxLimit {
-		limit = maxLimit
-	}
-	if offset < 0 {
-		offset = 0
-	}
-	if offset > maxOffset {
-		offset = maxOffset
-	}
-	return limit, offset
+	return min(limit, maxLimit), min(max(offset, 0), maxOffset)
 }
 
 // ── Audit: Connections ────────────────────────────────────────────────
@@ -164,7 +146,7 @@ func tunnelReport(sealed bool, connType int, body map[string]any) (target string
 		return "", nil
 	}
 	if connType == connTypePortForward {
-		target = truncStr(coerceStr(body["target"]), 255)
+		target = clientaudit.Cut(coerceStr(body["target"]), 255)
 	}
 	if n, ok := body["connections"].(float64); ok && n >= 0 && n < 1<<53 && n == math.Trunc(n) {
 		count := int64(n)
@@ -198,7 +180,7 @@ func (s *Server) handleAuditConnPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body = clientConnFields(body)
-	hostID := truncStr(coerceStr(body["host_id"]), maxIDLen)
+	hostID := clientaudit.Cut(coerceStr(body["host_id"]), maxIDLen)
 	if hostID == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "host_id is required"})
 		return
@@ -214,22 +196,22 @@ func (s *Server) handleAuditConnPost(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid conn_type"})
 		return
 	}
-	ip := truncStr(coerceStr(body["ip"]), 64)
+	ip := clientaudit.Cut(coerceStr(body["ip"]), 64)
 	if ip == "" {
 		ip = s.remoteIP(r)
 	}
 	rec := &db.AuditConnection{
 		HostID:    hostID,
-		HostUUID:  truncStr(coerceStr(body["host_uuid"]), maxIDLen),
-		PeerID:    truncStr(coerceStr(body["peer_id"]), maxIDLen),
-		PeerName:  truncStr(coerceStr(body["peer_name"]), maxHostnameLen),
-		Action:    truncStr(cmp.Or(coerceStr(body["action"]), "connect"), 32),
+		HostUUID:  clientaudit.Cut(coerceStr(body["host_uuid"]), maxIDLen),
+		PeerID:    clientaudit.Cut(coerceStr(body["peer_id"]), maxIDLen),
+		PeerName:  clientaudit.Cut(coerceStr(body["peer_name"]), maxHostnameLen),
+		Action:    clientaudit.Cut(cmp.Or(coerceStr(body["action"]), "connect"), 32),
 		ConnType:  connType,
-		SessionID: truncStr(coerceStr(body["session_id"]), 64),
+		SessionID: clientaudit.Cut(coerceStr(body["session_id"]), 64),
 		IP:        ip,
 		// what ties the record to its connection session
-		ConnID:      truncStr(coerceStr(body["conn_id"]), 32),
-		AuditRef:    truncStr(coerceStr(body["conn_audit_ref"]), 64),
+		ConnID:      clientaudit.Cut(coerceStr(body["conn_id"]), 32),
+		AuditRef:    clientaudit.Cut(coerceStr(body["conn_audit_ref"]), 64),
 		PrimaryAuth: intOf(body["primary_auth"]),
 		Record:      reportRecord(r, hostID, body),
 	}
@@ -400,11 +382,11 @@ func (s *Server) handleAuditAlarmPost(w http.ResponseWriter, r *http.Request) {
 	}
 	rec := &db.AuditAlarm{
 		AlarmType: a.Type,
-		AlarmName: truncStr(coerceStr(body["alarm_name"]), 64),
+		AlarmName: clientaudit.Cut(coerceStr(body["alarm_name"]), 64),
 		HostID:    a.HostID,
 		PeerID:    a.PeerID,
 		IP:        ip,
-		Details:   truncStr(a.Details, clientaudit.MaxDetailsLen),
+		Details:   clientaudit.Cut(a.Details, clientaudit.MaxDetailsLen),
 		Record:    reportRecord(r, a.HostID, body),
 	}
 	a.At = rec.Record.At
