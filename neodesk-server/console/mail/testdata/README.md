@@ -10,7 +10,7 @@ an intended difference with the row id.
 | File | What it holds | Replayed by |
 |---|---|---|
 | `node_sqlite.json.gz`, `node_postgres.json.gz` | 15,762 steps of the mail service and the SMTP settings handlers on each database | `TestNodeRecording` (`oracle_test.go`) |
-| `misc.json.gz` | upper case, text made of bytes that are no UTF-8, and the flags `config.js` read | `TestUpperCaseAsNode`, `TestFlagsAsNodeConfig`, `TestDecodeLossyAsNode` (`mail_test.go`) |
+| `misc.json.gz` | upper case, text made of bytes that are no UTF-8, and the flags `config.js` read | `TestUpperCaseAsNode`, `TestFlagsAsNodeConfig`, `TestBytesAsNode` (`mail_test.go`) |
 
 ## What is recorded
 

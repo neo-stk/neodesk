@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -42,12 +43,12 @@ func FuzzStoredConfig(f *testing.F) {
 			return
 		}
 		// What is written back is JSON, and writing it again changes nothing
-		out := doc.json()
+		out := stringify(doc)
 		if !json.Valid([]byte(out)) || !utf8.ValidString(out) {
 			t.Fatalf("parseJSON(%q) writes %q", text, out)
 		}
 		again, err := parseJSON(out)
-		if err != nil || again.json() != out {
+		if err != nil || stringify(again) != out {
 			t.Fatalf("%q does not read back as itself: %v", out, err)
 		}
 		// The console's other reading of stored JSON agrees. It has no way
@@ -63,7 +64,7 @@ func FuzzStoredConfig(f *testing.F) {
 
 		cfg := configFromText(text)
 		if cfg == nil {
-			if doc.member("host").truthy() {
+			if doc.Get("host").Truthy() {
 				t.Fatalf("no configuration from %q, which has a host", text)
 			}
 			return
@@ -74,25 +75,25 @@ func FuzzStoredConfig(f *testing.F) {
 			t.Fatalf("%q answers %q %v", text, masked, err)
 		}
 		shown, err := parseJSON(string(masked))
-		if err != nil || !shown.member("configured").flag {
+		if err != nil || !shown.Get("configured").Truthy() {
 			t.Fatalf("%q answers %q", text, masked)
 		}
-		if pass := shown.member("pass"); pass.kind != kindString || (pass.str != "" && pass.str != MaskedPass) || (pass.str == MaskedPass) != cfg.get("pass").truthy() {
-			t.Fatalf("%q answers the password %q", text, pass.json())
+		if pass := shown.Get("pass"); pass.Kind() != jsjson.String || (pass.Str() != "" && pass.Str() != MaskedPass) || (pass.Str() == MaskedPass) != cfg.get("pass").Truthy() {
+			t.Fatalf("%q answers the password %q", text, stringify(pass))
 		}
-		if shown.member("secure").kind != kindBool || (shown.member("tls_verify").kind != kindBool && shown.member("tls_verify").kind != kindUndefined) {
+		if shown.Get("secure").Kind() != jsjson.Bool || (shown.Get("tls_verify").Kind() != jsjson.Bool && shown.Get("tls_verify").Kind() != jsjson.Undefined) {
 			t.Fatalf("%q answers %q", text, masked)
 		}
 
 		// What the transport would be given
 		tr := service.newTransporter(cfg)
-		if want := cfg.get("secure").truthy(); tr.settings.Secure != want {
+		if want := cfg.get("secure").Truthy(); tr.settings.Secure != want {
 			t.Fatalf("%q: secure %v", text, tr.settings.Secure)
 		}
 		// A stored flag decides, anything else leaves the default (on here)
 		wantVerify := true
-		if v := cfg.get("tls_verify"); v.kind == kindBool {
-			wantVerify = v.flag
+		if v := cfg.get("tls_verify"); v.Kind() == jsjson.Bool {
+			wantVerify = v.Truthy()
 		}
 		if tr.settings.TLSVerify != wantVerify {
 			t.Fatalf("%q: certificate check %v, want %v", text, tr.settings.TLSVerify, wantVerify)
@@ -108,16 +109,16 @@ func FuzzStoredConfig(f *testing.F) {
 			t.Fatalf("%q: settings %+v", text, st)
 		}
 		// Credentials go out only when the configuration has both
-		if user, pass := cfg.get("user"), cfg.get("pass"); user.truthy() && pass.truthy() {
-			userText, _ := user.toString()
-			passText, _ := pass.toString()
-			if st.User != wellFormed(userText) || st.Pass != wellFormed(passText) {
+		if user, pass := cfg.get("user"), cfg.get("pass"); user.Truthy() && pass.Truthy() {
+			userText, _ := user.Text()
+			passText, _ := pass.Text()
+			if st.User != jsjson.WellFormed(userText) || st.Pass != jsjson.WellFormed(passText) {
 				t.Fatalf("%q: credentials %q %q", text, st.User, st.Pass)
 			}
 		} else if st.User != "" || st.Pass != "" {
 			t.Fatalf("%q: credentials %q %q without both being set", text, st.User, st.Pass)
 		}
-		if cfg.get("host").kind != kindString {
+		if cfg.get("host").Kind() != jsjson.String {
 			t.Fatalf("%q: a host that is no text went through", text)
 		}
 	})
@@ -141,21 +142,21 @@ func FuzzSettingsBody(f *testing.F) {
 		body := bodyOf(raw)
 		existing, err := parseJSON(storedText)
 		if err != nil {
-			existing = undefined
+			existing = jsjson.Value{}
 		}
 		config, refused := nextConfig(body, existing, true)
 		if refused != "" {
 			if refused == RefusalPasswordRequired || refused == RefusalPasswordRequiredUnverified {
 				// BUGS RV33, L57: only to keep a stored password for another
 				// account, or with the certificate check turned off
-				if sent := bodyValue(body, "pass"); !existing.member("pass").truthy() || sent.kind == kindString && sent.str != MaskedPass {
+				if sent := bodyValue(body, "pass"); !existing.Get("pass").Truthy() || sent.Kind() == jsjson.String && sent.Str() != MaskedPass {
 					t.Fatalf("%s over %s: refused with %q", raw, storedText, refused)
 				}
 				return
 			}
 			if refused == "SMTP sender is too long" {
 				// BUGS RV36
-				if from := bodyValue(body, "from"); from.kind != kindString || utf8.RuneCountInString(from.str) <= maxFromLength {
+				if from := bodyValue(body, "from"); from.Kind() != jsjson.String || utf8.RuneCountInString(from.Str()) <= maxFromLength {
 					t.Fatalf("%s: refused with %q", raw, refused)
 				}
 				return
@@ -165,57 +166,57 @@ func FuzzSettingsBody(f *testing.F) {
 			}
 			return
 		}
-		out := config.json()
+		out := stringify(config)
 		if !json.Valid([]byte(out)) || !utf8.ValidString(out) {
 			t.Fatalf("%s stores %q", raw, out)
 		}
 		// The members, in the order the console wrote them
 		wantKeys := []string{"host", "port", "secure", "user", "pass", "from", "alert_email"}
-		if body.Has("tls_verify") || existing.member("tls_verify").kind == kindBool {
+		if body.Has("tls_verify") || existing.Get("tls_verify").Kind() == jsjson.Bool {
 			wantKeys = append(wantKeys, "tls_verify")
 		}
-		if !sameStrings(config.keys, wantKeys) {
-			t.Fatalf("%s stores the members %q", raw, config.keys)
+		if !sameStrings(config.Keys(), wantKeys) {
+			t.Fatalf("%s stores the members %q", raw, config.Keys())
 		}
 		stored, err := parseJSON(out)
 		if err != nil {
 			t.Fatalf("%s stores %q: %v", raw, out, err)
 		}
 		// Every member has its type (BUGS EM5)
-		if h := stored.member("host"); h.kind != kindString || h.str == "" || h.str != jsbind.Trim(h.str) {
-			t.Fatalf("%s stores the host %s", raw, h.json())
+		if h := stored.Get("host"); h.Kind() != jsjson.String || h.Str() == "" || h.Str() != jsbind.Trim(h.Str()) {
+			t.Fatalf("%s stores the host %s", raw, stringify(h))
 		}
-		if p := config.member("port"); p.kind != kindNumber || p.num != math.Trunc(p.num) || p.num < 1 || p.num > 65535 {
-			t.Fatalf("%s stores the port %v", raw, p.num)
+		if p := config.Get("port"); p.Kind() != jsjson.Number || p.Float() != math.Trunc(p.Float()) || p.Float() < 1 || p.Float() > 65535 {
+			t.Fatalf("%s stores the port %v", raw, p.Float())
 		}
-		if stored.member("secure").kind != kindBool || stored.member("user").kind != kindString || stored.member("from").kind != kindString {
+		if stored.Get("secure").Kind() != jsjson.Bool || stored.Get("user").Kind() != jsjson.String || stored.Get("from").Kind() != jsjson.String {
 			t.Fatalf("%s stores %q", raw, out)
 		}
-		if a := stored.member("alert_email"); a.kind != kindString || !PlainAddressList(a.str) {
-			t.Fatalf("%s stores the alert address %s", raw, a.json())
+		if a := stored.Get("alert_email"); a.Kind() != jsjson.String || !PlainAddressList(a.Str()) {
+			t.Fatalf("%s stores the alert address %s", raw, stringify(a))
 		}
-		if v := stored.member("tls_verify"); v.kind != kindUndefined && v.kind != kindBool {
-			t.Fatalf("%s stores tls_verify %s", raw, v.json())
+		if v := stored.Get("tls_verify"); v.Kind() != jsjson.Undefined && v.Kind() != jsjson.Bool {
+			t.Fatalf("%s stores tls_verify %s", raw, stringify(v))
 		}
-		if !stored.member("from").truthy() || utf8.RuneCountInString(stored.member("from").str) > maxFromLength {
+		if !stored.Get("from").Truthy() || utf8.RuneCountInString(stored.Get("from").Str()) > maxFromLength {
 			t.Fatalf("%s stores no sender: %q", raw, out)
 		}
 		// The password: a new one when the request brings one, none for an
 		// empty one (BUGS RV40), else the one stored so far, else none. The
 		// mask is never taken for a password.
 		sent := bodyValue(body, "pass")
-		kept := existing.member("pass")
-		got := config.member("pass").json()
+		kept := existing.Get("pass")
+		got := stringify(config.Get("pass"))
 		switch {
-		case sent.kind == kindString && sent.str != MaskedPass:
-			if got != sent.json() {
+		case sent.Kind() == jsjson.String && sent.Str() != MaskedPass:
+			if got != stringify(sent) {
 				t.Fatalf("%s stores the password %s", raw, got)
 			}
-		case kept.truthy():
+		case kept.Truthy():
 			// ... and only for the stored host and user (BUGS RV33)
-			eu, su := existing.member("user"), stored.member("user").str
-			sameUser := eu.kind == kindString && eu.str == su || !eu.truthy() && su == ""
-			if got != kept.json() || existing.member("host").json() != stored.member("host").json() || !sameUser {
+			eu, su := existing.Get("user"), stored.Get("user").Str()
+			sameUser := eu.Kind() == jsjson.String && eu.Str() == su || !eu.Truthy() && su == ""
+			if got != stringify(kept) || stringify(existing.Get("host")) != stringify(stored.Get("host")) || !sameUser {
 				t.Fatalf("%s over %s stores the password %s", raw, storedText, got)
 			}
 		case got != `""`:

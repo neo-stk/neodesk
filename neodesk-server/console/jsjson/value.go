@@ -25,6 +25,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
@@ -64,6 +65,9 @@ func OfText(s string) Value { return Value{kind: String, text: s} }
 
 // OfNumber is the number f.
 func OfNumber(f float64) Value { return Value{kind: Number, num: f} }
+
+// OfBool is the flag b.
+func OfBool(b bool) Value { return Value{kind: Bool, flag: b} }
 
 // Kind returns the type of v.
 func (v Value) Kind() Kind { return v.kind }
@@ -255,6 +259,21 @@ func Slice(s string, n int) string {
 		i += size
 	}
 	return s
+}
+
+// WellFormed is s as UTF-8: half of a surrogate pair and a byte that is no
+// UTF-8 become U+FFFD, as where a JavaScript string left the process.
+func WellFormed(s string) string {
+	if utf8.ValidString(s) {
+		return s
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); {
+		r, size, _ := decode(s[i:])
+		b.WriteRune(r)
+		i += size
+	}
+	return b.String()
 }
 
 // decode reads the first character of s: its code point, its bytes and

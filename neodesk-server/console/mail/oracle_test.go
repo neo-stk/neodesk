@@ -22,6 +22,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
@@ -176,48 +177,48 @@ func bindValue(t testing.TB, text string) jsbind.Value {
 
 // dumpValue writes a value as the recordings wrote it: JSON plus the words
 // undefined, NaN, -0 and Infinity.
-func dumpValue(v value) string {
-	switch v.kind {
-	case kindUndefined:
+func dumpValue(v jsjson.Value) string {
+	switch v.Kind() {
+	case jsjson.Undefined:
 		return "undefined"
-	case kindNumber:
+	case jsjson.Number:
 		switch {
-		case math.IsNaN(v.num):
+		case math.IsNaN(v.Float()):
 			return "NaN"
-		case v.num == 0 && math.Signbit(v.num):
+		case v.Float() == 0 && math.Signbit(v.Float()):
 			return "-0"
 		}
-		return jsbind.NumberString(v.num)
-	case kindArray:
-		parts := make([]string, len(v.items))
-		for i, item := range v.items {
+		return jsbind.NumberString(v.Float())
+	case jsjson.Array:
+		parts := make([]string, len(v.Items()))
+		for i, item := range v.Items() {
 			parts[i] = dumpValue(item)
 		}
 		return "[" + strings.Join(parts, ",") + "]"
-	case kindObject:
+	case jsjson.Object:
 		var parts []string
-		for _, key := range v.orderedKeys() {
-			parts = append(parts, string(appendQuoted(nil, key))+":"+dumpValue(v.members[key]))
+		for _, key := range v.Keys() {
+			parts = append(parts, string(jsjson.AppendQuoted(nil, key))+":"+dumpValue(v.Get(key)))
 		}
 		return "{" + strings.Join(parts, ",") + "}"
 	}
-	return v.json()
+	return stringify(v)
 }
 
 // dumped reads a dump of the oracle back. ok is false for the dumps that
 // are no JSON (undefined, NaN and -0 inside a list or an object).
-func dumped(text string) (value, bool) {
+func dumped(text string) (jsjson.Value, bool) {
 	switch text {
 	case "undefined":
-		return undefined, true
+		return jsjson.Value{}, true
 	case "NaN":
-		return numberValue(math.NaN()), true
+		return jsjson.OfNumber(math.NaN()), true
 	case "-0":
-		return numberValue(math.Copysign(0, -1)), true
+		return jsjson.OfNumber(math.Copysign(0, -1)), true
 	case "Infinity":
-		return numberValue(math.Inf(1)), true
+		return jsjson.OfNumber(math.Inf(1)), true
 	case "-Infinity":
-		return numberValue(math.Inf(-1)), true
+		return jsjson.OfNumber(math.Inf(-1)), true
 	}
 	v, err := parseJSON(text)
 	return v, err == nil
@@ -333,7 +334,7 @@ func (r *replay) storedTLSVerifyIsNoFlag() bool {
 		return false
 	}
 	v := cfg.get(tlsVerifyMember)
-	if v.kind == kindUndefined || v.kind == kindBool {
+	if v.Kind() == jsjson.Undefined || v.Kind() == jsjson.Bool {
 		return false
 	}
 	r.counts["EM1: a stored tlsVerify that is no flag"]++
@@ -349,9 +350,9 @@ func (r *replay) invalidConfig() bool {
 		return false
 	}
 	port := cfg.get("port")
-	n, err := port.toNumber()
-	goodPort := (port.kind == kindNumber || port.kind == kindString) && err == nil && n == math.Trunc(n) && n >= 1 && n <= 65535
-	return cfg.get("host").kind != kindString || port.truthy() && !goodPort
+	n, err := port.Num()
+	goodPort := (port.Kind() == jsjson.Number || port.Kind() == jsjson.String) && err == nil && n == math.Trunc(n) && n >= 1 && n <= 65535
+	return cfg.get("host").Kind() != jsjson.String || port.Truthy() && !goodPort
 }
 
 // refusedForCause reports whether a save's request has the fault its
@@ -438,9 +439,9 @@ func keptForAnotherAccount(before, after string) bool {
 	if err != nil {
 		return false
 	}
-	pass := old.member("pass")
-	return pass.truthy() && saved.member("pass").json() == pass.json() &&
-		(saved.member("host").json() != old.member("host").json() || saved.member("port").json() != old.member("port").json() || saved.member("user").json() != old.member("user").json())
+	pass := old.Get("pass")
+	return pass.Truthy() && stringify(saved.Get("pass")) == stringify(pass) &&
+		(stringify(saved.Get("host")) != stringify(old.Get("host")) || stringify(saved.Get("port")) != stringify(old.Get("port")) || stringify(saved.Get("user")) != stringify(old.Get("user")))
 }
 
 // leavesOutStored reports whether a save names some of the SMTP members
@@ -458,7 +459,7 @@ func leavesOutStored(request, before string) bool {
 	for _, name := range smtpMembers {
 		_, sent := members[name]
 		named = named || sent
-		if !sent && name != "pass" && old.member(name).kind != kindUndefined {
+		if !sent && name != "pass" && old.Get(name).Kind() != jsjson.Undefined {
 			left = true
 		}
 	}
@@ -481,20 +482,20 @@ func keptLeftOut(request, before, after string) bool {
 		if _, sent := members[name]; sent || name == "pass" {
 			continue
 		}
-		was, is := old.member(name), saved.member(name)
+		was, is := old.Get(name), saved.Get(name)
 		switch {
-		case was.kind == kindUndefined:
+		case was.Kind() == jsjson.Undefined:
 		case name == "port":
-			if p, _ := savedPort(was); is.num != p {
+			if p, _ := savedPort(was); is.Float() != p {
 				return false
 			}
-		case was.kind == kindString:
-			if is.kind != kindString || is.str != jsbind.Trim(was.str) && is.str != was.str {
+		case was.Kind() == jsjson.String:
+			if is.Kind() != jsjson.String || is.Str() != jsbind.Trim(was.Str()) && is.Str() != was.Str() {
 				return false
 			}
-		case was.kind == kindNull:
+		case was.Kind() == jsjson.Null:
 		default:
-			if is.json() != was.json() {
+			if stringify(is) != stringify(was) {
 				return false
 			}
 		}
@@ -511,15 +512,14 @@ func clearedForEmpty(request, before, stored, nodeStored string) bool {
 		return false
 	}
 	old, err := parseJSON(before)
-	if err != nil || !old.member("pass").truthy() {
+	if err != nil || !old.Get("pass").Truthy() {
 		return false
 	}
 	got, err := parseJSON(stored)
-	if err != nil || got.member("pass").json() != `""` {
+	if err != nil || stringify(got.Get("pass")) != `""` {
 		return false
 	}
-	got.set("pass", old.member("pass"))
-	return got.json() == nodeStored
+	return stringify(got.With("pass", old.Get("pass"))) == nodeStored
 }
 
 // tlsVerifyMemberRx is the member a settings answer ends with when the
@@ -530,10 +530,10 @@ var tlsVerifyMemberRx = regexp.MustCompile(`,"tls_verify":(true|false)\}$`)
 func (r *replay) wantSettings(used oracleTransport) (Settings, bool) {
 	var want Settings
 	host, ok := dumped(used.Probe.Derived.Host)
-	if !ok || host.kind != kindString {
+	if !ok || host.Kind() != jsjson.String {
 		r.t.Fatalf("nodemailer connected with the host %s", used.Probe.Derived.Host)
 	}
-	want.Host = wellFormed(host.str)
+	want.Host = jsjson.WellFormed(host.Str())
 	port, err := strconv.Atoi(used.Probe.Derived.Port)
 	if err != nil {
 		r.t.Fatalf("nodemailer connected with the port %s", used.Probe.Derived.Port)
@@ -563,15 +563,15 @@ func (r *replay) wantSettings(used oracleTransport) (Settings, bool) {
 		if !okUser || !okPass {
 			r.t.Fatalf("credentials %s %s", auth.User, auth.Pass)
 		}
-		userText, errUser := user.toString()
-		passText, errPass := pass.toString()
+		userText, errUser := user.Text()
+		passText, errPass := pass.Text()
 		if errUser != nil || errPass != nil {
 			// nodemailer would have failed at the AUTH command, which no
 			// recording reaches. The service refuses up front.
 			r.counts["credentials that are no text"]++
 			return want, false
 		}
-		want.User, want.Pass = wellFormed(userText), wellFormed(passText)
+		want.User, want.Pass = jsjson.WellFormed(userText), jsjson.WellFormed(passText)
 	}
 	return want, true
 }
@@ -718,25 +718,25 @@ func (r *replay) checkSend(i int, step oracleStep, got bool, err error) {
 		failed("a sender that is no text", &message)
 		return
 	}
-	if from.kind == kindString {
+	if from.Kind() == jsjson.String {
 		wantFrom = *sent.FromText.Text
 	} else {
 		r.counts["a sender that is no text, sent as text"]++
 	}
 	wantTo, okTo := []string(nil), true
 	wantList := false
-	switch to, _ := dumped(sent.To); to.kind {
-	case kindUndefined:
-	case kindString:
-		wantTo = []string{wellFormed(to.str)}
-	case kindArray:
+	switch to, _ := dumped(sent.To); to.Kind() {
+	case jsjson.Undefined:
+	case jsjson.String:
+		wantTo = []string{jsjson.WellFormed(to.Str())}
+	case jsjson.Array:
 		wantList = true
 		wantTo = []string{}
-		for _, item := range to.items {
-			if item.kind != kindString {
+		for _, item := range to.Items() {
+			if item.Kind() != jsjson.String {
 				okTo = false
 			}
-			wantTo = append(wantTo, wellFormed(item.str))
+			wantTo = append(wantTo, jsjson.WellFormed(item.Str()))
 		}
 	default:
 		okTo = false
@@ -926,7 +926,7 @@ func (r *replay) run(i int, step oracleStep) {
 				t.Fatalf("step %d test: nodemailer failed before it connected (%s) on a valid configuration", i, message)
 			}
 			if want, ok := r.wantSettings(*step.Used); !ok {
-				wantBody, wantVerifies = marshal(t, failedTest(errNotPrimitive.Error())), 0
+				wantBody, wantVerifies = marshal(t, failedTest(jsjson.ErrNotPrimitive.Error())), 0
 			} else if len(r.transport.verifies) != 1 || r.transport.verifies[0] != want {
 				t.Fatalf("step %d test: verified with %+v\nnodemailer: %+v (%s)", i, r.transport.verifies, want, step.Used.Options)
 			}
@@ -1056,7 +1056,7 @@ func (r *replay) run(i int, step oracleStep) {
 			}
 			from, _ := parseJSON(*step.Request)
 			switch {
-			case reason.Error == "Invalid from" && from.member("from").kind == kindString:
+			case reason.Error == "Invalid from" && from.Get("from").Kind() == jsjson.String:
 				r.counts["L406: a sender that is no address"]++
 			case reason.Error == "SMTP sender is required":
 				r.counts["EM9: a save without a sender"]++

@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/i18n"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/message"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/smtpwire"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
@@ -197,31 +198,29 @@ func countRecipients(to []string, list bool) int {
 // the text as it is, a number or a flag as its text, a list as its
 // entries with commas between them. The error is the one nodemailer
 // failed with for a value it could not make text of.
-func fromText(from value) (string, error) {
-	notAFunction := errors.New(`(str || "").toString is not a function`)
-	switch from.kind {
-	case kindArray:
-		parts := make([]string, 0, len(from.items))
-		for _, item := range from.items {
-			if !item.truthy() {
-				continue
-			}
-			if item.kind == kindObject && item.ownToString {
-				return "", notAFunction
-			}
-			text, err := item.toString()
-			if err != nil {
-				return "", err
-			}
-			parts = append(parts, text)
+func fromText(from jsjson.Value) (string, error) {
+	textOf := func(v jsjson.Value) (string, error) {
+		text, err := v.Text()
+		if err != nil && v.Kind() == jsjson.Object {
+			err = errors.New(`(str || "").toString is not a function`)
 		}
-		return strings.Join(parts, ","), nil
-	case kindObject:
-		if from.ownToString {
-			return "", notAFunction
-		}
+		return text, err
 	}
-	return from.toString()
+	if from.Kind() != jsjson.Array {
+		return textOf(from)
+	}
+	parts := make([]string, 0, len(from.Items()))
+	for _, item := range from.Items() {
+		if !item.Truthy() {
+			continue
+		}
+		text, err := textOf(item)
+		if err != nil {
+			return "", err
+		}
+		parts = append(parts, text)
+	}
+	return strings.Join(parts, ","), nil
 }
 
 // SendEmail lays out a mail in the server's branding and sends it with
@@ -374,7 +373,7 @@ func (s *Service) sendBuiltWith(ctx context.Context, t *transporter, to []string
 	}
 	text, html := built.Text, built.HTML
 	return s.opts.Transport.Send(ctx, t.settings, Outgoing{
-		From:            withName(wellFormed(sender), FromName(id, b)),
+		From:            withName(jsjson.WellFormed(sender), FromName(id, b)),
 		To:              to,
 		ToList:          list,
 		Subject:         built.Subject,
@@ -411,8 +410,8 @@ func messageIDDomain(sender, base string) string {
 // sender is the configuration's from, else the default.
 func (s *Service) sender(t *transporter) (string, error) {
 	from := t.config.get("from")
-	if !from.truthy() {
-		from = stringValue(defaultFrom)
+	if !from.Truthy() {
+		from = jsjson.OfText(defaultFrom)
 	}
 	return fromText(from)
 }
@@ -444,7 +443,7 @@ func (s *Service) sendRaw(ctx context.Context, t *transporter, m RawEmail) error
 		return err
 	}
 	return s.opts.Transport.Send(ctx, t.settings, Outgoing{
-		From:    wellFormed(sender),
+		From:    jsjson.WellFormed(sender),
 		To:      m.To,
 		ToList:  m.ToList,
 		Subject: m.Subject,
@@ -468,7 +467,7 @@ type TestResult struct {
 func (r TestResult) MarshalJSON() ([]byte, error) {
 	buf := strconv.AppendBool([]byte(`{"success":`), r.Success)
 	if r.Error != nil {
-		buf = appendQuoted(append(buf, `,"error":`...), *r.Error)
+		buf = jsjson.AppendQuoted(append(buf, `,"error":`...), *r.Error)
 	}
 	return append(buf, '}'), nil
 }
@@ -660,7 +659,7 @@ func (s *Service) SendThreaded(ctx context.Context, m Threaded) error {
 	headers = append(headers, m.Headers...)
 	text, html := built.Text, built.HTML
 	return s.opts.Transport.Send(ctx, t.settings, Outgoing{
-		From:            withName(wellFormed(sender), FromName(s.LoadIdentity(ctx), b)),
+		From:            withName(jsjson.WellFormed(sender), FromName(s.LoadIdentity(ctx), b)),
 		To:              []string{strings.TrimSpace(m.To)},
 		Subject:         built.Subject,
 		Text:            &text,
