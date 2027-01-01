@@ -37,7 +37,7 @@ var schemePattern = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*://`)
 // (letters outside ASCII, a label starting with "xn--") names no host
 // here, where Node took its ASCII form (DECISIONS A21).
 func normalizeConfiguredHost(raw string) (string, bool) {
-	value := jsTrim(raw)
+	value := httpx.TrimJS(raw)
 	if value == "" {
 		return "", false
 	}
@@ -49,7 +49,7 @@ func normalizeConfiguredHost(raw string) (string, bool) {
 		}
 		host = u.Hostname
 	}
-	host = jsbind.ToLower(jsTrim(stripBrackets(host)))
+	host = jsbind.ToLower(httpx.TrimJS(stripBrackets(host)))
 	if host == "" || len(host) > 253 {
 		return "", false
 	}
@@ -68,7 +68,7 @@ func RedirectHost(configured, listenHost string) (host, source string) {
 	if h, ok := normalizeConfiguredHost(configured); ok {
 		return h, "config"
 	}
-	l := stripBrackets(jsTrim(listenHost))
+	l := stripBrackets(httpx.TrimJS(listenHost))
 	if l != "" && l != "0.0.0.0" && l != "::" && ssrfguard.IsIP(l) != 0 {
 		return l, "listen"
 	}
@@ -110,5 +110,3 @@ func samePath(target string) string {
 func stripBrackets(s string) string {
 	return strings.TrimSuffix(strings.TrimPrefix(s, "["), "]")
 }
-
-func jsTrim(s string) string { return strings.TrimFunc(s, httpx.IsJSSpace) }

@@ -211,14 +211,6 @@ func (w *world) put(name, content string) {
 	}
 }
 
-func (w *world) sent() string {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	calls := strings.Join(w.calls, "\n")
-	w.calls = nil
-	return calls
-}
-
 func expect(t *testing.T, what string, rec *httptest.ResponseRecorder, status int, body string) {
 	t.Helper()
 	if rec.Code != status || rec.Body.String() != body {

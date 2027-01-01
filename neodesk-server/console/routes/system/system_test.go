@@ -6,11 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/rolegrant"
 	"io"
 	"io/fs"
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,6 +15,9 @@ import (
 	"testing/fstest"
 	"time"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/rolegrant"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/servermgmt"
@@ -620,7 +620,7 @@ func TestSpeedTest(t *testing.T) {
 	}
 }
 
-func itoa(n int) string { return numberText(float64(n)) }
+func itoa(n int) string { return httpx.JSNumberString(float64(n)) }
 
 func TestRunShell(t *testing.T) {
 	ctx := context.Background()
@@ -651,11 +651,6 @@ func TestTextRules(t *testing.T) {
 	for in, want := range map[string]float64{"12.5": 12.5, " 3x": 3, "abc": 0, "": 0, "1e2": 100, "1e": 1, ".5": 0.5, "5.": 5, "-2.5%": -2.5, "+7": 7, "-": 0, ".": 0, "0x10": 0, "1.2.3": 1.2} {
 		if got := parseFloat(in); got != want {
 			t.Errorf("parseFloat(%q) = %v, want %v", in, got, want)
-		}
-	}
-	for in, want := range map[float64]string{0: "0", 200: "200", -3: "-3", 1e21: "1e+21", -1e23: "-1e+23", 123456789012345680000: "123456789012345680000", 1.5e300: "1.5e+300", math.Inf(1): "Infinity", math.Inf(-1): "-Infinity"} {
-		if got := numberText(in); got != want {
-			t.Errorf("numberText(%v) = %q, want %q", in, got, want)
 		}
 	}
 	if got := substring("ab\U0001F600cd", 3); got != "ab" {
@@ -692,6 +687,5 @@ func FuzzCommandOutput(f *testing.F) {
 			t.Fatalf("queryValue gave a %T", v)
 		}
 		_, _ = queryText(raw, "size")
-		numberText(parseIntOr(text, 1))
 	})
 }

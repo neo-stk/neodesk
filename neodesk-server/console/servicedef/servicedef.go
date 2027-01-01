@@ -102,7 +102,7 @@ func (s *Service) checkWindows(ctx context.Context, result *Result) error {
 	if err != nil {
 		return err
 	}
-	if clean := StripIncompatibleGoAPITLSArgs(args, true); clean != jsTrim(args) {
+	if clean := StripIncompatibleGoAPITLSArgs(args, true); clean != httpx.TrimJS(args) {
 		if err := s.opts.Exec(ctx, "nssm", "set", server, "AppParameters", clean); err != nil {
 			return err
 		}
@@ -184,7 +184,7 @@ func ParseEnvFileKeys(content string, keys []string) map[string]string {
 		wanted[key] = true
 	}
 	for _, line := range splitCRLF(content) {
-		trimmed := jsTrim(line)
+		trimmed := httpx.TrimJS(line)
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
@@ -192,8 +192,8 @@ func ParseEnvFileKeys(content string, keys []string) map[string]string {
 		if eq <= 0 {
 			continue
 		}
-		if key := jsTrim(trimmed[:eq]); wanted[key] {
-			out[key] = jsTrim(trimmed[eq+1:])
+		if key := httpx.TrimJS(trimmed[:eq]); wanted[key] {
+			out[key] = httpx.TrimJS(trimmed[eq+1:])
 		}
 	}
 	return out
@@ -207,7 +207,7 @@ func MergeBillingEnvIntoWindowsServiceExtra(existing string, vars map[string]str
 	var order []string
 	values := map[string]string{}
 	for _, line := range strings.Split(strings.ReplaceAll(existing, "\r\n", "\n"), "\n") {
-		line = jsTrim(line)
+		line = httpx.TrimJS(line)
 		if line == "" {
 			continue
 		}

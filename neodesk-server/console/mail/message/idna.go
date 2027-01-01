@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // This file turns a domain into its ASCII form and back the way the URL
@@ -495,7 +497,7 @@ func idnaEncodedLabelValid(t *unicodeTables, encoded string) bool {
 // not valid. Labels are separated by '.'; an empty label stays as it is.
 func idnaToASCII(t *unicodeTables, domain string) string {
 	if isASCII(domain) {
-		lower := asciiLower(domain)
+		lower := httpx.LowerASCII(domain)
 		for _, label := range strings.Split(lower, ".") {
 			if strings.HasPrefix(label, "xn--") && !idnaEncodedLabelValid(t, label[4:]) {
 				return ""
@@ -579,20 +581,4 @@ func idnaToUnicode(domain string) string {
 		}
 	}
 	return string(out)
-}
-
-// asciiLower lowers the letters A to Z and leaves every other byte alone.
-func asciiLower(s string) string {
-	for i := 0; i < len(s); i++ {
-		if s[i] >= 'A' && s[i] <= 'Z' {
-			lowered := []byte(s)
-			for j := i; j < len(lowered); j++ {
-				if lowered[j] >= 'A' && lowered[j] <= 'Z' {
-					lowered[j] += 'a' - 'A'
-				}
-			}
-			return string(lowered)
-		}
-	}
-	return s
 }

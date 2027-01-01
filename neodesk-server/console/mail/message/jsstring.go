@@ -47,17 +47,12 @@ func unitsString(units []uint16) string {
 	return out.String()
 }
 
-// jsTrim removes white space from both ends, as String.prototype.trim does.
-func jsTrim(s string) string {
-	return strings.TrimFunc(s, httpx.IsJSSpace)
-}
-
 // jsToLower lowers a string as String.prototype.toLowerCase does: by the
 // Unicode lower-case mapping without a language, where a capital sigma
 // becomes the final form of the small one at the end of a word.
 func jsToLower(t *unicodeTables, s string) string {
 	if isASCII(s) {
-		return asciiLower(s)
+		return httpx.LowerASCII(s)
 	}
 	runes := []rune(s)
 	var out strings.Builder

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -159,7 +160,7 @@ func (s *Service) SetReleaseTag(tag func() string) {
 // setting, else main) when NEODESK_CLIENT_REF is set or no release was
 // imported, else the newest release's tag.
 func (s *Service) defaultSyncRef() any {
-	if jsTrim(s.getenv("NEODESK_CLIENT_REF")) != "" {
+	if httpx.TrimJS(s.getenv("NEODESK_CLIENT_REF")) != "" {
 		return nil
 	}
 	s.releaseTagMu.Lock()
@@ -208,7 +209,7 @@ func (s *Service) RebuildForRelease(ctx context.Context, tag string, recent func
 	if !strings.HasPrefix(tag, companionReleasePrefix) {
 		return nil, errors.New("companion_release_tag_invalid")
 	}
-	if jsTrim(s.getenv("NEODESK_CLIENT_REF")) != "" {
+	if httpx.TrimJS(s.getenv("NEODESK_CLIENT_REF")) != "" {
 		// The admin pinned the source; the release changes nothing
 		return nil, nil
 	}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ndrelay"
@@ -394,7 +395,7 @@ func (h *handlers) typeText(w http.ResponseWriter, r *http.Request) {
 // written to the audit log with its first 200 characters.
 func (h *handlers) terminal(w http.ResponseWriter, r *http.Request) {
 	command := jsbind.Cut(stringField(r, "command"), 4096)
-	if jsTrim(command) == "" {
+	if httpx.TrimJS(command) == "" {
 		answer(w, r, http.StatusBadRequest, failure{Error: "command_required"})
 		return
 	}

@@ -36,7 +36,7 @@ func SafeReturnPath(raw string) (string, bool) {
 	if !utf8.ValidString(raw) {
 		raw = string([]rune(raw))
 	}
-	if utf16Length(raw) > maxReturnLength {
+	if JSLength(raw) > maxReturnLength {
 		return "", false
 	}
 	if hasControlOrBackslash(raw) || hasEncodedControlOrBackslash(raw) {
@@ -213,17 +213,6 @@ func trimHeaderSpace(s string) string {
 	return s
 }
 
-func utf16Length(s string) int {
-	n := 0
-	for _, r := range s {
-		n++
-		if r >= 0x10000 {
-			n++
-		}
-	}
-	return n
-}
-
 func hasControlOrBackslash(s string) bool {
 	for i := 0; i < len(s); i++ {
 		if c := s[i]; c < 0x20 || c == 0x7F || c == '\\' {
@@ -353,7 +342,7 @@ func percentEncode(s, set string) string {
 // back to: the API, a socket, a sign-in page or sign-out, in any letter
 // case.
 func blockedReturnPath(path string) bool {
-	rest := asciiLower(path[1:])
+	rest := LowerASCII(path[1:])
 	if isFirstSegment(rest, "api") || isFirstSegment(rest, "ws") || isFirstSegment(rest, "socket") {
 		return true
 	}
@@ -364,19 +353,4 @@ func blockedReturnPath(path string) bool {
 
 func isFirstSegment(path, name string) bool {
 	return strings.HasPrefix(path, name) && (len(path) == len(name) || path[len(name)] == '/')
-}
-
-func asciiLower(s string) string {
-	for i := 0; i < len(s); i++ {
-		if c := s[i]; c >= 'A' && c <= 'Z' {
-			b := []byte(s)
-			for j := i; j < len(b); j++ {
-				if b[j] >= 'A' && b[j] <= 'Z' {
-					b[j] += 'a' - 'A'
-				}
-			}
-			return string(b)
-		}
-	}
-	return s
 }

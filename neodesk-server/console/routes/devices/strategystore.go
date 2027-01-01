@@ -9,6 +9,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -257,7 +258,7 @@ func resolveDeviceGroupAssignmentKey(ctx context.Context, db *store.DB, key stri
 // assign makes the rule the direct assignment of the targets, or with an
 // empty guid removes their direct assignments.
 func assign(ctx context.Context, db *store.DB, strategyGUID string, keys resolved) error {
-	strategyGUID = jsTrim(strategyGUID)
+	strategyGUID = httpx.TrimJS(strategyGUID)
 	if strategyGUID != "" {
 		existing, err := strategyByGUID(ctx, db, strategyGUID)
 		if err != nil {
@@ -277,7 +278,7 @@ func assign(ctx context.Context, db *store.DB, strategyGUID string, keys resolve
 		keys []string
 	}{{"peer", keys.peers}, {"user", keys.users}, {"device_group", keys.groups}} {
 		for _, raw := range set.keys {
-			key := jsTrim(raw)
+			key := httpx.TrimJS(raw)
 			if key == "" {
 				continue
 			}

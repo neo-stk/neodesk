@@ -4,6 +4,8 @@ import (
 	"math"
 	"strings"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // noSignalWindow is how long after its last contact an offline device is
@@ -42,7 +44,7 @@ func normalisePeer(peer any, now time.Time) *Object {
 	// The person stopped accepting connections on the computer, which
 	// still tells the server so: paused, not offline or without signal
 	paused := !liveOnline && !banned && blocked == "" && Truthy(p("paused"))
-	deviceType := strings.ToLower(jsTrim(String(text("device_type"))))
+	deviceType := strings.ToLower(httpx.TrimJS(String(text("device_type"))))
 	if deviceType == "" {
 		deviceType = "rustdesk"
 	}
@@ -64,7 +66,7 @@ func normalisePeer(peer any, now time.Time) *Object {
 			break
 		}
 		for _, part := range strings.Split(t, ",") {
-			if part = jsTrim(part); part != "" {
+			if part = httpx.TrimJS(part); part != "" {
 				tags = append(tags, part)
 			}
 		}
@@ -216,7 +218,7 @@ func jsDate(v any) (float64, bool) {
 	case bool:
 		return 1, true
 	case string:
-		s := jsTrim(t)
+		s := httpx.TrimJS(t)
 		for _, layout := range zonedLayouts {
 			if parsed, err := time.Parse(layout, s); err == nil {
 				return float64(parsed.UnixMilli()), true

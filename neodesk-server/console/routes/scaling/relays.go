@@ -32,7 +32,7 @@ func validateRelay(body middleware.JSONObject) string {
 	}
 	name := text(body.Get("name"), "")
 	address := text(body.Get("address"), "")
-	if n := utf16Len(name); n < 1 || n > 80 {
+	if n := httpx.JSLength(name); n < 1 || n > 80 {
 		return "name must be 1-80 characters"
 	}
 	if !namePattern.MatchString(name) {
@@ -45,7 +45,7 @@ func validateRelay(body middleware.JSONObject) string {
 	if port < 1 || port > 65535 {
 		return "invalid port"
 	}
-	if location := text(body.Get("location"), ""); utf16Len(location) > 80 {
+	if location := text(body.Get("location"), ""); httpx.JSLength(location) > 80 {
 		return "location too long"
 	}
 	if n, ok := parseInt(body.Get("max_sessions")); ok && (n < 1 || n > 100000) {

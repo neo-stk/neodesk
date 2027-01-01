@@ -5,10 +5,10 @@ import (
 	"math"
 	"regexp"
 	"strings"
-	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
@@ -150,22 +150,13 @@ func cutUTF16(s string, n int) string {
 	return s
 }
 
-// utf16Len is the length of a text in UTF-16 units.
-func utf16Len(s string) int {
-	n := 0
-	for _, r := range s {
-		n += len(utf16.Encode([]rune{r}))
-	}
-	return n
-}
-
 // deviceIDPattern is the form of a device id the client API accepts.
 var deviceIDPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 
 // isValidDeviceID is isValidDeviceId: text of 1 to 32 characters, letters,
 // digits, _ and -.
 func isValidDeviceID(id string) bool {
-	return id != "" && utf16Len(id) <= maxIDLen && deviceIDPattern.MatchString(id)
+	return id != "" && httpx.JSLength(id) <= maxIDLen && deviceIDPattern.MatchString(id)
 }
 
 // parseInt10 is Number.parseInt(String(v), 10): the digits at the start of
@@ -179,25 +170,8 @@ func parseInt10(v any) float64 {
 }
 
 func parseIntText(text string) float64 {
-	text = jsbind.Trim(text)
-	sign := 1.0
-	if strings.HasPrefix(text, "-") {
-		sign, text = -1, text[1:]
-	} else if strings.HasPrefix(text, "+") {
-		text = text[1:]
-	}
-	end := 0
-	for end < len(text) && text[end] >= '0' && text[end] <= '9' {
-		end++
-	}
-	if end == 0 {
-		return math.NaN()
-	}
-	n := 0.0
-	for _, c := range text[:end] {
-		n = n*10 + float64(c-'0')
-	}
-	return sign * n
+	n, _ := httpx.ParseJSInt(text)
+	return n
 }
 
 // isFinite is Number.isFinite for a number.

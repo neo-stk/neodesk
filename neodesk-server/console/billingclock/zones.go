@@ -4,6 +4,8 @@ import (
 	_ "embed"
 	"regexp"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // zoneTable is every time zone name Intl.DateTimeFormat of the Node
@@ -26,8 +28,8 @@ func parseZoneTable(text string) (names, spelling map[string]string) {
 			continue
 		}
 		name, resolved, _ := strings.Cut(line, " ")
-		names[asciiLower(name)] = resolved
-		spelling[asciiLower(name)] = name
+		names[httpx.LowerASCII(name)] = resolved
+		spelling[httpx.LowerASCII(name)] = name
 	}
 	return names, spelling
 }
@@ -53,18 +55,6 @@ func resolveZone(name string) (resolved string, ok bool) {
 		}
 		return sign + m[2] + ":" + minutes, true
 	}
-	resolved, ok = zoneNames[asciiLower(name)]
+	resolved, ok = zoneNames[httpx.LowerASCII(name)]
 	return resolved, ok
-}
-
-// asciiLower lowers the letters A to Z only, so that no other character
-// can turn into a letter of a zone name.
-func asciiLower(s string) string {
-	b := []byte(s)
-	for i, c := range b {
-		if c >= 'A' && c <= 'Z' {
-			b[i] = c + 'a' - 'A'
-		}
-	}
-	return string(b)
 }

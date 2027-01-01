@@ -482,7 +482,7 @@ func jsNumber(v any) float64 {
 	case int64:
 		return float64(t)
 	case string:
-		s := jsTrim(t)
+		s := httpx.TrimJS(t)
 		if s == "" {
 			return 0
 		}
@@ -513,12 +513,6 @@ var (
 	decimalLiteral = regexp.MustCompile(`^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$`)
 	radixLiteral   = regexp.MustCompile(`^0([xXoObB])([0-9a-fA-F]+)$`)
 )
-
-// jsTrim is String.prototype.trim: it removes JavaScript's white space and
-// line terminators from both ends.
-func jsTrim(s string) string {
-	return strings.TrimFunc(s, httpx.IsJSSpace)
-}
 
 // EncodeURIComponent escapes s the way JavaScript's encodeURIComponent
 // does: everything except letters, digits and - _ . ! ~ * ' ( ).

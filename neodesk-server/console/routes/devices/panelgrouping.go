@@ -2,10 +2,12 @@ package devices
 
 import (
 	"context"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"net/http"
 	"regexp"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/api"
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
@@ -121,7 +123,7 @@ func (h *handlers) panelCall(r *http.Request) []goapi.CallOption {
 	if !h.d.Config.PanelTrust || user == nil {
 		return nil
 	}
-	subject, role := jsTrim(user.Username), jsTrim(user.Role)
+	subject, role := httpx.TrimJS(user.Username), httpx.TrimJS(user.Role)
 	if subject == "" || role == "" {
 		return nil
 	}

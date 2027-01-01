@@ -229,7 +229,7 @@ func AcceptsGzip(header string) bool {
 func acceptsEncoding(header, encoding string) bool {
 	accepted := false
 	for _, part := range strings.Split(header, ",") {
-		fields := strings.Split(lowerASCII(trimHeaderSpace(part)), ";")
+		fields := strings.Split(LowerASCII(trimHeaderSpace(part)), ";")
 		if fields[0] != encoding {
 			continue
 		}
@@ -244,21 +244,4 @@ func acceptsEncoding(header, encoding string) bool {
 		}
 	}
 	return accepted
-}
-
-// lowerASCII lowers the ASCII letters of a header value and leaves every
-// other byte as it is.
-func lowerASCII(s string) string {
-	for i := 0; i < len(s); i++ {
-		if c := s[i]; c >= 'A' && c <= 'Z' {
-			b := []byte(s)
-			for j := i; j < len(b); j++ {
-				if b[j] >= 'A' && b[j] <= 'Z' {
-					b[j] += 'a' - 'A'
-				}
-			}
-			return string(b)
-		}
-	}
-	return s
 }

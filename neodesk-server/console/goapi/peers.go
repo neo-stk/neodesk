@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
@@ -149,7 +150,7 @@ func (c *Client) SetPeerTags(ctx context.Context, id string, tags any) *Object {
 	case string:
 		list := []any{}
 		for _, part := range strings.Split(t, ",") {
-			if part = jsTrim(part); part != "" {
+			if part = httpx.TrimJS(part); part != "" {
 				list = append(list, part)
 			}
 		}

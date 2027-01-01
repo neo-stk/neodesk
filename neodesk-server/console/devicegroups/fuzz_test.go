@@ -7,6 +7,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 func units(s string) int { return len(utf16.Encode([]rune(s))) }
@@ -18,7 +19,7 @@ func cleanTags(t *testing.T, what string, tags []string) {
 	t.Helper()
 	seen := map[string]bool{}
 	for _, tag := range tags {
-		if tag == "" || seen[tag] || units(tag) > MaxTagLength || strings.IndexFunc(tag, removedControl) >= 0 || jsTrim(tag) != tag {
+		if tag == "" || seen[tag] || units(tag) > MaxTagLength || strings.IndexFunc(tag, removedControl) >= 0 || httpx.TrimJS(tag) != tag {
 			t.Fatalf("%s: tag %q in %q", what, tag, tags)
 		}
 		seen[tag] = true

@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // FlattenAppearanceInput turns settings in either shape into the flat one
@@ -133,7 +135,7 @@ func hexToMutedRGBA(hex any, alpha float64) (string, bool) {
 		alpha = 0.15
 	}
 	c, _ := hexToRGB(raw)
-	return "rgba(" + strconv.Itoa(c.r) + ", " + strconv.Itoa(c.g) + ", " + strconv.Itoa(c.b) + ", " + numberString(alpha) + ")", true
+	return "rgba(" + strconv.Itoa(c.r) + ", " + strconv.Itoa(c.g) + ", " + strconv.Itoa(c.b) + ", " + httpx.JSNumberString(alpha) + ")", true
 }
 
 type rgb struct{ r, g, b int }
@@ -355,7 +357,7 @@ func (s *Service) assessReadability(input any) *Object {
 			"minimum", minimum,
 			"message_key", "branding.readability_contrast",
 			"message_params", object("item", id, "ratio", fixed, "minimum", minimum),
-			"message", id+" contrast ratio "+fixed+" is below "+numberString(minimum)+":1",
+			"message", id+" contrast ratio "+fixed+" is below "+httpx.JSNumberString(minimum)+":1",
 		))
 	}
 	checkPair("page-text", color("text_primary"), color("bg_primary"), 4.5)

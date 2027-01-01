@@ -238,18 +238,6 @@ func member(element any, key string) any {
 	return nil
 }
 
-// utf16Len is text.length.
-func utf16Len(s string) int {
-	n := 0
-	for _, r := range s {
-		n++
-		if r >= 0x10000 {
-			n++
-		}
-	}
-	return n
-}
-
 // text is String(value || fallback).trim() for a body member: a text as
 // it is, a number or a boolean as JavaScript writes it, a list as its
 // elements joined with commas, an object as "[object Object]".
@@ -268,24 +256,9 @@ func parseInt(v middleware.Value) (n float64, ok bool) {
 }
 
 func parseIntText(s string) (n float64, ok bool) {
-	s = strings.TrimLeftFunc(s, httpx.IsJSSpace)
-	sign := 1.0
-	if s != "" && (s[0] == '+' || s[0] == '-') {
-		if s[0] == '-' {
-			sign = -1
-		}
-		s = s[1:]
-	}
-	end := 0
-	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
-		end++
-	}
-	if end == 0 {
+	n, ok = httpx.ParseJSInt(s)
+	if !ok || math.IsInf(n, 0) {
 		return 0, false
 	}
-	n, _ = strconv.ParseFloat(s[:end], 64)
-	if math.IsInf(n, 0) {
-		return 0, false
-	}
-	return sign * n, true
+	return n, true
 }

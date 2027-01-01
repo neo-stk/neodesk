@@ -9,8 +9,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
-const replacement = "�"
-
 // decodeUTF16 turns UTF-16 bytes into text. A single byte at the end is
 // dropped, a surrogate without its partner becomes U+FFFD.
 func decodeUTF16(b []byte, bigEndian bool) string {

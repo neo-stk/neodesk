@@ -494,18 +494,9 @@ func parseRange(size int64, header string) (ranges []byteRange, satisfiable bool
 	return ranges, true
 }
 
-var intPrefix = regexp.MustCompile(`^[+-]?[0-9]+`)
-
 // parseInt reads the whole number a string starts with, as JavaScript's
 // parseInt does; NaN when it starts with none.
 func parseInt(s string) float64 {
-	m := intPrefix.FindString(strings.TrimLeftFunc(s, httpx.IsJSSpace))
-	if m == "" {
-		return math.NaN()
-	}
-	v, err := strconv.ParseFloat(m, 64)
-	if err != nil && !math.IsInf(v, 0) {
-		return math.NaN()
-	}
-	return v
+	n, _ := httpx.ParseJSInt(s)
+	return n
 }

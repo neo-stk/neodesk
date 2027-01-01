@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // bumpVersion is "bump-version": the product version lives in VERSION
@@ -112,7 +114,7 @@ var (
 // release. Nor are the quick-start compose files, whose image tag is
 // "latest" unless NEODESK_IMAGE_TAG pins a release.
 var versionRules = []versionRule{
-	{path: "VERSION", extract: jsTrim, apply: wholeFile},
+	{path: "VERSION", extract: httpx.TrimJS, apply: wholeFile},
 	{path: "install/neodesk.sh", extract: firstGroup(reShellVersion), apply: managerVersion(reShellVersion, `VERSION="%s"`)},
 	{path: "install/neodesk.ps1", extract: firstGroup(rePowerShellVersion), apply: managerVersion(rePowerShellVersion, `$script:VERSION = "%s"`)},
 	{path: "install/neodesk-docker.sh", extract: firstGroup(reShellVersion), apply: managerVersion(reShellVersion, `VERSION="%s"`)},
@@ -124,8 +126,8 @@ var versionRules = []versionRule{
 	// Rendered from the chart (deploy/kubernetes/render.sh)
 	{path: "deploy/kubernetes/neodesk.yaml", extract: firstGroup(reManifestVersion), apply: manifestVersion},
 	{path: "deploy/kubernetes/monitoring.yaml", extract: firstGroup(reManifestVersion), apply: manifestVersion},
-	{path: "neodesk-server/VERSION", extract: jsTrim, apply: wholeFile},
-	{path: "neodesk-server/internal/productversion/VERSION", extract: jsTrim, apply: wholeFile},
+	{path: "neodesk-server/VERSION", extract: httpx.TrimJS, apply: wholeFile},
+	{path: "neodesk-server/internal/productversion/VERSION", extract: httpx.TrimJS, apply: wholeFile},
 }
 
 const changelogPath = "CHANGELOG.md"
@@ -254,7 +256,7 @@ func (b versionBump) run(args []string) (int, error) {
 		}
 	default:
 		if i := slices.Index(args, "--set"); i >= 0 && i+1 < len(args) && args[i+1] != "" {
-			next = jsTrim(args[i+1])
+			next = httpx.TrimJS(args[i+1])
 			if !reSemver.MatchString(next) {
 				fmt.Fprintln(b.stderr, "Invalid --set version (expected X.Y.Z or X.Y.Z-suffix):", next)
 				return 1, nil
@@ -293,7 +295,7 @@ func (b versionBump) canonical() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	version := jsTrim(string(data))
+	version := httpx.TrimJS(string(data))
 	if !reSemver.MatchString(version) {
 		return "", fmt.Errorf("Invalid VERSION file content: %s", version)
 	}
@@ -440,7 +442,7 @@ func (b versionBump) updateChangelog(old, next string, dryRun bool) (bool, error
 		repository = "neo-stk/neodesk"
 	}
 	if !strings.Contains(content, "["+next+"]:") {
-		content = strings.TrimRightFunc(content, isJSSpace) + "\n[" + next + "]: https://github.com/" + repository + "/compare/" + b.releaseBefore(old) + "...v" + next + "\n"
+		content = strings.TrimRightFunc(content, httpx.IsJSSpace) + "\n[" + next + "]: https://github.com/" + repository + "/compare/" + b.releaseBefore(old) + "...v" + next + "\n"
 	}
 	content = "## [Unreleased]\n\n### Changed\n- _(none yet)_\n\n---\n\n" + content
 	if !dryRun {

@@ -57,18 +57,6 @@ func plainEnvValue(value string) bool {
 	return value == "" || (value[0] != '"' && value[0] != '\'')
 }
 
-// plainEnvText reports whether every line of text reads as before L86:
-// the text after each "=" is a plain value (plainEnvValue).
-func plainEnvText(text string) bool {
-	for _, line := range strings.Split(text, "\n") {
-		line = strings.TrimSuffix(line, "\r")
-		if eq := strings.IndexByte(line, '='); eq >= 0 && !plainEnvValue(line[eq+1:]) {
-			return false
-		}
-	}
-	return true
-}
-
 // dotenvAffects reports whether the text after a "=" reads otherwise than
 // before L86, when the value was the text trimmed: it has a comment after
 // a space or a tab, or a quote at its start.

@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 )
 
@@ -45,7 +46,7 @@ const (
 // name. The app takes it as its name.
 func companionAppName(name any) string {
 	if truthy(name) {
-		if text := jsTrim(goapi.String(name)); text != "" && text != OldDefaultAppName {
+		if text := httpx.TrimJS(goapi.String(name)); text != "" && text != OldDefaultAppName {
 			return text
 		}
 	}
@@ -59,7 +60,7 @@ func BuildCompanionCustomTxt(o CustomTxtOptions) *goapi.Object {
 		if !truthy(v) {
 			return ""
 		}
-		return jsTrim(goapi.String(v))
+		return httpx.TrimJS(goapi.String(v))
 	}
 	disable := "N"
 	if o.DisableSettings {
@@ -100,7 +101,7 @@ type Signed struct {
 // (read the way Node reads base64). Without a seed, or with one that does
 // not decode to 32 bytes, the content is the message itself, unsigned.
 func SignCustomTxt(message []byte, seedBase64 string) Signed {
-	seedText := jsTrim(seedBase64)
+	seedText := httpx.TrimJS(seedBase64)
 	if seedText == "" {
 		return Signed{Content: string(message)}
 	}
@@ -130,7 +131,7 @@ func (e codeError) Error() string { return string(e) }
 
 // requireSigningSeed checks that a seed is given and decodes to 32 bytes.
 func requireSigningSeed(seedBase64 string) (string, error) {
-	seedText := jsTrim(seedBase64)
+	seedText := httpx.TrimJS(seedBase64)
 	if seedText == "" {
 		return "", ErrSigningSeedRequired
 	}

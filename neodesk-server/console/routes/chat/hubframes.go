@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/chatstore"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
@@ -231,7 +232,7 @@ func (h *Hub) attachments(ctx context.Context, m *member, conv string, ids []str
 	}
 	var out []chatstore.Attachment
 	for _, raw := range ids {
-		id := lowerASCII(strings.TrimSpace(raw))
+		id := httpx.LowerASCII(strings.TrimSpace(raw))
 		if !isFileID(id) || h.opts.FilesDir == "" {
 			return nil, false
 		}

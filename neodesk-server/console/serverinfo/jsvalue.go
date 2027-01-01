@@ -127,7 +127,7 @@ func jsNumber(v any) float64 {
 }
 
 func stringToNumber(text string) float64 {
-	s := jsTrim(text)
+	s := httpx.TrimJS(text)
 	switch s {
 	case "":
 		return 0
@@ -155,24 +155,8 @@ func stringToNumber(text string) float64 {
 // jsParseInt is JavaScript's parseInt(text, 10): white space, a sign and
 // the digits that follow. Without a digit the result is NaN.
 func jsParseInt(text string) float64 {
-	s := strings.TrimLeftFunc(text, httpx.IsJSSpace)
-	negative := false
-	if s != "" && (s[0] == '+' || s[0] == '-') {
-		negative = s[0] == '-'
-		s = s[1:]
-	}
-	end := 0
-	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
-		end++
-	}
-	if end == 0 {
-		return math.NaN()
-	}
-	f, _ := strconv.ParseFloat(s[:end], 64)
-	if negative {
-		f = -f
-	}
-	return f
+	n, _ := httpx.ParseJSInt(text)
+	return n
 }
 
 // Number is a JavaScript number in a JSON answer. It is written as

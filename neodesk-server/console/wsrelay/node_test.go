@@ -283,7 +283,6 @@ type player struct {
 	activity atomic.Int64
 	sockets  map[string]*rawSocket
 	servers  map[string]*fakeServer
-	step     int
 	// expected are the API calls of the current step, with their answers.
 	expected []apiCall
 }

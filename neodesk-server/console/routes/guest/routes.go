@@ -20,7 +20,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/guestaccess"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
@@ -343,11 +342,6 @@ func (h *handlers) failed(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	status, data := goapipath.FailureOf(err, message)
 	goapipath.WriteJSON(w, r, status, data)
-}
-
-// trim is text.trim(): without the white space JavaScript removes.
-func trim(text string) string {
-	return strings.TrimFunc(text, httpx.IsJSSpace)
 }
 
 // search is the request's query written out again

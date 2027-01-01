@@ -5,15 +5,7 @@ import (
 	"testing"
 )
 
-func TestJSTrimAndLen(t *testing.T) {
-	bom, nbsp, nel := string(rune(0xFEFF)), string(rune(0xA0)), string(rune(0x85))
-	if got := jsTrim(bom + nbsp + " a b\t\n" + bom); got != "a b" {
-		t.Errorf("jsTrim = %q", got)
-	}
-	// NEL is no whitespace in JavaScript
-	if got := jsTrim(nel + "a"); got != nel+"a" {
-		t.Errorf("jsTrim kept %q", got)
-	}
+func TestJSLen(t *testing.T) {
 	if n := jsLen("a" + string(rune(0x1F600)) + "é"); n != 4 {
 		t.Errorf("jsLen = %d, want 4", n)
 	}

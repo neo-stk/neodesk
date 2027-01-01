@@ -10,7 +10,6 @@ import (
 	"syscall"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 )
@@ -87,7 +86,7 @@ func (s *Service) DetectOSTimezone() string {
 	if tz := s.opts.HostZone(); tz != "" && IsValidIANATimezone(tz) {
 		return tz
 	}
-	if tz := jsTrim(s.opts.TZ()); tz != "" && IsValidIANATimezone(tz) {
+	if tz := httpx.TrimJS(s.opts.TZ()); tz != "" && IsValidIANATimezone(tz) {
 		return tz
 	}
 	return DefaultServerTimezone
@@ -100,7 +99,7 @@ func (s *Service) DetectOSTimezone() string {
 func ParseEnvFile(content string) map[string]string {
 	out := map[string]string{}
 	for _, line := range splitLines(content) {
-		trimmed := jsTrim(line)
+		trimmed := httpx.TrimJS(line)
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
@@ -108,7 +107,7 @@ func ParseEnvFile(content string) map[string]string {
 		if eq <= 0 {
 			continue
 		}
-		out[jsTrim(trimmed[:eq])] = jsTrim(trimmed[eq+1:])
+		out[httpx.TrimJS(trimmed[:eq])] = httpx.TrimJS(trimmed[eq+1:])
 	}
 	return out
 }
@@ -129,7 +128,7 @@ func EnvToBool(value string, ok bool, fallback bool) bool {
 	if !ok || value == "" {
 		return fallback
 	}
-	switch jsUpper(jsTrim(value)) {
+	switch jsUpper(httpx.TrimJS(value)) {
 	case "Y", "YES", "1", "TRUE", "ON":
 		return true
 	case "N", "NO", "0", "FALSE", "OFF":
@@ -278,7 +277,7 @@ func (s *Service) writeEnv(settings Settings) error {
 		return err
 	}
 	content = serverinfo.UpsertEnvKey(content, keyNTPServers, settings.NTPServers)
-	content = serverinfo.UpsertEnvKey(content, keyMaxSkewMS, goapipath.NumberText(settings.MaxSkewMS))
+	content = serverinfo.UpsertEnvKey(content, keyMaxSkewMS, httpx.JSNumberString(settings.MaxSkewMS))
 	content = serverinfo.UpsertEnvKey(content, keyRequireSyncedClock, boolToEnv(settings.RequireSyncedClock))
 	content = serverinfo.UpsertEnvKey(content, keyTrustOSNTP, boolToEnv(settings.TrustOSNTP))
 	content = serverinfo.UpsertEnvKey(content, keyServerTimezone, settings.ServerTimezone)

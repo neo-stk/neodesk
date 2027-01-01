@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
@@ -185,7 +186,7 @@ func (b *Backend) ListDevices(ctx context.Context, filters DeviceFilters) ([]*Ob
 		keep(func(p *Object) bool { return p.Bool("banned") })
 	}
 	if filters.HasNotes {
-		keep(func(p *Object) bool { return jsTrim(p.Str("note")) != "" })
+		keep(func(p *Object) bool { return httpx.TrimJS(p.Str("note")) != "" })
 	}
 
 	column := filters.SortBy

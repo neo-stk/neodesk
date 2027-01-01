@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // nodeReadEnv is the rule the Node console read env files by
@@ -249,7 +251,7 @@ func FuzzConfigURI(f *testing.F) {
 		if payload.Relay != wantRelay {
 			t.Fatalf("relay %q, want %q", payload.Relay, wantRelay)
 		}
-		if payload.Relay == "" && jsTrim(relay) != "" {
+		if payload.Relay == "" && httpx.TrimJS(relay) != "" {
 			t.Fatalf("relay %q gave an empty relay", relay)
 		}
 		if api != "" && payload.API != api {
@@ -337,7 +339,7 @@ func FuzzRelayEndpointForHost(f *testing.F) {
 	plainPort := regexp.MustCompile(`:([0-9]+)$`)
 	f.Fuzz(func(t *testing.T, in, port string) {
 		got := s.RelayEndpointForHost(in, port)
-		if (got == "") != (jsTrim(in) == "") {
+		if (got == "") != (httpx.TrimJS(in) == "") {
 			t.Fatalf("RelayEndpointForHost(%q, %q) = %q", in, port, got)
 		}
 		if got == "" {
@@ -350,7 +352,7 @@ func FuzzRelayEndpointForHost(f *testing.F) {
 		if m := plainPort.FindStringSubmatch(got); m == nil && !strings.HasSuffix(got, ":"+wantPort) {
 			t.Fatalf("RelayEndpointForHost(%q, %q) = %q has no port", in, port, got)
 		}
-		if m := relayHostPort.FindStringSubmatch(got); m != nil && port == "" && utf16Len(got) <= 300 {
+		if m := relayHostPort.FindStringSubmatch(got); m != nil && port == "" && httpx.JSLength(got) <= 300 {
 			if again := s.RelayEndpointForHost(got, ""); again != got {
 				t.Fatalf("a second pass over %q gives %q", got, again)
 			}

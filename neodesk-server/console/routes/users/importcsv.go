@@ -3,12 +3,13 @@ package users
 import (
 	"encoding/csv"
 	"errors"
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 	"io"
 	"slices"
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/exportfile"
 )
@@ -27,9 +28,6 @@ const (
 	// maxImportName is the most characters of a first or last name.
 	maxImportName = 100
 )
-
-// importFields are the columns of the template, in its order.
-var importFields = []string{"username", "email", "first_name", "last_name", "role", "organization", "language"}
 
 // importHeaders maps a column's name, in lower case without spaces, dots,
 // dashes and underscores, to its field. The English names of the template

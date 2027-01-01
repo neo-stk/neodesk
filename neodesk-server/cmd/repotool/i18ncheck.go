@@ -11,6 +11,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
@@ -283,7 +284,7 @@ func auditSystem(root string, s i18nSystem) (i18nResult, error) {
 		for _, k := range baseline {
 			if !locale.has(k) {
 				row.Missing = append(row.Missing, k)
-			} else if jsTrim(locale.values[k]) == "" {
+			} else if httpx.TrimJS(locale.values[k]) == "" {
 				row.Empty = append(row.Empty, k)
 			}
 		}
@@ -362,7 +363,7 @@ var (
 )
 
 func isAllowedIdentical(key, value string) bool {
-	v := jsTrim(value)
+	v := httpx.TrimJS(value)
 	if !reLetter.MatchString(v) || sharedExactValues[v] || sharedShortTerms[v] {
 		return true
 	}
@@ -378,7 +379,7 @@ func isAllowedIdentical(key, value string) bool {
 }
 
 func looksLikeEnglishFallback(key, value string) bool {
-	v := jsTrim(value)
+	v := httpx.TrimJS(value)
 	if v == "" || !reLetter.MatchString(v) || isAllowedIdentical(key, v) {
 		return false
 	}

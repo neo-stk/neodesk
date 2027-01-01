@@ -373,16 +373,16 @@ func (h *handlers) sysinfo(w http.ResponseWriter, r *http.Request) {
 	}
 	features, additions := object("features"), object("platform_additions")
 	// The size limits (audit M-6), in UTF-16 units of the JSON
-	if utf16Len(stringify(si.displays)) > 4096 && len(si.displays) > 4 {
+	if httpx.JSLength(stringify(si.displays)) > 4096 && len(si.displays) > 4 {
 		si.displays = si.displays[:4]
 	}
-	if utf16Len(stringify(si.encoding)) > 4096 && len(si.encoding) > 5 {
+	if httpx.JSLength(stringify(si.encoding)) > 4096 && len(si.encoding) > 5 {
 		si.encoding = si.encoding[:5]
 	}
-	if utf16Len(stringify(features)) > 4096 {
+	if httpx.JSLength(stringify(features)) > 4096 {
 		features = goapi.NewObject()
 	}
-	if utf16Len(stringify(additions)) > 4096 {
+	if httpx.JSLength(stringify(additions)) > 4096 {
 		additions = goapi.NewObject()
 	}
 	si.features, si.platformAdditions = features, additions

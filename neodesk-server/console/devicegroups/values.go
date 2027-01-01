@@ -153,24 +153,7 @@ func orValue(v any, fallback any) any {
 // parseIntOf is Number.parseInt(v, 10): the whole number at the start of
 // String(v) after white space; ok is false for NaN.
 func parseIntOf(v any) (float64, bool) {
-	s := strings.TrimLeftFunc(jsText(v), httpx.IsJSSpace)
-	negative := false
-	if s != "" && (s[0] == '+' || s[0] == '-') {
-		negative = s[0] == '-'
-		s = s[1:]
-	}
-	end := 0
-	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
-		end++
-	}
-	if end == 0 {
-		return 0, false
-	}
-	f := jsbind.ParseNumber(s[:end])
-	if negative {
-		f = -f
-	}
-	return f, true
+	return httpx.ParseJSInt(jsText(v))
 }
 
 // argOf is a row value as a statement parameter: the number or text the

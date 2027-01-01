@@ -61,7 +61,7 @@ func HeaderPolicy(metaPolicy string, https bool) string {
 	}
 	var parts []string
 	for _, directive := range strings.Split(metaPolicy, ";") {
-		directive = jsTrim(directive)
+		directive = httpx.TrimJS(directive)
 		if directive == "" || headOnly.MatchString(directive) {
 			continue
 		}

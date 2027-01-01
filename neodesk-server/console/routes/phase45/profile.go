@@ -8,6 +8,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
@@ -121,7 +122,7 @@ func (h *handlers) saveProfile(w http.ResponseWriter, r *http.Request) {
 			serverError(err)
 			return
 		}
-		if utf16Length(text) > 200 {
+		if httpx.JSLength(text) > 200 {
 			fail(w, r, http.StatusBadRequest, "email_too_long")
 			return
 		}
@@ -289,19 +290,6 @@ func nullishText(v any) (string, error) {
 		return "", nil
 	}
 	return branding.ToString(v)
-}
-
-// utf16Length is text.length in JavaScript.
-func utf16Length(s string) int {
-	n := 0
-	for _, r := range s {
-		if r >= 0x10000 {
-			n += 2
-		} else {
-			n++
-		}
-	}
-	return n
 }
 
 type operatorAnswer struct {

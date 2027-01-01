@@ -807,7 +807,7 @@ func (h *handlers) saveUserGroup(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	body := kit.Body(r)
 	name, isText := member(body, "name").(string)
-	if !isText || utf16Len(jsbind.Trim(name)) == 0 {
+	if !isText || httpx.JSLength(jsbind.Trim(name)) == 0 {
 		kit.FailText(w, r, http.StatusBadRequest, "Group name is required")
 		return
 	}

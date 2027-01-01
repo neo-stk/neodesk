@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
@@ -32,7 +33,7 @@ func SanitizeTag(value string) string {
 		}
 		return r
 	}, value)
-	return jsTrim(jsbind.Cut(jsTrim(value), MaxTagLength))
+	return httpx.TrimJS(jsbind.Cut(httpx.TrimJS(value), MaxTagLength))
 }
 
 // tagList collects tags without repeats, in the order they come.
@@ -74,7 +75,7 @@ func NormalizeTags(value any) []string {
 		}
 		return out.tags
 	case string:
-		trimmed := jsTrim(x)
+		trimmed := httpx.TrimJS(x)
 		if trimmed == "" {
 			return out.tags
 		}
@@ -119,7 +120,7 @@ func ParseAddressBookData(data any) *goapi.Object {
 			parsed.Set(strconv.Itoa(i), item)
 		}
 	case string:
-		if jsTrim(x) != "" {
+		if httpx.TrimJS(x) != "" {
 			if value, err := goapi.Parse([]byte(x)); err == nil {
 				parsed, _ = value.(*goapi.Object)
 			}
@@ -150,7 +151,7 @@ func idOf(o *goapi.Object) string {
 	if o == nil {
 		return ""
 	}
-	return jsTrim(text(o.Get("id")))
+	return httpx.TrimJS(text(o.Get("id")))
 }
 
 func asObject(v any) *goapi.Object {
@@ -317,7 +318,7 @@ func FilterAddressBookPeersByScope(data any, visible func(id string) bool, known
 	}
 	known := map[string]bool{}
 	for _, id := range knownDeviceIDs {
-		if id := jsTrim(text(id)); id != "" {
+		if id := httpx.TrimJS(text(id)); id != "" {
 			known[id] = true
 		}
 	}

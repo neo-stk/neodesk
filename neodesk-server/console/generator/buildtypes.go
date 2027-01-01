@@ -1,6 +1,9 @@
 package generator
 
-import "github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+import (
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+)
 
 // ProductCompanion is the one product the generator builds: NeoDesk
 // Companion. Its value is the product name rows, profiles and the signed
@@ -48,7 +51,7 @@ func parseBundleBranding(raw any) any {
 // isQueuedBuildStatus reports "queued" and the older "pending", in any
 // letter case and with space around.
 func isQueuedBuildStatus(status string) bool {
-	switch jsbind.ToLower(jsTrim(status)) {
+	switch jsbind.ToLower(httpx.TrimJS(status)) {
 	case "queued", "pending":
 		return true
 	}
@@ -59,7 +62,7 @@ func isQueuedBuildStatus(status string) bool {
 // for both queue names, the status in lower case otherwise, and "queued"
 // for an empty one.
 func normalizeBuildStatus(status string) string {
-	value := jsbind.ToLower(jsTrim(status))
+	value := jsbind.ToLower(httpx.TrimJS(status))
 	if isQueuedBuildStatus(value) {
 		return "queued"
 	}

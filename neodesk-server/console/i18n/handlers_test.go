@@ -240,7 +240,7 @@ func TestRoutesLikeNode(t *testing.T) {
 				}
 				var wantPersisted []string
 				for _, p := range list(c, "persisted") {
-					wantPersisted = append(wantPersisted, numberString(num(p, "id"))+" "+str(p, "lang"))
+					wantPersisted = append(wantPersisted, httpx.JSNumberString(num(p, "id"))+" "+str(p, "lang"))
 				}
 				if !reflect.DeepEqual(rec.persisted, wantPersisted) {
 					t.Errorf("%s: stored preference %v, Node %v", label, rec.persisted, wantPersisted)
@@ -562,7 +562,7 @@ func firstDifference(got, want string) string {
 		i++
 	}
 	from := max(0, i-60)
-	return "differs at byte " + numberString(float64(i)) + ": got ..." + short(got[from:min(len(got), i+120)]) + "\n want ..." + short(want[from:min(len(want), i+120)])
+	return "differs at byte " + httpx.JSNumberString(float64(i)) + ": got ..." + short(got[from:min(len(got), i+120)]) + "\n want ..." + short(want[from:min(len(want), i+120)])
 }
 
 // panelAnswers sends the overview and the missing keys of one language to

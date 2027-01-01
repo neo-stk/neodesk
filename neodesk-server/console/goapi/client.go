@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/api"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
@@ -313,7 +314,7 @@ func Body(v any) CallOption {
 	return func(c *call) {
 		if s, ok := v.(string); ok {
 			if _, err := Parse([]byte(s)); err == nil {
-				c.body, c.hasBody = []byte(jsTrim(s)), true
+				c.body, c.hasBody = []byte(httpx.TrimJS(s)), true
 				return
 			}
 		}

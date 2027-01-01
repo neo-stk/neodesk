@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
@@ -487,7 +488,7 @@ func (r *Relay) linkFile(c *client, fileID, conversation jsjson.Value) {
 	if r.opts.Hub != nil {
 		members = r.opts.Hub.MayRead
 	}
-	err := shareFile(c.conn.Context(), r.opts.FilesDir, r.opts.Scope, c.user, lowerASCII(fileID.Str()), conversation.Str(), members)
+	err := shareFile(c.conn.Context(), r.opts.FilesDir, r.opts.Scope, c.user, httpx.LowerASCII(fileID.Str()), conversation.Str(), members)
 	if err != nil {
 		logging.Logf("console", "WARN: [Chat] Failed to link a shared file: %v", err)
 	}

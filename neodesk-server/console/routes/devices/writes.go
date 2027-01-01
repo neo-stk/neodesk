@@ -2,14 +2,16 @@ package devices
 
 import (
 	"fmt"
-	oldnames "github.com/neodeskapp/neodesk/neodesk-server/renamed"
 	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
 
+	oldnames "github.com/neodeskapp/neodesk/neodesk-server/renamed"
+
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
@@ -30,7 +32,7 @@ func trimmedField(r *http.Request, name string, n int) (string, bool, error) {
 	if err != nil {
 		return "", false, err
 	}
-	return jsbind.Cut(jsTrim(s), n), true, nil
+	return jsbind.Cut(httpx.TrimJS(s), n), true, nil
 }
 
 // update answers PATCH /api/devices/{id} with {user, note, display_name}:
@@ -263,9 +265,9 @@ func (h *handlers) connectionMode(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	mode, _ := value(r, "mode").(string)
-	mode = jsTrim(mode)
+	mode = httpx.TrimJS(mode)
 	reason, _ := value(r, "reason").(string)
-	reason = jsbind.Cut(jsTrim(reason), 500)
+	reason = jsbind.Cut(httpx.TrimJS(reason), 500)
 	if mode != "normal" && mode != "incoming-only" {
 		kit.FailKey(w, r, http.StatusBadRequest, "device_detail.connection_mode_failed")
 		return
@@ -323,7 +325,7 @@ func banRefused(w http.ResponseWriter, r *http.Request, result *goapi.Object) {
 // is where the device page reads who banned it from. A banned device
 // loses its device tokens; an unban gives none back.
 func (h *handlers) ban(w http.ResponseWriter, r *http.Request) {
-	reason := jsbind.Cut(jsTrim(kit.Body(r).Text("reason", "")), 500)
+	reason := jsbind.Cut(httpx.TrimJS(kit.Body(r).Text("reason", "")), 500)
 	if _, ok := h.found(w, r, "Ban device error:"); !ok {
 		return
 	}
@@ -499,7 +501,7 @@ func (h *handlers) rename(w http.ResponseWriter, r *http.Request) {
 		kit.ServerError(w, r, h.log, "Rename device error:", err)
 		return
 	}
-	name := jsbind.Cut(jsTrim(raw), 200)
+	name := jsbind.Cut(httpx.TrimJS(raw), 200)
 	if name == "" {
 		answer(w, r, http.StatusBadRequest, failure{Error: "display_name_required"})
 		return

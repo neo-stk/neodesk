@@ -106,10 +106,3 @@ func settingString(m map[string]any, key string) string {
 	}
 	return ""
 }
-
-func settingBool(m map[string]any, key string, fallback bool) bool {
-	if v, ok := m[key].(bool); ok {
-		return v
-	}
-	return fallback
-}

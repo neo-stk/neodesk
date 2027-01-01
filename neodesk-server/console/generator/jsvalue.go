@@ -11,7 +11,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
@@ -28,9 +27,6 @@ import (
 // the three bytes UTF-8 would give the code unit (WTF-8), so that
 // stringify writes it back as JSON.stringify does, "\ud83d", and dbText
 // stores it as the database drivers did, as U+FFFD.
-
-// jsTrim is String.prototype.trim.
-func jsTrim(s string) string { return strings.TrimFunc(s, httpx.IsJSSpace) }
 
 // units returns the UTF-16 code units of s. A lone surrogate kept as
 // WTF-8 is one unit; a byte that is no character is U+FFFD.

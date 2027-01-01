@@ -72,7 +72,7 @@ var (
 // value is the request's value as it came; nil or "" take the setting. The
 // client repository's former name counts as its current one.
 func (s *Service) NormalizeRepo(value any) (string, error) {
-	repo := companionreleases.CurrentRepo(jsTrim(goapi.String(goapi.Or(goapi.Or(value, s.getenv("NEODESK_CLIENT_REPO")), defaultClientRepo))))
+	repo := companionreleases.CurrentRepo(httpx.TrimJS(goapi.String(goapi.Or(goapi.Or(value, s.getenv("NEODESK_CLIENT_REPO")), defaultClientRepo))))
 	if !repoPattern.MatchString(repo) {
 		return "", codeError("neodesk_client_repo_invalid")
 	}
@@ -81,7 +81,7 @@ func (s *Service) NormalizeRepo(value any) (string, error) {
 		allowedText = defaultClientRepo
 	}
 	for _, entry := range strings.Split(allowedText, ",") {
-		if e := companionreleases.CurrentRepo(jsTrim(entry)); e != "" && e == repo {
+		if e := companionreleases.CurrentRepo(httpx.TrimJS(entry)); e != "" && e == repo {
 			return repo, nil
 		}
 	}
@@ -91,7 +91,7 @@ func (s *Service) NormalizeRepo(value any) (string, error) {
 // ClientRef checks a git ref (NEODESK_CLIENT_REF, default main): not
 // empty, at most 200 characters, no NUL or line break.
 func (s *Service) ClientRef(value any) (string, error) {
-	ref := jsTrim(goapi.String(goapi.Or(goapi.Or(value, s.getenv("NEODESK_CLIENT_REF")), defaultBuilderRef)))
+	ref := httpx.TrimJS(goapi.String(goapi.Or(goapi.Or(value, s.getenv("NEODESK_CLIENT_REF")), defaultBuilderRef)))
 	if ref == "" || jsLength(ref) > 200 || strings.ContainsAny(ref, "\x00\r\n") {
 		return "", codeError("neodesk_client_ref_invalid")
 	}
@@ -188,7 +188,7 @@ func (s *Service) EnsureSigningKey() (SigningKey, error) {
 	}
 	currentPublic := ""
 	if raw, err := os.ReadFile(s.signingPublicKeyPath()); err == nil {
-		currentPublic = jsTrim(decodeUTF8(raw))
+		currentPublic = httpx.TrimJS(decodeUTF8(raw))
 	}
 	if currentPublic != publicKey {
 		if err := s.writeSigningFile(s.signingPublicKeyPath(), publicKey, 0o644); err != nil {
@@ -220,7 +220,7 @@ func (s *Service) prepareClientSigningPublicKey() (SigningKey, error) {
 	if err != nil {
 		return key, nodeFSError(err, "open", target)
 	}
-	if jsTrim(decodeUTF8(raw)) != key.PublicKey {
+	if httpx.TrimJS(decodeUTF8(raw)) != key.PublicKey {
 		if err := s.writeSigningFile(target, key.PublicKey, 0o644); err != nil {
 			return key, err
 		}
@@ -334,7 +334,7 @@ func (s *Service) InstalledCommit() (string, error) {
 	if state == nil {
 		return "", typeError("Cannot read properties of null (reading 'installedCommit')")
 	}
-	commit := jsTrim(goapi.String(goapi.Or(prop(state, "installed_commit"), "")))
+	commit := httpx.TrimJS(goapi.String(goapi.Or(prop(state, "installed_commit"), "")))
 	if commitPattern.MatchString(commit) {
 		return commit, nil
 	}
@@ -360,7 +360,7 @@ func (s *Service) GetRemoteRevision(ctx context.Context, repo, ref any) (RemoteR
 	if err != nil {
 		return RemoteRevision{}, err
 	}
-	sha := jsTrim(goapi.String(goapi.Or(prop(commit, "sha"), "")))
+	sha := httpx.TrimJS(goapi.String(goapi.Or(prop(commit, "sha"), "")))
 	if !commitPattern.MatchString(sha) {
 		return RemoteRevision{}, codeError("neodesk_client_commit_invalid")
 	}
@@ -523,13 +523,13 @@ func (s *Service) SyncAndQueueRebuilds(ctx context.Context, force bool) (*goapi.
 }
 
 func (s *Service) externalProviderCommand() string {
-	return jsTrim(s.getenv("NEODESK_CLIENT_BUILD_COMMAND"))
+	return httpx.TrimJS(s.getenv("NEODESK_CLIENT_BUILD_COMMAND"))
 }
 
 func normalizeProviderTarget(raw any) *goapi.Object {
-	platform := strings.ToLower(jsTrim(goapi.String(goapi.Or(goapi.Or(prop(raw, "platform"), prop(raw, "os")), ""))))
-	arch := strings.ToLower(jsTrim(goapi.String(goapi.Or(prop(raw, "arch"), "x64"))))
-	format := strings.ToLower(jsTrim(goapi.String(goapi.Or(prop(raw, "format"), "portable"))))
+	platform := strings.ToLower(httpx.TrimJS(goapi.String(goapi.Or(goapi.Or(prop(raw, "platform"), prop(raw, "os")), ""))))
+	arch := strings.ToLower(httpx.TrimJS(goapi.String(goapi.Or(prop(raw, "arch"), "x64"))))
+	format := strings.ToLower(httpx.TrimJS(goapi.String(goapi.Or(prop(raw, "format"), "portable"))))
 	if !providerTargetKeys[platform+"/"+arch+"/"+format] {
 		return nil
 	}
@@ -540,9 +540,9 @@ func normalizeProviderTarget(raw any) *goapi.Object {
 // builds: NEODESK_CLIENT_PROVIDER_TARGETS_JSON, else the file in
 // NEODESK_CLIENT_PROVIDER_TARGETS_FILE; a list or {targets: [...]}.
 func (s *Service) configuredProviderTargets() ([]*goapi.Object, string) {
-	raw := jsTrim(s.getenv("NEODESK_CLIENT_PROVIDER_TARGETS_JSON"))
+	raw := httpx.TrimJS(s.getenv("NEODESK_CLIENT_PROVIDER_TARGETS_JSON"))
 	if raw == "" {
-		if file := jsTrim(s.getenv("NEODESK_CLIENT_PROVIDER_TARGETS_FILE")); file != "" {
+		if file := httpx.TrimJS(s.getenv("NEODESK_CLIENT_PROVIDER_TARGETS_FILE")); file != "" {
 			data, err := os.ReadFile(file)
 			if err != nil {
 				code := "unknown"
@@ -596,7 +596,7 @@ func (s *Service) githubActionsEnabled() bool {
 	if v == "" {
 		v = "off"
 	}
-	return strings.ToLower(jsTrim(v)) != "off"
+	return strings.ToLower(httpx.TrimJS(v)) != "off"
 }
 
 func (s *Service) githubTokenPresent() bool { return s.githubToken() != "" }
@@ -764,7 +764,7 @@ func (s *Service) RunBuild(ctx context.Context, request *goapi.Object, progress 
 	}
 	request = request.Clone()
 	request.Set("signing_public_key", key.PublicKey)
-	requestID := jsTrim(goapi.String(goapi.Or(request.Get("generationId"), "")))
+	requestID := httpx.TrimJS(goapi.String(goapi.Or(request.Get("generationId"), "")))
 	if !requestIDRule.MatchString(requestID) {
 		return BuildResult{}, codeError("neodesk_client_generation_id_invalid")
 	}
@@ -857,7 +857,7 @@ func reportProgress(line string, report Progress) {
 	if percent > 100 {
 		percent = 100
 	}
-	report(float64(percent), jsTrim(m[2]))
+	report(float64(percent), httpx.TrimJS(m[2]))
 }
 
 // The client's build workflow of a Companion bundle and the name of its
@@ -893,7 +893,7 @@ func (s *Service) runGithubActionsBuild(ctx context.Context, request *goapi.Obje
 	if err != nil {
 		return BuildResult{}, err
 	}
-	workflow := jsTrim(s.getenv("NEODESK_CLIENT_BUILD_WORKFLOW"))
+	workflow := httpx.TrimJS(s.getenv("NEODESK_CLIENT_BUILD_WORKFLOW"))
 	fallback := ""
 	if workflow == "" || workflow == companionBuildWorkflow || workflow == oldCompanionBuildWorkflow {
 		workflow, fallback = companionBuildWorkflow, oldCompanionBuildWorkflow

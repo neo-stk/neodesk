@@ -9,6 +9,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
@@ -378,7 +379,7 @@ func (h *handlers) saveAddressBook(abType string) http.HandlerFunc {
 				return
 			}
 			h.syncTags(ctx, user, text, abType)
-			h.ab.Info(fmt.Sprintf("Saved %s address book for user %s (%d bytes)", abType, user.Username, utf16Len(text)))
+			h.ab.Info(fmt.Sprintf("Saved %s address book for user %s (%d bytes)", abType, user.Username, httpx.JSLength(text)))
 		}
 		kit.JSON(w, r, http.StatusOK, struct{}{})
 	}

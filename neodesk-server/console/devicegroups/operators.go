@@ -8,6 +8,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
@@ -48,7 +49,7 @@ func folderValue(stored any) any {
 // ResolveFolderNameForDevice names the folder a device is in; "" for a
 // device in no folder and for an empty id.
 func ResolveFolderNameForDevice(ctx context.Context, db *store.DB, deviceID string) (string, error) {
-	id := jsTrim(deviceID)
+	id := httpx.TrimJS(deviceID)
 	if id == "" {
 		return "", nil
 	}
@@ -77,7 +78,7 @@ func ResolveFolderNameForDevice(ctx context.Context, db *store.DB, deviceID stri
 // first, then the groups by name; of each list the accounts it names,
 // then the members of the user groups it names. An empty id has none.
 func ResolveOperatorUsernamesForDevice(ctx context.Context, db *store.DB, deviceID string) ([]string, error) {
-	id := jsTrim(deviceID)
+	id := httpx.TrimJS(deviceID)
 	names := &nameSet{seen: map[string]bool{}, list: []string{}}
 	if id == "" {
 		return names.list, nil
@@ -204,7 +205,7 @@ func ResolveOperatorEmailsForDevice(ctx context.Context, db *store.DB, deviceID 
 	}
 	addresses := make(map[string]string, len(rows))
 	for _, row := range rows {
-		addresses[jsText(row.Get("username"))] = jsTrim(jsText(row.Get("email")))
+		addresses[jsText(row.Get("username"))] = httpx.TrimJS(jsText(row.Get("email")))
 	}
 	seen := map[string]bool{}
 	for _, name := range names {

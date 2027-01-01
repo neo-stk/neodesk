@@ -7,6 +7,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
@@ -27,7 +28,7 @@ func SanitizeTagName(value any) string {
 // TagsEqual reports whether two tags are the same but for white space
 // around them and the case of their letters.
 func TagsEqual(a, b string) bool {
-	return jsLower(jsTrim(a)) == jsLower(jsTrim(b))
+	return jsLower(httpx.TrimJS(a)) == jsLower(httpx.TrimJS(b))
 }
 
 // jsLower lowers text as JavaScript's toLowerCase does. It differs from
@@ -192,7 +193,7 @@ func RenameTagAcrossScope(ctx context.Context, devices []*goapi.Object, groups [
 		if group == nil || group.SourceType != "tag" {
 			continue
 		}
-		filter := jsTrim(group.TagFilter)
+		filter := httpx.TrimJS(group.TagFilter)
 		if filter == "" || !TagsEqual(filter, res.From) || updateDeviceGroup == nil {
 			continue
 		}

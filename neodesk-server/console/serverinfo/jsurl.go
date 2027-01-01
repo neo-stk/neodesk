@@ -60,7 +60,7 @@ func parseJSURL(input string) (u jsURL, ok bool) {
 	if end == 0 || !isASCIIAlpha(input[0]) || end == len(input) || input[end] != ':' {
 		return u, false
 	}
-	scheme := lowerASCII(input[:end])
+	scheme := httpx.LowerASCII(input[:end])
 	u.protocol = scheme + ":"
 	rest := input[end+1:]
 	special := isSpecialScheme(scheme)

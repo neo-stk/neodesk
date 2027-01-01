@@ -190,7 +190,7 @@ func FallbackGiven(v any) bool {
 	case float64:
 		n = t
 	case string:
-		text := jsTrim(t)
+		text := httpx.TrimJS(t)
 		if text == "" {
 			return false
 		}
@@ -255,7 +255,7 @@ func parseYN(value string, present, defaultValue bool) bool {
 	if !present || value == "" {
 		return defaultValue
 	}
-	switch jsUpper(jsTrim(value)) {
+	switch jsUpper(httpx.TrimJS(value)) {
 	case "Y", "YES", "1", "TRUE", "ON":
 		return true
 	case "N", "NO", "0", "FALSE", "OFF":
@@ -351,7 +351,7 @@ func ParseSystemdEnvironment(content string) map[string]string {
 	env := map[string]string{}
 	const prefix = "Environment="
 	for _, line := range strings.FieldsFunc(content, isJSLineEnd) {
-		trimmed := jsTrim(line)
+		trimmed := httpx.TrimJS(line)
 		if !strings.HasPrefix(trimmed, prefix) {
 			continue
 		}
@@ -361,8 +361,8 @@ func ParseSystemdEnvironment(content string) map[string]string {
 			if eq <= 0 {
 				continue
 			}
-			if key := jsTrim(pair[:eq]); isManagedKey(key) {
-				env[key] = jsTrim(pair[eq+1:])
+			if key := httpx.TrimJS(pair[:eq]); isManagedKey(key) {
+				env[key] = httpx.TrimJS(pair[eq+1:])
 			}
 		}
 	}
@@ -378,7 +378,7 @@ func ParseSystemdEnvironment(content string) map[string]string {
 func PatchSystemdEnvironment(content string, vars EnvVars) string {
 	var out []string
 	for _, line := range strings.Split(content, "\n") {
-		trimmed := jsTrim(line)
+		trimmed := httpx.TrimJS(line)
 		if strings.HasPrefix(trimmed, "Environment=") {
 			assignments, written := systemdAssignments(trimmed[len("Environment="):])
 			var kept []string
@@ -405,13 +405,13 @@ func PatchSystemdEnvironment(content string, vars EnvVars) string {
 
 	idx := len(out)
 	for i, line := range out {
-		if strings.HasPrefix(jsTrim(line), "[Service]") {
+		if strings.HasPrefix(httpx.TrimJS(line), "[Service]") {
 			idx = i + 1
 			break
 		}
 	}
 	for idx < len(out) {
-		trimmed := jsTrim(out[idx])
+		trimmed := httpx.TrimJS(out[idx])
 		if trimmed == "" || strings.HasPrefix(trimmed, "[") || strings.HasPrefix(trimmed, "ExecStart=") {
 			break
 		}
@@ -476,7 +476,7 @@ func composeScan(lines []string, stopAfterBlock bool, entry func(line string, ma
 			continue
 		}
 
-		trimmed := jsTrim(line)
+		trimmed := httpx.TrimJS(line)
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
@@ -526,9 +526,9 @@ func composeScan(lines []string, stopAfterBlock bool, entry func(line string, ma
 func composeEntry(line string, mapping bool) (key, value string, ok bool) {
 	if mapping {
 		m := composeMapEntry.FindStringSubmatch(line)
-		return m[1], jsTrim(m[2]), true
+		return m[1], httpx.TrimJS(m[2]), true
 	}
-	raw := jsTrim(composeItem.ReplaceAllString(line, ""))
+	raw := httpx.TrimJS(composeItem.ReplaceAllString(line, ""))
 	return strings.Cut(raw, "=")
 }
 
@@ -541,7 +541,7 @@ func ParseDockerComposeEnvironment(content string) map[string]string {
 	env := map[string]string{}
 	composeScan(strings.Split(content, "\n"), false, func(line string, mapping bool) {
 		key, value, ok := composeEntry(line, mapping)
-		key, value = jsTrim(key), stripQuotes(jsTrim(value))
+		key, value = httpx.TrimJS(key), stripQuotes(httpx.TrimJS(value))
 		if !ok || key == "" || strings.Contains(value, "${") {
 			return
 		}
@@ -568,7 +568,7 @@ func PatchDockerComposeEnvironment(content string, vars EnvVars) (string, error)
 
 	out := append([]string{}, lines[:block.start+1]...)
 	for _, line := range lines[block.start+1 : block.end] {
-		if trimmed := jsTrim(line); trimmed != "" && !strings.HasPrefix(trimmed, "#") {
+		if trimmed := httpx.TrimJS(line); trimmed != "" && !strings.HasPrefix(trimmed, "#") {
 			if key, _, _ := composeEntry(line, block.mapping); isManagedKey(key) {
 				continue
 			}

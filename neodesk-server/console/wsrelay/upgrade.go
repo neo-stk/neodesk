@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"strings"
-	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
@@ -51,7 +50,7 @@ func (s *Service) serve(u *ws.Upgrade, label string) {
 		if token != "" {
 			raw, _ := u.SearchParam("guest_session")
 			sessionID := jsbind.Trim(raw)
-			if peerID == "" || !authn.IsDeviceID(peerID) || sessionID == "" || jsLength(sessionID) > 128 {
+			if peerID == "" || !authn.IsDeviceID(peerID) || sessionID == "" || httpx.JSLength(sessionID) > 128 {
 				logf("WARN: WS proxy: rejected guest upgrade without valid peer_id for %s", pathname)
 				u.Refuse(http.StatusForbidden)
 				return
@@ -227,11 +226,6 @@ func unhex(c byte) (byte, bool) {
 		return c - 'A' + 10, true
 	}
 	return 0, false
-}
-
-// jsLength is a text's length in UTF-16 code units.
-func jsLength(s string) int {
-	return len(utf16.Encode([]rune(s)))
 }
 
 // validate asks the API server whether a guest's token is good for the

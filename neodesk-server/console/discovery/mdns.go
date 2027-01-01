@@ -310,7 +310,7 @@ func (m *MDNS) prepare() (*service, bool) {
 	port := 80.0
 	switch {
 	case parsed.Port != "":
-		port = parseIntOr(parsed.Port, 0)
+		port = httpx.ParseJSIntOr(parsed.Port, 0)
 	case parsed.Protocol == "https:":
 		port = 443
 	}

@@ -13,16 +13,6 @@ import (
 // class.
 const jsWhiteChars = `\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}`
 
-// IsJSSpace reports the white space and line ends JavaScript's trim removes
-// and its \s matches.
-func IsJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200A
-}
-
 // mediaRange is one entry of an Accept header.
 type mediaRange struct {
 	kind, subtype string

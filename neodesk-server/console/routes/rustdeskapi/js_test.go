@@ -68,17 +68,7 @@ func TestStringifyIsJSONStringify(t *testing.T) {
 	}
 }
 
-func TestParseIntAndFloat(t *testing.T) {
-	for _, c := range []struct {
-		in   string
-		want float64
-	}{
-		{"42", 42}, {"  -7x", -7}, {"+3", 3}, {"x", math.NaN()}, {"", math.NaN()}, {"0x10", 0},
-	} {
-		if got := parseIntText(c.in); !(got == c.want || math.IsNaN(got) && math.IsNaN(c.want)) {
-			t.Errorf("parseInt(%q) = %v, want %v", c.in, got, c.want)
-		}
-	}
+func TestParseFloat(t *testing.T) {
 	for _, c := range []struct {
 		in   string
 		want float64

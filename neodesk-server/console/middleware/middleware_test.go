@@ -1118,7 +1118,7 @@ func TestJSNumberString(t *testing.T) {
 		"0.0000001": "1e-7", "1.5e-7": "1.5e-7", "123456789012345680000": "123456789012345680000", "1e21": "1e+21", "1.5e300": "1.5e+300",
 		"12345678901234567890": "12345678901234567000", "9007199254740993": "9007199254740992", "5e-324": "5e-324", "123.456": "123.456", "1e-400": "0",
 	} {
-		if got := jsNumberString(jsNumber(literal)); got != want {
+		if got := httpx.JSNumberString(jsNumber(literal)); got != want {
 			t.Errorf("String(%s) = %q, want %q", literal, got, want)
 		}
 	}

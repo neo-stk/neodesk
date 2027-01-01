@@ -69,9 +69,6 @@ func textOr(v any, fallback string) (string, error) {
 	return text(v)
 }
 
-// jsTrim is String.prototype.trim.
-func jsTrim(s string) string { return strings.TrimFunc(s, httpx.IsJSSpace) }
-
 // idText is String(device.id) of a device as the device layer lists it.
 func idText(device *goapi.Object) string {
 	if device == nil {
@@ -98,7 +95,7 @@ func parseStoredTime(v any) float64 {
 		}
 		return float64(instant.UnixMilli())
 	}
-	s := jsTrim(jsreq.String(v))
+	s := httpx.TrimJS(jsreq.String(v))
 	if storedClock.MatchString(s) {
 		s = strings.Replace(s, " ", "T", 1) + "Z"
 	}

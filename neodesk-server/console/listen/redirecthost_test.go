@@ -13,6 +13,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
 
@@ -57,7 +58,7 @@ func loadRedirectRecording(t *testing.T) (*redirectRecording, []buildVector) {
 // the Go parser refuses it (DECISIONS A21), and the value then names no
 // host.
 func needsIDNA(raw string) bool {
-	value := jsTrim(raw)
+	value := httpx.TrimJS(raw)
 	if !schemePattern.MatchString(value) {
 		return false
 	}

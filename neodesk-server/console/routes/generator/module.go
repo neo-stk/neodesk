@@ -16,7 +16,6 @@ var (
 	prop     = gen.Prop
 	or       = gen.Or
 	jsString = goapi.String
-	jsTrim   = gen.Trim
 	jsSlice  = gen.Slice
 )
 

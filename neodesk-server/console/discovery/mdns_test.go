@@ -184,7 +184,7 @@ func asPublished(s Settings) Settings {
 	}
 	url := s.protocol() + "://" + s.Host
 	if !(s.HTTPS && s.Port == 443 || !s.HTTPS && s.Port == 80) {
-		url += ":" + numberString(s.Port)
+		url += ":" + httpx.JSNumberString(s.Port)
 	}
 	s.PublicURL = url
 	return s

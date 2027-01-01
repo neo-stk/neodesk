@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // A flow is JSON that the editor in the browser wrote and reads back. The
@@ -410,7 +412,7 @@ func writeJSON(b *strings.Builder, v any, indent, current string) {
 			b.WriteString("null")
 			return
 		}
-		b.WriteString(numberText(t))
+		b.WriteString(httpx.JSNumberString(t))
 	case string:
 		quote(b, t)
 	case []any:
@@ -480,7 +482,7 @@ func indentedLen(v any, indent, depth, limit int) int {
 		if math.IsNaN(t) || math.IsInf(t, 0) {
 			return len("null")
 		}
-		return len(numberText(t))
+		return len(httpx.JSNumberString(t))
 	case string:
 		return quotedLen(t)
 	case []any:
@@ -579,40 +581,6 @@ func quote(b *strings.Builder, s string) {
 	b.WriteByte('"')
 }
 
-// numberText is String(n) for a finite number: the shortest digits that
-// read back as n, plain up to 21 digits and down to 1e-7, with an
-// exponent beyond.
-func numberText(f float64) string {
-	if f == 0 {
-		return "0"
-	}
-	sign := ""
-	if f < 0 {
-		sign, f = "-", -f
-	}
-	sci := strconv.FormatFloat(f, 'e', -1, 64)
-	mantissa, expText, _ := strings.Cut(sci, "e")
-	exp, _ := strconv.Atoi(expText)
-	digits := strings.Replace(mantissa, ".", "", 1)
-	k, n := len(digits), exp+1
-	switch {
-	case k <= n && n <= 21:
-		return sign + digits + strings.Repeat("0", n-k)
-	case 0 < n && n <= 21:
-		return sign + digits[:n] + "." + digits[n:]
-	case -6 < n && n <= 0:
-		return sign + "0." + strings.Repeat("0", -n) + digits
-	}
-	e := strconv.Itoa(n - 1)
-	if n-1 > 0 {
-		e = "+" + e
-	}
-	if k == 1 {
-		return sign + digits + "e" + e
-	}
-	return sign + digits[:1] + "." + digits[1:] + "e" + e
-}
-
 // toText is String(v). ok is false where JavaScript raises an error: for
 // an object with a member named toString, which is found where the
 // function is looked for.
@@ -633,7 +601,7 @@ func toText(v any) (text string, ok bool) {
 		case math.IsInf(t, -1):
 			return "-Infinity", true
 		}
-		return numberText(t), true
+		return httpx.JSNumberString(t), true
 	case string:
 		return t, true
 	case []any:

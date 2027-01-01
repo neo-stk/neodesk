@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 const (
@@ -41,14 +42,14 @@ var (
 // or without the "=" at the end. White space around it does not count.
 // Placeholders and tokens that were never filled in are refused.
 func IsValidRustDeskPublicKey(value string) bool {
-	key := jsTrim(value)
+	key := httpx.TrimJS(value)
 	if key == "" {
 		return false
 	}
 	if unresolvedToken.MatchString(key) {
 		return false
 	}
-	if strings.Contains(lowerASCII(key), "placeholder") {
+	if strings.Contains(httpx.LowerASCII(key), "placeholder") {
 		return false
 	}
 	if yourPublicKeyText.MatchString(key) {
@@ -77,13 +78,13 @@ func (s *Service) GetPublicKey() NullString {
 		s.log.Warn("Could not read public key:", nodeReadError(err, path).Error())
 		return ""
 	}
-	raw := jsTrim(text)
+	raw := httpx.TrimJS(text)
 	if raw == "" {
 		return ""
 	}
 	if !IsValidRustDeskPublicKey(raw) {
 		s.log.Warn("Public key at " + path + " is not a valid Ed25519 key (length=" +
-			strconv.Itoa(utf16Len(raw)) + "); ignoring for client deploy/config.")
+			strconv.Itoa(httpx.JSLength(raw)) + "); ignoring for client deploy/config.")
 		return ""
 	}
 	return NullString(raw)
@@ -100,7 +101,7 @@ func (s *Service) fetchPublicKeyFromGo(ctx context.Context) string {
 		return ""
 	}
 	key, _ := goapi.Dig(resp.Data(), "key").(string)
-	key = jsTrim(key)
+	key = httpx.TrimJS(key)
 	if IsValidRustDeskPublicKey(key) {
 		return key
 	}
@@ -161,8 +162,8 @@ func (s *Service) GetAPIKey(masked bool) (key string, ok bool) {
 		s.log.Warn("Could not read API key:", nodeReadError(err, path).Error())
 		return "", false
 	}
-	key = jsTrim(text)
-	if n := utf16Len(key); masked && n > 0 {
+	key = httpx.TrimJS(text)
+	if n := httpx.JSLength(key); masked && n > 0 {
 		shown := min(4, n/4)
 		return sliceUnits(key, 0, shown) + "****" + sliceUnits(key, n-shown, n), true
 	}
@@ -180,7 +181,7 @@ func NormalizeHostInput(serverHost string) string {
 	if normalized := NormalizeServerHost(serverHost); normalized.Valid {
 		return normalized.Host
 	}
-	if trimmed := jsTrim(serverHost); trimmed != "" {
+	if trimmed := httpx.TrimJS(serverHost); trimmed != "" {
 		return trimmed
 	}
 	return "localhost"
@@ -247,7 +248,7 @@ func (s *Service) BuildRustDeskConfigPayload(ep Endpoints, opts PayloadOptions) 
 	var key string
 	if opts.PublicKey != nil {
 		if IsValidRustDeskPublicKey(*opts.PublicKey) {
-			key = jsTrim(*opts.PublicKey)
+			key = httpx.TrimJS(*opts.PublicKey)
 		}
 	} else {
 		key = string(s.GetPublicKey())

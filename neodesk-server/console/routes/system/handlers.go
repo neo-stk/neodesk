@@ -162,7 +162,7 @@ func (h *handlers) logs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	limit := logLimit(limitText)
-	n := numberText(limit)
+	n := httpx.JSNumberString(limit)
 	server := source == "go"
 
 	var lines []string
@@ -198,7 +198,7 @@ func (h *handlers) logs(w http.ResponseWriter, r *http.Request) {
 // logLimit is the number of log lines a limit asks for: at most 200, and
 // 50 for a limit below 1 or without digits.
 func logLimit(text string) float64 {
-	if limit := math.Min(parseIntOr(text, 50), 200); limit >= 1 {
+	if limit := math.Min(httpx.ParseJSIntOr(text, 50), 200); limit >= 1 {
 		return limit
 	}
 	return 50
@@ -331,7 +331,7 @@ const (
 // below 1 is the default of 1 MB.
 func (h *handlers) speedTest(w http.ResponseWriter, r *http.Request) {
 	sizeText, _ := queryText(r.URL.RawQuery, "size")
-	size := int64(math.Min(parseIntOr(sizeText, speedTestDefault), speedTestMax))
+	size := int64(math.Min(httpx.ParseJSIntOr(sizeText, speedTestDefault), speedTestMax))
 	if size < 1 {
 		size = speedTestDefault
 	}

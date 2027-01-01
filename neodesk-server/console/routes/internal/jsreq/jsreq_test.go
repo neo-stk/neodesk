@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
 
@@ -65,7 +66,7 @@ func intText(v any, radix int) *string {
 	if !ok {
 		return nil
 	}
-	s := numberString(n)
+	s := httpx.JSNumberString(n)
 	return &s
 }
 
@@ -247,7 +248,7 @@ func TestClampedInt(t *testing.T) {
 		{"7", "7"}, {"-3", "1"}, {"12.9", "12"}, {"500", "500"}, {"501", "500"},
 		{"99999999999999999999999", "500"}, {[]any{"8", "9"}, "8"}, {"   9", "9"},
 	} {
-		if got := NumberString(ClampedInt(tc.v, 50, 1, 500)); got != tc.want {
+		if got := httpx.JSNumberString(ClampedInt(tc.v, 50, 1, 500)); got != tc.want {
 			t.Errorf("ClampedInt(%v) = %q, want %q", tc.v, got, tc.want)
 		}
 	}

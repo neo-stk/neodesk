@@ -18,11 +18,6 @@ import (
 // package, whose own \s knows ASCII only.
 const jsSpaceClass = `[\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]`
 
-// jsTrim is String.prototype.trim.
-func jsTrim(s string) string {
-	return strings.TrimFunc(s, httpx.IsJSSpace)
-}
-
 // hasJSSpace reports whether /\s/ matches s.
 func hasJSSpace(s string) bool {
 	return strings.IndexFunc(s, httpx.IsJSSpace) >= 0
@@ -39,19 +34,6 @@ func leadingJSSpace(s string) int {
 		count++
 	}
 	return count
-}
-
-// utf16Len is the length of s as JavaScript counts it.
-func utf16Len(s string) int {
-	n := 0
-	for _, r := range s {
-		if r >= 0x10000 {
-			n += 2
-		} else {
-			n++
-		}
-	}
-	return n
 }
 
 // sliceUnits is s.slice(from, to) for 0 <= from <= to, counted in UTF-16
@@ -111,22 +93,6 @@ func jsUpper(s string) string {
 		return strings.ToUpper(s)
 	}
 	return cases.Upper(language.Und).String(s)
-}
-
-// lowerASCII lowers the letters A to Z and leaves everything else.
-func lowerASCII(s string) string {
-	for i := 0; i < len(s); i++ {
-		if c := s[i]; c >= 'A' && c <= 'Z' {
-			b := []byte(s)
-			for j := i; j < len(b); j++ {
-				if b[j] >= 'A' && b[j] <= 'Z' {
-					b[j] += 'a' - 'A'
-				}
-			}
-			return string(b)
-		}
-	}
-	return s
 }
 
 // jsonString writes s as JSON.stringify writes a string: quotes, the

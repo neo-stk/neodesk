@@ -61,31 +61,6 @@ func isDigit(c byte, base int) bool {
 	return false
 }
 
-// NumberText is String(n) for a JavaScript number: whole numbers below
-// 1e21 with all their digits, larger ones as 1.5e+21, and NaN, Infinity
-// and -Infinity by name. Negative zero is "0".
-func NumberText(n float64) string {
-	switch {
-	case math.IsNaN(n):
-		return "NaN"
-	case math.IsInf(n, 1):
-		return "Infinity"
-	case math.IsInf(n, -1):
-		return "-Infinity"
-	case n == 0:
-		return "0"
-	}
-	magnitude := math.Abs(n)
-	if magnitude >= 1e21 || magnitude < 1e-6 {
-		text := strconv.FormatFloat(n, 'e', -1, 64)
-		mantissa, exponent, _ := strings.Cut(text, "e")
-		sign := exponent[:1]
-		digits := strings.TrimLeft(exponent[1:], "0")
-		return mantissa + "e" + sign + digits
-	}
-	return strconv.FormatFloat(n, 'f', -1, 64)
-}
-
 // Slice is text.slice(0, n): the first n UTF-16 code units of text. A
 // character outside the basic plane counts as two; when the cut falls
 // between them, the half that is left becomes U+FFFD, which is what

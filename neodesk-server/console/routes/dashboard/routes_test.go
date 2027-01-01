@@ -95,11 +95,6 @@ func TestStatsFromTheConsoleTablesWhenTheServerGivesNone(t *testing.T) {
 	})
 }
 
-// refuse is a dialer nothing listens behind.
-func refuse(context.Context, string, string) (net.Conn, error) {
-	return nil, errors.New("connection refused")
-}
-
 func TestServerStatus(t *testing.T) {
 	w := newWorld(t, nil, nil)
 	w.api.set("/api/health", health)

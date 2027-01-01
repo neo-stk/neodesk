@@ -4,6 +4,8 @@ import (
 	"crypto/ed25519"
 	"os"
 	"path/filepath"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // VerifySigned checks a cached manifest with the same key as the importer.
@@ -18,7 +20,7 @@ func VerifyManifest(publicKey string, manifest, sig []byte) bool {
 	if publicKey == "" {
 		publicKey = DefaultPublicKey
 	}
-	key, signature := decodeBase64(jsTrim(publicKey)), decodeBase64(jsTrim(string(sig)))
+	key, signature := decodeBase64(httpx.TrimJS(publicKey)), decodeBase64(httpx.TrimJS(string(sig)))
 	return len(key) == ed25519.PublicKeySize && len(signature) == ed25519.SignatureSize &&
 		ed25519.Verify(ed25519.PublicKey(key), manifest, signature)
 }

@@ -5,8 +5,6 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
-
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The texts and decisions of a session depend on how JavaScript treats
@@ -18,8 +16,6 @@ import (
 func isJSLineEnd(r rune) bool {
 	return r == '\n' || r == '\r' || r == 0x2028 || r == 0x2029
 }
-
-func jsTrim(s string) string { return strings.TrimFunc(s, httpx.IsJSSpace) }
 
 // trimReplyBytes trims a server reply that is still raw bytes. JavaScript
 // sees every byte as one character there, so the no-break space 0xA0 counts

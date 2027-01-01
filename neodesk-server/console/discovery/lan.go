@@ -75,7 +75,7 @@ func FromEnv(getenv func(string) string, s Settings) Settings {
 	}
 	s.PublicHost = getenv("PANEL_PUBLIC_HOST")
 	s.PublicURL = getenv("PANEL_PUBLIC_URL")
-	s.DiscoveryPort = parseIntOr(getenv("DISCOVERY_PORT"), 21119)
+	s.DiscoveryPort = httpx.ParseJSIntOr(getenv("DISCOVERY_PORT"), 21119)
 	if !(s.DiscoveryPort >= 1 && s.DiscoveryPort <= 65535) {
 		s.BadDiscoveryPort, s.DiscoveryPort = getenv("DISCOVERY_PORT"), 21119
 	}
@@ -160,7 +160,7 @@ func (s Settings) PanelURL(addresses []string) (string, error) {
 	if (protocol == "https" && s.Port == 443) || (protocol == "http" && s.Port == 80) {
 		return url, nil
 	}
-	return url + ":" + numberString(s.Port), nil
+	return url + ":" + httpx.JSNumberString(s.Port), nil
 }
 
 // addresses are the IPv4 addresses of the interfaces that are not
@@ -186,7 +186,7 @@ func addresses(ifaces []Interface) []string {
 func (s Settings) Announcement() ([]byte, error) {
 	publicKey := ""
 	if raw, err := os.ReadFile(s.PubKeyPath); err == nil {
-		publicKey = jsTrim(httpx.DecodeUTF8(raw))
+		publicKey = httpx.TrimJS(httpx.DecodeUTF8(raw))
 	}
 	ifaces, err := s.interfaces()
 	if err != nil {
@@ -284,21 +284,21 @@ func (l *LAN) Run(ctx context.Context) {
 	}
 	port := l.settings.DiscoveryPort
 	if l.settings.BadDiscoveryPort != "" {
-		l.logf("WARN: LAN Discovery: DISCOVERY_PORT=%q is no port (1-65535); using %s", l.settings.BadDiscoveryPort, numberString(port))
+		l.logf("WARN: LAN Discovery: DISCOVERY_PORT=%q is no port (1-65535); using %s", l.settings.BadDiscoveryPort, httpx.JSNumberString(port))
 	}
 	conn, err := l.listen(ctx, net.JoinHostPort("0.0.0.0", strconv.Itoa(int(port))))
 	if err != nil {
 		switch {
 		case binderr.InUse(err):
-			l.logf("WARN: LAN Discovery: port %s already in use, service disabled", numberString(port))
+			l.logf("WARN: LAN Discovery: port %s already in use, service disabled", httpx.JSNumberString(port))
 		case binderr.Held(err):
-			l.logf("WARN: LAN Discovery: port %s is held by another program or reserved by Windows, service disabled", numberString(port))
+			l.logf("WARN: LAN Discovery: port %s is held by another program or reserved by Windows, service disabled", httpx.JSNumberString(port))
 		default:
 			l.logf("ERROR: LAN Discovery error: %v", err)
 		}
 		return
 	}
-	l.logf("  LAN Discovery active on UDP port %s", numberString(port))
+	l.logf("  LAN Discovery active on UDP port %s", httpx.JSNumberString(port))
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
 	defer conn.Close()

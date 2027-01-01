@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
@@ -86,7 +87,7 @@ func normalizeStrategyPayload(body *goapi.Object) (strategyPayload, error) {
 	if err != nil {
 		return strategyPayload{}, err
 	}
-	name = jsTrim(name)
+	name = httpx.TrimJS(name)
 	if name == "" {
 		return strategyPayload{}, badRequest("Strategy name is required")
 	}
@@ -98,7 +99,7 @@ func normalizeStrategyPayload(body *goapi.Object) (strategyPayload, error) {
 	if err != nil {
 		return strategyPayload{}, err
 	}
-	userGroup, deviceGroup = jsTrim(userGroup), jsTrim(deviceGroup)
+	userGroup, deviceGroup = httpx.TrimJS(userGroup), httpx.TrimJS(deviceGroup)
 	if userGroup != "" && !devicegroups.ValidGUID(userGroup) {
 		return strategyPayload{}, badRequest("Invalid user group")
 	}
@@ -183,7 +184,7 @@ func (h *handlers) strategyFailure(w http.ResponseWriter, r *http.Request, what 
 // strategyGUID is the guid of the path, trimmed; ok is false when it is
 // no valid guid, which is answered.
 func strategyGUID(w http.ResponseWriter, r *http.Request) (string, bool) {
-	guid := jsTrim(r.PathValue("guid"))
+	guid := httpx.TrimJS(r.PathValue("guid"))
 	if !devicegroups.ValidGUID(guid) {
 		answer(w, r, http.StatusBadRequest, failure{Error: "Invalid strategy identifier"})
 		return "", false
@@ -296,7 +297,7 @@ func (h *handlers) updateStrategy(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		var stored string
 		if stored, err = textOr(existing.Get("user_group_guid"), ""); err == nil {
-			err = h.ruleUserGroupInScope(r, jsTrim(stored), payload.UserGroupGUID)
+			err = h.ruleUserGroupInScope(r, httpx.TrimJS(stored), payload.UserGroupGUID)
 		}
 	}
 	var updated *goapi.Object
@@ -451,7 +452,7 @@ func (h *handlers) assignmentInScope(r *http.Request, t targets) error {
 	ids := make([]string, 0, len(peers))
 	for _, item := range peers {
 		key, _ := item.(string)
-		id, err := peerIDOfReference(ctx, h.d.Store, jsTrim(key))
+		id, err := peerIDOfReference(ctx, h.d.Store, httpx.TrimJS(key))
 		if err != nil {
 			return err
 		}
@@ -468,7 +469,7 @@ func (h *handlers) assignmentInScope(r *http.Request, t targets) error {
 		accessUser := h.groups.UserAccessContext(ctx, user)
 		for _, item := range groups {
 			key, _ := item.(string)
-			guid, err := resolveDeviceGroupAssignmentKey(ctx, h.d.Store, jsTrim(key), false)
+			guid, err := resolveDeviceGroupAssignmentKey(ctx, h.d.Store, httpx.TrimJS(key), false)
 			if err != nil {
 				return err
 			}
@@ -501,7 +502,7 @@ func (h *handlers) namesOnlyItself(r *http.Request, t targets) error {
 	self := kit.UserID(r)
 	for _, item := range users {
 		key, _ := item.(string)
-		id, _, err := assignmentUser(ctx, h.d.Store, jsTrim(key))
+		id, _, err := assignmentUser(ctx, h.d.Store, httpx.TrimJS(key))
 		if err != nil {
 			return err
 		}
@@ -537,7 +538,7 @@ func resolveRefs(ctx context.Context, db *store.DB, t targets, write bool) (reso
 			if !isText {
 				return out, refusal("invalid " + step.kind + " reference")
 			}
-			resolvedKey, err := step.resolve(ctx, db, jsTrim(key), write)
+			resolvedKey, err := step.resolve(ctx, db, httpx.TrimJS(key), write)
 			if err != nil {
 				return out, err
 			}
@@ -661,9 +662,9 @@ func (h *handlers) unassignEntry(r *http.Request, t targets) (*http.Request, str
 	peers, _ := refs(t.peers)
 	for _, item := range peers {
 		key, _ := item.(string)
-		id, err := peerIDOfReference(r.Context(), h.d.Store, jsTrim(key))
+		id, err := peerIDOfReference(r.Context(), h.d.Store, httpx.TrimJS(key))
 		if err != nil {
-			id = jsTrim(key)
+			id = httpx.TrimJS(key)
 		}
 		entry = kit.ForDevice(r, id)
 		names = append(names, "device "+id)
@@ -675,7 +676,7 @@ func (h *handlers) unassignEntry(r *http.Request, t targets) (*http.Request, str
 		items, _ := refs(list.refs)
 		for _, item := range items {
 			key, _ := item.(string)
-			names = append(names, list.word+" "+jsTrim(key))
+			names = append(names, list.word+" "+httpx.TrimJS(key))
 		}
 	}
 	if len(names) != 1 {
@@ -807,7 +808,7 @@ func (h *handlers) ruleInScope(r *http.Request, guid string, rule *goapi.Object)
 	if err != nil {
 		return err
 	}
-	open, err := h.ruleGroupOpen(ctx, scope, jsTrim(group))
+	open, err := h.ruleGroupOpen(ctx, scope, httpx.TrimJS(group))
 	if err != nil {
 		return err
 	}

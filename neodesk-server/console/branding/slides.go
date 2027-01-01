@@ -3,6 +3,8 @@ package branding
 import (
 	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 var builtinSlideKeys = []string{"free", "remote", "secure", "platforms"}
@@ -115,7 +117,7 @@ func sanitizeLoginSlides(raw any) []any {
 		}
 		overlay := "null"
 		if n, ok := clampNumber(property(item, "overlay"), 0, 90); ok {
-			overlay = numberString(n)
+			overlay = httpx.JSNumberString(n)
 		}
 		out = append(out, object(
 			"id", id,

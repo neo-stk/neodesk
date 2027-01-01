@@ -67,7 +67,7 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	declared := r.Header.Get("Content-Type")
-	if !strings.HasPrefix(lowerASCII(strings.TrimSpace(declared)), "image/") {
+	if !strings.HasPrefix(httpx.LowerASCII(strings.TrimSpace(declared)), "image/") {
 		declared = ""
 	}
 	picture, err := h.avatars.SetUploadedPicture(r.Context(), kit.UserID(r), declared, data)
@@ -209,7 +209,7 @@ func (h *handlers) picture(w http.ResponseWriter, r *http.Request) {
 	}
 	header := w.Header()
 	// A row without bytes is no picture
-	if row == nil || len(row.Data) == 0 || !servable(lowerASCII(row.MimeType)) {
+	if row == nil || len(row.Data) == 0 || !servable(httpx.LowerASCII(row.MimeType)) {
 		header.Set("Cache-Control", "private, no-cache")
 		kit.Fail(w, r, http.StatusNotFound, "not_found")
 		return
@@ -230,7 +230,7 @@ func (h *handlers) picture(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
-	header.Set("Content-Type", lowerASCII(row.MimeType))
+	header.Set("Content-Type", httpx.LowerASCII(row.MimeType))
 	header.Set("Content-Length", strconv.Itoa(len(row.Data)))
 	w.WriteHeader(http.StatusOK)
 	if r.Method != http.MethodHead {
@@ -275,15 +275,6 @@ func matchesETag(header, etag string) bool {
 		}
 	}
 	return false
-}
-
-func lowerASCII(s string) string {
-	return strings.Map(func(r rune) rune {
-		if r >= 'A' && r <= 'Z' {
-			return r + 'a' - 'A'
-		}
-		return r
-	}, s)
 }
 
 // queryText returns a parameter of the query when the query gives it once

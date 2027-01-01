@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
@@ -697,24 +698,6 @@ func decodeLossy(s string) string {
 // parseInt10 is parseInt(text, 10): the whole number the text starts with,
 // after white space and a sign, and NaN when it starts with none.
 func parseInt10(text string) float64 {
-	s := strings.TrimLeftFunc(text, jsbind.IsSpace)
-	negative := false
-	if s != "" && (s[0] == '+' || s[0] == '-') {
-		negative = s[0] == '-'
-		s = s[1:]
-	}
-	end := 0
-	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
-		end++
-	}
-	if end == 0 {
-		return math.NaN()
-	}
-	// More digits than a double holds round to the nearest one, and past
-	// its range to an infinity.
-	f, _ := strconv.ParseFloat(s[:end], 64)
-	if negative {
-		return -f
-	}
-	return f
+	n, _ := httpx.ParseJSInt(text)
+	return n
 }

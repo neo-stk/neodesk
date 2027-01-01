@@ -3,6 +3,8 @@ package smtpwire
 import (
 	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // envelopeState follows one message through MAIL FROM, RCPT TO and DATA.
@@ -29,13 +31,13 @@ type envelopeState struct {
 // refused before anything is written.
 func newEnvelopeState(env *Envelope) (*envelopeState, *Error) {
 	state := &envelopeState{
-		from:     jsTrim(env.From),
+		from:     httpx.TrimJS(env.From),
 		to:       make([]string, len(env.To)),
 		accepted: []string{},
 		rejected: []string{},
 	}
 	for i, to := range env.To {
-		state.to[i] = jsTrim(to)
+		state.to[i] = httpx.TrimJS(to)
 	}
 	if len(state.to) == 0 {
 		return nil, newError("No recipients defined", "EENVELOPE", "", "API")

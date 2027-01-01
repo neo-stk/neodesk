@@ -4,13 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
-	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
 	"net/http"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
+	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
+
 	gen "github.com/neodeskapp/neodesk/neodesk-server/console/generator"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
@@ -348,7 +350,7 @@ func (h *handlers) createBundle(w http.ResponseWriter, r *http.Request) {
 	if !valid {
 		return
 	}
-	name := jsSlice(jsTrim(jsString(or(prop(body, "name"), ""))), 100)
+	name := jsSlice(httpx.TrimJS(jsString(or(prop(body, "name"), ""))), 100)
 	if name == "" {
 		kit.FailKey(w, r, http.StatusBadRequest, "generator.errors.name_required")
 		return
@@ -367,7 +369,7 @@ func (h *handlers) createBundle(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "create bundle", err)
 		return
 	}
-	slug, problem, err := h.resolveSlug(ctx, jsTrim(jsString(or(prop(body, "slug"), ""))), name, bundleID, "")
+	slug, problem, err := h.resolveSlug(ctx, httpx.TrimJS(jsString(or(prop(body, "slug"), ""))), name, bundleID, "")
 	if err != nil {
 		h.serverError(w, r, "create bundle", err)
 		return
@@ -440,7 +442,7 @@ func (h *handlers) updateBundle(w http.ResponseWriter, r *http.Request) {
 		kit.FailKey(w, r, http.StatusNotFound, "errors.not_found")
 		return
 	}
-	name := jsSlice(jsTrim(jsString(or(prop(body, "name"), existing.Name))), 100)
+	name := jsSlice(httpx.TrimJS(jsString(or(prop(body, "name"), existing.Name))), 100)
 	if name == "" {
 		kit.FailKey(w, r, http.StatusBadRequest, "generator.errors.name_required")
 		return
@@ -475,7 +477,7 @@ func (h *handlers) updateBundle(w http.ResponseWriter, r *http.Request) {
 	if o, isObject := body.(*goapi.Object); isObject && o.Has("slug") || slug == "" {
 		preferred := ""
 		if isObject {
-			preferred = jsTrim(jsString(or(o.Get("slug"), "")))
+			preferred = httpx.TrimJS(jsString(or(o.Get("slug"), "")))
 		}
 		next, problem, err := h.resolveSlug(ctx, preferred, name, existing.BundleID, existing.BundleID)
 		if err != nil {

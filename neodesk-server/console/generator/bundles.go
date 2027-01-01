@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
@@ -78,7 +79,7 @@ func clip(v any, max int) string {
 	if !ok {
 		return ""
 	}
-	return jsSlice(jsTrim(s), max)
+	return jsSlice(httpx.TrimJS(s), max)
 }
 
 func isDataURLImage(v any) bool {
