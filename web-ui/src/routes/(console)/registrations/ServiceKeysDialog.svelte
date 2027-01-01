@@ -1,5 +1,5 @@
 <!--
-  The Macs whose background service waits for approval, to approve several
+  The computers whose background service waits for approval, to approve several
   at once. What is shown is what is approved; a key somebody has to look at
   first says why and isn't ticked.
 -->

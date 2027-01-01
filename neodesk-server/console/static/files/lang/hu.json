@@ -8232,13 +8232,13 @@
     "title": "Háttérszolgáltatás",
     "waits": "A háttérszolgáltatás jóváhagyásra vár. Addig a rendszergazdai jogot igénylő feladatok várnak.",
     "changed": "Ez a kérés egy másik, várakozó kérés helyére lépett.",
-    "replaces": "Ennek a Macnek a háttérszolgáltatása már jóvá van hagyva egy másik kulccsal. Ha ezt jóváhagyja, az a másik helyébe lép.",
+    "replaces": "Ennek a számítógépnek a háttérszolgáltatása már jóvá van hagyva egy másik kulccsal. Ha ezt jóváhagyja, az a másik helyébe lép.",
     "withdraw": "Jóváhagyás visszavonása",
     "withdraw_effect": "A rendszergazdai jogot igénylő feladatok ezután várnak a(z) {device} eszközön, amíg újra jóvá nem hagyja.",
     "not_approved": "Időközben másik kulcs vár. Ellenőrizze, mielőtt jóváhagyja.",
     "with_device": "Ez a háttérszolgáltatását is jóváhagyja, amely rendszergazdai joggal futtat feladatokat.",
-    "several_wait_one": "{count} Mac háttérszolgáltatása jóváhagyásra vár.",
-    "several_wait_other": "{count} Mac háttérszolgáltatása jóváhagyásra vár."
+    "several_wait_one": "{count} számítógép háttérszolgáltatása jóváhagyásra vár.",
+    "several_wait_other": "{count} számítógép háttérszolgáltatása jóváhagyásra vár."
   },
   "registrations": {
     "allow_again": "Újbóli engedélyezés",

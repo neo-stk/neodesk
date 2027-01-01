@@ -8226,13 +8226,13 @@
     "title": "Serviço em segundo plano",
     "waits": "O serviço em segundo plano aguarda aprovação. Até lá, as tarefas com direitos de administrador ficam em espera.",
     "changed": "Este pedido substituiu outro que estava à espera.",
-    "replaces": "O serviço em segundo plano deste Mac já está aprovado com outra chave. Aprovar esta substitui-a.",
+    "replaces": "O serviço em segundo plano deste computador já está aprovado com outra chave. Aprovar esta substitui-a.",
     "withdraw": "Retirar a aprovação",
     "withdraw_effect": "As tarefas com direitos de administrador em {device} ficam então em espera até que o aprove novamente.",
     "not_approved": "Agora há outra chave à espera. Verifique-a antes de a aprovar.",
     "with_device": "Isto também aprova o serviço em segundo plano, que executa tarefas com direitos de administrador.",
-    "several_wait_one": "O serviço em segundo plano de {count} Mac aguarda aprovação.",
-    "several_wait_other": "Os serviços em segundo plano de {count} Macs aguardam aprovação."
+    "several_wait_one": "O serviço em segundo plano de {count} computador aguarda aprovação.",
+    "several_wait_other": "Os serviços em segundo plano de {count} computadores aguardam aprovação."
   },
   "registrations": {
     "allow_again": "Permitir novamente",

@@ -61,8 +61,10 @@ alert). NeoDesk Desktop on a Mac lists the message window only. On Linux a syste
 without nftables doesn't list `response_isolate_v1` (5.2). On a Linux desktop
 the message window is zenity's, or kdialog's where zenity is missing, in
 the signed-in person's session; a desktop with neither doesn't list
-`response_message_v1`, and NeoDesk Headless never lists it. Not built
-yet (#977): isolation on a Linux desktop, which doesn't list the capability.
+`response_message_v1`, and NeoDesk Headless never lists it. A Linux desktop
+its server manages lists `response_lock_screen_v1` and `response_isolate_v1`
+for its background service, as the Companion on a Mac does. Without that, it
+lists the lock for the signed-in person's own session and no isolation.
 
 What the server does for a device that lacks one:
 

@@ -1,5 +1,5 @@
 <!--
-  The key of a Mac's background service: the request that waits, and once
+  The key of a computer's background service: the request that waits, and once
   somebody decided, what they decided.
 -->
 <script lang="ts">
