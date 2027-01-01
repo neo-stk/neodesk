@@ -325,8 +325,8 @@ func TestTokenVectors(t *testing.T) {
 		if got := HashAccessToken(v.Token); got != v.Hash {
 			t.Errorf("hash %d: HashAccessToken(%q) = %s, Node says %s", i, v.Token, got, v.Hash)
 		}
-		if got := HashAccessToken(v.Token); got != v.Hash {
-			t.Errorf("hash %d: HashAccessToken(%q) = %s, Node says %s", i, v.Token, got, v.Hash)
+		if got := HashDeviceToken(v.Token); got != v.Hash {
+			t.Errorf("hash %d: HashDeviceToken(%q) = %s, Node says %s", i, v.Token, got, v.Hash)
 		}
 	}
 	found := 0
