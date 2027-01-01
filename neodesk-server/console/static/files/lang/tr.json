@@ -3883,7 +3883,6 @@
   "dataguard": {
     "action": "İşlem",
     "action_allow": "İzin ver",
-    "action_allow_desc": "Aktarım gerçekleşir.",
     "action_block": "Engelle",
     "action_block_desc": "Cihaz aktarımı durdurur ve bir olay bildirir.",
     "action_log": "Yalnızca kaydet",
@@ -3940,7 +3939,7 @@
     "policy_matched": "Politika Eşleşti",
     "policy_name": "Ad",
     "policy_saved": "{name} politikası kaydedildi.",
-    "policy_sheet_desc": "Politikanın hangi aktarımları kapsadığı ve cihazların bunları engelleyip kaydedip izin verip vermediği.",
+    "policy_sheet_desc": "Politikanın hangi aktarımları kapsadığı ve cihazların bunları engellediği mi yoksa kaydettiği mi.",
     "policy_type": "Politika Türü",
     "rules": "Kurallar",
     "rules_hint": "İsteğe bağlı. Cihazın kontrol ettiği koşulların JSON listesi, örneğin [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}].",
@@ -3990,7 +3989,9 @@
     "search_devices": "Bilgisayarlarda ara",
     "loading_devices": "Bilgisayarlar yükleniyor…",
     "type_not_applied": "Bu türü henüz hiçbir uygulama uygulamıyor.",
-    "transfer_not_covered": "Pano aracılığıyla kopyalanan dosyalar ve bir yöneticinin dağıttığı dosyalar, dosya aktarımı kuralı kapsamında değildir."
+    "transfer_not_covered": "Pano aracılığıyla kopyalanan dosyalar ve bir yöneticinin dağıttığı dosyalar, dosya aktarımı kuralı kapsamında değildir.",
+    "action_allow_none": "İzin ver (etkisiz)",
+    "action_required": "“İzin ver” seçeneğinin hiçbir zaman etkisi olmadı. Engelle veya Yalnızca kaydet seçeneğini belirleyin."
   },
   "days": {
     "fri": "Cum",

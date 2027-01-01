@@ -2,7 +2,7 @@
   Create or edit a data loss prevention policy: name and description, what
   it covers (transfer type, all devices or a list of device IDs, and the rules JSON under Advanced
   options, open by itself when the policy has rules or the JSON is
-  refused), the action (block, log, allow) and whether devices get it.
+  refused), the action (block, log) and whether devices get it.
   Editing also offers Delete; its confirm sits on top of the sheet, so
   cancelling keeps unsaved edits.
 -->
@@ -57,7 +57,13 @@
 			policy_type: (DLP_TYPES as readonly string[]).includes(type) ? type : 'usb',
 			scope: policy?.scope ?? '',
 			rules: rulesText(policy?.rules),
-			action: policy && (DLP_ACTIONS as readonly string[]).includes(policy.action) ? policy.action : 'log',
+			// A stored "allow" has no choice any more: somebody has to pick one
+			action:
+				policy?.action === 'allow'
+					? ''
+					: policy && (DLP_ACTIONS as readonly string[]).includes(policy.action)
+						? policy.action
+						: 'log',
 			enabled: policy ? policy.enabled : true,
 			show_file_names: policy?.show_file_names ?? false
 		};
@@ -77,6 +83,7 @@
 			return {
 				name: v.name.trim() ? undefined : t('dataguard.name_required'),
 				rules: rules === null ? t('dataguard.invalid_rules') : undefined,
+				action: v.action ? undefined : t('dataguard.action_required'),
 				scope:
 					someDevices && !scopeList(v.scope).length
 						? tf('dataguard.devices_required', 'Add a device ID, or choose All devices.')
@@ -145,7 +152,9 @@
 			description: t(`dataguard.action_${a}_desc`)
 		}))
 	);
-	const statusText = $derived(deleteError || form.status.message);
+	/** Saving without an action: the choice may be out of view, so the footer says it */
+	const actionError = $derived(form.values.action ? '' : (form.errors.action ?? ''));
+	const statusText = $derived(deleteError || actionError || form.status.message);
 	const scopeOptions = $derived([
 		{ value: 'all', label: t('dataguard.scope_all') },
 		{ value: 'some', label: tf('dataguard.scope_some', 'Only these devices') }
@@ -156,7 +165,7 @@
 	title={policy ? t('dataguard.edit_policy') : t('dataguard.create_policy')}
 	subtitle={t('dataguard.policy_sheet_desc')}
 	status={statusText}
-	statusTone={deleteError || form.status.state === 'error' ? 'error' : 'neutral'}
+	statusTone={deleteError || actionError || form.status.state === 'error' ? 'error' : 'neutral'}
 	{onclose}
 >
 	<form id={form.id} onsubmit={form.onsubmit} novalidate>
@@ -234,8 +243,12 @@
 			</Disclosure>
 		</FormSection>
 		<FormSection title={t('dataguard.action')} id="{uid}-action">
+			{#if policy?.action === 'allow' && !form.values.action}
+				<p class="scope-error" id="{uid}-action-error">{t('dataguard.action_required')}</p>
+			{/if}
 			<ChoiceList
 				labelledby="{uid}-action-title"
+				describedby={policy?.action === 'allow' && !form.values.action ? `${uid}-action-error` : undefined}
 				name="{uid}-action"
 				choices={actionChoices}
 				bind:value={form.values.action}

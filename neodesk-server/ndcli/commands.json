@@ -2398,7 +2398,7 @@
      "name": "action",
      "in": "body",
      "type": "string",
-     "help": "what happens on a match: block, log or allow (left out: log)"
+     "help": "what happens on a match: block or log (left out: log)"
     },
     {
      "name": "scope",

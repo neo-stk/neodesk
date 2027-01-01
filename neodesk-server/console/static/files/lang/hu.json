@@ -3883,7 +3883,6 @@
   "dataguard": {
     "action": "Művelet",
     "action_allow": "Engedélyezés",
-    "action_allow_desc": "Az átvitel megtörténik.",
     "action_block": "Letiltás",
     "action_block_desc": "Az eszköz leállítja az átvitelt, és eseményt jelent.",
     "action_log": "Csak naplózás",
@@ -3940,7 +3939,7 @@
     "policy_matched": "Szabályzat egyeztetve",
     "policy_name": "Név",
     "policy_saved": "A(z) {name} irányelv mentve.",
-    "policy_sheet_desc": "Mely átvitelekre vonatkozik az irányelv, és az eszközök letiltják, naplózzák vagy engedélyezik-e őket.",
+    "policy_sheet_desc": "Mely átvitelekre vonatkozik az irányelv, és az eszközök letiltják vagy naplózzák-e őket.",
     "policy_type": "Házirend típusa",
     "rules": "Szabályok",
     "rules_hint": "Nem kötelező. Az eszköz által ellenőrzött feltételek JSON-listája, például [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}].",
@@ -3990,7 +3989,9 @@
     "search_devices": "Számítógépek keresése",
     "loading_devices": "Számítógépek betöltése…",
     "type_not_applied": "Ezt a típust még egyetlen alkalmazás sem alkalmazza.",
-    "transfer_not_covered": "A vágólapon keresztül másolt fájlokra és a rendszergazda által kiosztott fájlokra nem vonatkozik a fájlátviteli szabály."
+    "transfer_not_covered": "A vágólapon keresztül másolt fájlokra és a rendszergazda által kiosztott fájlokra nem vonatkozik a fájlátviteli szabály.",
+    "action_allow_none": "Engedélyezés (hatástalan)",
+    "action_required": "Az „Engedélyezés” sosem volt hatással semmire. Válaszd a Letiltás vagy a Csak naplózás lehetőséget."
   },
   "days": {
     "fri": "P",

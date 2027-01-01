@@ -3883,7 +3883,6 @@
   "dataguard": {
     "action": "Toiminto",
     "action_allow": "Salli",
-    "action_allow_desc": "Siirto tehdään.",
     "action_block": "Estä",
     "action_block_desc": "Laite pysäyttää siirron ja ilmoittaa tapahtuman.",
     "action_log": "Vain kirjaus",
@@ -3940,7 +3939,7 @@
     "policy_matched": "Käytäntö sovitettu",
     "policy_name": "Nimi",
     "policy_saved": "Käytäntö {name} tallennettu.",
-    "policy_sheet_desc": "Mitä siirtoja käytäntö koskee ja estävätkö laitteet ne, kirjaavatko ne vai sallivatko ne.",
+    "policy_sheet_desc": "Mitä siirtoja käytäntö koskee ja estävätkö vai kirjaavatko laitteet ne.",
     "policy_type": "Käytännön tyyppi",
     "rules": "Säännöt",
     "rules_hint": "Valinnainen. JSON-luettelo ehdoista, jotka laite tarkistaa, esimerkiksi [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}].",
@@ -3990,7 +3989,9 @@
     "search_devices": "Hae tietokoneita",
     "loading_devices": "Ladataan tietokoneita…",
     "type_not_applied": "Mikään sovellus ei vielä sovella tätä tyyppiä.",
-    "transfer_not_covered": "Leikepöydän kautta kopioidut tiedostot ja järjestelmänvalvojan jakamat tiedostot eivät kuulu tiedostonsiirtosäännön piiriin."
+    "transfer_not_covered": "Leikepöydän kautta kopioidut tiedostot ja järjestelmänvalvojan jakamat tiedostot eivät kuulu tiedostonsiirtosäännön piiriin.",
+    "action_allow_none": "Salli (ei vaikutusta)",
+    "action_required": "”Salli” ei ole koskaan vaikuttanut mihinkään. Valitse Estä tai Vain kirjaus."
   },
   "days": {
     "fri": "pe",

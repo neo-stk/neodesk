@@ -3877,7 +3877,6 @@
   "dataguard": {
     "action": "動作",
     "action_allow": "許可",
-    "action_allow_desc": "転送は実行されます。",
     "action_block": "ブロック",
     "action_block_desc": "デバイスは転送を止め、イベントを報告します。",
     "action_log": "記録のみ",
@@ -3934,7 +3933,7 @@
     "policy_matched": "ポリシーが一致しました",
     "policy_name": "名前",
     "policy_saved": "ポリシー {name} を保存しました。",
-    "policy_sheet_desc": "ポリシーの対象となる転送と、デバイスがそれをブロック、記録、許可のどれにするかを決めます。",
+    "policy_sheet_desc": "ポリシーの対象となる転送と、デバイスがそれをブロックするか記録するかを決めます。",
     "policy_type": "ポリシーの種類",
     "rules": "ルール",
     "rules_hint": "任意。デバイスが確認する条件の JSON リストです。例: [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}]",
@@ -3984,7 +3983,9 @@
     "search_devices": "コンピューターを検索",
     "loading_devices": "コンピューターを読み込み中…",
     "type_not_applied": "この種類を適用するアプリはまだありません。",
-    "transfer_not_covered": "クリップボード経由でコピーされたファイルや、管理者が配布するファイルは、ファイル転送ルールの対象外です。"
+    "transfer_not_covered": "クリップボード経由でコピーされたファイルや、管理者が配布するファイルは、ファイル転送ルールの対象外です。",
+    "action_allow_none": "許可 (効果なし)",
+    "action_required": "「許可」には効果がありませんでした。「ブロック」または「記録のみ」を選んでください。"
   },
   "days": {
     "fri": "金",

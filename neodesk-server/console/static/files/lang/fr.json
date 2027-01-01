@@ -3877,7 +3877,6 @@
   "dataguard": {
     "action": "Action",
     "action_allow": "Autoriser",
-    "action_allow_desc": "Le transfert a lieu.",
     "action_block": "Bloquer",
     "action_block_desc": "L'appareil arrête le transfert et signale un événement.",
     "action_log": "Enregistrer uniquement",
@@ -3934,7 +3933,7 @@
     "policy_matched": "Politique correspondante",
     "policy_name": "Nom",
     "policy_saved": "Règle {name} enregistrée.",
-    "policy_sheet_desc": "Les transferts couverts par la règle, et si les appareils les bloquent, les enregistrent ou les autorisent.",
+    "policy_sheet_desc": "Les transferts couverts par la règle, et si les appareils les bloquent ou les enregistrent.",
     "policy_type": "Type de politique",
     "rules": "Conditions",
     "rules_hint": "Facultatif. Une liste JSON de conditions que l'appareil vérifie, par exemple [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}].",
@@ -3984,7 +3983,9 @@
     "search_devices": "Rechercher des ordinateurs",
     "loading_devices": "Chargement des ordinateurs…",
     "type_not_applied": "Aucune application n'applique encore ce type.",
-    "transfer_not_covered": "Les fichiers copiés via le presse-papiers et les fichiers déployés par un administrateur ne sont pas couverts par une règle de transfert de fichiers."
+    "transfer_not_covered": "Les fichiers copiés via le presse-papiers et les fichiers déployés par un administrateur ne sont pas couverts par une règle de transfert de fichiers.",
+    "action_allow_none": "Autoriser (sans effet)",
+    "action_required": "« Autoriser » n'a jamais eu d'effet. Choisissez Bloquer ou Enregistrer uniquement."
   },
   "days": {
     "fri": "ven",

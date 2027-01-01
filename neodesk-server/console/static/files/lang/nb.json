@@ -3883,7 +3883,6 @@
   "dataguard": {
     "action": "Handling",
     "action_allow": "Tillat",
-    "action_allow_desc": "Overføringen gjennomføres.",
     "action_block": "Blokker",
     "action_block_desc": "Enheten stopper overføringen og rapporterer en hendelse.",
     "action_log": "Bare logg",
@@ -3940,7 +3939,7 @@
     "policy_matched": "Retningslinjer samsvarer",
     "policy_name": "Navn",
     "policy_saved": "Retningslinjen {name} er lagret.",
-    "policy_sheet_desc": "Hvilke overføringer retningslinjen gjelder, og om enhetene blokkerer, registrerer eller tillater dem.",
+    "policy_sheet_desc": "Hvilke overføringer retningslinjen gjelder, og om enhetene blokkerer eller registrerer dem.",
     "policy_type": "Policytype",
     "rules": "Regler",
     "rules_hint": "Valgfritt. En JSON-liste med betingelser enheten sjekker, for eksempel [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}].",
@@ -3990,7 +3989,9 @@
     "search_devices": "Søk i datamaskiner",
     "loading_devices": "Laster inn datamaskiner…",
     "type_not_applied": "Ingen app bruker denne typen ennå.",
-    "transfer_not_covered": "Filer som kopieres via utklippstavlen, og filer som en administrator ruller ut, dekkes ikke av en regel for filoverføring."
+    "transfer_not_covered": "Filer som kopieres via utklippstavlen, og filer som en administrator ruller ut, dekkes ikke av en regel for filoverføring.",
+    "action_allow_none": "Tillat (uten virkning)",
+    "action_required": "«Tillat» har aldri hatt noen virkning. Velg Blokker eller Bare logg."
   },
   "days": {
     "fri": "fre",

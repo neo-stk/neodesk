@@ -16,6 +16,30 @@ func policyRow(w *replay.World, id string) string {
 	return w.Rows("SELECT name, description, policy_type, action, scope, CASE WHEN enabled THEN 1 ELSE 0 END AS enabled FROM dlp_policies WHERE id = ?", []any{id})
 }
 
+// The action allow never did anything: a new and a changed policy can't have
+// it. One stored with it stays, and what else it has can change.
+func TestAPolicyCannotAllow(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := replay.NewWorld(t, db, nil)
+		send := func(method, path, body string) replay.Answer {
+			return w.Do(replay.Request{Role: "admin", Method: method, Path: "/api/dataguard/policies" + path, Body: replay.Text(body)})
+		}
+		const want = `{"error":"action must be block or log: a policy with allow has no effect"}`
+		if got := send("POST", "", `{"name":"x","action":"allow"}`); got.Status != 400 || got.Body != want {
+			t.Errorf("create: %d %s", got.Status, got.Body)
+		}
+		w.Exec("INSERT INTO dlp_policies (name, action, scope) VALUES ('Old', 'allow', '')", nil)
+		if got := send("PATCH", "/1", `{"name":"y","action":"allow"}`); got.Status != 400 || got.Body != want {
+			t.Errorf("change: %d %s", got.Status, got.Body)
+		}
+		for _, step := range []struct{ body, action string }{{`{"name":"Renamed"}`, "allow"}, {`{"action":"block"}`, "block"}} {
+			if got := send("PATCH", "/1", step.body); got.Status != 200 || !strings.Contains(got.Body, `"name":"Renamed"`) || !strings.Contains(got.Body, `"action":"`+step.action+`"`) {
+				t.Errorf("%s: %d %s", step.body, got.Status, got.Body)
+			}
+		}
+	})
+}
+
 // Every member of a policy has its type, on create and in a change, and
 // enabled is read the same way on both databases (BUGS DG1).
 func TestPolicyMembersOfTheWrongType(t *testing.T) {

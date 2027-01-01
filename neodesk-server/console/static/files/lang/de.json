@@ -3877,7 +3877,6 @@
   "dataguard": {
     "action": "Aktion",
     "action_allow": "Erlauben",
-    "action_allow_desc": "Die Übertragung findet statt.",
     "action_block": "Blockieren",
     "action_block_desc": "Das Gerät stoppt die Übertragung und meldet ein Ereignis.",
     "action_log": "Nur protokollieren",
@@ -3934,7 +3933,7 @@
     "policy_matched": "Richtlinie übereinstimmend",
     "policy_name": "Name",
     "policy_saved": "Richtlinie {name} gespeichert.",
-    "policy_sheet_desc": "Welche Übertragungen die Richtlinie abdeckt und ob die Geräte sie sperren, protokollieren oder erlauben.",
+    "policy_sheet_desc": "Welche Übertragungen die Richtlinie abdeckt und ob die Geräte sie blockieren oder protokollieren.",
     "policy_type": "Richtlinientyp",
     "rules": "Regeln",
     "rules_hint": "Optional. Eine JSON-Liste von Bedingungen, die das Gerät prüft, zum Beispiel [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}].",
@@ -3984,7 +3983,9 @@
     "search_devices": "Computer durchsuchen",
     "loading_devices": "Computer werden geladen…",
     "type_not_applied": "Noch keine App wendet diesen Typ an.",
-    "transfer_not_covered": "Dateien, die über die Zwischenablage kopiert werden, und Dateien, die ein Administrator verteilt, fallen nicht unter eine Regel für Dateiübertragung."
+    "transfer_not_covered": "Dateien, die über die Zwischenablage kopiert werden, und Dateien, die ein Administrator verteilt, fallen nicht unter eine Regel für Dateiübertragung.",
+    "action_allow_none": "Erlauben (ohne Wirkung)",
+    "action_required": "„Erlauben“ hatte nie eine Wirkung. Wähle Blockieren oder Nur protokollieren."
   },
   "days": {
     "fri": "Fr",

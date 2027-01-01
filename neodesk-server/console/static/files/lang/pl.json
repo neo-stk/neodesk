@@ -3915,7 +3915,6 @@
   "dataguard": {
     "action": "Działanie",
     "action_allow": "Zezwól",
-    "action_allow_desc": "Przesyłanie odbywa się.",
     "action_block": "Zablokuj",
     "action_block_desc": "Urządzenie zatrzymuje przesyłanie i zgłasza zdarzenie.",
     "action_log": "Tylko rejestruj",
@@ -3976,7 +3975,7 @@
     "policy_matched": "Dopasowana polityka",
     "policy_name": "Nazwa",
     "policy_saved": "Zapisano politykę {name}.",
-    "policy_sheet_desc": "Których transferów dotyczy polityka i czy urządzenia je blokują, rejestrują czy zezwalają na nie.",
+    "policy_sheet_desc": "Których transferów dotyczy polityka i czy urządzenia je blokują, czy rejestrują.",
     "policy_type": "Typ polityki",
     "rules": "Reguły",
     "rules_hint": "Opcjonalne. Lista JSON warunków sprawdzanych przez urządzenie, na przykład [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}].",
@@ -4026,7 +4025,9 @@
     "search_devices": "Szukaj komputerów",
     "loading_devices": "Wczytywanie komputerów…",
     "type_not_applied": "Żadna aplikacja jeszcze nie stosuje tego typu.",
-    "transfer_not_covered": "Reguła przesyłania plików nie obejmuje plików skopiowanych przez schowek ani plików wdrażanych przez administratora."
+    "transfer_not_covered": "Reguła przesyłania plików nie obejmuje plików skopiowanych przez schowek ani plików wdrażanych przez administratora.",
+    "action_allow_none": "Zezwól (bez skutku)",
+    "action_required": "„Zezwól” nigdy nie miało skutku. Wybierz Zablokuj lub Tylko rejestruj."
   },
   "days": {
     "fri": "Pt",
