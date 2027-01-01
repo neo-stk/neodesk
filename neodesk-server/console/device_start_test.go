@@ -68,6 +68,51 @@ func TestASignInOwnsItsOwnComputer(t *testing.T) {
 	})
 }
 
+// TestTheSameComputerIsTheUsersAgain: a device that was deleted for good and
+// registers again from the same computer belongs to the account that is still
+// signed in there. Another computer with the ID belongs to nobody, and a new
+// sign-in ends the one from before.
+func TestTheSameComputerIsTheUsersAgain(t *testing.T) {
+	machine, other := "0123456789abcdef", "fedcba9876543210"
+	sent := base64.StdEncoding.EncodeToString([]byte(machine))
+	eachStartWorld(t, func(w *startWorld) {
+		for id, c := range map[string]struct {
+			machine, owner string
+			known          bool
+		}{
+			"SAME_ONE": {machine, "e2e_operator", false}, "OTHERONE": {other, "", false}, "KNOWNONE": {machine, "e2e_operator", true},
+		} {
+			w.join(id, hex.EncodeToString([]byte(machine)))
+			// The other one is from before too, and its ID only looks alike
+			for _, client := range []string{id, "old:" + strings.ReplaceAll(id, "_", "X") + "2:1"} {
+				w.exec(`INSERT INTO client_sessions (token_hash, user_id, client_id, client_uuid, expires_at) VALUES (?, 5, ?, ?, '2099-01-01 00:00:00')`, client, client, sent)
+			}
+			if err := w.gdb.HardDeletePeer(id); err != nil {
+				t.Fatal(err)
+			}
+			if c.known {
+				w.exec(`INSERT INTO peer (id, uuid) VALUES (?, 'u')`, id)
+			}
+			stored := hex.EncodeToString([]byte(c.machine))
+			w.join(id, stored)
+			again := 0
+			if c.owner != "" {
+				again = 1
+			}
+			w.want("sign-ins with the ID "+id, again, `SELECT COUNT(*) FROM client_sessions WHERE client_id = ?`, id)
+			db.ApplyActiveSessionOwner(w.gdb, id, stored)
+			if p, err := w.gdb.GetPeer(id); err != nil || p == nil || p.User != c.owner {
+				t.Errorf("%s belongs to %+v, %v; want %q", id, p, err, c.owner)
+			}
+			if err := w.gdb.RevokeClientSessionsForDevice(5, id, sent); err != nil {
+				t.Fatal(err)
+			}
+			w.want("sign-ins from before on "+id, 0, `SELECT COUNT(*) FROM client_sessions WHERE token_hash = ? AND revoked = `+w.db.Pick("0", "FALSE"), id)
+		}
+		w.want("sign-ins of the other IDs", 3, `SELECT COUNT(*) FROM client_sessions WHERE token_hash LIKE '%2:1' AND client_id = token_hash AND revoked = `+w.db.Pick("0", "FALSE"))
+	})
+}
+
 // TestWhatAnEnrollmentWroteStays: the folder, the groups and the approval a
 // device got before it first connects are its own, and so are the tickets of
 // one that registered with the console first.

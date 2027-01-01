@@ -136,11 +136,12 @@ func (pg *PostgresDB) RevokeClientSessionByTokenHash(tokenHash string) error {
 	return err
 }
 
-// RevokeClientSessionsForDevice revokes prior sessions for the same user + client device.
+// RevokeClientSessionsForDevice revokes prior sessions for the same user +
+// client device, also one from before the device was deleted (formerID).
 func (pg *PostgresDB) RevokeClientSessionsForDevice(userID int64, clientID, clientUUID string) error {
 	_, err := pg.pool.Exec(pg.ctx,
 		`UPDATE client_sessions SET revoked = TRUE
-		 WHERE user_id = $1 AND client_id = $2 AND client_uuid = $3 AND revoked = FALSE`,
+		 WHERE user_id = $1 AND (client_id = $2 OR client_id = 'old:' || $2 OR client_id LIKE 'old:' || $2 || ':%') AND client_uuid = $3 AND revoked = FALSE`,
 		userID, clientID, clientUUID)
 	return err
 }

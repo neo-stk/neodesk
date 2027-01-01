@@ -135,13 +135,14 @@ func (s *SQLiteDB) RevokeClientSessionByTokenHash(tokenHash string) error {
 	return err
 }
 
-// RevokeClientSessionsForDevice revokes prior sessions for the same user + client device.
+// RevokeClientSessionsForDevice revokes prior sessions for the same user +
+// client device, also one from before the device was deleted (formerID).
 func (s *SQLiteDB) RevokeClientSessionsForDevice(userID int64, clientID, clientUUID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, err := s.db.Exec(`UPDATE client_sessions SET revoked = 1
-		WHERE user_id = ? AND client_id = ? AND client_uuid = ? AND revoked = 0`,
-		userID, clientID, clientUUID)
+		WHERE user_id = ? AND (client_id = ? OR client_id = 'old:' || ? OR client_id LIKE 'old:' || ? || ':%') AND client_uuid = ? AND revoked = 0`,
+		userID, clientID, clientID, clientID, clientUUID)
 	return err
 }
 

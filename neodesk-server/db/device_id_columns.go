@@ -421,8 +421,9 @@ func sqliteLeftovers(tx *sql.Tx, there map[string]bool, id string, at moment) er
 }
 
 // clearForNewDevice clears what a device of before left under id for one
-// that registers under it (idJoined).
-func (s *SQLiteDB) clearForNewDevice(id string) error {
+// that registers under it (idJoined). When it is the same computer, the
+// sign-in on it has the ID again.
+func (s *SQLiteDB) clearForNewDevice(id, uuid string) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -432,10 +433,29 @@ func (s *SQLiteDB) clearForNewDevice(id string) error {
 	if err != nil {
 		return err
 	}
+	if there["client_sessions.client_uuid"] {
+		rows, err := tx.Query(formerSessions, formerPattern(id))
+		if err != nil {
+			return err
+		}
+		same, err := sessionsOf(rows, id, uuid)
+		rows.Close()
+		if err != nil {
+			return err
+		}
+		for _, session := range same {
+			if _, err := tx.Exec(sessionAgain, id, session); err != nil {
+				return err
+			}
+		}
+	}
 	if there["peer.id"] {
 		var n int
-		if err := tx.QueryRow(consoleKnows, id).Scan(&n); err != nil || n > 0 {
+		if err := tx.QueryRow(consoleKnows, id).Scan(&n); err != nil {
 			return err
+		}
+		if n > 0 {
+			return tx.Commit()
 		}
 	}
 	if err := sqliteLeftovers(tx, there, id, idJoined); err != nil {
@@ -445,7 +465,7 @@ func (s *SQLiteDB) clearForNewDevice(id string) error {
 }
 
 // clearForNewDevice is the same on PostgreSQL.
-func (pg *PostgresDB) clearForNewDevice(id string) error {
+func (pg *PostgresDB) clearForNewDevice(id, uuid string) error {
 	tx, err := pg.pool.Begin(pg.ctx)
 	if err != nil {
 		return err
@@ -455,10 +475,29 @@ func (pg *PostgresDB) clearForNewDevice(id string) error {
 	if err != nil {
 		return err
 	}
+	if there["client_sessions.client_uuid"] {
+		rows, err := tx.Query(pg.ctx, rebind(formerSessions), formerPattern(id))
+		if err != nil {
+			return err
+		}
+		same, err := sessionsOf(rows, id, uuid)
+		rows.Close()
+		if err != nil {
+			return err
+		}
+		for _, session := range same {
+			if _, err := tx.Exec(pg.ctx, rebind(sessionAgain), id, session); err != nil {
+				return err
+			}
+		}
+	}
 	if there["peer.id"] {
 		var n int
-		if err := tx.QueryRow(pg.ctx, rebind(consoleKnows), id).Scan(&n); err != nil || n > 0 {
+		if err := tx.QueryRow(pg.ctx, rebind(consoleKnows), id).Scan(&n); err != nil {
 			return err
+		}
+		if n > 0 {
+			return tx.Commit(pg.ctx)
 		}
 	}
 	if err := pgLeftovers(pg.ctx, tx, there, id, idJoined); err != nil {
@@ -470,6 +509,44 @@ func (pg *PostgresDB) clearForNewDevice(id string) error {
 // consoleKnows counts the console's rows of a device: one can register there
 // first.
 const consoleKnows = `SELECT COUNT(*) FROM peer WHERE id = ?`
+
+// formerSessions asks for the sign-ins of apps whose device had an ID that
+// fits the formerPattern, sessionAgain gives one its ID back.
+const (
+	formerSessions = `SELECT id, client_id, client_uuid FROM client_sessions WHERE client_id LIKE ?`
+	sessionAgain   = `UPDATE client_sessions SET client_id = ? WHERE id = ?`
+)
+
+// formerPattern fits what formerID and clearFormerIDs write for id, and a
+// little more: an ID can hold a "_", which fits any letter.
+func formerPattern(id string) string { return "old:" + id + "%" }
+
+// isFormerID reports whether former stands for exactly id.
+func isFormerID(former, id string) bool {
+	rest, ok := strings.CutPrefix(former, "old:"+id)
+	return ok && (rest == "" || strings.HasPrefix(rest, ":"))
+}
+
+// sessionsOf are the rows of formerSessions made on the computer uuid under
+// id.
+func sessionsOf(rows interface {
+	Next() bool
+	Scan(...any) error
+	Err() error
+}, id, uuid string) ([]int64, error) {
+	var same []int64
+	for rows.Next() {
+		var session int64
+		var client, machine string
+		if err := rows.Scan(&session, &client, &machine); err != nil {
+			return nil, err
+		}
+		if isFormerID(client, id) && SameUUID(uuid, machine) {
+			same = append(same, session)
+		}
+	}
+	return same, rows.Err()
+}
 
 // pgLeftovers is sqliteLeftovers for PostgreSQL.
 func pgLeftovers(ctx context.Context, tx pgx.Tx, there map[string]bool, id string, at moment) error {
