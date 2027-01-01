@@ -8232,13 +8232,13 @@
     "title": "Bakgrunnstjeneste",
     "waits": "Bakgrunnstjenesten venter på godkjenning. Til da venter oppgaver med administratorrettigheter.",
     "changed": "Denne forespørselen erstattet en annen som ventet.",
-    "replaces": "Bakgrunnstjenesten på denne Macen er allerede godkjent med en annen nøkkel. Hvis du godkjenner denne, erstatter den den gamle.",
+    "replaces": "Bakgrunnstjenesten på denne datamaskinen er allerede godkjent med en annen nøkkel. Hvis du godkjenner denne, erstatter den den gamle.",
     "withdraw": "Trekk tilbake godkjenningen",
     "withdraw_effect": "Oppgaver med administratorrettigheter på {device} venter da til du godkjenner den igjen.",
     "not_approved": "Nå venter en annen nøkkel. Sjekk den før du godkjenner den.",
     "with_device": "Dette godkjenner også bakgrunnstjenesten, som kjører oppgaver med administratorrettigheter.",
-    "several_wait_one": "Bakgrunnstjenesten på {count} Mac venter på godkjenning.",
-    "several_wait_other": "Bakgrunnstjenestene på {count} Mac-maskiner venter på godkjenning."
+    "several_wait_one": "Bakgrunnstjenesten på {count} datamaskin venter på godkjenning.",
+    "several_wait_other": "Bakgrunnstjenestene på {count} datamaskiner venter på godkjenning."
   },
   "registrations": {
     "allow_again": "Tillat igjen",

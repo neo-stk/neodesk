@@ -1,19 +1,22 @@
-# The root channel: work for the background service of a Mac
+# The root channel: work for the background service of a Mac or a Linux desktop
 
 The same text is in the client repository at `docs/root-channel.md`; a
 change to one is a change to both.
 
 On Windows and on Linux Headless the process that sends the heartbeat has
-full rights, and fleet tasks run in it. On a Mac that process is the app of
-the signed-in person, who may be no administrator. Only the background
-service (a LaunchDaemon) runs as root. This page says how that service gets
-its work without trusting the person's app.
+full rights, and fleet tasks run in it. On a Mac and on a Linux desktop that
+process is the app of the signed-in person, who may be no administrator. Only
+the background service (a LaunchDaemon, or the systemd unit `neodesk`) runs as
+root. This page says how that service gets its work without trusting the
+person's app. Where it says Mac, a Linux desktop works the same unless
+[On a Linux desktop](#on-a-linux-desktop) says otherwise.
 
 ## What goes over it
 
 - Fleet tasks that need administrator rights: every `fleet.run` whose type
   isn't `script`. Scripts and compliance scans stay with the app and run as
-  the signed-in person.
+  the signed-in person, once an administrator allowed the server on that
+  computer. Until then the app answers `not_elevated`.
 - `fleet.resources` for a device that lists `root_resources_v1`: on a Mac and
   on Linux Desktop its DNS servers and proxy. The app then neither sets them up
   nor passes the list on. An app without the capability gets the list itself and
@@ -88,6 +91,20 @@ uses for its own, and the lasting response state with its revisions. An
 isolation in force ends with it, and also once no file has named a server for a
 minute, as an administrator's release does: only an administrator can move the
 Mac.
+
+### On a Linux desktop
+
+- The install-time file is `/etc/neodesk/neodesk-install.txt`, with a line
+  `product=desktop`. NeoDesk Headless uses the same path for a file of its own;
+  each app reads and removes only the one that is its own. Root owns it,
+  everybody may read it, and it holds no token.
+- `sudo neodesk --join <link>` writes it, for a link that names its console over
+  `https`. Any other link or code joins the computer without managing it.
+- `sudo neodesk --leave-server` ends it: the service takes the server's rights
+  back, and its key and the file go.
+- The service's key is `/etc/neodesk/service-key`. systemd starts the service
+  anew when it ends for another server.
+- Terminal and file sessions while nobody is signed in are for Macs only.
 
 ## The service's key
 
@@ -249,9 +266,9 @@ one.
 - **The account** is the one set in the console, else the one in the
   install-time file. There is none by default. Root counts only when the file
   allows it, and every account with the user ID 0 is root, whatever its name.
-  An account that is missing or disabled on the Mac refuses. Use an account
-  of its own for this, one that nobody works with: all sessions share its home
-  folder.
+  An account that is missing on the Mac, disabled or expired refuses: macOS's
+  directory service is asked whether it may sign in. Use an account of its own
+  for this, one that nobody works with: all sessions share its home folder.
 - **The proof.** The server takes the question only with a signature of the
   service's key, approved at that moment. Only root reads that key, so the app
   of a signed-in person can't ask.

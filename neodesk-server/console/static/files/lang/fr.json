@@ -8230,13 +8230,13 @@
     "title": "Service en arrière-plan",
     "waits": "Le service en arrière-plan attend une approbation. D’ici là, les tâches avec droits d’administrateur attendent.",
     "changed": "Cette demande en a remplacé une autre qui attendait.",
-    "replaces": "Le service en arrière-plan de ce Mac est déjà approuvé avec une autre clé. Approuver celle-ci la remplace.",
+    "replaces": "Le service en arrière-plan de cet ordinateur est déjà approuvé avec une autre clé. Approuver celle-ci la remplace.",
     "withdraw": "Retirer l’approbation",
     "withdraw_effect": "Les tâches avec droits d’administrateur sur {device} attendront alors que vous l’approuviez à nouveau.",
     "not_approved": "Une autre clé attend désormais. Vérifiez-la avant de l’approuver.",
     "with_device": "Cela approuve aussi son service en arrière-plan, qui exécute les tâches avec droits d’administrateur.",
-    "several_wait_one": "Le service en arrière-plan de {count} Mac attend une approbation.",
-    "several_wait_other": "Les services en arrière-plan de {count} Mac attendent une approbation."
+    "several_wait_one": "Le service en arrière-plan de {count} ordinateur attend une approbation.",
+    "several_wait_other": "Les services en arrière-plan de {count} ordinateurs attendent une approbation."
   },
   "registrations": {
     "allow_again": "Autoriser à nouveau",

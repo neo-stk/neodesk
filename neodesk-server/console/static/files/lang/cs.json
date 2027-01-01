@@ -8264,13 +8264,13 @@
     "title": "Služba na pozadí",
     "waits": "Služba na pozadí čeká na schválení. Do té doby čekají úlohy s právy správce.",
     "changed": "Tato žádost nahradila jinou, která čekala.",
-    "replaces": "Služba na pozadí tohoto Macu už je schválená s jiným klíčem. Schválením tohoto klíče ho nahradíte.",
+    "replaces": "Služba na pozadí tohoto počítače už je schválená s jiným klíčem. Schválením tohoto klíče ho nahradíte.",
     "withdraw": "Odvolat schválení",
     "withdraw_effect": "Úlohy s právy správce na {device} pak čekají, dokud ji znovu neschválíte.",
     "not_approved": "Mezitím čeká jiný klíč. Než ho schválíte, zkontrolujte ho.",
     "with_device": "Schválí se tím i služba na pozadí, která spouští úlohy s právy správce.",
-    "several_wait_one": "Služba na pozadí {count} Macu čeká na schválení.",
-    "several_wait_other": "Služby na pozadí {count} Maců čekají na schválení."
+    "several_wait_one": "Služba na pozadí {count} počítače čeká na schválení.",
+    "several_wait_other": "Služby na pozadí {count} počítačů čekají na schválení."
   },
   "registrations": {
     "allow_again": "Znovu povolit",
