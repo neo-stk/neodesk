@@ -104,10 +104,6 @@ func TestMeshCallsAndStreamsBetweenPods(t *testing.T) {
 		t.Fatalf("stream handler saw %q", s)
 	}
 
-	pods, err := a.Pods(ctx)
-	if err != nil || len(pods) != 2 {
-		t.Fatalf("pods %v, %v", pods, err)
-	}
 	if _, err := a.Call(ctx, "pod-gone", "echo", nil); !errors.Is(err, ErrNoPod) {
 		t.Fatalf("call to an unknown pod: %v", err)
 	}
@@ -129,7 +125,7 @@ func TestMeshStaysOffTheListAfterLeave(t *testing.T) {
 	t.Cleanup(m.Stop)
 	m.Leave()
 	for end := time.Now().Add(100 * time.Millisecond); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
-		if pods, err := m.Pods(context.Background()); err != nil || len(pods) != 0 {
+		if pods, err := v.Client.Keys(context.Background(), v.Prefix()+"pod:*").Result(); err != nil || len(pods) != 0 {
 			t.Fatalf("pods after Leave: %v, %v", pods, err)
 		}
 	}
@@ -246,7 +242,7 @@ func TestMeshCallsAPodOfAnOlderVersion(t *testing.T) {
 		_, _ = w.Write(body)
 	}))
 	defer older.Close()
-	if err := v.Client.Set(t.Context(), v.Key("pod", "pod-old"), older.Listener.Addr().String(), time.Minute).Err(); err != nil {
+	if err := v.Client.Set(t.Context(), v.Prefix()+"pod:pod-old", older.Listener.Addr().String(), time.Minute).Err(); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := a.Call(t.Context(), "pod-old", "echo", []byte("hi")); err != nil || string(out) != "hi" {

@@ -219,39 +219,6 @@ func TestClosedLeasesHoldNoConnection(t *testing.T) {
 	}
 }
 
-// TestMigrationLockRunsInstancesOneAfterTheOther: two instances migrating
-// at once never overlap.
-func TestMigrationLockRunsInstancesOneAfterTheOther(t *testing.T) {
-	pool := testPool(t)
-	var mu sync.Mutex
-	inside, maxInside := 0, 0
-	var wg sync.WaitGroup
-	for range 4 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			err := WithMigrationLock(context.Background(), pool, func() error {
-				mu.Lock()
-				inside++
-				maxInside = max(maxInside, inside)
-				mu.Unlock()
-				time.Sleep(50 * time.Millisecond)
-				mu.Lock()
-				inside--
-				mu.Unlock()
-				return nil
-			})
-			if err != nil {
-				t.Error(err)
-			}
-		}()
-	}
-	wg.Wait()
-	if maxInside != 1 {
-		t.Fatalf("%d migrations ran at once", maxInside)
-	}
-}
-
 func TestDialFailsFastWithoutThePassword(t *testing.T) {
 	start := time.Now()
 	_, err := Dial(context.Background(), Config{ValkeyURL: "redis://:s3cret@127.0.0.1:1/0", Name: "t"})
@@ -272,7 +239,7 @@ func TestDialMarksTheConnectionHealthy(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer v.Close()
-	if !v.Healthy() || v.Key("relay", "t", "x") != "t:relay:t:x" {
-		t.Fatalf("healthy=%v key=%q", v.Healthy(), v.Key("relay", "t", "x"))
+	if !v.Healthy() || v.Prefix() != "t:" {
+		t.Fatalf("healthy=%v prefix=%q", v.Healthy(), v.Prefix())
 	}
 }

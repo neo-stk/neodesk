@@ -7,7 +7,7 @@ import (
 
 // installLockClass is the first key of the installation's migration lock,
 // the PostgreSQL advisory lock (installLockClass, 0) that the server takes
-// around its migrations (cluster.WithMigrationLock, migrateLockClass
+// around its migrations (cluster.LockInstallation, migrateLockClass
 // there). The two must stay equal.
 const installLockClass = 1851876710
 
