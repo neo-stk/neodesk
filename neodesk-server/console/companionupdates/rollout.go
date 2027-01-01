@@ -127,11 +127,6 @@ func readDoc(ctx context.Context, db rolloutReader) (rolloutDoc, error) {
 	return doc, nil
 }
 
-func readPins(ctx context.Context, db rolloutReader) (pins, error) {
-	doc, err := readDoc(ctx, db)
-	return doc.Groups, err
-}
-
 func (s *Service) changeDoc(ctx context.Context, change func(*store.Tx, *rolloutDoc) error) error {
 	return s.opts.Store.InTx(ctx, func(tx *store.Tx) error {
 		// Serialize assignments and pin changes on the shared settings row.

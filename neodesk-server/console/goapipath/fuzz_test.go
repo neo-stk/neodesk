@@ -78,11 +78,6 @@ func FuzzSafeSegment(f *testing.F) {
 		if strings.ContainsAny(segment, "/\\?#&=:@+ ") {
 			t.Fatalf("segment %q of %q holds a character with a meaning in a URL", segment, value)
 		}
-		// A segment keeps the whole path inside the API: the client's
-		// check takes it unless it holds two dots in a row
-		if _, err := AssertSafeGoAPIRelativePath("/x/" + segment + "/y"); err != nil && !strings.Contains(id, "..") {
-			t.Fatalf("path with segment %q refused: %v", segment, err)
-		}
 	})
 }
 

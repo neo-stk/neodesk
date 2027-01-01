@@ -24,10 +24,10 @@ import (
 	"strings"
 	"syscall"
 	"time"
-	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // Imported is a release ImportLatest stored.
@@ -81,12 +81,6 @@ type Pending struct {
 
 // Tag is the release the import takes.
 func (p *Pending) Tag() string { return p.tag }
-
-// BeginLatest starts an import of the newest release; it is Begin with an
-// empty tag.
-func (s *Service) BeginLatest(ctx context.Context) (*Pending, error) {
-	return s.Begin(ctx, "")
-}
 
 // Begin starts an import: it takes the cache's import (none other runs
 // until Finish), chooses the source, resolves the tag (the newest release
@@ -190,7 +184,7 @@ func (s *Service) storeFrom(ctx context.Context, files releaseFiles, tag string,
 	if keyText == "" {
 		return Imported{}, errors.New("generic_agent_release_public_key_missing")
 	}
-	signature := decodeBase64(jsTrim(decodeUTF8(signatureBody)))
+	signature := decodeBase64(jsTrim(string(bytes.Runes(signatureBody))))
 	key := decodeBase64(keyText)
 	if len(key) != ed25519.PublicKeySize || len(signature) != ed25519.SignatureSize ||
 		!ed25519.Verify(ed25519.PublicKey(key), manifestBody, signature) {
@@ -199,9 +193,6 @@ func (s *Service) storeFrom(ctx context.Context, files releaseFiles, tag string,
 	manifest, err := parseJSON(manifestBody)
 	if err != nil {
 		return Imported{}, err
-	}
-	if manifest == nil {
-		return Imported{}, errors.New("Cannot read properties of null (reading 'schema_version')")
 	}
 	manifestAssets, _ := goapi.Dig(manifest, "assets").([]any)
 	if goapi.Dig(manifest, "schema_version") != float64(1) || !IsSKU(goapi.Dig(manifest, "sku")) ||
@@ -221,7 +212,7 @@ func (s *Service) storeFrom(ctx context.Context, files releaseFiles, tag string,
 	}
 
 	checksums := map[string]string{}
-	for _, line := range reLineBreak.Split(decodeUTF8(sumsBody), -1) {
+	for _, line := range reLineBreak.Split(string(bytes.Runes(sumsBody)), -1) {
 		if m := reChecksumLine.FindStringSubmatch(jsTrim(line)); m != nil {
 			checksums[m[2]] = m[1]
 		}
@@ -248,9 +239,6 @@ func (s *Service) storeFrom(ctx context.Context, files releaseFiles, tag string,
 		return Imported{}, fsError(err, "mkdir", staging, "")
 	}
 	for _, asset := range manifestAssets {
-		if asset == nil {
-			return Imported{}, errors.New("Cannot read properties of null (reading 'name')")
-		}
 		name := safeName(goapi.Dig(asset, "name"))
 		sha := jsString(goapi.Dig(asset, "sha256"), "")
 		if name == "" || !reSHA256.MatchString(sha) || reservedNames[name] {
@@ -726,7 +714,7 @@ func requestError(err error, target *url.URL) error {
 // parseJSON is JSON.parse of a downloaded file, with V8's message for
 // text that is no JSON.
 func parseJSON(body []byte) (any, error) {
-	text := []byte(decodeUTF8(body))
+	text := []byte(string(bytes.Runes(body)))
 	v, err := goapi.Parse(text)
 	if err != nil {
 		if _, jsErr := branding.ParseJSON(text); jsErr != nil {
@@ -763,28 +751,7 @@ func jsString(v any, fallback string) string {
 
 // jsTrim is String.prototype.trim.
 func jsTrim(s string) string {
-	return strings.TrimFunc(s, func(r rune) bool {
-		switch r {
-		case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-			return true
-		}
-		return r >= 0x2000 && r <= 0x200A
-	})
-}
-
-// decodeUTF8 reads bytes as UTF-8 text, each byte that is no part of a
-// character becoming U+FFFD.
-func decodeUTF8(b []byte) string {
-	if utf8.Valid(b) {
-		return string(b)
-	}
-	var out strings.Builder
-	for len(b) > 0 {
-		r, size := utf8.DecodeRune(b)
-		out.WriteRune(r)
-		b = b[size:]
-	}
-	return out.String()
+	return strings.TrimFunc(s, httpx.IsJSSpace)
 }
 
 // decodeBase64 is Buffer.from(text, 'base64'): both alphabets, everything

@@ -4,6 +4,9 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // A backup carries the maintenance windows, the paused and muted rules,
@@ -28,7 +31,7 @@ func TestBackupCarriesMaintenance(t *testing.T) {
 			for _, table := range []string{"maintenance_windows", "maintenance_snoozes", "maintenance_quiet_hours", "maintenance_alert_marks"} {
 				mustExec(t, in.db, `DELETE FROM `+table)
 			}
-			if _, err := ImportAllTables(ctx, in.db, parsedJSON(t, string(dump.JSON))); err != nil {
+			if _, err := importAllTables(ctx, in.db, parsedJSON(t, string(dump.JSON)), time.Now, nil, 0); err != nil {
 				t.Fatal(err)
 			}
 			for query, want := range map[string]string{
@@ -37,7 +40,7 @@ func TestBackupCarriesMaintenance(t *testing.T) {
 				`SELECT days || ':' || start_time || '-' || end_time || ':' || summary FROM maintenance_quiet_hours`:                         "mon:20:00-07:00:drop",
 				`SELECT window_name FROM maintenance_alert_marks`:                                                                            "Patch night",
 			} {
-				got, err := readStrings(ctx, in.db, query)
+				got, err := store.ReadStrings(ctx, in.db, query)
 				if err != nil {
 					t.Fatal(err)
 				}

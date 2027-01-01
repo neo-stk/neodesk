@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 const (
@@ -126,7 +128,7 @@ func WriteOSRestartRequest(dataDir string, r OSRestartRequest) error {
 // waiting, for the root unit or for an update to end.
 func OSRestartRequestWaits(dataDir string) bool {
 	dir := ApplianceDir(dataDir)
-	return exists(filepath.Join(dir, osRestartRequestFile)) || exists(filepath.Join(dir, osRestartKeptFile))
+	return files.Exists(filepath.Join(dir, osRestartRequestFile)) || files.Exists(filepath.Join(dir, osRestartKeptFile))
 }
 
 // TakeOSRestartRequest atomically reads and unlinks os-restart-request.json.

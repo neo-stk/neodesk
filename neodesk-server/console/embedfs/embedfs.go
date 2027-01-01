@@ -26,7 +26,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"sort"
 	"time"
 )
 
@@ -356,15 +355,11 @@ func emptyFolder(dir string) error {
 	if err != nil {
 		return err
 	}
-	names := make([]string, 0, len(entries))
 	for _, e := range entries {
-		if e.Name() != Placeholder {
-			names = append(names, e.Name())
+		if e.Name() == Placeholder {
+			continue
 		}
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		if err := os.RemoveAll(filepath.Join(dir, name)); err != nil {
+		if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
 			return fmt.Errorf("empty %s: %w", dir, err)
 		}
 	}

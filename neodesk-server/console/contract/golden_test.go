@@ -15,7 +15,7 @@ func TestGoldenRoundTrip(t *testing.T) {
 		Body:    Body{Kind: BodyBytes, Type: "text/html", Length: 12, SHA256: "ab", Head: "<!doctype html> <b>&amp;</b>"},
 	}
 	refused := jsonAnswer(403, `{"success": false, "error": "Forbidden <b>", "n": 12345678901234567890, "f": 1.50, "nothing": null, "list": []}`)
-	redirect := Answer{Status: 302, Redirects: []string{"/a"}, Headers: map[string][]string{"location": {"/login"}}, Body: Body{Kind: BodyEmpty}}
+	redirect := Answer{Status: 302, Headers: map[string][]string{"location": {"/login"}}, Body: Body{Kind: BodyEmpty}}
 	timeout := Answer{Failed: "timeout", Body: Body{Kind: BodyEmpty}}
 
 	g := &Golden{
@@ -23,7 +23,7 @@ func TestGoldenRoundTrip(t *testing.T) {
 		Recordings: 2,
 		Request:    RequestInfo{Method: "GET", Path: "/api/devices/999999999", Notes: []string{"no CSRF token"}},
 		Answers: []GoldenAnswer{
-			{Roles: []Role{SignedOut, "pro"}, Status: redirect.Status, Redirects: redirect.Redirects, Headers: redirect.Headers, Body: redirect.Body},
+			{Roles: []Role{SignedOut, "pro"}, Status: redirect.Status, Headers: redirect.Headers, Body: redirect.Body},
 			{Roles: []Role{"viewer"}, Status: refused.Status, Headers: refused.Headers, Body: refused.Body, Volatile: []VolatileMark{{Path: "error", Format: "Aaaaaaaaa <a>"}, {Path: "list[#]"}, {Path: "n", Integer: true}, {Path: "f", Pattern: `^9+\.9+$`}}, VolatileHeaders: []string{"content-type"}},
 			{Roles: []Role{"operator"}, Status: page.Status, Headers: page.Headers, Body: page.Body},
 			{Roles: []Role{"admin"}, Failed: timeout.Failed, Body: timeout.Body},
@@ -86,7 +86,7 @@ func contentOf(g *Golden) []any {
 		}
 		meta := a.Body
 		meta.JSON = nil
-		out = append(out, []any{a.Roles, a.Status, a.Failed, a.Redirects, a.Headers, a.Volatile, a.VolatileHeaders, meta, body})
+		out = append(out, []any{a.Roles, a.Status, a.Failed, a.Headers, a.Volatile, a.VolatileHeaders, meta, body})
 	}
 	return out
 }

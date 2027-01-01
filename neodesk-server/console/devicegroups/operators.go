@@ -2,7 +2,6 @@ package devicegroups
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -16,11 +15,6 @@ import (
 // Who hears of a device: the folder it is in, and the accounts on the
 // access lists of that folder and of the device groups it belongs to. The
 // help request mail (package helpmail) asks, with the console's database.
-
-// ErrAssignmentsNotIterable is the error the old console threw from these
-// lookups for every device (BUGS PA8). The recorded runs of the help
-// request mail replay it (package helpmail, TestEventVectors).
-var ErrAssignmentsNotIterable = errors.New("(assignments || []) is not iterable")
 
 // lookups is a Service on db for the lookups below.
 func lookups(db *store.DB) *Service {
@@ -165,7 +159,7 @@ func (s *Service) collectAccessList(ctx context.Context, group access.DeviceGrou
 		names.add(name)
 	}
 	for _, guid := range access.StoredGroupGUIDs(group.AllowedGroups) {
-		members, err := readRows(ctx, s.db, `
+		members, err := Rows(ctx, s.db, `
 			SELECT u.username FROM users u
 			INNER JOIN user_group_members ugm ON ugm.user_id = u.id
 			INNER JOIN user_groups ug ON ug.id = ugm.user_group_id
@@ -204,7 +198,7 @@ func ResolveOperatorEmailsForDevice(ctx context.Context, db *store.DB, deviceID 
 	for i, name := range names {
 		args[i] = name
 	}
-	rows, err := readRows(ctx, db, `SELECT username, email FROM users
+	rows, err := Rows(ctx, db, `SELECT username, email FROM users
 		WHERE username IN (`+strings.TrimSuffix(strings.Repeat("?,", len(names)), ",")+`) AND email IS NOT NULL AND email != ''
 		AND `+db.Pick(`COALESCE(disabled, 0) = 0`, `COALESCE(disabled, FALSE) = FALSE`), args...)
 	if err != nil {

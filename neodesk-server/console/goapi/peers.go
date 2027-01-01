@@ -12,7 +12,7 @@ import (
 // Peers and their tags.
 
 // GetAllPeers calls GET /api/peers, with include_deleted=true when asked,
-// and returns the peers normalised (NormalisePeer). Every failure gives an
+// and returns the peers normalised (normalisePeer). Every failure gives an
 // empty list.
 func (c *Client) GetAllPeers(ctx context.Context, includeDeleted bool) []*Object {
 	peers, _ := c.listPeers(ctx, includeDeleted)
@@ -158,19 +158,4 @@ func (c *Client) SetPeerTags(ctx context.Context, id string, tags any) *Object {
 		payload = list
 	}
 	return c.wrapped(ctx, f2, http.MethodPut, "/peers/"+seg(id)+"/tags", Body(NewObject("tags", payload)))
-}
-
-// GetPeersByTag calls GET /api/tags/{tag}/peers and returns the peers
-// normalised. The rows carry no live state, so "online" is always false.
-// Every failure gives an empty list.
-func (c *Client) GetPeersByTag(ctx context.Context, tag string) []*Object {
-	data, e := c.data(ctx, http.MethodGet, "/tags/"+seg(tag)+"/peers")
-	var peers []any
-	if e == nil {
-		peers, e = listOf(data, "peers")
-	}
-	if e != nil {
-		return []*Object{}
-	}
-	return normalisePeers(peers, c.now())
 }

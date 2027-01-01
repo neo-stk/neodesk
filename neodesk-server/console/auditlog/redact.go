@@ -3,7 +3,10 @@ package auditlog
 import (
 	"regexp"
 	"strings"
+	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
 // The helpers in this file take text as JavaScript sees it: white space is
@@ -25,31 +28,6 @@ const (
 	jsNonSpace = `[^` + jsSpaceClass + `]`
 	lineSpace  = `[` + lineSpaceClass + `]`
 )
-
-func isJSSpace(r rune) bool {
-	switch {
-	case r >= '\t' && r <= '\r', r == ' ', r == 0xA0, r == 0x1680:
-		return true
-	case r >= 0x2000 && r <= 0x200A:
-		return true
-	case r == 0x2028, r == 0x2029, r == 0x202F, r == 0x205F, r == 0x3000, r == 0xFEFF:
-		return true
-	}
-	return false
-}
-
-func trimJSSpace(s string) string {
-	return strings.TrimFunc(s, isJSSpace)
-}
-
-// toUTF8 returns s with every byte that is not part of a UTF-8 sequence
-// replaced by U+FFFD.
-func toUTF8(s string) string {
-	if utf8.ValidString(s) {
-		return s
-	}
-	return string([]rune(s))
-}
 
 // foldASCII writes a regular expression that matches word in any ASCII
 // letter case. The (?i) flag is not used because it also matches U+017F for
@@ -96,7 +74,7 @@ var lineBreaks = strings.NewReplacer("\r", `\n`, "\n", `\n`, "\u2028", `\n`, "\u
 // SanitizeLogValue makes a value safe to put on one log line: every CR, LF,
 // U+2028 and U+2029 becomes the two characters \n.
 func SanitizeLogValue(s string) string {
-	return lineBreaks.Replace(toUTF8(s))
+	return lineBreaks.Replace(string([]rune(s)))
 }
 
 // RedactUsername shortens a name to its first and last character around
@@ -108,11 +86,11 @@ func SanitizeLogValue(s string) string {
 // as U+FFFD: the name is cut by UTF-16 code units, and half a surrogate
 // pair is what a log file or a database shows as U+FFFD.
 func RedactUsername(username string) string {
-	value := trimJSSpace(toUTF8(username))
+	value := jsbind.Trim(string([]rune(username)))
 	if value == "" {
 		return "(empty)"
 	}
-	if utf16Length(value) <= 2 {
+	if len(utf16.Encode([]rune(value))) <= 2 {
 		return "***"
 	}
 	first, _ := utf8.DecodeRuneInString(value)
@@ -126,17 +104,6 @@ func codeUnit(r rune) string {
 		return "\uFFFD"
 	}
 	return string(r)
-}
-
-func utf16Length(s string) int {
-	n := 0
-	for _, r := range s {
-		n++
-		if r >= 0x10000 {
-			n++
-		}
-	}
-	return n
 }
 
 // RedactDetails prepares the free text of an audit entry for the details
@@ -155,7 +122,7 @@ func RedactDetails(details string) string {
 	if details == "" {
 		return ""
 	}
-	text := toUTF8(details)
+	text := string([]rune(details))
 	text = replaceSubmatches(userLabel, text, func(groups []string) string {
 		return groups[1] + ": " + RedactUsername(groups[2])
 	})

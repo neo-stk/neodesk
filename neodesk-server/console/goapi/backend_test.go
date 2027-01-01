@@ -13,7 +13,6 @@ type fakeStore struct {
 	stats       any
 	folders     map[string]any
 	sysinfo     []*Object
-	settings    map[string]string
 	updated     []string
 	failFolders bool
 	failSysinfo bool
@@ -48,14 +47,6 @@ func (s *fakeStore) UpdateDevice(_ context.Context, id string, data *Object) err
 	}
 	out, _ := data.MarshalJSON()
 	s.updated = append(s.updated, id+" "+string(out))
-	return nil
-}
-
-func (s *fakeStore) SetSetting(_ context.Context, key, value string) error {
-	if s.settings == nil {
-		s.settings = map[string]string{}
-	}
-	s.settings[key] = value
 	return nil
 }
 
@@ -377,14 +368,8 @@ func TestBackendPassesThrough(t *testing.T) {
 	api := &fakeAPI{answer: answerJSON(200, okBody)}
 	b := NewBackend(New(api), store)
 
-	if b.GetActiveBackend() != "neodesk" || !b.IsNeoDesk() {
+	if b.GetActiveBackend() != "neodesk" {
 		t.Error("the backend is not neodesk")
-	}
-	if err := b.SetActiveBackend(ctx, "rustdesk"); err == nil || err.Error() != "Invalid backend: rustdesk. Only 'neodesk' is supported." {
-		t.Errorf("SetActiveBackend(rustdesk) = %v", err)
-	}
-	if err := b.SetActiveBackend(ctx, "neodesk"); err != nil || store.settings["server_backend"] != "neodesk" {
-		t.Errorf("SetActiveBackend(neodesk) = %v, settings %v", err, store.settings)
 	}
 	if got := toJSON(t, b.SyncOnlineStatus()); got != `{"synced":0,"skipped":true,"reason":"neodesk_manages_state"}` {
 		t.Errorf("SyncOnlineStatus = %s", got)
@@ -397,30 +382,18 @@ func TestBackendPassesThrough(t *testing.T) {
 		body string
 	}{
 		{"GetHealth", func() { b.GetHealth(ctx) }, "GET /api/health/detail", ""},
-		{"GetServerInfo", nil, "", ""},
 		{"DeleteDevice", func() { b.DeleteDevice(ctx, "P1", DeleteOptions{Revoke: true}) }, "DELETE /api/peers/P1?revoke=true", ""},
 		{"RestoreDevice", func() { b.RestoreDevice(ctx, "P1") }, "POST /api/peers/P1/restore", ""},
 		{"SetBanStatus on", func() { b.SetBanStatus(ctx, "P1", true, "why") }, "POST /api/peers/P1/ban", `{"reason":"why"}`},
 		{"SetBanStatus off", func() { b.SetBanStatus(ctx, "P1", false, "why") }, "POST /api/peers/P1/unban", ""},
 		{"ChangePeerID", func() { b.ChangePeerID(ctx, "P1", "P2") }, "POST /api/peers/P1/change-id", `{"new_id":"P2"}`},
-		{"GetStatusSummary", func() { b.GetStatusSummary(ctx) }, "GET /api/peers/status/summary", ""},
-		{"GetBlocklist", func() { b.GetBlocklist(ctx) }, "GET /api/blocklist", ""},
-		{"RemoveBlocklistEntry", func() { b.RemoveBlocklistEntry(ctx, "1.2.3.4") }, "DELETE /api/blocklist/1.2.3.4", ""},
 		{"SetPeerTags", func() { b.SetPeerTags(ctx, "P1", "a,b") }, "PUT /api/peers/P1/tags", `{"tags":["a","b"]}`},
-		{"GetPeersByTag", func() { b.GetPeersByTag(ctx, "a") }, "GET /api/tags/a/peers", ""},
-		{"GetAuditEvents", func() { b.GetAuditEvents(ctx, 5.0) }, "GET /api/audit/events?limit=5", ""},
 	}
 	for _, c := range calls {
-		if c.call == nil {
-			continue
-		}
 		api.requests, api.bodies = nil, nil
 		c.call()
 		if len(api.requests) != 1 || api.requests[0] != c.want || api.bodies[0] != c.body {
 			t.Errorf("%s: requests %q bodies %q, want %s %s", c.name, api.requests, api.bodies, c.want, c.body)
 		}
-	}
-	if got := toJSON(t, b.GetServerInfo(ctx)); got != `{"health":{"ok":true},"stats":{"ok":true},"backend":"neodesk"}` {
-		t.Errorf("GetServerInfo = %s", got)
 	}
 }

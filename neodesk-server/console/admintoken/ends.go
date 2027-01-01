@@ -27,6 +27,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -265,7 +267,7 @@ func (s *Service) Sweep(ctx context.Context) ([]*Ending, error) {
 			if err != nil {
 				return err
 			}
-			for _, id := range sortedKeys(found) {
+			for _, id := range slices.Sorted(maps.Keys(found)) {
 				found[id].Why = EndDeleted
 				gone = append(gone, found[id])
 			}
@@ -369,15 +371,6 @@ func (s *Service) OpenMade(ctx context.Context, ids []string) (map[string]Made, 
 		out[id] = e.Ended
 	}
 	return out, nil
-}
-
-func sortedKeys(m map[string]*Ending) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }
 
 // The prefixes of the server_config rows that hold credentials.

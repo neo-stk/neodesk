@@ -347,13 +347,13 @@ func snapshot(t *testing.T, db *store.DB) map[string][]string {
 	ctx := context.Background()
 	out := map[string][]string{}
 	if db.IsPostgres() {
-		names, err := readStrings(ctx, db, `SELECT table_name FROM information_schema.tables
+		names, err := store.ReadStrings(ctx, db, `SELECT table_name FROM information_schema.tables
 			WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'`)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, n := range names {
-			rows, err := readStrings(ctx, db, `SELECT t::text FROM `+quoteIdent(n)+` t`)
+			rows, err := store.ReadStrings(ctx, db, `SELECT t::text FROM `+quoteIdent(n)+` t`)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -362,7 +362,7 @@ func snapshot(t *testing.T, db *store.DB) map[string][]string {
 		}
 		return out
 	}
-	names, err := readStrings(ctx, db, `SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'`)
+	names, err := store.ReadStrings(ctx, db, `SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,7 +375,7 @@ func snapshot(t *testing.T, db *store.DB) map[string][]string {
 		for i, c := range cols {
 			exprs[i] = "quote(+" + quoteIdent(c) + ")"
 		}
-		rows, err := readStrings(ctx, db, `SELECT `+strings.Join(exprs, " || '|' || ")+` FROM `+quoteIdent(n))
+		rows, err := store.ReadStrings(ctx, db, `SELECT `+strings.Join(exprs, " || '|' || ")+` FROM `+quoteIdent(n))
 		if err != nil {
 			t.Fatal(err)
 		}

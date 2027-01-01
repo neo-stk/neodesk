@@ -4,10 +4,8 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"math"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -209,12 +207,7 @@ func TestBuildTypesMatchNode(t *testing.T) {
 	}
 	load(t, "build_types", &cases)
 	for _, c := range cases {
-		input, _ := goapi.FromGo(c.Input)
 		switch c.Kind {
-		case "product":
-			if got := NormalizeProductType(input); got != c.Out {
-				t.Errorf("product %#v: node %v, go %v", c.Input, c.Out, got)
-			}
 		case "status":
 			text := c.Input.(string)
 			if got := normalizeBuildStatus(text); got != c.Out || isQueuedBuildStatus(text) != c.Queued {
@@ -251,10 +244,14 @@ func TestCustomTxtMatchesNode(t *testing.T) {
 			t.Fatal(err)
 		}
 		opt := func(name string) any { return undefinedToNil(prop(raw, name)) }
-		o := CustomTxtOptions{AppName: opt("appName"), Host: opt("host"), Relay: opt("relay"), API: opt("api"), Key: opt("key")}
-		if o2, _ := raw.(*goapi.Object); o2.Has("disableSettings") && prop(raw, "disableSettings") != "__undefined__" {
-			o.DisableSettings, o.DisableSettingsSet = prop(raw, "disableSettings"), true
+		// The console asks with a yes or a no; Node also took "Y" and "y", and
+		// a missing one as yes
+		disable := true
+		if given, _ := raw.(*goapi.Object); given.Has("disableSettings") && prop(raw, "disableSettings") != "__undefined__" {
+			v := prop(raw, "disableSettings")
+			disable = v == true || v == "Y" || v == "y"
 		}
+		o := CustomTxtOptions{AppName: opt("appName"), Host: opt("host"), Relay: opt("relay"), API: opt("api"), Key: opt("key"), DisableSettings: disable}
 		json := BuildCompanionCustomTxt(o)
 		if fixed, changed := withFixedRelay(c.JSON, "relay-server"); changed {
 			// The texts made from it are checked by every other case
@@ -341,22 +338,6 @@ func TestGenerationKeysMatchNode(t *testing.T) {
 	for _, c := range cases {
 		if got := GenerationKey(c.Fingerprint, c.Commit); got != c.Key {
 			t.Errorf("%s:%s: node %s, go %s", c.Fingerprint, c.Commit, c.Key, got)
-		}
-	}
-}
-
-// The luminance channels are what Math.pow gave; Go's math.Pow has to give
-// the same bits for the contrast rule to decide alike.
-func TestLuminanceMatchesNode(t *testing.T) {
-	var bits []string
-	load(t, "luminance", &bits)
-	for i, want := range bits {
-		got := strconv.FormatUint(math.Float64bits(luminanceChannel(uint64(i))), 16)
-		for len(got) < 16 {
-			got = "0" + got
-		}
-		if got != want {
-			t.Errorf("channel %d: node %s, go %s", i, want, got)
 		}
 	}
 }

@@ -186,12 +186,6 @@ func TestClearCookie(t *testing.T) {
 	}
 }
 
-func TestHashToken(t *testing.T) {
-	if got := HashToken("abc"); got != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" {
-		t.Errorf("HashToken(abc) = %s", got)
-	}
-}
-
 func TestAttachGrant(t *testing.T) {
 	var asked []string
 	answer, status := `{"valid":true,"id":"g1","peer_ids":["dev-1"],"view_only":true}`, 200

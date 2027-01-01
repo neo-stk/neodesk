@@ -1,31 +1,8 @@
 package auditlog
 
 import (
-	"strings"
 	"testing"
 )
-
-// TestRedactURLPasswordWithAt: a URL the parser refuses loses its whole
-// user part up to the last "@" before the path, also a password with "@"
-// in it (BUGS.md AL3).
-func TestRedactURLPasswordWithAt(t *testing.T) {
-	for _, c := range []struct{ in, want string }{
-		{"http://user:p@ss@exa mple.com/", "http://***@exa mple.com/"},
-		{"http://u:a@b@c@h:65536/x", "http://***@h:65536/x"},
-		{"//u:p@@host/x@y", "//***@host/x@y"},
-		{"http://u:@@@exa mple.com", "http://***@exa mple.com"},
-		// An empty user part has nothing to mask
-		{"//@h", "//@h"},
-	} {
-		got := RedactURL(c.in)
-		if got != c.want {
-			t.Errorf("RedactURL(%q) = %q, want %q", c.in, got, c.want)
-		}
-		if strings.Contains(got, "ss@") || strings.Contains(got, "b@c") || strings.Contains(got, "@@") {
-			t.Errorf("RedactURL(%q) = %q keeps part of the password", c.in, got)
-		}
-	}
-}
 
 // TestRedactDetailsEndsTheNameAtPunctuation: the name after the label of a
 // sign-in entry ends before ";", so it is shortened whole (BUGS.md S19).

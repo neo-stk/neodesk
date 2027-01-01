@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -49,7 +50,7 @@ func TestAuditRefsRestoreWithTheirLog(t *testing.T) {
 			}
 			restore := func(tables string) ImportResult {
 				t.Helper()
-				res, err := ImportAllTables(ctx, in.db, parsedJSON(t, `{"tables":{`+tables+`}}`))
+				res, err := importAllTables(ctx, in.db, parsedJSON(t, `{"tables":{`+tables+`}}`), time.Now, nil, 0)
 				if err != nil {
 					t.Fatal(err)
 				}

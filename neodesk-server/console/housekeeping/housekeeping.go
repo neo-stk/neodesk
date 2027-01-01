@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jobs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
@@ -265,7 +266,7 @@ func (j *Jobs) every(ctx context.Context, interval time.Duration, lease func() b
 // character are the number. No digits, or a value of zero, give the
 // fallback.
 func parseIntOr(text string, fallback float64) float64 {
-	s := strings.TrimLeftFunc(text, isJSSpace)
+	s := strings.TrimLeftFunc(text, httpx.IsJSSpace)
 	negative := false
 	if s != "" && (s[0] == '+' || s[0] == '-') {
 		negative = s[0] == '-'
@@ -286,14 +287,4 @@ func parseIntOr(text string, fallback float64) float64 {
 		value = -value
 	}
 	return value
-}
-
-// isJSSpace is JavaScript's white space and line terminators, what
-// parseInt skips in front of a number.
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200a
 }

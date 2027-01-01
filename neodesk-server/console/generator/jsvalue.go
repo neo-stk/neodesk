@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
@@ -28,17 +29,8 @@ import (
 // stringify writes it back as JSON.stringify does, "\ud83d", and dbText
 // stores it as the database drivers did, as U+FFFD.
 
-// isJSSpace reports what String.prototype.trim removes.
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200A
-}
-
 // jsTrim is String.prototype.trim.
-func jsTrim(s string) string { return strings.TrimFunc(s, isJSSpace) }
+func jsTrim(s string) string { return strings.TrimFunc(s, httpx.IsJSSpace) }
 
 // units returns the UTF-16 code units of s. A lone surrogate kept as
 // WTF-8 is one unit; a byte that is no character is U+FFFD.
@@ -165,29 +157,6 @@ func isObject(v any) bool {
 		return true
 	}
 	return false
-}
-
-// jsString is String(v).
-func jsString(v any) string {
-	switch t := v.(type) {
-	case nil:
-		return "null"
-	case string:
-		return t
-	case bool:
-		return strconv.FormatBool(t)
-	case float64:
-		return jsbind.NumberString(t)
-	case []any:
-		parts := make([]string, len(t))
-		for i, el := range t {
-			if el != nil {
-				parts[i] = jsString(el)
-			}
-		}
-		return strings.Join(parts, ",")
-	}
-	return "[object Object]"
 }
 
 // stringify is JSON.stringify(v): no white space, keys in property
@@ -326,28 +295,17 @@ func jsNumber(v any) float64 {
 	case string:
 		return jsbind.ParseNumber(t)
 	case []any:
-		return jsbind.ParseNumber(jsString(t))
+		return jsbind.ParseNumber(goapi.String(t))
 	}
 	return math.NaN()
 }
 
 // spread is {...dst, ...src}: the own keys of src set on dst in order. A
-// string spreads its code units under their indexes, a list its items.
+// src that is no object adds nothing.
 func spread(dst *goapi.Object, src any) *goapi.Object {
-	switch t := src.(type) {
-	case *goapi.Object:
-		if t != nil {
-			for _, k := range t.Keys() {
-				dst.Set(k, t.Get(k))
-			}
-		}
-	case []any:
-		for i, el := range t {
-			dst.Set(strconv.Itoa(i), el)
-		}
-	case string:
-		for i, u := range units(t) {
-			dst.Set(strconv.Itoa(i), fromUnits([]uint16{u}))
+	if t, ok := src.(*goapi.Object); ok && t != nil {
+		for _, k := range t.Keys() {
+			dst.Set(k, t.Get(k))
 		}
 	}
 	return dst
@@ -668,5 +626,3 @@ func (p *jsonParser) str() (string, error) {
 
 // byteOrderMark is U+FEFF in UTF-8.
 const byteOrderMark = "\xef\xbb\xbf"
-
-func mathNaN() float64 { return math.NaN() }

@@ -408,7 +408,6 @@ type valueVectors struct {
 		} `json:"snapshots"`
 	} `json:"validate"`
 	Numbers struct {
-		Fixed  [][3]any    `json:"fixed"`
 		Base64 [][2]string `json:"base64"`
 	} `json:"numbers"`
 }
@@ -498,20 +497,11 @@ func equalStrings(a, b []string) bool {
 	return true
 }
 
-func TestNumbersAndBase64MatchNode(t *testing.T) {
+func TestBase64MatchesNode(t *testing.T) {
 	var v valueVectors
 	loadVectors(t, "values.json.gz", &v)
-	if len(v.Numbers.Fixed) < 3000 || len(v.Numbers.Base64) < 2000 {
+	if len(v.Numbers.Base64) < 2000 {
 		t.Fatalf("too few vectors")
-	}
-	for _, c := range v.Numbers.Fixed {
-		n := int64(c[0].(float64))
-		if got := ToFixed(n, 1024, 1); got != c[1] {
-			t.Errorf("(%d/1024).toFixed(1): got %s, want %s", n, got, c[1])
-		}
-		if got := ToFixed(n, 1<<20, 2); got != c[2] {
-			t.Errorf("(%d/1048576).toFixed(2): got %s, want %s", n, got, c[2])
-		}
 	}
 	for _, c := range v.Numbers.Base64 {
 		if got := hex.EncodeToString(nodeBase64(c[0])); got != c[1] {

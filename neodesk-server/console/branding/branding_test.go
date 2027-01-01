@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"github.com/neodeskapp/neodesk/neodesk-server/brandmode"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -188,11 +189,8 @@ func TestThemeModesCSS(t *testing.T) {
 
 func TestThemePalettes(t *testing.T) {
 	s := oracleService(t)
-	palettes := s.GetThemePalettes()
-	dark, _ := palettes.Get("dark")
-	dark.(*Object).Set("bg_primary", "#000000")
-	again, _ := s.GetThemePalettes().Get("dark")
-	if got := again.(*Object).Text("bg_primary"); got != "#141616" {
+	s.palette("dark").Set("bg_primary", "#000000")
+	if got := s.palette("dark").Text("bg_primary"); got != "#141616" {
 		t.Errorf("a change to a returned palette reached the built-in one: bg_primary = %s", got)
 	}
 	// muted palette colours are translucent tints of their accent
@@ -203,7 +201,7 @@ func TestThemePalettes(t *testing.T) {
 				t.Errorf("%s %s = %q is not a translucent tint", mode, key, p.Text(key))
 			}
 		}
-		muted, _, _ := HexToMutedRGBA(p.Text("accent_blue"), 0.15)
+		muted, _ := hexToMutedRGBA(p.Text("accent_blue"), 0.15)
 		if muted != p.Text("accent_blue_muted") {
 			t.Errorf("%s: accent_blue_muted %q is not the tint of accent_blue (%q)", mode, p.Text("accent_blue_muted"), muted)
 		}
@@ -219,12 +217,12 @@ func TestThemePalettes(t *testing.T) {
 		{`{"theme_mode":"custom","colors":{"bg_primary":"   "}}`, "bg_primary", "#141616"},
 		{`{"colors":{"bg_primary":"#112233"}}`, "bg_primary", "#141616"},
 	} {
-		colors, err := s.ResolveThemeColors(mustParse(t, tc.branding))
+		colors, err := caught(s.resolveThemeColors, mustParse(t, tc.branding))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if got := colors.Text(tc.key); got != tc.want {
-			t.Errorf("ResolveThemeColors(%s).%s = %q, want %q", tc.branding, tc.key, got, tc.want)
+			t.Errorf("resolveThemeColors(%s).%s = %q, want %q", tc.branding, tc.key, got, tc.want)
 		}
 	}
 }
@@ -233,34 +231,25 @@ func TestNormalizers(t *testing.T) {
 	for _, tc := range []struct{ in, want string }{
 		{"auto", "dark"}, {"light", "light"}, {"custom", "custom"}, {"system", "system"}, {"nope", "dark"}, {"", "dark"}, {"Light", "dark"},
 	} {
-		if got, _ := NormalizeThemeMode(tc.in); got != tc.want {
-			t.Errorf("NormalizeThemeMode(%q) = %q, want %q", tc.in, got, tc.want)
+		if got, _ := caught(normalizeThemeMode, tc.in); got != tc.want {
+			t.Errorf("normalizeThemeMode(%q) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
 	for _, tc := range []struct{ in, want string }{
 		{"classic", "classic"}, {"single", "single"}, {" Slides ", "slides"}, {"nope", "classic"}, {"", "classic"},
 	} {
-		if got, _ := NormalizeLoginPromoMode(tc.in); got != tc.want {
-			t.Errorf("NormalizeLoginPromoMode(%q) = %q, want %q", tc.in, got, tc.want)
+		if got, _ := caught(normalizeLoginPromoMode, tc.in); got != tc.want {
+			t.Errorf("normalizeLoginPromoMode(%q) = %q, want %q", tc.in, got, tc.want)
 		}
-	}
-	if got, _ := ResolveLoginPromoMode("slides", false); got != "classic" {
-		t.Errorf("a mode that was never saved resolves to %q, want classic", got)
-	}
-	if got, _ := ResolveLoginPromoMode("slides", true); got != "slides" {
-		t.Errorf("a saved mode resolves to %q, want slides", got)
-	}
-	if got, _ := ResolveLoginPromoMode("single", true); got != "single" {
-		t.Errorf("a saved mode resolves to %q, want single", got)
 	}
 	for _, tc := range []struct{ in, want string }{
 		{"contain", "contain"}, {" repeat ", "repeat"}, {"center", "center"}, {"auto", "auto"}, {"cover", "cover"}, {"fill", "cover"}, {"", "cover"}, {"Cover", "cover"},
 	} {
-		if got, _ := NormalizeBackgroundSize(tc.in); got != tc.want {
-			t.Errorf("NormalizeBackgroundSize(%q) = %q, want %q", tc.in, got, tc.want)
+		if got, _ := caught(normalizeBackgroundSize, tc.in); got != tc.want {
+			t.Errorf("normalizeBackgroundSize(%q) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
-	if _, err := NormalizeThemeMode(mustParse(t, `{"toString":1}`)); Message(err) != "Cannot convert object to primitive value" {
+	if _, err := caught(normalizeThemeMode, mustParse(t, `{"toString":1}`)); Message(err) != "Cannot convert object to primitive value" {
 		t.Errorf("an object that cannot be text: error %v", err)
 	}
 }
@@ -282,9 +271,9 @@ func TestHexToMutedRGBA(t *testing.T) {
 		{"##58a6ff", 0.15, "", false},
 		{nil, 0.15, "", false},
 	} {
-		got, ok, err := HexToMutedRGBA(tc.hex, tc.alpha)
-		if err != nil || got != tc.want || ok != tc.ok {
-			t.Errorf("HexToMutedRGBA(%v, %v) = %q, %v, %v; want %q, %v", tc.hex, tc.alpha, got, ok, err, tc.want, tc.ok)
+		got, ok := hexToMutedRGBA(tc.hex, tc.alpha)
+		if got != tc.want || ok != tc.ok {
+			t.Errorf("hexToMutedRGBA(%v, %v) = %q, %v; want %q, %v", tc.hex, tc.alpha, got, ok, tc.want, tc.ok)
 		}
 	}
 }
@@ -305,12 +294,12 @@ func TestLoginSlides(t *testing.T) {
 		n := strconv.Itoa(i)
 		many = append(many, object("id", "s"+n, "image_url", "/uploads/bg-"+n+".jpg", "title", "T"+n, "body", "B"+n, "overlay", "40"))
 	}
-	capped, err := SanitizeLoginSlides(many)
+	capped, err := caught(sanitizeLoginSlides, many)
 	if err != nil || len(capped) != MaxLoginSlides || capped[0].(*Object).Text("title") != "T0" || capped[9].(*Object).Text("id") != "s9" {
 		t.Errorf("15 slides became %d: %s (%v)", len(capped), clip(Stringify(capped)), err)
 	}
 
-	got, err := SanitizeLoginSlides(mustParse(t, `[
+	got, err := caught(sanitizeLoginSlides, mustParse(t, `[
 		{"id":"bad","image_url":"javascript:alert(1)","title":"x"},
 		{"id":"proto","image_url":"//evil.example/x.png"},
 		{"id":"up","image_url":"/a/../b.png"},
@@ -330,18 +319,18 @@ func TestLoginSlides(t *testing.T) {
 	}
 
 	for _, raw := range []any{nil, Undefined, "", "[", "[]", "{}", []any{}, 5.0, []any{"x"}, mustParse(t, `[{"image_url":"data:x"}]`)} {
-		slides, err := SanitizeLoginSlides(raw)
+		slides, err := caught(sanitizeLoginSlides, raw)
 		if err != nil || Stringify(slides) != Stringify(DefaultLoginSlides()) {
-			t.Errorf("SanitizeLoginSlides(%s) = %s (%v), want the built-in slides", Stringify(raw), clip(Stringify(slides)), err)
+			t.Errorf("sanitizeLoginSlides(%s) = %s (%v), want the built-in slides", Stringify(raw), clip(Stringify(slides)), err)
 		}
 	}
 	// text that is a JSON list is read as one
-	fromText, _ := SanitizeLoginSlides(`[{"id":"a","image_url":"/x.png"}]`)
+	fromText, _ := caught(sanitizeLoginSlides, `[{"id":"a","image_url":"/x.png"}]`)
 	if len(fromText) != 1 || fromText[0].(*Object).Text("id") != "a" {
 		t.Errorf("slides from JSON text: %s", Stringify(fromText))
 	}
 	long := strings.Repeat("x", 500)
-	cut, _ := SanitizeLoginSlides([]any{object("id", long, "slide_key", strings.Repeat("k", 33), "image_url", "/x.png", "title", long, "body", long)})
+	cut, _ := caught(sanitizeLoginSlides, []any{object("id", long, "slide_key", strings.Repeat("k", 33), "image_url", "/x.png", "title", long, "body", long)})
 	slide := cut[0].(*Object)
 	if len(slide.Text("id")) != 64 || slide.Text("slide_key") != "" || len(slide.Text("title")) != 120 || len(slide.Text("body")) != 400 {
 		t.Errorf("limits: id %d, key %q, title %d, body %d", len(slide.Text("id")), slide.Text("slide_key"), len(slide.Text("title")), len(slide.Text("body")))
@@ -572,11 +561,11 @@ func TestStoredValuesCannotLeaveTheirDeclaration(t *testing.T) {
 
 func TestFontCSS(t *testing.T) {
 	s := oracleService(t)
-	escaped, _ := EscapeCSSString("Bad');}\nbody{color:red}\\Font\x00\x7f\"")
+	escaped, _ := caught(escapeCSSString, "Bad');}\nbody{color:red}\\Font\x00\x7f\"")
 	if want := `Bad\');}\a body{color:red}\\Font\0 \7f \"`; escaped != want {
-		t.Errorf("EscapeCSSString = %q, want %q", escaped, want)
+		t.Errorf("escapeCSSString = %q, want %q", escaped, want)
 	}
-	css, err := s.GenerateFontCSS("Heading');}\nbody{color:red}", "Body\\Font")
+	css, err := caughtFontCSS(s, "Heading');}\nbody{color:red}", "Body\\Font")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -592,10 +581,10 @@ func TestFontCSS(t *testing.T) {
 	if strings.Contains(css, "\nbody{color:red}") {
 		t.Errorf("a line break of the font name reached the stylesheet:\n%s", css)
 	}
-	if css, _ := s.GenerateFontCSS("", "  "); css != "" {
+	if css, _ := caughtFontCSS(s, "", "  "); css != "" {
 		t.Errorf("no fonts: %q", css)
 	}
-	if css, _ := s.GenerateFontCSS("", "Body"); strings.Contains(css, "h1, h2") || !strings.HasPrefix(css, ":root {\n    --font-family: 'Body',") {
+	if css, _ := caughtFontCSS(s, "", "Body"); strings.Contains(css, "h1, h2") || !strings.HasPrefix(css, ":root {\n    --font-family: 'Body',") {
 		t.Errorf("body font only: %q", css)
 	}
 
@@ -609,22 +598,22 @@ func TestFontCSS(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	css, _ = s.GenerateFontCSS(" My Font ", "My Font")
+	css, _ = caughtFontCSS(s, " My Font ", "My Font")
 	if strings.Count(css, "@import url('/fonts/my-font/font.css');") != 1 || !strings.HasPrefix(css, "@import url('/fonts/my-font/font.css');\n\n:root {\n") {
 		t.Errorf("import of an installed font:\n%s", css)
 	}
-	local, err := s.GetLocalFont("My  Font")
+	local, err := caught(s.getLocalFont, "My  Font")
 	if err != nil || Stringify(local) != `{"available":true,"css_path":"/fonts/my-font/font.css","weights":["400","700"],"file_count":2}` {
-		t.Errorf("GetLocalFont = %s, %v", Stringify(local), err)
+		t.Errorf("getLocalFont = %s, %v", Stringify(local), err)
 	}
 	// a font whose name has no ASCII letter or digit is not installed, and
 	// the stylesheet names it (BUGS BR2)
-	if css, err := s.GenerateFontCSS("微软雅黑", "Шрифт"); err != nil || strings.Contains(css, "@import") ||
+	if css, err := caughtFontCSS(s, "微软雅黑", "Шрифт"); err != nil || strings.Contains(css, "@import") ||
 		!strings.Contains(css, "--font-heading: '微软雅黑', sans-serif;") || !strings.Contains(css, "--font-family: 'Шрифт', -apple-system") {
 		t.Errorf("font names without ASCII: %q, %v", css, err)
 	}
-	if font, err := s.GetLocalFont("你好"); font != nil || err != nil {
-		t.Errorf("GetLocalFont of a name without ASCII: %s, %v", Stringify(font), err)
+	if font, err := caught(s.getLocalFont, "你好"); font != nil || err != nil {
+		t.Errorf("getLocalFont of a name without ASCII: %s, %v", Stringify(font), err)
 	}
 }
 
@@ -656,7 +645,7 @@ func TestFontFolderMustStayInside(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(s.opts.FontsDir, "escape")); err != nil {
 		t.Skipf("no symbolic links here: %v", err)
 	}
-	if _, err := s.GetLocalFont("escape"); Message(err) != "Path outside allowed directory" {
+	if _, err := caught(s.getLocalFont, "escape"); Message(err) != "Path outside allowed directory" {
 		t.Errorf("a font folder that links outside: %v", err)
 	}
 	if deleted, err := s.DeleteLocalFont("escape"); deleted || Message(err) != "Path outside allowed directory" {
@@ -782,7 +771,7 @@ func TestAppearanceAndReadability(t *testing.T) {
 		low.Set("bg_overlay", "24.9")
 		low.Set("login_bg_type", "gradient")
 		low.Set("login_bg_overlay", "25")
-		readability, err := s.AssessAppearanceReadability(low)
+		readability, err := caught(s.assessReadability, low)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -794,11 +783,11 @@ func TestAppearanceAndReadability(t *testing.T) {
 		if Stringify(readability) != want {
 			t.Errorf("readability\n got  %s\n want %s", Stringify(readability), want)
 		}
-		good, _ := s.AssessAppearanceReadability(mustParse(t, `{"colors":{"text_primary":"#ffffff","bg_primary":"#000000","bg_secondary":"#767676","text_secondary":"#ffffff","accent_blue":"#0000ff"}}`))
+		good, _ := caught(s.assessReadability, mustParse(t, `{"colors":{"text_primary":"#ffffff","bg_primary":"#000000","bg_secondary":"#767676","text_secondary":"#ffffff","accent_blue":"#0000ff"}}`))
 		if Stringify(good) != `{"ok":true,"issues":[]}` {
 			t.Errorf("readability of a readable palette: %s", Stringify(good))
 		}
-		if ratio, ok := contrastRatio("#000000", "#ffffff"); !ok || ratio != 21 {
+		if ratio, ok := ContrastRatio("#000000", "#ffffff"); !ok || ratio != 21 {
 			t.Errorf("contrast of black on white = %v, %v", ratio, ok)
 		}
 	})
@@ -1232,8 +1221,8 @@ func TestRemovePreviousLogo(t *testing.T) {
 		if err := s.SaveBranding(ctx, object("logo_url", tc.logoURL)); err != nil {
 			t.Fatal(err)
 		}
-		s.RemovePreviousLogo(ctx, tc.newName)
-		if removed := !exists(path); removed != tc.removed {
+		s.RemovePreviousPicture(ctx, "logo_url", tc.newName)
+		if removed := !files.Exists(path); removed != tc.removed {
 			t.Errorf("logo_url %q, new logo %q: removed = %v, want %v", tc.logoURL, tc.newName, removed, tc.removed)
 		}
 	}
@@ -1265,7 +1254,7 @@ func TestRemovePreviousPictureKeepsWhatIsInUse(t *testing.T) {
 	}
 	s.RemovePreviousPicture(ctx, "icon_url", "logo-new.png")
 	for _, name := range []string{logo, inCSS, icon} {
-		if !exists(filepath.Join(s.opts.UploadsDir, name)) {
+		if !files.Exists(filepath.Join(s.opts.UploadsDir, name)) {
 			t.Errorf("%s is gone", name)
 		}
 	}

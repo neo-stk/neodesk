@@ -13,24 +13,19 @@ type Report struct {
 	settings *Settings
 	started  time.Time
 
-	tallies map[string]*tally
-	// handlers is who answered each matrix route or case: layer, then ID.
-	handlers   map[string]map[string]string
-	hasRouting bool
-	findings   []string
-	seen       map[string]bool
-	problems   []string
-	slow       []slowRequest
+	tallies  map[string]*tally
+	findings []string
+	seen     map[string]bool
+	problems []string
+	slow     []slowRequest
 
 	// files, volatile and timeBound count what a recording wrote: golden
 	// files, volatile paths in them, and paths marked volatile because
 	// they hold a time close to now.
 	files, volatile, timeBound int
 	// frozen are the golden files a recording left as they are, because the
-	// Go console answers their requests. removed counts the golden files a
-	// first recording deleted: no route or case stands for them any more.
-	frozen  map[string]bool
-	removed int
+	// Go console answers their requests.
+	frozen map[string]bool
 	// recordedNew are the golden files of requests the Go console answers
 	// that a recording with CONTRACT_RECORD_NEW=1 wrote, because they were
 	// new.
@@ -59,18 +54,12 @@ func newReport(settings *Settings) *Report {
 		settings: settings,
 		started:  time.Now(),
 		tallies:  map[string]*tally{},
-		handlers: map[string]map[string]string{},
 		seen:     map[string]bool{},
 		frozen:   map[string]bool{},
 
 		recordedNew: map[string]bool{},
 		rewritten:   map[string]bool{},
 	}
-}
-
-// froze notes a golden file a recording left as it is.
-func (r *Report) froze(file string) {
-	r.frozen[file] = true
 }
 
 // count adds one checked (or recorded) answer to a group's tally.
@@ -85,13 +74,6 @@ func (r *Report) count(group string, passed bool) {
 	} else {
 		t.failed++
 	}
-}
-
-func (r *Report) answeredBy(layer, id, handler string) {
-	if r.handlers[layer] == nil {
-		r.handlers[layer] = map[string]string{}
-	}
-	r.handlers[layer][id] = handler
 }
 
 // finding notes something a person should look at: a request without an
@@ -117,7 +99,7 @@ func (r *Report) took(what string, d time.Duration) {
 }
 
 // Print writes the summary: per group how many answers passed and failed,
-// who answered, and the findings.
+// and the findings.
 func (r *Report) Print(w io.Writer) {
 	verb := "compared with"
 	passed := "passed"
@@ -143,28 +125,6 @@ func (r *Report) Print(w io.Writer) {
 	}
 	fmt.Fprintf(w, "  %-36s %6d %s %6d failed   (%d groups, %s)\n", "total", total.passed, passed, total.failed, len(groups), time.Since(r.started).Round(time.Second))
 
-	layers := make([]string, 0, len(r.handlers))
-	for layer := range r.handlers {
-		layers = append(layers, layer)
-	}
-	sort.Strings(layers)
-	for _, layer := range layers {
-		byHandler := map[string]int{}
-		for _, handler := range r.handlers[layer] {
-			byHandler[handler]++
-		}
-		what := "matrix routes"
-		if layer == "cases" {
-			what = "cases"
-		}
-		if !r.hasRouting {
-			fmt.Fprintf(w, "  answered by Go: not known for the %d %s (the console has no routing report)\n", len(r.handlers[layer]), what)
-			continue
-		}
-		fmt.Fprintf(w, "  answered by Go: %d of %d %s (node %d, nobody %d)\n",
-			byHandler[HandlerGo], len(r.handlers[layer]), what, byHandler[HandlerNode], byHandler[HandlerNone])
-	}
-
 	if r.settings.Record != Compare {
 		fmt.Fprintf(w, "  wrote %d golden files with %d volatile paths", r.files, r.volatile)
 		if r.timeBound > 0 {
@@ -177,9 +137,6 @@ func (r *Report) Print(w io.Writer) {
 		}
 		if len(r.rewritten) > 0 {
 			fmt.Fprintf(w, "  rewritten: %d (goldens of requests the Go console answers that CONTRACT_REWRITE names)\n", len(r.rewritten))
-		}
-		if r.removed > 0 {
-			fmt.Fprintf(w, "  removed %d golden files that no route or case stands for any more\n", r.removed)
 		}
 	}
 	printList(w, "answers that differ between two fresh instances in more than a value", r.redacted(r.problems))

@@ -6,6 +6,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
 
@@ -123,17 +124,5 @@ func text(v middleware.Value) string {
 // trim is String.prototype.trim: it removes the white space and line ends
 // JavaScript knows from both ends.
 func trim(s string) string {
-	return strings.TrimFunc(s, isSpace)
-}
-
-func isSpace(r rune) bool {
-	switch {
-	case r >= '\t' && r <= '\r', r == ' ', r == 0xA0, r == 0x1680:
-		return true
-	case r >= 0x2000 && r <= 0x200A:
-		return true
-	case r == 0x2028, r == 0x2029, r == 0x202F, r == 0x205F, r == 0x3000, r == 0xFEFF:
-		return true
-	}
-	return false
+	return strings.TrimFunc(s, httpx.IsJSSpace)
 }

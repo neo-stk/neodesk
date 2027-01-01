@@ -23,8 +23,6 @@ type Store interface {
 	GetAllPeerSysinfo(ctx context.Context) ([]*Object, error)
 	// UpdateDevice writes the fields of data to the console's device row.
 	UpdateDevice(ctx context.Context, id string, data *Object) error
-	// SetSetting stores a console setting.
-	SetSetting(ctx context.Context, key, value string) error
 }
 
 // Backend is the device layer most console routes use: the calls of Client
@@ -42,17 +40,6 @@ func NewBackend(api *Client, store Store) *Backend {
 
 // GetActiveBackend returns "neodesk", the only backend.
 func (b *Backend) GetActiveBackend() string { return "neodesk" }
-
-// SetActiveBackend stores the backend name. Only "neodesk" is accepted.
-func (b *Backend) SetActiveBackend(ctx context.Context, name string) error {
-	if name != "neodesk" {
-		return fmt.Errorf("Invalid backend: %s. Only 'neodesk' is supported.", name)
-	}
-	return b.store.SetSetting(ctx, "server_backend", name)
-}
-
-// IsNeoDesk reports true: the Go server is the only backend.
-func (b *Backend) IsNeoDesk() bool { return true }
 
 // GetHealth is Client.GetHealth.
 func (b *Backend) GetHealth(ctx context.Context) *Object { return b.api.GetHealth(ctx) }
@@ -89,9 +76,6 @@ func firstSet(fallback any, values ...any) any {
 	}
 	return fallback
 }
-
-// GetServerInfo is Client.GetServerInfo.
-func (b *Backend) GetServerInfo(ctx context.Context) *Object { return b.api.GetServerInfo(ctx) }
 
 // DeviceFilters select and order the devices of GetAllDevices.
 type DeviceFilters struct {
@@ -147,13 +131,13 @@ func (b *Backend) ListDevices(ctx context.Context, filters DeviceFilters) ([]*Ob
 	} else {
 		byPeer := make(map[string]*Object, len(rows))
 		for _, row := range rows {
-			byPeer[jsString(row.Get("peer_id"))] = row
+			byPeer[String(row.Get("peer_id"))] = row
 		}
 		for _, peer := range peers {
 			if peer == nil {
 				continue
 			}
-			si := byPeer[jsString(peer.Get("id"))]
+			si := byPeer[String(peer.Get("id"))]
 			if si == nil {
 				continue
 			}
@@ -209,14 +193,14 @@ func (b *Backend) ListDevices(ctx context.Context, filters DeviceFilters) ([]*Ob
 		column = "last_online"
 	}
 	ascending := filters.SortOrder == "asc"
-	order := newCollator()
+	order := NewCollator()
 	sort.SliceStable(peers, func(i, j int) bool {
-		a := jsString(or(peers[i].Get(column), ""))
-		z := jsString(or(peers[j].Get(column), ""))
+		a := String(or(peers[i].Get(column), ""))
+		z := String(or(peers[j].Get(column), ""))
 		if ascending {
-			return order.compare(a, z) < 0
+			return order.Compare(a, z) < 0
 		}
-		return order.compare(z, a) < 0
+		return order.Compare(z, a) < 0
 	})
 	return peers, failed
 }
@@ -243,7 +227,7 @@ func (b *Backend) overlayFolders(ctx context.Context, devices ...*Object) error 
 // overlayFolder sets folder_id from the console's assignment of the device,
 // as a number when the stored value is one.
 func overlayFolder(peer *Object, assignments map[string]any) {
-	raw, ok := assignments[jsString(peer.Get("id"))]
+	raw, ok := assignments[String(peer.Get("id"))]
 	if !ok {
 		return
 	}
@@ -382,7 +366,7 @@ func (b *Backend) UpdateDevice(ctx context.Context, id string, data *Object) *Ob
 	fields := NewObject()
 	for _, key := range []string{"note", "user", "display_name"} {
 		if data.Has(key) {
-			fields.Set(key, jsString(data.Get(key)))
+			fields.Set(key, String(data.Get(key)))
 		}
 	}
 	if fields.Len() > 0 {
@@ -405,28 +389,7 @@ func (b *Backend) ChangePeerID(ctx context.Context, oldID, newID string) *Object
 // SyncOnlineStatus is Client.SyncOnlineStatus: no call is made.
 func (b *Backend) SyncOnlineStatus() *Object { return b.api.SyncOnlineStatus() }
 
-// GetStatusSummary is Client.GetStatusSummary.
-func (b *Backend) GetStatusSummary(ctx context.Context) *Object { return b.api.GetStatusSummary(ctx) }
-
-// GetBlocklist is Client.GetBlocklist.
-func (b *Backend) GetBlocklist(ctx context.Context) *Object { return b.api.GetBlocklist(ctx) }
-
-// RemoveBlocklistEntry is Client.RemoveBlocklistEntry.
-func (b *Backend) RemoveBlocklistEntry(ctx context.Context, entry string) *Object {
-	return b.api.RemoveBlocklistEntry(ctx, entry)
-}
-
 // SetPeerTags is Client.SetPeerTags.
 func (b *Backend) SetPeerTags(ctx context.Context, id string, tags any) *Object {
 	return b.api.SetPeerTags(ctx, id, tags)
-}
-
-// GetPeersByTag is Client.GetPeersByTag.
-func (b *Backend) GetPeersByTag(ctx context.Context, tag string) []*Object {
-	return b.api.GetPeersByTag(ctx, tag)
-}
-
-// GetAuditEvents is Client.GetAuditEvents.
-func (b *Backend) GetAuditEvents(ctx context.Context, limit any) *Object {
-	return b.api.GetAuditEvents(ctx, limit)
 }

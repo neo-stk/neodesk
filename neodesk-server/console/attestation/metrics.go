@@ -75,19 +75,7 @@ func maxDiskPercent(disks []Disk) float64 {
 			highest = pct
 		}
 	}
-	return jsRound(highest*10) / 10
-}
-
-// jsRound is Math.round: the nearest integer, halves up.
-func jsRound(x float64) float64 {
-	if math.IsNaN(x) || math.IsInf(x, 0) {
-		return x
-	}
-	r := math.Floor(x)
-	if x-r >= 0.5 {
-		r++
-	}
-	return r
+	return math.Round(highest*10) / 10
 }
 
 // metrics is one reading the run took (collectMetrics).
@@ -144,22 +132,15 @@ func (s *Service) collectMetrics(ctx context.Context) *metrics {
 // headroom the baseline left (estimateCapacity), for a run that could not
 // put load on the server.
 func estimateCapacity(baseline *metrics, snap *metrics) float64 {
-	var cpuBase, memBase, diskBase float64
-	if baseline != nil {
-		cpuBase, memBase, diskBase = baseline.cpu, baseline.memPercent, baseline.diskPercent
-	}
+	cpuBase, memBase, diskBase := baseline.cpu, baseline.memPercent, baseline.diskPercent
 	ignoreDisk := diskBase >= 75
-	cpuHead := jsMax(0, Threshold-cpuBase)
-	memHead := jsMax(0, Threshold-memBase)
+	cpuHead := max(0, Threshold-cpuBase)
+	memHead := max(0, Threshold-memBase)
 	diskHead := 100.0
 	if !ignoreDisk {
-		diskHead = jsMax(0, Threshold-diskBase)
+		diskHead = max(0, Threshold-diskBase)
 	}
-	totalMem := 0.0
-	cpuCount := 0
-	if snap != nil {
-		totalMem, cpuCount = snap.memTotal, snap.cpuCount
-	}
+	totalMem, cpuCount := snap.memTotal, snap.cpuCount
 	fromCPU := math.Floor(cpuHead / 0.35)
 	var fromMem float64
 	if totalMem > 0 {
@@ -174,23 +155,8 @@ func estimateCapacity(baseline *metrics, snap *metrics) float64 {
 	if cpuCount == 0 {
 		cpuCount = 1
 	}
-	coreBased := jsMax(1, float64(cpuCount)) * 12
-	return jsMax(0, jsMin(jsMin(fromCPU, fromMem), jsMin(fromDisk, coreBased*4)))
-}
-
-// jsMax and jsMin are Math.max and Math.min of two numbers: NaN wins.
-func jsMax(a, b float64) float64 {
-	if math.IsNaN(a) || math.IsNaN(b) {
-		return math.NaN()
-	}
-	return math.Max(a, b)
-}
-
-func jsMin(a, b float64) float64 {
-	if math.IsNaN(a) || math.IsNaN(b) {
-		return math.NaN()
-	}
-	return math.Min(a, b)
+	coreBased := max(1, float64(cpuCount)) * 12
+	return max(0, min(min(fromCPU, fromMem), min(fromDisk, coreBased*4)))
 }
 
 // overThreshold says the host is at 80 percent of a processor, memory or

@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"regexp"
-	"strings"
 	"testing"
 )
 
@@ -23,7 +21,6 @@ type redactVectors struct {
 	Username     []vector `json:"username"`
 	Sanitize     []vector `json:"sanitize"`
 	Details      []vector `json:"details"`
-	URL          []vector `json:"url"`
 	SensitiveKey []struct {
 		In  string `json:"in"`
 		Out bool   `json:"out"`
@@ -83,40 +80,3 @@ func TestSensitiveDetailKeyAgainstNode(t *testing.T) {
 		}
 	}
 }
-
-// TestRedactURLAgainstNode replays every URL. A host with letters outside
-// ASCII or an "xn--" label is the one kind RedactURL does not rewrite the
-// way Node does; for those the test checks that the user name and password
-// are gone, and TestRedactURLInternationalHost pins what comes out.
-func TestRedactURLAgainstNode(t *testing.T) {
-	vectors := loadRedactVectors(t).URL
-	if len(vectors) < 1000 {
-		t.Fatalf("%d vectors, want at least 1000", len(vectors))
-	}
-	international, same := 0, 0
-	for _, v := range vectors {
-		got, internationalHost := redactURL(v.In)
-		if !internationalHost {
-			if got != v.Out {
-				t.Errorf("RedactURL(%q) = %q, want %q", v.In, got, v.Out)
-			}
-			continue
-		}
-		international++
-		if got == v.Out {
-			same++
-		}
-		if !highByte.MatchString(v.In) && !strings.Contains(strings.ToLower(v.In), "xn--") {
-			t.Errorf("RedactURL(%q) is counted as an international host, but nothing in it is one", v.In)
-		}
-		if strings.Contains(got, "u:p@") {
-			t.Errorf("RedactURL(%q) = %q still holds the user name and password", v.In, got)
-		}
-	}
-	if international == 0 || same == 0 || international > len(vectors)/20 {
-		t.Errorf("%d of %d URLs count as international hosts, %d of them come out as in Node; want a few of each", international, len(vectors), same)
-	}
-}
-
-// highByte finds a character outside ASCII, typed or percent-encoded.
-var highByte = regexp.MustCompile(`[^\x00-\x7f]|%[89a-fA-F][0-9a-fA-F]`)

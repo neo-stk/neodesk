@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
 
@@ -236,20 +237,6 @@ func member(element any, key string) any {
 	return nil
 }
 
-// isJSSpace reports the white space and line ends of JavaScript's trim and
-// of \s in its patterns.
-func isJSSpace(r rune) bool {
-	switch {
-	case r >= '\t' && r <= '\r', r == ' ', r == 0xA0, r == 0x1680:
-		return true
-	case r >= 0x2000 && r <= 0x200A:
-		return true
-	case r == 0x2028, r == 0x2029, r == 0x202F, r == 0x205F, r == 0x3000, r == 0xFEFF:
-		return true
-	}
-	return false
-}
-
 // utf16Len is text.length.
 func utf16Len(s string) int {
 	n := 0
@@ -269,7 +256,7 @@ func text(v middleware.Value, fallback string) string {
 	if !v.Truthy() {
 		return fallback
 	}
-	return strings.TrimFunc(stringOf(v), isJSSpace)
+	return strings.TrimFunc(stringOf(v), httpx.IsJSSpace)
 }
 
 func stringOf(v middleware.Value) string {
@@ -301,7 +288,7 @@ func parseInt(v middleware.Value) (n float64, ok bool) {
 }
 
 func parseIntText(s string) (n float64, ok bool) {
-	s = strings.TrimLeftFunc(s, isJSSpace)
+	s = strings.TrimLeftFunc(s, httpx.IsJSSpace)
 	sign := 1.0
 	if s != "" && (s[0] == '+' || s[0] == '-') {
 		if s[0] == '-' {

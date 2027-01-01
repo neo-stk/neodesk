@@ -50,6 +50,12 @@ type world struct {
 	goID, nodeID map[string]string
 }
 
+// quiet drops the service's log lines.
+type quiet struct{}
+
+func (quiet) Info(...any) {}
+func (quiet) Warn(...any) {}
+
 func newWorld(t *testing.T) *world {
 	w := &world{goID: map[string]string{}, nodeID: map[string]string{}}
 	// A clock that moves with every reading: no two transfers of a test
@@ -61,6 +67,7 @@ func newWorld(t *testing.T) *world {
 			clock = clock.Add(time.Millisecond)
 			return clock
 		},
+		Logger: quiet{},
 	})
 	// The devices of the Node run are unknown to the device layer, so the
 	// scope keeps no transfer from anyone

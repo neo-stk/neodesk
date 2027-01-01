@@ -89,7 +89,7 @@ func TestFullRestoreOnPostgresKeepsChildRows(t *testing.T) {
 		`"org_users":[{"id":"u-new","org_id":"o-new","username":"b","password_hash":"h"}],`+
 		`"organizations":[{"id":"o-new","name":"New","slug":"new"}],`+
 		`"users":[{"id":8,"username":"new","password_hash":"h","role":"admin"}]}}`)
-	res, err := ImportAllTables(ctx, db, dump)
+	res, err := importAllTables(ctx, db, dump, time.Now, nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestRestoreMovesSequences(t *testing.T) {
 	ctx := context.Background()
 	in := newInstall(t, "postgres")
 	dump := parsedJSON(t, `{"tables":{"folders":[{"id":1,"name":"a"},{"id":41,"name":"b"}],"user_groups":[]}}`)
-	if res, err := ImportAllTables(ctx, in.db, dump); err != nil || len(res.Warnings) != 0 {
+	if res, err := importAllTables(ctx, in.db, dump, time.Now, nil, 0); err != nil || len(res.Warnings) != 0 {
 		t.Fatalf("import: %+v %v", res, err)
 	}
 	var id int64

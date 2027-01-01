@@ -23,7 +23,7 @@ func TestWazuhAlertInCooldownLeavesTheWriterAlone(t *testing.T) {
 		RowID: 1, Feed: 1, ConnectionID: "wzc_1", Manager: "m1", AlertID: "a1",
 		AgentID: "001", DeviceID: "100000001", Level: 8, RuleID: "5710", Description: "first",
 	}
-	if n, err := engine.RaiseWazuh(ctx, []WazuhAlert{first}); err != nil || n != 1 {
+	if n, _, err := engine.RaiseWazuhHeld(ctx, []WazuhAlert{first}); err != nil || n != 1 {
 		t.Fatalf("first raise: n=%d err=%v, want 1", n, err)
 	}
 

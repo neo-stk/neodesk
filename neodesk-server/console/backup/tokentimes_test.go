@@ -15,7 +15,7 @@ import (
 // tokenTimes lists "name=credentials_changed_at" of every account.
 func tokenTimes(t *testing.T, db *store.DB) string {
 	t.Helper()
-	rows, err := readStrings(context.Background(), db, `SELECT username || '=' || COALESCE(CAST(credentials_changed_at AS TEXT), 'NULL') FROM users ORDER BY username`)
+	rows, err := store.ReadStrings(context.Background(), db, `SELECT username || '=' || COALESCE(CAST(credentials_changed_at AS TEXT), 'NULL') FROM users ORDER BY username`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestSwapAddsTheTokenTimeToAnOlderFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	rows, err := readStrings(context.Background(), db, `SELECT sql FROM sqlite_master WHERE name = 'users'`)
+	rows, err := store.ReadStrings(context.Background(), db, `SELECT sql FROM sqlite_master WHERE name = 'users'`)
 	if err != nil || len(rows) != 1 || !strings.HasSuffix(rows[0], ", credentials_changed_at INTEGER DEFAULT NULL)") {
 		t.Errorf("users after the swap: %q %v", rows, err)
 	}

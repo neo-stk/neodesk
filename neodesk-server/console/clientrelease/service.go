@@ -264,13 +264,6 @@ func (s *Service) checkURL(u *url.URL) error {
 	return nil
 }
 
-// Offers returns the packages of the current release for codes of the
-// kind, in the order of Packages, preferring NeoDesk Companion where its
-// release has them and falling back to Desktop otherwise.
-func (s *Service) Offers(ctx context.Context, kind string) ([]Offer, error) {
-	return s.OffersForApp(ctx, kind, "")
-}
-
 // OffersForApp returns the packages for codes of the kind and app track
 // (AppCompanion or "" to prefer NeoDesk Companion with Desktop fallback;
 // AppDesktop to serve NeoDesk Desktop directly).
@@ -397,13 +390,6 @@ func versionFromTag(tag string) string {
 		return tag[i+2:]
 	}
 	return strings.TrimPrefix(tag, "v")
-}
-
-// Open returns the package file for the kind and system, checked, and
-// what it is, preferring NeoDesk Companion where its release has it.
-// The caller closes the file.
-func (s *Service) Open(ctx context.Context, kind, osName, arch, format string) (*os.File, Offer, error) {
-	return s.OpenForApp(ctx, kind, "", osName, arch, format)
 }
 
 // OpenForApp returns the package file for the kind, app track, and

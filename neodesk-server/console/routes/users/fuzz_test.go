@@ -52,14 +52,14 @@ func FuzzRequestValues(f *testing.F) {
 					}
 					seen[guid] = true
 				}
-			} else if err != errNotPrimitive {
+			} else if err != jsbind.ErrNotPrimitive {
 				t.Fatalf("group guids: %v", err)
 			}
 
 			email, err := normalizeEmail(v)
 			switch {
 			case err != nil:
-				if err != errNotPrimitive && statusOf(err) != http.StatusBadRequest {
+				if err != jsbind.ErrNotPrimitive && statusOf(err) != http.StatusBadRequest {
 					t.Fatalf("email: %v", err)
 				}
 			case email != nil:

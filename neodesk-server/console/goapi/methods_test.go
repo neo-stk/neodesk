@@ -5,7 +5,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -152,9 +151,6 @@ var methodCases = []methodCase{
 		body: `{"mode":"incoming-only","operator_id":"7"}`, kind: "f3"},
 	{fn: "restorePeer", args: `["P1"]`, request: "POST /api/peers/P1/restore", kind: "f2"},
 	{fn: "changePeerId", args: `["P1","P2"]`, request: "POST /api/peers/P1/change-id", body: `{"new_id":"P2"}`, kind: "f2"},
-	{fn: "getStatusSummary", request: "GET /api/peers/status/summary", kind: "f1"},
-	{fn: "getOnlinePeers", request: "GET /api/peers/online", ok: `[]`, failed: `[]`, down: `[]`},
-	{fn: "getPeerStatus", args: `["P1"]`, request: "GET /api/peers/P1/status", kind: "f1"},
 	{fn: "getPeerTelemetry", args: `["P1"]`, request: "GET /api/peers/P1/telemetry", kind: "f1"},
 	{fn: "refreshPeerHardware", args: `["P1"]`, request: "POST /api/peers/P1/telemetry/refresh", kind: "f2"},
 	{fn: "queuePeerTelemetryCommand", args: `["P1","collect",{"a":1}]`, request: "POST /api/peers/P1/telemetry/command",
@@ -162,11 +158,9 @@ var methodCases = []methodCase{
 	{fn: "queuePeerTelemetryCommand", args: `["P1","collect"]`, request: "POST /api/peers/P1/telemetry/command",
 		body: `{"command":"collect","args":{}}`, kind: "f2"},
 	{fn: "getBlocklist", request: "GET /api/blocklist", kind: "f1"},
-	{fn: "removeBlocklistEntry", args: `["10.0.0.0/8"]`, request: "DELETE /api/blocklist/10.0.0.0%2F8", kind: "f2"},
 	{fn: "setPeerTags", args: `["P1","x, y,,"]`, request: "PUT /api/peers/P1/tags", body: `{"tags":["x","y"]}`, kind: "f2"},
 	{fn: "setPeerTags", args: `["P1",["p","q"]]`, request: "PUT /api/peers/P1/tags", body: `{"tags":["p","q"]}`, kind: "f2"},
 	{fn: "setPeerTags", args: `["P1",5]`, request: "PUT /api/peers/P1/tags", body: `{"tags":[]}`, kind: "f2"},
-	{fn: "getPeersByTag", args: `["t g"]`, request: "GET /api/tags/t%20g/peers", ok: `[]`, failed: `[]`, down: `[]`},
 	{fn: "updatePeer", args: `["P1",{"note":"n"}]`, request: "PATCH /api/peers/P1", body: `{"note":"n"}`, kind: "f2"},
 	{fn: "getAllRemoteTargets", args: `[{}]`, request: "GET /api/remote-targets?org_id=&include_disabled=false", ok: `[]`, failed: `[]`, down: `[]`},
 	{fn: "getAllRemoteTargets", args: `[{"orgId":"o1","includeDisabled":true}]`, request: "GET /api/remote-targets?org_id=o1&include_disabled=true",
@@ -183,7 +177,6 @@ var methodCases = []methodCase{
 	{fn: "acceptRemoteTargetCertificate", args: `["rt_1","ab"]`, request: "POST /api/remote-targets/rt_1/certificate/accept",
 		body: `{"fingerprint":"ab"}`, kind: "f2"},
 	{fn: "getAuditEvents", args: `[2]`, request: "GET /api/audit/events?limit=2", kind: "f1"},
-	{fn: "getAuditEvents", request: "GET /api/audit/events?limit=100", kind: "f1"},
 	{fn: "getClientAuditConnections", args: `[{"limit":5,"host_id":"H 1"}]`, request: "GET /api/audit/conn?limit=5&host_id=H+1",
 		ok: `{"data":[],"total":0}`, failed: `null`, down: `null`},
 	{fn: "getClientAuditConnections", request: "GET /api/audit/conn", ok: `{"data":[],"total":0}`, failed: `null`, down: `null`},
@@ -200,19 +193,6 @@ var methodCases = []methodCase{
 	{fn: "getPeerConnectionSessions", args: `["P1",{"limit":0}]`, request: "GET /api/peers/P1/connection-sessions", kind: "f2"},
 	{fn: "getMeshStatus", request: "GET /api/mesh/status", ok: okW,
 		failed: fellBack(notFound, `,"data":{"enabled":false}`), down: fellBack(hangUp, `,"data":{"enabled":false}`)},
-	{fn: "getCDAPStatus", request: "GET /api/cdap/status", kind: "f1"},
-	{fn: "getCDAPDevices", request: "GET /api/cdap/devices", kind: "f1"},
-	{fn: "getCDAPDeviceInfo", args: `["D1"]`, request: "GET /api/cdap/devices/D1", kind: "f1"},
-	{fn: "getCDAPDeviceManifest", args: `["D1"]`, request: "GET /api/cdap/devices/D1/manifest", kind: "f1"},
-	{fn: "getCDAPDeviceState", args: `["D1"]`, request: "GET /api/cdap/devices/D1/state", kind: "f1"},
-	{fn: "sendCDAPCommand", args: `["D1","w","set",1]`, request: "POST /api/cdap/devices/D1/command",
-		body: `{"widget_id":"w","action":"set","value":1,"reason":""}`, kind: "f1"},
-	{fn: "sendCDAPCommand", args: `["D1","w","set",{"on":true},"because"]`, request: "POST /api/cdap/devices/D1/command",
-		body: `{"widget_id":"w","action":"set","value":{"on":true},"reason":"because"}`, kind: "f1"},
-	{fn: "getCDAPAlerts", request: "GET /api/cdap/alerts", ok: okW,
-		failed: fellBack(notFound, `,"alerts":[],"total":0`), down: fellBack(hangUp, `,"alerts":[],"total":0`)},
-	{fn: "getCDAPAlerts", args: `["D1"]`, request: "GET /api/cdap/alerts?device_id=D1", ok: okW,
-		failed: fellBack(notFound, `,"alerts":[],"total":0`), down: fellBack(hangUp, `,"alerts":[],"total":0`)},
 	{fn: "getLinkedPeers", args: `["P1"]`, request: "GET /api/peers/P1/linked", ok: okW,
 		failed: fellBack(notFound, `,"linked":[],"total":0`), down: fellBack(hangUp, `,"linked":[],"total":0`)},
 	{fn: "listDeviceTokens", request: "GET /api/tokens", kind: "f3"},
@@ -249,7 +229,6 @@ var methodCases = []methodCase{
 	{fn: "listPairingCodes", request: "GET /api/pairing/codes", ok: okW, failed: fellBack(notFound, `,"status":404`), down: fellBack(hangUp, "")},
 	{fn: "revokePairingCode", args: `["c1"]`, request: "DELETE /api/pairing/codes/c1", ok: okW,
 		failed: fellBack(notFound, `,"status":404`), down: fellBack(hangUp, "")},
-	{fn: "getBranding", request: "GET /api/branding", ok: okW, failed: fellBack(notFound, ""), down: fellBack(hangUp, "")},
 	{fn: "saveBranding", args: `[{"company_name":"Acme"}]`, request: "POST /api/branding", body: `{"company_name":"Acme"}`, kind: "f1"},
 	{fn: "saveBranding", args: `["not an object"]`, request: "POST /api/branding", body: `"not an object"`, kind: "f1"},
 	{fn: "getAccessPolicy", args: `["P1"]`, request: "GET /api/peers/P1/access-policy", kind: "f1"},
@@ -280,11 +259,7 @@ var methodCases = []methodCase{
 	{fn: "acknowledgeHelpRequest", args: `["x y"]`, ok: fellBack("Invalid requestId", ""), failed: fellBack("Invalid requestId", ""), down: fellBack("Invalid requestId", "")},
 	{fn: "resolveHelpRequest", args: `[9]`, request: "POST /api/help/requests/9/resolve", kind: "f2"},
 	{fn: "getLDAPConfig", request: "GET /api/auth/ldap/config", kind: "f1"},
-	{fn: "saveLDAPConfig", args: `[{"enabled":true}]`, request: "PUT /api/auth/ldap/config", body: `{"enabled":true}`, kind: "f1"},
-	{fn: "testLDAPConnection", args: `[{}]`, request: "POST /api/auth/ldap/test", body: `{}`, kind: "f1"},
 	{fn: "getOIDCConfig", request: "GET /api/auth/oidc/config", kind: "f1"},
-	{fn: "saveOIDCConfig", args: `[{"enabled":true}]`, request: "PUT /api/auth/oidc/config", body: `{"enabled":true}`, kind: "f1"},
-	{fn: "testOIDCDiscovery", args: `[{}]`, request: "POST /api/auth/oidc/test", body: `{}`, kind: "f1"},
 	{fn: "getOIDCStatus", request: "GET /api/auth/oidc/status", kind: "f1"},
 	{fn: "exchangeOIDCCode", args: `["x"]`, request: "POST /api/auth/oidc/exchange", body: `{"code":"x"}`, kind: "f1"},
 	{fn: "startOIDCAuthorize", args: `["/devices"]`, request: "GET /api/auth/oidc/authorize?return_url=%2Fdevices",
@@ -296,41 +271,11 @@ var methodCases = []methodCase{
 	{fn: "assignStrategy", args: `[{"strategy":"g1"}]`, request: "POST /api/strategies/assign", body: `{"strategy":"g1"}`, kind: "f2"},
 	{fn: "getStrategy", args: `["g1"]`, request: "GET /api/strategies/g1", kind: "f1"},
 	{fn: "deleteStrategy", args: `["g1"]`, request: "DELETE /api/strategies/g1", kind: "f2"},
-	{fn: "setStrategyStatus", args: `["g1",true]`, request: "PUT /api/strategies/g1/status", body: `true`, kind: "f2"},
-	{fn: "setStrategyStatus", args: `["g1",false]`, request: "PUT /api/strategies/g1/status", body: `false`, kind: "f2"},
-	{fn: "listProDevices", args: `[{"id":"P1","pageSize":2}]`, request: "GET /api/devices?id=P1&pageSize=2", ok: okW,
-		failed: fellBack(notFound, `,"data":{"total":0,"data":[]}`), down: fellBack(hangUp, `,"data":{"total":0,"data":[]}`)},
-	{fn: "listProDevices", request: "GET /api/devices", ok: okW,
-		failed: fellBack(notFound, `,"data":{"total":0,"data":[]}`), down: fellBack(hangUp, `,"data":{"total":0,"data":[]}`)},
-	{fn: "getPanelCatalog", request: "GET /api/panel/catalog", kind: "f1"},
-	{fn: "listPanelDeviceGroups", request: "GET /api/panel/device-groups", kind: "f1"},
 	{fn: "savePanelDeviceGroup", args: `[{"name":"G","allowed_users":["u"]}]`, request: "POST /api/panel/device-groups",
 		body: `{"name":"G","allowed_users":["u"]}`, kind: "f4"},
 	{fn: "deletePanelDeviceGroup", args: `["g1"]`, request: "DELETE /api/panel/device-groups/g1", kind: "f4"},
 	{fn: "deletePanelDeviceGroup", args: `[" a:b "]`, request: "DELETE /api/panel/device-groups/a%3Ab", kind: "f4"},
 	{fn: "deletePanelDeviceGroup", args: `["g 1"]`, ok: fellBack("Invalid guid", ""), failed: fellBack("Invalid guid", ""), down: fellBack("Invalid guid", "")},
-	{fn: "getPanelDeviceGroupPeers", args: `["g1"]`, request: "GET /api/panel/device-groups/g1/peers", kind: "f1"},
-	{fn: "getPanelDeviceGroupPeers", args: `[".."]`, ok: fellBack("Invalid guid", ""), failed: fellBack("Invalid guid", ""), down: fellBack("Invalid guid", "")},
-	{fn: "setPanelDeviceGroupPeers", args: `["g1",["A","B"]]`, request: "PUT /api/panel/device-groups/g1/peers", body: `{"peers":["A","B"]}`, kind: "f4"},
-	{fn: "setPanelDeviceGroupPeers", args: `["g1","A"]`, request: "PUT /api/panel/device-groups/g1/peers", body: `{"peers":[]}`, kind: "f4"},
-	{fn: "setPanelDeviceGroupPeers", args: `["g/1",["A"]]`, ok: fellBack("Invalid guid", ""), failed: fellBack("Invalid guid", ""), down: fellBack("Invalid guid", "")},
-	{fn: "getPanelDeviceGroupAcl", args: `["g1"]`, request: "GET /api/panel/device-groups/g1/acl", kind: "f1"},
-	{fn: "setPanelDeviceGroupAcl", args: `["g1",{"allowed_user_groups":["ug"],"allowed_users":"u","x":1}]`, request: "PUT /api/panel/device-groups/g1/acl",
-		body: `{"allowed_users":[],"allowed_user_groups":["ug"]}`, kind: "f4"},
-	{fn: "setPanelDeviceGroupAcl", args: `["g1",null]`, request: "PUT /api/panel/device-groups/g1/acl", body: `{"allowed_users":[],"allowed_user_groups":[]}`, kind: "f4"},
-	{fn: "listPanelFolders", request: "GET /api/panel/folders", kind: "f1"},
-	{fn: "createPanelFolder", args: `[{"name":"F","color":"#fff"}]`, request: "POST /api/panel/folders", body: `{"name":"F","color":"#fff"}`, kind: "f4"},
-	{fn: "updatePanelFolder", args: `[" 7 ",{"name":"F"}]`, request: "PUT /api/panel/folders/7", body: `{"name":"F"}`, kind: "f4"},
-	{fn: "updatePanelFolder", args: `["abc",{}]`, request: "PUT /api/panel/folders/NaN", body: `{}`, kind: "f4"},
-	{fn: "deletePanelFolder", args: `[7]`, request: "DELETE /api/panel/folders/7", kind: "f4"},
-	{fn: "deletePanelFolder", args: `["1e3"]`, request: "DELETE /api/panel/folders/1000", kind: "f4"},
-	{fn: "setPanelDeviceFolder", args: `["P1","3"]`, request: "PUT /api/panel/devices/P1/folder", body: `{"folder_id":3}`, kind: "f4"},
-	{fn: "setPanelDeviceFolder", args: `["P1","x"]`, request: "PUT /api/panel/devices/P1/folder", body: `{"folder_id":0}`, kind: "f4"},
-	{fn: "setPanelDeviceFolder", args: `["P1",null]`, request: "PUT /api/panel/devices/P1/folder", body: `{"folder_id":0}`, kind: "f4"},
-	{fn: "setPanelDeviceFolder", args: `["bad id",1]`, ok: fellBack("Invalid device id", ""), failed: fellBack("Invalid device id", ""), down: fellBack("Invalid device id", "")},
-	{fn: "listPanelUserGrants", args: `[5]`, request: "GET /api/panel/users/5/grants", kind: "f1"},
-	{fn: "setPanelUserGrants", args: `["5",["A"]]`, request: "PUT /api/panel/users/5/grants", body: `{"peers":["A"]}`, kind: "f4"},
-	{fn: "setPanelUserGrants", args: `[5,{"0":"A"}]`, request: "PUT /api/panel/users/5/grants", body: `{"peers":[]}`, kind: "f4"},
 }
 
 // TestMethodsCallTheirRoutes pins, for every function of the Node client,
@@ -377,40 +322,6 @@ func TestMethodsCallTheirRoutes(t *testing.T) {
 				}
 			})
 		}
-	}
-}
-
-func TestGetServerInfoCallsBothRoutes(t *testing.T) {
-	for _, c := range []struct {
-		name   string
-		answer func(http.ResponseWriter, *http.Request)
-		want   string
-	}{
-		{"ok", answerJSON(200, okBody), `{"health":{"ok":true},"stats":{"ok":true},"backend":"neodesk"}`},
-		{"failed", answerJSON(500, `{"error":"x"}`), `{"health":{},"stats":{},"backend":"neodesk"}`},
-		{"down", noAnswer, `{"health":{},"stats":{},"backend":"neodesk"}`},
-	} {
-		api := &fakeAPI{answer: c.answer}
-		got := toJSON(t, New(api).GetServerInfo(context.Background()))
-		sort.Strings(api.requests)
-		if strings.Join(api.requests, ", ") != "GET /api/health, GET /api/server/stats" {
-			t.Errorf("%s: requests = %q", c.name, api.requests)
-		}
-		if got != c.want {
-			t.Errorf("%s: result = %s, want %s", c.name, got, c.want)
-		}
-	}
-
-	// One of the two failing leaves the other in place.
-	api := &fakeAPI{answer: func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/health" {
-			answerJSON(200, `{"status":"ok"}`)(w, r)
-			return
-		}
-		answerJSON(401, `{"error":"x"}`)(w, r)
-	}}
-	if got, want := toJSON(t, New(api).GetServerInfo(context.Background())), `{"health":{"status":"ok"},"stats":{},"backend":"neodesk"}`; got != want {
-		t.Errorf("stats failing: result = %s, want %s", got, want)
 	}
 }
 

@@ -3,6 +3,8 @@ package i18n
 import (
 	"regexp"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // The translations page counts a text a language has word for word as in
@@ -105,10 +107,7 @@ var sameInLanguage = map[string]map[string]bool{
 }
 
 func wordSet(text string) map[string]bool {
-	set := map[string]bool{}
-	for _, w := range strings.Fields(text) {
-		set[w] = true
-	}
+	set := sets.Of(strings.Fields(text)...)
 	return set
 }
 

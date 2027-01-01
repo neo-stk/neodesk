@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
@@ -36,16 +35,13 @@ func (s *Service) SetKeeper(keeps func(ctx context.Context, q store.Querier, kep
 	s.keeps = keeps
 }
 
-// kept reports whether f is kept by an integration now.
-func (s *Service) kept(ctx context.Context, q store.Querier, f *Field) bool {
+// Kept reports whether f is kept by an integration now, asked with q.
+func (s *Service) Kept(ctx context.Context, q store.Querier, f *Field) bool {
 	if f == nil || f.KeptBy == "" {
 		return false
 	}
 	return s.keeps == nil || s.keeps(ctx, q, f.KeptBy)
 }
-
-// Kept reports whether f is kept by an integration now.
-func (s *Service) Kept(ctx context.Context, f *Field) bool { return s.kept(ctx, s.db, f) }
 
 func keptRefusal(f *Field) *Refusal {
 	r := refuse(http.StatusConflict, "kept", "The field %s is kept by an integration: only it writes the field", f.Key)
@@ -117,11 +113,6 @@ func (s *Service) WriteKeptIn(ctx context.Context, tx *store.Tx, keptBy string, 
 	return s.writeTx(ctx, tx, sets, 0)
 }
 
-// ClearValues removes every stored value of the fields.
-func (s *Service) ClearValues(ctx context.Context, fields []*Field) error {
-	return ClearValuesIn(ctx, s.db, fields)
-}
-
 // ClearValuesIn removes every stored value of the fields with q, a
 // transaction of the caller's that locked the keeper's row first: it
 // locks the definitions in id order, then deletes.
@@ -154,14 +145,8 @@ func fieldIDs(sets []Set) []int64 {
 }
 
 func sortedIDs(ids []int64) []int64 {
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-	out := ids[:0]
-	for i, id := range ids {
-		if i == 0 || id != ids[i-1] {
-			out = append(out, id)
-		}
-	}
-	return out
+	slices.Sort(ids)
+	return slices.Compact(ids)
 }
 
 // Release lets the fields of a kept_by mark go: in one transaction,
@@ -238,42 +223,6 @@ func (s *Service) ReleaseKeptIn(ctx context.Context, tx *store.Tx, keptBy string
 	return len(locked), nil
 }
 
-// KeepField makes a field keptBy keeps, or takes one up: a field of the
-// same key in the same organization that keptBy keeps already is taken
-// as it is; one nobody keeps (released earlier) is adopted when its type
-// fits, and for a choice field when it is a single choice with every
-// value in.Choices names, so the groups and reports built on it keep
-// working. Anything else is the refusal kept_taken (another integration
-// keeps it) or kept_misfit (people's field, or one of another type or
-// other values).
-func (s *Service) KeepField(ctx context.Context, in Input, keptBy string) (*Field, error) {
-	fields, err := s.KeepFields(ctx, []Input{in}, keptBy, nil)
-	if err != nil {
-		return nil, err
-	}
-	return fields[0], nil
-}
-
-// KeepFields takes up a set of definitions in one transaction. If a
-// definition is refused, all changes in the set roll back.
-func (s *Service) KeepFields(ctx context.Context, specs []Input, keptBy string, guard func(context.Context, *store.Tx) error) ([]*Field, error) {
-	var out []*Field
-	err := s.db.InTx(ctx, func(tx *store.Tx) error {
-		if guard != nil {
-			if err := guard(ctx, tx); err != nil {
-				return err
-			}
-		}
-		var err error
-		out, err = s.KeepFieldsIn(ctx, tx, specs, keptBy)
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 // KeepFieldsIn takes up a set of definitions in the keeper's transaction.
 func (s *Service) KeepFieldsIn(ctx context.Context, tx *store.Tx, specs []Input, keptBy string) ([]*Field, error) {
 	out := make([]*Field, 0, len(specs))
@@ -309,6 +258,14 @@ func (s *Service) KeepFieldsIn(ctx context.Context, tx *store.Tx, specs []Input,
 	return out, nil
 }
 
+// keepFieldIn makes a field keptBy keeps, or takes one up: a field of the
+// same key in the same organization that keptBy keeps already is taken
+// as it is; one nobody keeps (released earlier) is adopted when its type
+// fits, and for a choice field when it is a single choice with every
+// value in.Choices names, so the groups and reports built on it keep
+// working. Anything else is the refusal kept_taken (another integration
+// keeps it) or kept_misfit (people's field, or one of another type or
+// other values).
 func (s *Service) keepFieldIn(ctx context.Context, tx *store.Tx, in Input, keptBy string) (*Field, error) {
 	key, org := "", ""
 	if in.Key != nil {

@@ -27,10 +27,6 @@ type Route struct {
 	App string `json:"app"`
 	// Group is the route group, named after the Node route file.
 	Group string `json:"group"`
-	// CSRF says how the CSRF check applies, as the inventory names it.
-	CSRF string `json:"csrf,omitempty"`
-	// File is the Node file that registers the route.
-	File string `json:"file,omitempty"`
 	// ShadowedBy is the ID of an earlier route that answers every request
 	// this route could get, so this one is never reached.
 	ShadowedBy string `json:"shadowedBy,omitempty"`

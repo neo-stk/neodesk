@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // Object is a JSON object that keeps its keys in the order a JavaScript
@@ -383,20 +385,11 @@ func Dig(v any, path ...any) any {
 		case string:
 			v = prop(v, s)
 		case int:
-			switch arr := v.(type) {
-			case []any:
-				if s < 0 || s >= len(arr) {
-					return nil
-				}
-				v = arr[s]
-			case []*Object:
-				if s < 0 || s >= len(arr) {
-					return nil
-				}
-				v = arr[s]
-			default:
+			arr, ok := v.([]any)
+			if !ok || s < 0 || s >= len(arr) {
 				return nil
 			}
+			v = arr[s]
 		default:
 			return nil
 		}
@@ -423,8 +416,8 @@ func or(a, b any) any {
 	return b
 }
 
-// jsString is JavaScript's String(v) for a parsed JSON value.
-func jsString(v any) string {
+// String is JavaScript's String(v) for a parsed JSON value.
+func String(v any) string {
 	switch t := v.(type) {
 	case nil:
 		return "null"
@@ -442,11 +435,13 @@ func jsString(v any) string {
 		parts := make([]string, len(t))
 		for i, el := range t {
 			if el != nil {
-				parts[i] = jsString(el)
+				parts[i] = String(el)
 			}
 		}
 		return strings.Join(parts, ",")
-	case *Object:
+	case []string:
+		return strings.Join(t, ",")
+	case *Object, map[string]any:
 		return "[object Object]"
 	}
 	return fmt.Sprint(v)
@@ -522,15 +517,7 @@ var (
 // jsTrim is String.prototype.trim: it removes JavaScript's white space and
 // line terminators from both ends.
 func jsTrim(s string) string {
-	return strings.TrimFunc(s, isJSSpace)
-}
-
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200A
+	return strings.TrimFunc(s, httpx.IsJSSpace)
 }
 
 // EncodeURIComponent escapes s the way JavaScript's encodeURIComponent
@@ -569,11 +556,6 @@ func appendParam(dst []queryPair, key string, v any) []queryPair {
 			dst = appendNested(dst, key+"[]", el)
 		}
 		return dst
-	case []string:
-		for _, el := range t {
-			dst = append(dst, queryPair{key + "[]", el})
-		}
-		return dst
 	case *Object:
 		if t == nil {
 			return dst
@@ -582,13 +564,8 @@ func appendParam(dst []queryPair, key string, v any) []queryPair {
 			dst = appendNested(dst, key+"["+k+"]", t.Get(k))
 		}
 		return dst
-	case map[string]any:
-		for _, k := range sortedKeys(t) {
-			dst = appendNested(dst, key+"["+k+"]", t[k])
-		}
-		return dst
 	}
-	return append(dst, queryPair{key, jsString(v)})
+	return append(dst, queryPair{key, String(v)})
 }
 
 // appendNested adds a value below the top level, where axios writes null as
@@ -598,47 +575,6 @@ func appendNested(dst []queryPair, key string, v any) []queryPair {
 		return append(dst, queryPair{key, ""})
 	}
 	return appendParam(dst, key, v)
-}
-
-func sortedKeys(m map[string]any) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
-// paramsOf turns the params argument of a call into query pairs. It takes
-// an *Object, a map[string]any or url.Values.
-func paramsOf(params any) []queryPair {
-	var dst []queryPair
-	switch t := params.(type) {
-	case *Object:
-		for _, k := range t.Keys() {
-			dst = appendParam(dst, k, t.Get(k))
-		}
-	case map[string]any:
-		for _, k := range sortedKeys(t) {
-			dst = appendParam(dst, k, t[k])
-		}
-	case url.Values:
-		keys := make([]string, 0, len(t))
-		for k := range t {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			if len(t[k]) == 1 {
-				dst = append(dst, queryPair{k, t[k][0]})
-				continue
-			}
-			for _, v := range t[k] {
-				dst = append(dst, queryPair{k + "[]", v})
-			}
-		}
-	}
-	return dst
 }
 
 func encodeQuery(pairs []queryPair) string {

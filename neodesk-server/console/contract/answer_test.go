@@ -30,7 +30,7 @@ func TestNormalizeHeadersKeepsTheAllowlist(t *testing.T) {
 	header.Add("Vary", "Accept-Encoding")
 	header.Add("Vary", "Origin")
 
-	got := NormalizeHeaders(header, NewNormalizer("http://bdgo-c1:5000", ""))
+	got := normalizeHeaders(header, NewNormalizer("http://bdgo-c1:5000", ""), nil)
 	want := map[string][]string{
 		"content-type":                {"application/json; charset=utf-8"},
 		"cache-control":               {"no-store"},
@@ -72,7 +72,7 @@ func TestSetCookieHeadersAreSortedByName(t *testing.T) {
 	header.Add("Set-Cookie", "nd.sid=two; Path=/")
 	header.Add("Set-Cookie", "nd.guest=; Path=/")
 	header.Add("Set-Cookie", "nd.sid=; Path=/login")
-	got := NormalizeHeaders(header, nil)["set-cookie"]
+	got := normalizeHeaders(header, nil, nil)["set-cookie"]
 	want := []string{"nd.guest=; Path=/", "nd.sid=<value>; Path=/", "nd.sid=; Path=/login"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("set-cookie = %q, want %q (by name, the same name in the order sent)", got, want)
@@ -85,7 +85,7 @@ func TestNormalizeHeadersTakesOutTheInstance(t *testing.T) {
 	header.Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'nonce-r4nd0m+/='; connect-src ws://bdgo-c1:5000")
 	header.Set("Expires", "Tue, 10 Nov 2026 01:42:20 GMT")
 	header.Set("Pragma", "no-cache")
-	got := NormalizeHeaders(header, NewNormalizer("http://bdgo-c1:5000", "172.18.0.5"))
+	got := normalizeHeaders(header, NewNormalizer("http://bdgo-c1:5000", "172.18.0.5"), nil)
 	want := map[string][]string{
 		"location":                {"<base>/login?return=%2Fdevices"},
 		"content-security-policy": {"default-src 'self'; script-src 'self' 'nonce-<nonce>'; connect-src ws://<host>"},
@@ -98,7 +98,7 @@ func TestNormalizeHeadersTakesOutTheInstance(t *testing.T) {
 
 	header = http.Header{}
 	header.Set("Expires", "0")
-	if got := NormalizeHeaders(header, nil)["expires"]; !reflect.DeepEqual(got, []string{"0"}) {
+	if got := normalizeHeaders(header, nil, nil)["expires"]; !reflect.DeepEqual(got, []string{"0"}) {
 		t.Errorf("Expires: 0 became %q, want it kept", got)
 	}
 }

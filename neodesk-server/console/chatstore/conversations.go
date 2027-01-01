@@ -389,9 +389,6 @@ type Filter struct {
 	Kinds []string
 	// State is open or closed; "" lists both
 	State string
-	// Assignee lists the conversations assigned to the account, -1 the
-	// unassigned ones, 0 any
-	Assignee int64
 	// Member lists the direct, group and team conversations of the
 	// account (0: of anyone)
 	Member int64
@@ -419,13 +416,6 @@ func (s *Store) List(ctx context.Context, f Filter) ([]Conversation, error) {
 	if f.State != "" {
 		where = append(where, "state = ?")
 		args = append(args, f.State)
-	}
-	switch {
-	case f.Assignee > 0:
-		where = append(where, "assignee_id = ?")
-		args = append(args, f.Assignee)
-	case f.Assignee < 0:
-		where = append(where, "assignee_id IS NULL")
 	}
 	if f.Member > 0 {
 		where = append(where, "(kind = 'support' OR "+memberOf+")")

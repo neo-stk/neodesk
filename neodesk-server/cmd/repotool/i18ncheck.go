@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"text/tabwriter"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // i18nCheck is "i18n-check": it audits the translation files against the
@@ -322,7 +324,7 @@ func auditSystem(root string, s i18nSystem) (i18nResult, error) {
 
 // Values a translation may share with English: names, abbreviations,
 // product and protocol names.
-var sharedExactValues = toSet(
+var sharedExactValues = sets.Of(
 	"", "OK", "ID", "API", "API Key", "API Keys", "Auto", "Automatic", "BETA", "Beta",
 	"CDAP", "CPU", "DataGuard", "GPU", "HTTP", "HTTPS", "IoT", "JSON", "JWT", "LAN",
 	"LDAP", "LDAPS (TLS)", "OIDC", "OAuth2", "RAM", "SCADA", "SDK", "SDK Studio", "SSO",
@@ -333,7 +335,7 @@ var sharedExactValues = toSet(
 	"NSIS", "MSI", "AppImage",
 )
 
-var sharedShortTerms = toSet(
+var sharedShortTerms = sets.Of(
 	"Admin", "Agent", "Audit", "Chat", "Desktop", "Error", "Generator", "Info", "Login",
 	"Logo", "Media", "Model", "Offline", "Online", "Operator", "Pro", "Status", "System",
 	"Terminal", "Toolkit",
@@ -358,14 +360,6 @@ var (
 	reSpace        = regexp.MustCompile(jsSpace)
 	reSentenceStop = regexp.MustCompile(`[.!?]$`)
 )
-
-func toSet(values ...string) map[string]bool {
-	m := make(map[string]bool, len(values))
-	for _, v := range values {
-		m[v] = true
-	}
-	return m
-}
 
 func isAllowedIdentical(key, value string) bool {
 	v := jsTrim(value)

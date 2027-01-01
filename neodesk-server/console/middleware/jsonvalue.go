@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // Kind is the JavaScript type of a body value.
@@ -201,7 +203,7 @@ func (v Value) IntBetween(fallback, minimum, maximum int64) int64 {
 			n = math.Trunc(f)
 		}
 	case KindString:
-		if s, ok := v.Str(); ok && strings.TrimFunc(s, isJSSpace) != "" {
+		if s, ok := v.Str(); ok && strings.TrimFunc(s, httpx.IsJSSpace) != "" {
 			if parsed, ok := jsParseInt(s); ok && !math.IsInf(parsed, 0) {
 				n = parsed
 			}

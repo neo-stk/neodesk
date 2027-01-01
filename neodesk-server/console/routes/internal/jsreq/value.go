@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
 
@@ -39,27 +40,7 @@ func Prop(v any, name string) any {
 // String is JavaScript's String(v): text as it is, a number in its
 // shortest form, a list as its elements joined by commas (null elements
 // empty), an object as "[object Object]", nil as "null".
-func String(v any) string {
-	switch t := v.(type) {
-	case nil:
-		return "null"
-	case string:
-		return t
-	case bool:
-		return strconv.FormatBool(t)
-	case float64:
-		return numberString(t)
-	case []any:
-		parts := make([]string, len(t))
-		for i, el := range t {
-			if el != nil {
-				parts[i] = String(el)
-			}
-		}
-		return strings.Join(parts, ",")
-	}
-	return "[object Object]"
-}
+func String(v any) string { return goapi.String(v) }
 
 // StringOr is String(v || fallback) for a text fallback: the fallback
 // for null, false, 0, NaN and "".
@@ -78,7 +59,7 @@ func ParseInt(v any, radix int) (value float64, ok bool) {
 	if v == nil {
 		return 0, false
 	}
-	s := strings.TrimLeftFunc(String(v), isJSSpace)
+	s := strings.TrimLeftFunc(String(v), httpx.IsJSSpace)
 	negative := false
 	if s != "" && (s[0] == '+' || s[0] == '-') {
 		negative = s[0] == '-'
@@ -128,15 +109,6 @@ func ClampedInt(v any, fallback, low, high float64) float64 {
 
 // NumberString is String(n) of JavaScript.
 func NumberString(n float64) string { return numberString(n) }
-
-// isJSSpace reports the white space JavaScript skips in front of a number.
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200A
-}
 
 // numberString is JavaScript's String(f) for a number.
 func numberString(f float64) string {
@@ -203,7 +175,7 @@ func Number(v any) float64 {
 }
 
 func numberOfText(text string) float64 {
-	s := strings.TrimFunc(text, isJSSpace)
+	s := strings.TrimFunc(text, httpx.IsJSSpace)
 	switch s {
 	case "":
 		return 0

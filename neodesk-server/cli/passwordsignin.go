@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 const passwordSignInUsage = "Usage: neodesk-server password-sign-in on | status"
@@ -40,10 +41,7 @@ const PasswordSignInNoticeKey = "password_signin_notice"
 // It exits with 0 on success and 1 otherwise.
 func PasswordSignIn(args []string, env Env) int {
 	cwd, _ := os.Getwd()
-	return passwordSignIn(args, env, resetOptions{exists: func(path string) bool {
-		_, err := os.Stat(path)
-		return err == nil
-	}, cwd: cwd})
+	return passwordSignIn(args, env, resetOptions{exists: files.Exists, cwd: cwd})
 }
 
 func passwordSignIn(args []string, env Env, opts resetOptions) int {

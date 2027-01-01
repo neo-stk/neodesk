@@ -3,6 +3,7 @@ package message
 import (
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/addressparser"
 )
 
@@ -142,7 +143,7 @@ func isPlainAddress(address string) bool {
 		return false
 	}
 	return !strings.ContainsFunc(address, func(r rune) bool {
-		return isJSSpace(r) || (r < 0x80 && strings.IndexByte("\"(),:;<>[\\]", byte(r)) >= 0)
+		return httpx.IsJSSpace(r) || (r < 0x80 && strings.IndexByte("\"(),:;<>[\\]", byte(r)) >= 0)
 	})
 }
 

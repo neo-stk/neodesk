@@ -35,7 +35,7 @@ func embeddedBundle(t *testing.T, db *store.DB, active string) (gen *generator.S
 			return []string{"NEODESK_CUSTOM_CLIENT_SIGNING_SEED=" + base64.StdEncoding.EncodeToString(key.Seed())}
 		}})
 	if _, err := gen.CreateBundle(context.Background(), generator.NewBundle{BundleID: bundleID, Slug: bundleID,
-		Name: bundleID, Branding: "{}", BrandingHash: active, ProductType: generator.ProductCompanion}); err != nil {
+		Name: bundleID, Branding: "{}", BrandingHash: active}); err != nil {
 		t.Fatal(err)
 	}
 	return gen, data, func(version, generation string) []byte {

@@ -2,7 +2,6 @@ package contract
 
 import (
 	"fmt"
-	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -71,7 +70,6 @@ func suiteFor(t *testing.T) *Suite {
 			goldens:  map[string]*Golden{},
 		}
 		suite.Report.redact = client.secrets.mask
-		suite.Report.hasRouting = client.HasRouting()
 	})
 	if suiteErr != nil {
 		t.Fatalf("contract suite: %v", suiteErr)
@@ -114,7 +112,6 @@ func (s *Suite) judge(t *testing.T, sl *slot, role Role, answer Answer) {
 	handler := s.handler("", "", false)
 	if sl.method != "" {
 		handler = s.handler(sl.method, sl.target, sl.upgrade)
-		s.Report.answeredBy(sl.layer, sl.rec.ID, handler)
 	}
 	if answer.Failed != "" {
 		s.Report.finding("%s as %s: no answer (%s)", sl.rec.ID, role, answer.Failed)
@@ -135,7 +132,7 @@ func (s *Suite) judge(t *testing.T, sl *slot, role Role, answer Answer) {
 			sl.rec.Answers[role] = answer
 			s.Report.count(tally, true)
 		case problem == "":
-			s.Report.froze(sl.file(s.Settings.GoldenDir))
+			s.Report.frozen[sl.file(s.Settings.GoldenDir)] = true
 		default:
 			s.Report.count(tally, false)
 			t.Errorf("%s as %s is not recorded: %s", sl.rec.ID, role, problem)
@@ -226,8 +223,7 @@ func (s *Suite) golden(file string) (*Golden, error) {
 
 // recordable says what a recording does with an answer, by who gave it.
 //
-// Only an answer of the Node console is recorded: a spec recording of a
-// tree that still has it (CONTRACT_NODE_ONLY, contract.sh spec). A request
+// Only an answer of the Node console is recorded. A request
 // the Go console answers has a frozen golden: it was recorded from the
 // Node console before the route moved and is the specification, so the
 // file stays as it is (record false, no problem); a fix rewrites the
@@ -251,20 +247,16 @@ func recordable(handler string) (record bool, problem string) {
 // recording needs the routing report: without it the suite cannot tell the
 // frozen goldens from the others and would overwrite them.
 func (s *Suite) recordingBlocked() string {
-	if s.Settings.Record == Compare || s.Settings.NodeOnly || s.Client.HasRouting() {
+	if s.Settings.Record == Compare || s.Client.HasRouting() {
 		return ""
 	}
 	return "recording needs the Go console's routing report (CONSOLE_DEBUG_ROUTING=1): " +
 		"it says which routes the Go console answers, and their goldens are frozen"
 }
 
-// handler is who answers a request: the routing report's word, or the Node
-// console for every request when the console is Node alone (NodeOnly). An
-// empty method asks about a slot that names no request.
+// handler is who answers a request by the routing report. An empty method
+// asks about a slot that names no request.
 func (s *Suite) handler(method, target string, upgrade bool) string {
-	if s.Settings.NodeOnly {
-		return HandlerNode
-	}
 	if method == "" {
 		return HandlerUnknown
 	}
@@ -336,55 +328,6 @@ func (s *Suite) flush(t testing.TB, slots []*slot) {
 		for _, answer := range golden.Answers {
 			s.Report.volatile += len(answer.Volatile)
 		}
-	}
-}
-
-// prune ends a first recording of a layer: it removes the golden files
-// below dir that no route or case of the suite stands for any more, and the
-// folders that leaves empty. keep holds the files of the routes and cases
-// that exist. A leftover golden stays when the Node console does not answer
-// its request: the Go console does, so it is frozen like the others.
-func (s *Suite) prune(t *testing.T, dir string, keep map[string]bool) {
-	t.Helper()
-	if s.Settings.Record != RecordFirst {
-		return
-	}
-	var folders []string
-	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
-		switch {
-		case err != nil && isNotExist(err):
-			return nil
-		case err != nil:
-			return err
-		case entry.IsDir():
-			if path != dir {
-				folders = append(folders, path)
-			}
-			return nil
-		case !strings.HasSuffix(path, ".json") || keep[filepath.Clean(path)]:
-			return nil
-		}
-		golden, err := LoadGolden(path)
-		if err != nil {
-			return err
-		}
-		target, _, _ := strings.Cut(variables{}.fill(golden.Request.Path), "?")
-		if s.handler(golden.Request.Method, target, false) != HandlerNode {
-			s.Report.froze(path)
-			return nil
-		}
-		if err := os.Remove(path); err != nil {
-			return err
-		}
-		s.Report.removed++
-		return nil
-	})
-	if err != nil {
-		t.Errorf("tidy the goldens below %s: %v", filepath.ToSlash(dir), err)
-	}
-	for i := len(folders) - 1; i >= 0; i-- {
-		// Remove fails on a folder that still holds a file, and that is the point
-		_ = os.Remove(folders[i])
 	}
 }
 

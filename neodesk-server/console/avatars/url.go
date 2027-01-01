@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 )
 
 // target is a picture address the console may ask: the parts of an http
@@ -94,7 +96,7 @@ func checkURL(text string, private bool) (target, error) {
 // before an "@" after "://".
 func addressForLog(address string) string {
 	if t, ok := parseTarget(address); ok && (t.scheme == "http" || t.scheme == "https") {
-		return sliceUnits(t.scheme+"://"+t.url().Host+t.path, 200)
+		return goapipath.Slice(t.scheme+"://"+t.url().Host+t.path, 200)
 	}
 	if i := strings.IndexAny(address, "?#"); i >= 0 {
 		address = address[:i]
@@ -105,7 +107,7 @@ func addressForLog(address string) string {
 			address = scheme + "://" + rest[i+1:]
 		}
 	}
-	return sliceUnits(address, 200)
+	return goapipath.Slice(address, 200)
 }
 
 type parsedTarget struct {
@@ -124,18 +126,14 @@ func parseTarget(input string) (parsedTarget, bool) {
 	input = strings.TrimFunc(input, func(r rune) bool { return r <= ' ' })
 	input = strings.NewReplacer("\t", "", "\n", "", "\r", "").Replace(input)
 
-	end := 0
-	for end < len(input) && (isAlphanumeric(input[end]) || strings.IndexByte("+-.", input[end]) >= 0) {
-		end++
-	}
-	if end == 0 || !isAlpha(input[0]) || end == len(input) || input[end] != ':' {
+	scheme, rest, ok := splitScheme(input)
+	if !ok {
 		return t, false
 	}
-	t.scheme = asciiLower(input[:end])
+	t.scheme = scheme
 	if t.scheme != "http" && t.scheme != "https" {
 		return t, true
 	}
-	rest := input[end+1:]
 	if i := strings.IndexByte(rest, '#'); i >= 0 {
 		rest = rest[:i]
 	}

@@ -561,9 +561,6 @@ func Query(r *http.Request, name string) QueryValue {
 func QueryOf(rawQuery, name string) QueryValue {
 	raw, _, _ := strings.Cut(rawQuery, "#")
 	root := parseQuery(httpx.Latin1(raw))
-	if root.kind != queryObject {
-		return QueryValue{}
-	}
 	return QueryValue{node: root.members[name]}
 }
 

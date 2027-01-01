@@ -1,26 +1,14 @@
 package addressparser
 
+import (
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+)
+
 // The parser works on the field as a slice of code points, one element per
 // character. Nothing in it tells the two halves of a UTF-16 surrogate pair
 // apart from any other ordinary character (they are no whitespace, no word
 // character, no operator and no control character), so a slice of code
 // points gives the result a walk over UTF-16 code units gives.
-
-// isSpace reports whether c is whitespace as the JavaScript pattern class \s
-// and String.prototype.trim define it.
-func isSpace(c rune) bool {
-	return c == 0x20 ||
-		(c >= 0x09 && c <= 0x0d) ||
-		c == 0xa0 ||
-		c == 0x1680 ||
-		(c >= 0x2000 && c <= 0x200a) ||
-		c == 0x2028 ||
-		c == 0x2029 ||
-		c == 0x202f ||
-		c == 0x205f ||
-		c == 0x3000 ||
-		c == 0xfeff
-}
 
 // isWord reports whether c is a word character: an ASCII letter, an ASCII
 // digit or the underscore.
@@ -40,10 +28,10 @@ func isBoundary(text []rune, at int) bool {
 // trimSpace returns text without the whitespace at its two ends.
 func trimSpace(text []rune) []rune {
 	start, end := 0, len(text)
-	for start < end && isSpace(text[start]) {
+	for start < end && httpx.IsJSSpace(text[start]) {
 		start++
 	}
-	for end > start && isSpace(text[end-1]) {
+	for end > start && httpx.IsJSSpace(text[end-1]) {
 		end--
 	}
 	return text[start:end:end]
@@ -52,7 +40,7 @@ func trimSpace(text []rune) []rune {
 // hasSpace reports whether text holds whitespace anywhere.
 func hasSpace(text []rune) bool {
 	for _, c := range text {
-		if isSpace(c) {
+		if httpx.IsJSSpace(c) {
 			return true
 		}
 	}
@@ -133,7 +121,7 @@ func quotedPrefix(text []rune) int {
 // domain literal in an address that holds no whitespace.
 func isLiteralBody(text []rune) bool {
 	for _, c := range text {
-		if c == '[' || c == ']' || c == '\\' || isSpace(c) {
+		if c == '[' || c == ']' || c == '\\' || httpx.IsJSSpace(c) {
 			return false
 		}
 	}
@@ -147,7 +135,7 @@ func isLiteralBody(text []rune) bool {
 func isAddrSpec(text []rune) bool {
 	at := -1
 	for i, c := range text {
-		if isSpace(c) {
+		if httpx.IsJSSpace(c) {
 			return false
 		}
 		if c == '@' && at < 0 {
@@ -184,7 +172,7 @@ func isQuotedLocalDomain(text []rune) bool {
 	domain := text[1:]
 	plain := true
 	for _, c := range domain {
-		if c == '@' || c == '"' || isSpace(c) {
+		if c == '@' || c == '"' || httpx.IsJSSpace(c) {
 			plain = false
 			break
 		}
@@ -207,7 +195,7 @@ func isUnambiguousLocalPart(user []rune) bool {
 		case '"', '(', ')', ',', ':', ';', '<', '>', '@', '[', '\\', ']':
 			return false
 		}
-		if isSpace(c) {
+		if httpx.IsJSSpace(c) {
 			return false
 		}
 	}
@@ -226,7 +214,7 @@ func splitQuotedLocalAddr(text []rune) (addr, rest []rune, hasRest, ok bool) {
 		return nil, nil, false, false
 	}
 	end := quoted + 1
-	for end < len(text) && !isSpace(text[end]) {
+	for end < len(text) && !httpx.IsJSSpace(text[end]) {
 		end++
 	}
 	if end == quoted+1 {
@@ -236,7 +224,7 @@ func splitQuotedLocalAddr(text []rune) (addr, rest []rune, hasRest, ok bool) {
 		return text, nil, false, true
 	}
 	next := end
-	for next < len(text) && isSpace(text[next]) {
+	for next < len(text) && httpx.IsJSSpace(text[next]) {
 		next++
 	}
 	if next < len(text) {
@@ -258,21 +246,21 @@ func splitQuotedLocalAddr(text []rune) (addr, rest []rune, hasRest, ok bool) {
 func matchLooseTextAddr(text []rune, at int) (end int, ok bool) {
 	n := len(text)
 	start := at
-	for start < n && isSpace(text[start]) {
+	for start < n && httpx.IsJSSpace(text[start]) {
 		start++
 	}
 	if !isBoundary(text, start) {
 		return 0, false
 	}
 	atSign := start
-	for atSign < n && text[atSign] != '@' && !isSpace(text[atSign]) {
+	for atSign < n && text[atSign] != '@' && !httpx.IsJSSpace(text[atSign]) {
 		atSign++
 	}
 	if atSign == start || atSign >= n || text[atSign] != '@' {
 		return 0, false
 	}
 	runEnd := atSign + 1
-	for runEnd < n && !isSpace(text[runEnd]) {
+	for runEnd < n && !httpx.IsJSSpace(text[runEnd]) {
 		runEnd++
 	}
 	end = runEnd
@@ -282,7 +270,7 @@ func matchLooseTextAddr(text []rune, at int) (end int, ok bool) {
 	if end <= atSign+1 {
 		return 0, false
 	}
-	for end < n && isSpace(text[end]) {
+	for end < n && httpx.IsJSSpace(text[end]) {
 		end++
 	}
 	return end, true
@@ -297,7 +285,7 @@ func looseAddressStart(text []rune) int {
 	n := len(text)
 	pos := 0
 	for pos < n {
-		for pos < n && isSpace(text[pos]) {
+		for pos < n && httpx.IsJSSpace(text[pos]) {
 			pos++
 		}
 		if pos >= n {
@@ -305,7 +293,7 @@ func looseAddressStart(text []rune) int {
 		}
 		runStart := pos
 		runEnd := pos
-		for runEnd < n && !isSpace(text[runEnd]) {
+		for runEnd < n && !httpx.IsJSSpace(text[runEnd]) {
 			runEnd++
 		}
 		at := indexWithin(text, '@', runStart, runEnd)
@@ -330,7 +318,7 @@ func looseAddressStart(text []rune) int {
 							// a match that begins at the head of the run takes the
 							// whitespace in front of it along
 							padded := runStart
-							for padded > 0 && isSpace(text[padded-1]) {
+							for padded > 0 && httpx.IsJSSpace(text[padded-1]) {
 								padded--
 							}
 							return padded

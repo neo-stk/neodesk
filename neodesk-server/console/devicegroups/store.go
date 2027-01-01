@@ -31,7 +31,7 @@ func (s *Service) args(n int, values ...jsbind.Value) ([]any, error) {
 
 // AllFolders returns every folder, ordered by sort_order and name.
 func (s *Service) AllFolders(ctx context.Context) ([]*goapi.Object, error) {
-	rows, err := readRows(ctx, s.db, `SELECT * FROM folders ORDER BY sort_order, name`)
+	rows, err := Rows(ctx, s.db, `SELECT * FROM folders ORDER BY sort_order, name`)
 	if err != nil {
 		return nil, fmt.Errorf("load folders: %w", err)
 	}
@@ -231,7 +231,7 @@ func (s *Service) UnassignDevicesFromFolder(ctx context.Context, folderID jsbind
 // AllFolderAssignments returns the folder of every device that has one,
 // by device id: a number, or the stored value when it is none.
 func (s *Service) AllFolderAssignments(ctx context.Context) (map[string]any, error) {
-	rows, err := readRows(ctx, s.db, `SELECT device_id, folder_id FROM device_folder_assignments`)
+	rows, err := Rows(ctx, s.db, `SELECT device_id, folder_id FROM device_folder_assignments`)
 	if err != nil {
 		return nil, fmt.Errorf("load folder assignments: %w", err)
 	}
@@ -249,7 +249,7 @@ func (s *Service) AllFolderAssignments(ctx context.Context) (map[string]any, err
 // allowed_user_groups (guid and name), each ordered by name.
 func (s *Service) accessLists(ctx context.Context, group *goapi.Object) error {
 	id := argOf(group.Get("id"))
-	users, err := readRows(ctx, s.db, `
+	users, err := Rows(ctx, s.db, `
 		SELECT u.username FROM device_group_user_access a
 		INNER JOIN users u ON u.id = a.user_id
 		WHERE a.device_group_id = ?
@@ -261,7 +261,7 @@ func (s *Service) accessLists(ctx context.Context, group *goapi.Object) error {
 	for i, u := range users {
 		names[i] = Plain(u.Get("username"))
 	}
-	groups, err := readRows(ctx, s.db, `
+	groups, err := Rows(ctx, s.db, `
 		SELECT ug.guid, ug.name FROM device_group_user_group_access a
 		INNER JOIN user_groups ug ON ug.id = a.user_group_id
 		WHERE a.device_group_id = ?
@@ -300,7 +300,7 @@ func (s *Service) countOf(ctx context.Context, query string, args ...any) (float
 // AllDeviceGroups returns every device group, ordered by name, with
 // member_count (its stored members), its kind and its access lists.
 func (s *Service) AllDeviceGroups(ctx context.Context) ([]*goapi.Object, error) {
-	groups, err := readRows(ctx, s.db, `SELECT * FROM device_groups ORDER BY name ASC`)
+	groups, err := Rows(ctx, s.db, `SELECT * FROM device_groups ORDER BY name ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("load device groups: %w", err)
 	}
@@ -575,7 +575,7 @@ func uniqueTrimmed(items []string, limit int) []string {
 // AllUserGroups returns every user group, ordered by name, with
 // member_count.
 func (s *Service) AllUserGroups(ctx context.Context) ([]*goapi.Object, error) {
-	groups, err := readRows(ctx, s.db, `SELECT * FROM user_groups ORDER BY name ASC`)
+	groups, err := Rows(ctx, s.db, `SELECT * FROM user_groups ORDER BY name ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("load user groups: %w", err)
 	}
@@ -696,7 +696,7 @@ func (s *Service) DeleteUserGroup(ctx context.Context, guid string) error {
 // UserGroupsForUser returns the rows of the user groups an account is a
 // member of, ordered by name.
 func (s *Service) UserGroupsForUser(ctx context.Context, userID int64) ([]*goapi.Object, error) {
-	rows, err := readRows(ctx, s.db, `
+	rows, err := Rows(ctx, s.db, `
 		SELECT ug.* FROM user_groups ug
 		INNER JOIN user_group_members ugm ON ug.id = ugm.user_group_id
 		WHERE ugm.user_id = ?

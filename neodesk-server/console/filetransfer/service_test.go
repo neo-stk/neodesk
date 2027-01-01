@@ -158,28 +158,10 @@ func TestRunStopsWithItsContext(t *testing.T) {
 	}
 }
 
-// repeating gives the same bytes for every id.
-type repeating struct{}
-
-func (repeating) Read(p []byte) (int, error) {
-	for i := range p {
-		p[i] = 0xab
-	}
-	return len(p), nil
-}
-
-func TestAnIDThatIsTakenReplacesTheTransfer(t *testing.T) {
-	s := New(Options{Dir: t.TempDir(), Random: repeating{}, Logger: quiet{}})
-	if _, err := s.CreateTransfer(Params{Filename: "one", DeviceID: "d"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.CreateTransfer(Params{Filename: "two", DeviceID: "d"}); err != nil {
-		t.Fatal(err)
-	}
-	list := s.ListTransfers(Filter{})
-	if len(list) != 1 || list[0].Filename != "two" {
-		t.Errorf("the list holds %d transfers, the first named %q", len(list), list[0].Filename)
-	}
+// HandleMessage is HandleMessageStatus without the status.
+func (s *Service) HandleMessage(deviceID string, message any) *goapi.Object {
+	answer, _ := s.HandleMessageStatus(deviceID, message)
+	return answer
 }
 
 func TestRecordsAreCopies(t *testing.T) {

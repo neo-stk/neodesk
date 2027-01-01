@@ -26,7 +26,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"math"
 	"net/http"
 	"os"
@@ -43,7 +42,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 const (
@@ -98,10 +97,7 @@ type Options struct {
 	Dir string
 	// Now is the clock. Nil means time.Now.
 	Now func() time.Time
-	// Random gives the random bytes of the transfer ids. Nil means
-	// crypto/rand.
-	Random io.Reader
-	// Logger takes the log lines. Nil logs through the logging package.
+	// Logger takes the log lines.
 	Logger Logger
 }
 
@@ -122,12 +118,6 @@ type Service struct {
 func New(opts Options) *Service {
 	if opts.Now == nil {
 		opts.Now = time.Now
-	}
-	if opts.Random == nil {
-		opts.Random = rand.Reader
-	}
-	if opts.Logger == nil {
-		opts.Logger = packageLogger{}
 	}
 	if err := os.MkdirAll(opts.Dir, 0o777); err != nil {
 		opts.Logger.Warn("[FileTransfer] cannot create the transfers folder: " + err.Error())
@@ -162,11 +152,6 @@ func removeLeftovers(dir string, logger Logger) {
 		logger.Info(fmt.Sprintf("[FileTransfer] Removed %d files earlier transfers left", removed))
 	}
 }
-
-type packageLogger struct{}
-
-func (packageLogger) Info(args ...any) { logging.Logf("console", "%s", fmt.Sprint(args...)) }
-func (packageLogger) Warn(args ...any) { logging.Logf("console", "WARN: %s", fmt.Sprint(args...)) }
 
 // Transfer is the record of one transfer. The values a caller gave are
 // kept as they came, so Direction, DeviceID, Size, MimeType and CreatedBy
@@ -379,10 +364,7 @@ func (s *Service) create(p Params) (*Transfer, error) {
 		CreatedAt:   now,
 		UpdatedAt:   s.opts.Now().UnixMilli(),
 	}
-	// An id that is taken replaces the transfer and keeps its place
-	if _, taken := s.transfers[id]; !taken {
-		s.order = append(s.order, id)
-	}
+	s.order = append(s.order, id)
 	s.transfers[id] = record
 	s.opts.Logger.Info(fmt.Sprintf("[FileTransfer] Created transfer %s: %s %s (%s bytes) for %s", id, parts[0], safeName, parts[1], parts[2]))
 	return record, nil
@@ -674,7 +656,7 @@ func (s *Service) cancelFrom(deviceID string, id any) bool {
 func (s *Service) cancel(id string, t *Transfer) {
 	t.Status = StatusCancelled
 	t.UpdatedAt = s.opts.Now().UnixMilli()
-	removeFile(t.TempPath)
+	files.Remove(t.TempPath)
 	s.opts.Logger.Info(fmt.Sprintf("[FileTransfer] Transfer %s cancelled", id))
 }
 
@@ -714,7 +696,7 @@ func (s *Service) GetCompletedFilePath(id string) string {
 	return t.TempPath
 }
 
-// HandleMessage answers a file transfer message of a device: the JSON
+// HandleMessageStatus answers a file transfer message of a device: the JSON
 // body {action, transfer_id, chunk_index, data, filename, size,
 // mime_type, path} after JSON.parse (goapi.Parse).
 //
@@ -726,15 +708,10 @@ func (s *Service) GetCompletedFilePath(id string) string {
 // A chunk or a cancel for another device's transfer is refused as one
 // for no transfer ("Transfer not found"). Anything else, and every
 // failure, is {action: "error", error}.
-func (s *Service) HandleMessage(deviceID string, message any) *goapi.Object {
-	answer, _ := s.HandleMessageStatus(deviceID, message)
-	return answer
-}
-
-// HandleMessageStatus is HandleMessage with the HTTP status of the
-// answer: 429 (Too Many Requests) for an init refused because of
-// MaxOpenTransfersPerDevice, MaxKeptPerDevice or MaxOpenTransfers, 200 for
-// every other answer.
+//
+// The second result is the HTTP status of the answer: 429 (Too Many
+// Requests) for an init refused because of MaxOpenTransfersPerDevice,
+// MaxKeptPerDevice or MaxOpenTransfers, 200 for every other answer.
 func (s *Service) HandleMessageStatus(deviceID string, message any) (*goapi.Object, int) {
 	answer, err := s.handleMessage(deviceID, message)
 	if errors.Is(err, ErrTooManyTransfers) {
@@ -819,11 +796,11 @@ func (s *Service) Sweep() {
 		if (t.Status == StatusActive || t.Status == StatusPending) && now-t.UpdatedAt > TransferTimeout.Milliseconds() {
 			t.Status = StatusFailed
 			s.opts.Logger.Warn(fmt.Sprintf("[FileTransfer] Transfer %s timed out", id))
-			removeFile(t.TempPath)
+			files.Remove(t.TempPath)
 		}
 		finished := t.Status == StatusCompleted || t.Status == StatusFailed || t.Status == StatusCancelled
 		if finished && now-t.UpdatedAt > Retention.Milliseconds() {
-			removeFile(t.TempPath)
+			files.Remove(t.TempPath)
 			delete(s.transfers, id)
 			continue
 		}
@@ -857,19 +834,10 @@ func (t *Transfer) clone() *Transfer {
 
 func (s *Service) randomBytes(n int) []byte {
 	buf := make([]byte, n)
-	if _, err := io.ReadFull(s.opts.Random, buf); err != nil {
+	if _, err := rand.Read(buf); err != nil {
 		panic(fmt.Errorf("filetransfer: random source: %w", err))
 	}
 	return buf
-}
-
-// removeFile deletes a transfer's file when it is there. A file that
-// cannot be deleted stays, and so does a folder in its place.
-func removeFile(path string) {
-	if info, err := os.Lstat(path); err != nil || info.IsDir() {
-		return
-	}
-	_ = os.Remove(path)
 }
 
 // safeFileName is the last part of a path with every character outside

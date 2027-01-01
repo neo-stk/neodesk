@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/allowfrom"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 const consoleAllowFromUsage = "Usage: neodesk-server console-allow-from clear | status"
@@ -28,10 +29,7 @@ const consoleAllowFromUsage = "Usage: neodesk-server console-allow-from clear | 
 // success and 1 otherwise.
 func ConsoleAllowFrom(args []string, env Env) int {
 	cwd, _ := os.Getwd()
-	return consoleAllowFrom(args, env, resetOptions{exists: func(path string) bool {
-		_, err := os.Stat(path)
-		return err == nil
-	}, cwd: cwd})
+	return consoleAllowFrom(args, env, resetOptions{exists: files.Exists, cwd: cwd})
 }
 
 func consoleAllowFrom(args []string, env Env, opts resetOptions) int {

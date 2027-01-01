@@ -70,19 +70,20 @@ func unknownField(key string) *Refusal {
 	return r
 }
 
-// checkOn checks that the operator and the value fit the field f.
-func (c Condition) checkOn(f *Field) (*Field, float64, error) {
-	badOp := func() (*Field, float64, error) {
+// checkOn checks that the operator and the value fit the field f, and
+// returns the value as a number.
+func (c Condition) checkOn(f *Field) (float64, error) {
+	badOp := func() (float64, error) {
 		r := bad("bad_filter", "The operator %s doesn't work on %s", c.Op, f.Label)
 		r.Key = f.Key
-		return nil, 0, r
+		return 0, r
 	}
 	switch c.Op {
 	case OpEmpty, OpNotEmpty:
-		return f, 0, nil
+		return 0, nil
 	case OpContains:
 		if f.Type == TypeText || f.Type == TypeLongText || f.Type == TypeLink {
-			return f, 0, nil
+			return 0, nil
 		}
 		return badOp()
 	case OpMin, OpMax:
@@ -97,34 +98,34 @@ func (c Condition) checkOn(f *Field) (*Field, float64, error) {
 	case TypeNumber:
 		n, ok := numberInput(c.Value)
 		if !ok {
-			return nil, 0, f.misfit("a number")
+			return 0, f.misfit("a number")
 		}
-		return f, n, nil
+		return n, nil
 	case TypeDate:
 		day, ok := ParseDate(c.Value)
 		if !ok {
-			return nil, 0, f.misfit("a date (2026-12-31)")
+			return 0, f.misfit("a date (2026-12-31)")
 		}
-		return f, float64(day), nil
+		return float64(day), nil
 	case TypeYesNo:
 		b, ok := yesNoInput(c.Value)
 		if !ok {
-			return nil, 0, f.misfit("yes or no")
+			return 0, f.misfit("yes or no")
 		}
 		if b {
-			return f, 1, nil
+			return 1, nil
 		}
-		return f, 0, nil
+		return 0, nil
 	case TypeChoice:
 		choice := f.choiceByLabel(c.Value)
 		if choice == nil {
 			r := bad("value_not_a_choice", "%s has no value %q", f.Label, strings.TrimSpace(c.Value))
 			r.Key = f.Key
-			return nil, 0, r
+			return 0, r
 		}
-		return f, float64(choice.ID), nil
+		return float64(choice.ID), nil
 	}
-	return f, 0, nil
+	return 0, nil
 }
 
 // checked is a condition on one field, with its value as a number.
@@ -146,7 +147,7 @@ func (c Condition) checkAll(visible []*Field) ([]checked, error) {
 		if f.Key != c.Key {
 			continue
 		}
-		_, num, err := c.checkOn(f)
+		num, err := c.checkOn(f)
 		if err != nil {
 			if firstErr == nil {
 				firstErr = err

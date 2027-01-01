@@ -277,7 +277,7 @@ func TestTheEndOfARunIsNotedLater(t *testing.T) {
 			close(done)
 		}()
 		<-fb.started
-		if prop(status(t, s), "last_error") != nil {
+		if branding.Field(status(t, s), "last_error") != nil {
 			t.Error("a run that goes on counts as failed")
 		}
 		meanwhile()
@@ -286,7 +286,7 @@ func TestTheEndOfARunIsNotedLater(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	run(ctx, cancel)
-	if got := prop(status(t, s), "last_error"); got != "connection lost" {
+	if got := branding.Field(status(t, s), "last_error"); got != "connection lost" {
 		t.Errorf("after the caller went away: %v", got)
 	}
 	run(t.Context(), func() {
@@ -297,7 +297,7 @@ func TestTheEndOfARunIsNotedLater(t *testing.T) {
 	if _, err := s.o.Store.Exec(t.Context(), `ALTER TABLE gone RENAME TO settings`); err != nil {
 		t.Fatal(err)
 	}
-	if got := prop(status(t, s), "last_error"); got != "connection lost" {
+	if got := branding.Field(status(t, s), "last_error"); got != "connection lost" {
 		t.Errorf("after the database came back: %v", got)
 	}
 }

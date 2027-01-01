@@ -90,7 +90,7 @@ const serversTable = `(has_table_privilege(oid, 'SELECT') OR relowner = (SELECT 
 
 // tableNames lists the tables a dump covers.
 func tableNames(ctx context.Context, db store.Querier) ([]string, error) {
-	names, err := readStrings(ctx, db, db.Pick(
+	names, err := store.ReadStrings(ctx, db, db.Pick(
 		`SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`,
 		`SELECT relname::text FROM pg_class WHERE relkind IN ('r', 'p') AND relnamespace = current_schema()::regnamespace
 			AND `+serversTable+` ORDER BY relname`))
@@ -108,7 +108,7 @@ func dumpAllTables(ctx context.Context, db store.Querier) (Dump, error) {
 		return Dump{}, err
 	}
 	if db.Dialect() == store.Postgres {
-		others, err := readStrings(ctx, db, `SELECT relname::text FROM pg_class WHERE relkind IN ('r', 'p') AND relnamespace = current_schema()::regnamespace
+		others, err := store.ReadStrings(ctx, db, `SELECT relname::text FROM pg_class WHERE relkind IN ('r', 'p') AND relnamespace = current_schema()::regnamespace
 			AND `+serversTable+` IS NOT TRUE ORDER BY relname`)
 		if err != nil {
 			return Dump{}, fmt.Errorf("list tables: %w", err)
@@ -179,23 +179,6 @@ func dumpTableAlone(ctx context.Context, db store.Querier, table string) (rows [
 		}
 	}
 	return nil, unread, nil
-}
-
-func readStrings(ctx context.Context, q store.Querier, query string, args ...any) ([]string, error) {
-	rows, err := q.Query(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var s string
-		if err := rows.Scan(&s); err != nil {
-			return nil, err
-		}
-		out = append(out, s)
-	}
-	return out, rows.Err()
 }
 
 // dumpTable returns the rows of one table as a JSON array.

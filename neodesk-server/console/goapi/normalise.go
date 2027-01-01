@@ -2,18 +2,15 @@ package goapi
 
 import (
 	"math"
-	"strconv"
 	"strings"
 	"time"
 )
-
-func itoa(i int) string { return strconv.Itoa(i) }
 
 // noSignalWindow is how long after its last contact an offline device is
 // shown as "no signal" instead of offline.
 const noSignalWindow = 5 * time.Minute
 
-// NormalisePeer maps a peer as the API server sends it to the shape the
+// normalisePeer maps a peer as the API server sends it to the shape the
 // console works with. The API server's names are on the left:
 //
 //	user                      -> username
@@ -29,13 +26,6 @@ const noSignalWindow = 5 * time.Minute
 // and was seen in the last five minutes; paused is set only for a paused
 // device. pk, status, status_text and the API server's
 // own platform are dropped. A null peer stays null.
-func NormalisePeer(peer any) any {
-	if o := normalisePeer(peer, time.Now()); o != nil {
-		return o
-	}
-	return nil
-}
-
 func normalisePeer(peer any, now time.Time) *Object {
 	if !Truthy(peer) {
 		return nil
@@ -47,12 +37,12 @@ func normalisePeer(peer any, now time.Time) *Object {
 	banned := Truthy(p("banned"))
 	// On the blocklist (device_revoked, device_blocked): the signal server
 	// refuses the ID, so its heartbeats are no sign of a missing signal
-	blocked := jsString(text("blocked"))
+	blocked := String(text("blocked"))
 	lastOnline := text("last_online")
 	// The person stopped accepting connections on the computer, which
 	// still tells the server so: paused, not offline or without signal
 	paused := !liveOnline && !banned && blocked == "" && Truthy(p("paused"))
-	deviceType := strings.ToLower(jsTrim(jsString(text("device_type"))))
+	deviceType := strings.ToLower(jsTrim(String(text("device_type"))))
 	if deviceType == "" {
 		deviceType = "rustdesk"
 	}
@@ -148,7 +138,7 @@ func normalisePeer(peer any, now time.Time) *Object {
 	if Truthy(p("response_blocked")) {
 		out.Set("response_blocked", true)
 	}
-	if v := jsString(text("response_isolation")); v != "" {
+	if v := String(text("response_isolation")); v != "" {
 		out.Set("response_isolation", v)
 	}
 	if Truthy(p("response_state_unreadable")) {
@@ -162,7 +152,7 @@ func normalisePeer(peer any, now time.Time) *Object {
 	// still runs (#1285), with the time it was first seen gone
 	if Truthy(p("app_missing")) {
 		out.Set("app_missing", true)
-		if v := jsString(text("app_missing_since")); v != "" {
+		if v := String(text("app_missing_since")); v != "" {
 			out.Set("app_missing_since", v)
 		}
 	}
@@ -254,11 +244,8 @@ func jsDate(v any) (float64, bool) {
 // enabled), online (always false), last_online (the last test) and note
 // ("host:port").
 func normaliseRemoteTarget(target any) *Object {
-	if !Truthy(target) {
-		target = NewObject()
-	}
 	p := func(key string) any { return prop(target, key) }
-	protocol := strings.ToLower(jsString(or(p("protocol"), "")))
+	protocol := strings.ToLower(String(or(p("protocol"), "")))
 	name := or(p("name"), or(p("host"), ""))
 	disabled := p("enabled") == false
 	status := "OFFLINE"
@@ -267,11 +254,12 @@ func normaliseRemoteTarget(target any) *Object {
 	}
 	note := ""
 	if Truthy(p("host")) {
-		note = jsString(p("host")) + ":" + jsString(or(p("port"), ""))
+		note = String(p("host")) + ":" + String(or(p("port"), ""))
 	}
 
-	o := spread(target)
-	o.Set("id", jsString(or(p("id"), "")))
+	parsed, _ := target.(*Object)
+	o := parsed.Clone()
+	o.Set("id", String(or(p("id"), "")))
 	o.Set("hostname", name)
 	o.Set("display_name", name)
 	o.Set("platform", or(p("platform"), ""))

@@ -47,16 +47,16 @@ func billingInMinorUnits(jobs []*tableJob) {
 	packageCurrency := map[string]string{}
 	if j := byName["billing_packages"]; j != nil {
 		for _, row := range j.rows {
-			if id, ok := prop(row, "id").(string); ok {
-				packageCurrency[id] = currencyOf(prop(row, "currency"))
+			if id, ok := branding.Field(row, "id").(string); ok {
+				packageCurrency[id] = currencyOf(branding.Field(row, "currency"))
 			}
 		}
 	}
 	contractPackage := map[string]string{}
 	if j := byName["billing_contracts"]; j != nil {
 		for _, row := range j.rows {
-			id, _ := prop(row, "id").(string)
-			pkg, _ := prop(row, "package_id").(string)
+			id, _ := branding.Field(row, "id").(string)
+			pkg, _ := branding.Field(row, "package_id").(string)
 			contractPackage[id] = pkg
 		}
 	}
@@ -80,15 +80,15 @@ func billingInMinorUnits(jobs []*tableJob) {
 			var cur string
 			switch table {
 			case "billing_packages", "billing_sessions":
-				cur = currencyOf(prop(row, "currency"))
+				cur = currencyOf(branding.Field(row, "currency"))
 				o.Set("currency", cur)
 			case "billing_contracts":
-				pkg, _ := prop(row, "package_id").(string)
+				pkg, _ := branding.Field(row, "package_id").(string)
 				cur = ofPackage(pkg)
 			case "billing_period_totals":
-				pkg, _ := prop(row, "package_id").(string)
+				pkg, _ := branding.Field(row, "package_id").(string)
 				if _, known := packageCurrency[pkg]; !known {
-					contract, _ := prop(row, "contract_id").(string)
+					contract, _ := branding.Field(row, "contract_id").(string)
 					pkg = contractPackage[contract]
 				}
 				cur = ofPackage(pkg)
@@ -98,7 +98,7 @@ func billingInMinorUnits(jobs []*tableJob) {
 				if !o.Has(c[0]) {
 					continue
 				}
-				switch v := prop(row, c[0]).(type) {
+				switch v := branding.Field(row, c[0]).(type) {
 				case nil:
 					o.Set(c[1], nil)
 				case float64:

@@ -123,12 +123,6 @@ func (f *fakeConsole) handler() http.Handler {
 		_, _ = w.Write([]byte{0x0b, 0x02, 0x80})
 	})
 	mux.HandleFunc("/hop1", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/hop2?x=1", http.StatusFound) })
-	mux.HandleFunc("/hop2", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "http://"+r.Host+"/echo?from=hop2", http.StatusSeeOther)
-	})
-	mux.HandleFunc("/away", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "https://elsewhere.example/x", http.StatusFound)
-	})
 	mux.HandleFunc("/slow", func(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done():
@@ -352,24 +346,13 @@ func TestEncodings(t *testing.T) {
 	}
 }
 
-func TestRedirects(t *testing.T) {
+func TestARedirectIsTheAnswer(t *testing.T) {
 	client, _ := newTestClient(t, false)
 	sess := client.NewSession(SignedOut)
 
 	a := sess.Do(Request{Method: "GET", Path: "/hop1"})
-	if a.Status != 302 || a.Headers["location"][0] != "/hop2?x=1" || len(a.Redirects) != 0 {
-		t.Errorf("without FollowRedirects: %+v, want the redirect itself", a)
-	}
-	a = sess.Do(Request{Method: "GET", Path: "/hop1", FollowRedirects: true})
-	if a.Status != 200 || len(a.Redirects) != 2 || a.Redirects[0] != "/hop2?x=1" || a.Redirects[1] != "<base>/echo?from=hop2" {
-		t.Fatalf("with FollowRedirects: status %d, redirects %q", a.Status, a.Redirects)
-	}
-	if got := echo(t, a); got["query"] != "from=hop2" {
-		t.Errorf("the last answer is %v", got)
-	}
-	a = sess.Do(Request{Method: "GET", Path: "/away", FollowRedirects: true})
-	if a.Status != 302 || a.Headers["location"][0] != "https://elsewhere.example/x" {
-		t.Errorf("a redirect to another site was followed: %+v", a)
+	if a.Status != 302 || a.Headers["location"][0] != "/hop2?x=1" {
+		t.Errorf("%+v, want the redirect itself", a)
 	}
 }
 

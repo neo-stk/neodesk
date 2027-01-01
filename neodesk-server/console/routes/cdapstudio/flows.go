@@ -132,7 +132,7 @@ func trimmed(value middleware.Value) (string, bool) {
 	if !isString {
 		return "", false
 	}
-	return strings.TrimFunc(s, isSpace), true
+	return strings.TrimFunc(s, httpx.IsJSSpace), true
 }
 
 // firstUnits is s.slice(0, n): the first n characters as JavaScript
@@ -150,19 +150,6 @@ func firstUnits(s string, n int) string {
 func description(value middleware.Value) string {
 	text, _ := trimmed(value)
 	return firstUnits(text, 500)
-}
-
-// isSpace reports the white space JavaScript's trim removes.
-func isSpace(r rune) bool {
-	switch {
-	case r >= '\t' && r <= '\r', r == ' ', r == 0xA0, r == 0x1680:
-		return true
-	case r >= 0x2000 && r <= 0x200A:
-		return true
-	case r == 0x2028, r == 0x2029, r == 0x202F, r == 0x205F, r == 0x3000, r == 0xFEFF:
-		return true
-	}
-	return false
 }
 
 // newID makes the id of a new flow: 8 random bytes in hex.

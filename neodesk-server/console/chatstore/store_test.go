@@ -255,11 +255,6 @@ func TestSupportConversation(t *testing.T) {
 		if conv.State != StateOpen || conv.AssigneeID != 0 || conv.CloseNote != "" || conv.WaitingSinceMs == 0 {
 			t.Errorf("after the person wrote again: %+v", conv)
 		}
-		mine := must(s.List(ctx, Filter{Kinds: []string{ConvSupport}, Assignee: 5}))
-		unassigned := must(s.List(ctx, Filter{Kinds: []string{ConvSupport}, Assignee: -1, State: StateOpen}))
-		if len(mine) != 0 || len(unassigned) != 1 {
-			t.Errorf("mine %d, unassigned %d; want 0 and 1", len(mine), len(unassigned))
-		}
 		if _, err := s.Assign(ctx, DirectID(5, 6), 5); !errors.Is(err, ErrNotFound) {
 			t.Errorf("assigning a direct conversation: %v", err)
 		}

@@ -901,7 +901,7 @@ func (w *alertWalk) storeOne(ctx context.Context, tx *store.Tx, doc AlertDoc, la
 			data, about_neodesk, own_event, hidden_count, raise_state) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			RETURNING id`,
 			c.ID, w.feed, a.Pos.Manager, a.Pos.ID, t, t, t, w.now.UnixMilli(), boolInt(live), boolInt(late), a.AgentID, link.row, a.AgentName,
-			link.device, nullable(org), boolInt(c.Scope == ScopeOrganization), a.Level, a.RuleID, a.Description, joinList(a.Groups), joinList(a.MITRE), a.Data,
+			link.device, nullable(org), boolInt(c.Scope == ScopeOrganization), a.Level, a.RuleID, a.Description, store.JoinList(a.Groups), store.JoinList(a.MITRE), a.Data,
 			boolInt(a.AboutNeoDesk), boolInt(a.OwnEvent), a.Hidden, raise).Scan(&rowID)
 		if err != nil {
 			return err

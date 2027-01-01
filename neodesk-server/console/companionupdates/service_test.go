@@ -93,7 +93,7 @@ func embeddedProfile(t *testing.T, gen *generator.Service, artifacts, id, versio
 	t.Helper()
 	hash := strings.Repeat("e", 64)
 	if _, err := gen.CreateBundle(context.Background(), generator.NewBundle{BundleID: id, Slug: "slug-" + id, Name: id, Branding: "{}",
-		BrandingHash: hash, ProductType: generator.ProductCompanion}); err != nil {
+		BrandingHash: hash}); err != nil {
 		t.Fatal(err)
 	}
 	name := "neodesk-companion-" + hash[:12] + "-windows-x64.zip"

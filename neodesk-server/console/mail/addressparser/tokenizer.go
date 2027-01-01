@@ -1,5 +1,9 @@
 package addressparser
 
+import (
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+)
+
 // Kind and flags of a token.
 const (
 	// tokenOperator marks an operator; a token without it is a text run.
@@ -143,10 +147,10 @@ func tokenize(str []rune) *tokenList {
 			}
 			list.cleaned[kept] = value
 		} else if tok.kind&tokenOperator == 0 {
-			for tok.start < tok.end && isSpace(str[tok.start]) {
+			for tok.start < tok.end && httpx.IsJSSpace(str[tok.start]) {
 				tok.start++
 			}
-			for tok.end > tok.start && isSpace(str[tok.end-1]) {
+			for tok.end > tok.start && httpx.IsJSSpace(str[tok.end-1]) {
 				tok.end--
 			}
 			if tok.start == tok.end {
@@ -358,7 +362,7 @@ func (t *tokenizer) trackInner(chr rune) bool {
 		return true
 	}
 	// inside an angle-addr afterAt serves the literal tracked here
-	if !isSpace(chr) {
+	if !httpx.IsJSSpace(chr) {
 		t.afterAt = chr == '@'
 	}
 	return false

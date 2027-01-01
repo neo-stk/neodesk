@@ -9,6 +9,9 @@ import (
 	"net/netip"
 	"strconv"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
 // The limits of a picture fetch.
@@ -22,13 +25,8 @@ const (
 // FetchOptions are the limits and the network access of a picture fetch.
 // The zero value is what the console uses.
 type FetchOptions struct {
-	// MaxBytes is the size limit, MaxAvatarBytes when zero.
-	MaxBytes int
 	// Timeout is the time for the whole fetch, FetchTimeout when zero.
 	Timeout time.Duration
-	// MaxRedirects is the number of redirects followed. Nil means
-	// MaxRedirects; a pointer to zero follows none.
-	MaxRedirects *int
 	// Lookup resolves a host name. Nil means the system's resolver.
 	Lookup func(ctx context.Context, host string) ([]netip.Addr, error)
 	// Dial opens the connection to a checked address. Nil means a plain
@@ -42,13 +40,6 @@ type FetchOptions struct {
 	// transport, which checks every address before it connects. Tests set
 	// it; with it Lookup and Dial are not used.
 	Transport http.RoundTripper
-}
-
-func (o FetchOptions) maxBytes() int {
-	if o.MaxBytes > 0 {
-		return o.MaxBytes
-	}
-	return MaxAvatarBytes
 }
 
 // guardedDial connects to a host for a picture fetch. A name is resolved
@@ -124,30 +115,23 @@ func FetchURL(ctx context.Context, address string, opts FetchOptions) (Image, er
 	if timeout <= 0 {
 		timeout = FetchTimeout
 	}
-	maxRedirects := MaxRedirects
-	if opts.MaxRedirects != nil {
-		maxRedirects = *opts.MaxRedirects
-	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	transport := opts.transport()
-	if closer, ok := transport.(interface{ CloseIdleConnections() }); ok {
-		defer closer.CloseIdleConnections()
-	}
 
 	current, err := checkURL(address, opts.RefusePrivate)
 	if err != nil {
 		return Image{}, err
 	}
 	for redirects := 0; ; redirects++ {
-		img, location, err := requestOnce(ctx, transport, current, opts.maxBytes())
+		img, location, err := requestOnce(ctx, transport, current)
 		if err != nil {
 			return Image{}, err
 		}
 		if location == "" {
 			return img, nil
 		}
-		if redirects >= maxRedirects {
+		if redirects >= MaxRedirects {
 			return Image{}, refuse("too_many_redirects", "Too many redirects")
 		}
 		if current, err = checkURL(current.resolve(location), opts.RefusePrivate); err != nil {
@@ -158,7 +142,7 @@ func FetchURL(ctx context.Context, address string, opts FetchOptions) (Image, er
 
 // requestOnce sends one GET. It returns the picture, or the Location of a
 // redirect.
-func requestOnce(ctx context.Context, transport http.RoundTripper, t target, maxBytes int) (Image, string, error) {
+func requestOnce(ctx context.Context, transport http.RoundTripper, t target) (Image, string, error) {
 	fail := func(err error) (Image, string, error) {
 		var refusal *Error
 		switch {
@@ -198,11 +182,11 @@ func requestOnce(ctx context.Context, transport http.RoundTripper, t target, max
 		}
 		return Image{}, "", refuse("not_an_image", "Content type "+declared+" is not an allowed image type")
 	}
-	if res.ContentLength > int64(maxBytes) {
+	if res.ContentLength > MaxAvatarBytes {
 		return Image{}, "", refuse("too_large", "Picture is too large")
 	}
-	data, err := io.ReadAll(io.LimitReader(res.Body, int64(maxBytes)+1))
-	if len(data) > maxBytes {
+	data, err := io.ReadAll(io.LimitReader(res.Body, MaxAvatarBytes+1))
+	if len(data) > MaxAvatarBytes {
 		return Image{}, "", refuse("too_large", "Picture is too large")
 	}
 	if err != nil {
@@ -231,7 +215,7 @@ type Picture struct {
 // LoadPicture turns a picture value, a data:image URL or an http(s)
 // address, into checked bytes.
 func LoadPicture(ctx context.Context, picture string, opts FetchOptions) (Picture, error) {
-	value := jsTrim(picture)
+	value := jsbind.Trim(picture)
 	if value == "" {
 		return Picture{}, refuse("empty", "No picture")
 	}
@@ -242,10 +226,10 @@ func LoadPicture(ctx context.Context, picture string, opts FetchOptions) (Pictur
 	)
 	switch {
 	case hasPrefixFold(value, "data:"):
-		img, err = ParseDataURL(value, opts.MaxBytes)
+		img, err = ParseDataURL(value, 0)
 	case hasPrefixFold(value, "http://"), hasPrefixFold(value, "https://"):
 		img, err = FetchURL(ctx, value, opts)
-		sourceURL = sliceUnits(value, 2048)
+		sourceURL = goapipath.Slice(value, 2048)
 	default:
 		err = invalidURL("Picture is neither an http(s) URL nor a data:image URL")
 	}

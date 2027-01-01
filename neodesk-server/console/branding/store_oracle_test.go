@@ -161,8 +161,8 @@ func TestOracleStore(t *testing.T) {
 			case "profileCreate":
 				var name, description string
 				err = try(func() {
-					name = trim(toString(or(get("name"), "")))
-					description = trim(toString(or(get("description"), "")))
+					name = trim(toString(Or(get("name"), "")))
+					description = trim(toString(Or(get("description"), "")))
 				})
 				if err == nil {
 					value, err = s.CreateProfile(ctx, name, description, get("branding"))
@@ -248,7 +248,7 @@ func TestOracleStore(t *testing.T) {
 			branding := s.GetBranding()
 			text := func(v any, err error) string { return maskRevision(outcome(recordedOnly(v), err)) }
 			model, modelErr := s.GetAppearanceModel(branding)
-			readability, readErr := s.AssessAppearanceReadability(branding)
+			readability, readErr := caught(s.assessReadability, branding)
 			favicon := s.GenerateFavicon()
 			if favicon == string(defaultFavicon) {
 				favicon = "<default favicon>"

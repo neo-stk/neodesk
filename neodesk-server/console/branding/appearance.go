@@ -87,21 +87,10 @@ func (s *Service) palette(mode string) *Object {
 	return out
 }
 
-// GetThemePalettes returns the built-in dark and light palettes, as new
-// objects.
-func (s *Service) GetThemePalettes() *Object {
-	return object("dark", s.palette("dark"), "light", s.palette("light"))
-}
-
-// ResolveThemeColors returns the colours the stylesheet uses for the
+// resolveThemeColors returns the colours the stylesheet uses for the
 // settings: the built-in light palette for light and system, the built-in
 // dark one for dark, and for custom the dark palette with the stored
 // colours on top.
-func (s *Service) ResolveThemeColors(branding any) (out *Object, err error) {
-	defer catch(&err)
-	return s.resolveThemeColors(branding), nil
-}
-
 func (s *Service) resolveThemeColors(branding any) *Object {
 	var mode, stored any = Undefined, Undefined
 	if Truthy(branding) {
@@ -130,14 +119,8 @@ func (s *Service) resolveThemeColors(branding any) *Object {
 
 var reHex6 = regexp.MustCompile(`^[0-9a-fA-F]{6}$`)
 
-// HexToMutedRGBA turns #RRGGBB (the # is optional) into a translucent
+// hexToMutedRGBA turns #RRGGBB (the # is optional) into a translucent
 // rgba() with the given alpha. ok is false for anything else.
-func HexToMutedRGBA(hex any, alpha float64) (out string, ok bool, err error) {
-	defer catch(&err)
-	out, ok = hexToMutedRGBA(hex, alpha)
-	return out, ok, nil
-}
-
 func hexToMutedRGBA(hex any, alpha float64) (string, bool) {
 	if hex == nil || hex == Undefined {
 		return "", false
@@ -149,10 +132,8 @@ func hexToMutedRGBA(hex any, alpha float64) (string, bool) {
 	if math.IsNaN(alpha) || math.IsInf(alpha, 0) {
 		alpha = 0.15
 	}
-	r, _ := strconv.ParseUint(raw[0:2], 16, 8)
-	g, _ := strconv.ParseUint(raw[2:4], 16, 8)
-	b, _ := strconv.ParseUint(raw[4:6], 16, 8)
-	return "rgba(" + strconv.Itoa(int(r)) + ", " + strconv.Itoa(int(g)) + ", " + strconv.Itoa(int(b)) + ", " + numberString(alpha) + ")", true
+	c, _ := hexToRGB(raw)
+	return "rgba(" + strconv.Itoa(c.r) + ", " + strconv.Itoa(c.g) + ", " + strconv.Itoa(c.b) + ", " + numberString(alpha) + ")", true
 }
 
 type rgb struct{ r, g, b int }
@@ -160,7 +141,7 @@ type rgb struct{ r, g, b int }
 // hexToRGB reads a six digit hex colour; the first # anywhere in it is
 // ignored.
 func hexToRGB(hex any) (rgb, bool) {
-	h := trim(strings.Replace(toString(or(hex, "")), "#", "", 1))
+	h := trim(strings.Replace(toString(Or(hex, "")), "#", "", 1))
 	if !reHex6.MatchString(h) {
 		return rgb{}, false
 	}
@@ -174,9 +155,9 @@ func luminance(c rgb) float64 {
 	return float64(0.2126*luminanceComponent[c.r]) + float64(0.7152*luminanceComponent[c.g]) + float64(0.0722*luminanceComponent[c.b])
 }
 
-// contrastRatio is the WCAG contrast of two colours. ok is false when one
+// ContrastRatio is the WCAG contrast of two colours. ok is false when one
 // of them is no six digit hex colour.
-func contrastRatio(hexA, hexB any) (float64, bool) {
+func ContrastRatio(hexA, hexB any) (float64, bool) {
 	a, okA := hexToRGB(hexA)
 	b, okB := hexToRGB(hexB)
 	if !okA || !okB {
@@ -194,12 +175,12 @@ func contrastRatio(hexA, hexB any) (float64, bool) {
 // the appearance model.
 func backgroundSpec(branding any, prefix, defaultType string) *Object {
 	return object(
-		"type", or(property(branding, prefix+"_bg_type"), defaultType),
-		"color", or(property(branding, prefix+"_bg_color"), ""),
-		"gradient", or(property(branding, prefix+"_bg_gradient"), ""),
-		"image_url", or(property(branding, prefix+"_bg_image_url"), ""),
-		"overlay", or(property(branding, prefix+"_bg_overlay"), ""),
-		"size", normalizeBackgroundSize(or(property(branding, prefix+"_bg_size"), "cover")),
+		"type", Or(property(branding, prefix+"_bg_type"), defaultType),
+		"color", Or(property(branding, prefix+"_bg_color"), ""),
+		"gradient", Or(property(branding, prefix+"_bg_gradient"), ""),
+		"image_url", Or(property(branding, prefix+"_bg_image_url"), ""),
+		"overlay", Or(property(branding, prefix+"_bg_overlay"), ""),
+		"size", normalizeBackgroundSize(Or(property(branding, prefix+"_bg_size"), "cover")),
 	)
 }
 
@@ -226,7 +207,7 @@ func (s *Service) appearanceModel(input any) *Object {
 		if colors != nil && colors != Undefined {
 			value = property(colors, pair[1])
 		}
-		semantic.Set(pair[0], or(value, ""))
+		semantic.Set(pair[0], Or(value, ""))
 	}
 	out := object(
 		"version", "2.0",
@@ -248,19 +229,19 @@ func (s *Service) appearanceModel(input any) *Object {
 			"font_body", get("font_body"),
 		),
 		"palette", object(
-			"mode", or(get("theme_mode"), "dark"),
-			"colors", spread(NewObject(), or(colors, NewObject())),
+			"mode", Or(get("theme_mode"), "dark"),
+			"colors", spread(NewObject(), Or(colors, NewObject())),
 			"semantic", semantic,
 		),
 		"backgrounds", object(
 			"console", object(
-				"type", or(get("bg_type"), "none"),
-				"color", or(get("bg_color"), ""),
-				"gradient", or(get("bg_gradient"), ""),
-				"image_url", or(get("bg_image_url"), ""),
-				"blur", or(get("bg_blur"), ""),
-				"overlay", or(get("bg_overlay"), ""),
-				"size", normalizeBackgroundSize(or(get("bg_size"), "cover")),
+				"type", Or(get("bg_type"), "none"),
+				"color", Or(get("bg_color"), ""),
+				"gradient", Or(get("bg_gradient"), ""),
+				"image_url", Or(get("bg_image_url"), ""),
+				"blur", Or(get("bg_blur"), ""),
+				"overlay", Or(get("bg_overlay"), ""),
+				"size", normalizeBackgroundSize(Or(get("bg_size"), "cover")),
 			),
 			"login", backgroundSpec(branding, "login", "inherit"),
 			"agent", backgroundSpec(branding, "agent", "none"),
@@ -301,20 +282,11 @@ func (s *Service) appearanceModel(input any) *Object {
 	return out
 }
 
-// AssessAppearanceReadability checks the contrast of text on its
-// backgrounds and whether picture and gradient backgrounds have enough
-// overlay. The answer is {ok, issues}; ok is false when an issue is an
-// error. A branding that is nil stands for the current settings.
-func (s *Service) AssessAppearanceReadability(branding any) (out *Object, err error) {
-	defer catch(&err)
-	return s.assessReadability(branding), nil
-}
-
 // colourPairIssues are the issues of assessReadability about pairs of
 // stored colours.
 var colourPairIssues = map[string]bool{"page-text": true, "card-text": true, "muted-text": true, "button-primary": true}
 
-// SettingsReadability is AssessAppearanceReadability for the settings
+// SettingsReadability is assessReadability for the settings
 // page: of the stored colours it reports only what a page shows. They show
 // with the custom theme. The light, dark and system themes are the
 // built-in palettes, which take the accent alone, in a shade that reads on
@@ -345,6 +317,10 @@ func (s *Service) SettingsReadability(branding any) (out *Object, err error) {
 	return object("ok", ok, "issues", kept), nil
 }
 
+// assessReadability checks the contrast of text on its
+// backgrounds and whether picture and gradient backgrounds have enough
+// overlay. The answer is {ok, issues}; ok is false when an issue is an
+// error. A branding that is nil stands for the current settings.
 func (s *Service) assessReadability(input any) *Object {
 	branding := input
 	if !Truthy(branding) {
@@ -355,13 +331,13 @@ func (s *Service) assessReadability(input any) *Object {
 	for _, key := range colorKeys {
 		colors.Set(key, "")
 	}
-	spread(colors, or(get("colors"), NewObject()))
+	spread(colors, Or(get("colors"), NewObject()))
 	color := func(key string) any { return property(colors, key) }
 
 	issues := []any{}
 	ok := true
 	checkPair := func(id string, foreground, background any, minimum float64) {
-		ratio, valid := contrastRatio(foreground, background)
+		ratio, valid := ContrastRatio(foreground, background)
 		if !valid || ratio >= minimum {
 			return
 		}
@@ -392,8 +368,8 @@ func (s *Service) assessReadability(input any) *Object {
 		kind, overlay any
 	}{
 		{"console-background", get("bg_type"), get("bg_overlay")},
-		{"login-background", get("login_bg_type"), or(get("login_bg_overlay"), get("bg_overlay"))},
-		{"rdclient-background", get("rdclient_bg_type"), or(get("rdclient_bg_overlay"), get("bg_overlay"))},
+		{"login-background", get("login_bg_type"), Or(get("login_bg_overlay"), get("bg_overlay"))},
+		{"rdclient-background", get("rdclient_bg_type"), Or(get("rdclient_bg_overlay"), get("bg_overlay"))},
 	} {
 		if item.kind != "image" && item.kind != "gradient" {
 			continue
@@ -433,8 +409,8 @@ func (s *Service) publicAppearance() *Object {
 		return v
 	}
 	identity := func(key string) any { return sub(appearance, "identity", key) }
-	colors := or(sub(appearance, "palette", "colors"), NewObject())
-	color := func(key, fallback string) any { return or(property(colors, key), fallback) }
+	colors := Or(sub(appearance, "palette", "colors"), NewObject())
+	color := func(key, fallback string) any { return Or(property(colors, key), fallback) }
 	only := func(logoType, key string) any {
 		if identity("logo_type") == logoType {
 			return identity(key)
@@ -445,23 +421,23 @@ func (s *Service) publicAppearance() *Object {
 	if property(background, "type") == "inherit" {
 		background = sub(appearance, "backgrounds", "console")
 	}
-	bg := func(key, fallback string) any { return or(property(background, key), fallback) }
+	bg := func(key, fallback string) any { return Or(property(background, key), fallback) }
 
 	return object(
 		"version", "2.0",
 		"revision", s.Revision(),
 		"product", "neodesk-appearance",
 		"identity", object(
-			"app_name", or(identity("app_name"), "NeoDesk"),
-			"app_description", or(identity("app_description"), ""),
-			"logo_type", or(identity("logo_type"), "icon"),
-			"logo_icon", or(identity("logo_icon"), "dns"),
+			"app_name", Or(identity("app_name"), "NeoDesk"),
+			"app_description", Or(identity("app_description"), ""),
+			"logo_type", Or(identity("logo_type"), "icon"),
+			"logo_icon", Or(identity("logo_icon"), "dns"),
 			"logo_url", only("image", "logo_url"),
 			"logo_text", only("text", "logo_text"),
 			"logo_text_accent", only("text", "logo_text_accent"),
 		),
 		"palette", object(
-			"mode", or(sub(appearance, "palette", "mode"), "dark"),
+			"mode", Or(sub(appearance, "palette", "mode"), "dark"),
 			"primary", color("accent_blue", "#58a6ff"),
 			"primary_hover", color("accent_blue_hover", "#79c0ff"),
 			"background", color("bg_primary", "#0d1117"),

@@ -14,6 +14,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // Service keeps the definitions and the values.
@@ -34,13 +35,6 @@ func New(db *store.DB) *Service {
 func (s *Service) DB() *store.DB { return s.db }
 
 func (s *Service) nowMS() int64 { return s.now().UnixMilli() }
-
-// querier is a database or a transaction.
-type querier interface {
-	Query(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-	QueryRow(ctx context.Context, query string, args ...any) *sql.Row
-	Exec(ctx context.Context, query string, args ...any) (sql.Result, error)
-}
 
 const fieldColumns = `id, org_id, field_key, label, type, help, default_value, required, restricted, personal, multiple, choices, next_choice, position, created_ms, updated_ms, kept_by`
 
@@ -84,7 +78,7 @@ func (s *Service) Fields(ctx context.Context) ([]*Field, error) {
 	return fieldsOf(ctx, s.db)
 }
 
-func fieldsOf(ctx context.Context, q querier) ([]*Field, error) {
+func fieldsOf(ctx context.Context, q store.Querier) ([]*Field, error) {
 	rows, err := q.Query(ctx, `SELECT `+fieldColumns+` FROM device_field_defs ORDER BY org_id, position, id`)
 	if err != nil {
 		return nil, fmt.Errorf("device fields: list: %w", err)
@@ -107,7 +101,7 @@ func (s *Service) Field(ctx context.Context, id int64) (*Field, error) {
 	return fieldOf(ctx, s.db, id)
 }
 
-func fieldOf(ctx context.Context, q querier, id int64) (*Field, error) {
+func fieldOf(ctx context.Context, q store.Querier, id int64) (*Field, error) {
 	f, err := scanField(q.QueryRow(ctx, `SELECT `+fieldColumns+` FROM device_field_defs WHERE id = ?`, id).Scan)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, refuse(http.StatusNotFound, "not_found", "No such device field")
@@ -180,7 +174,7 @@ func (in Input) apply(f *Field) error {
 	if in.Type != nil {
 		f.Type = strings.TrimSpace(*in.Type)
 	}
-	if !knownType(f.Type) {
+	if !slices.Contains(Types, f.Type) {
 		return bad("bad_type", "The type must be one of %s", strings.Join(Types, ", "))
 	}
 	if in.Help != nil {
@@ -333,7 +327,7 @@ func (s *Service) createIn(ctx context.Context, tx *store.Tx, in Input, keptBy s
 // keyFree refuses a key that a field of the same scope has, or that would
 // meet another field's key on the same devices: a field of the server and
 // a field of an organization can't share a key.
-func keyFree(ctx context.Context, q querier, orgID, key string, except int64) error {
+func keyFree(ctx context.Context, q store.Querier, orgID, key string, except int64) error {
 	query := `SELECT COUNT(*) FROM device_field_defs WHERE field_key = ? AND id <> ? AND (org_id = ? OR org_id = '' OR ? = '')`
 	var n int64
 	if err := q.QueryRow(ctx, query, key, except, orgID, orgID).Scan(&n); err != nil {
@@ -382,7 +376,7 @@ func (s *Service) Update(ctx context.Context, id int64, in Input) (*Change, erro
 		if err != nil {
 			return err
 		}
-		if s.kept(ctx, tx, before) {
+		if s.Kept(ctx, tx, before) {
 			return keptRefusal(before)
 		}
 		if in.Key != nil && strings.TrimSpace(*in.Key) != before.Key {
@@ -568,7 +562,7 @@ func (s *Service) Delete(ctx context.Context, id int64) (*Field, int, error) {
 		if f, err = fieldOf(ctx, tx, id); err != nil {
 			return err
 		}
-		if s.kept(ctx, tx, f) {
+		if s.Kept(ctx, tx, f) {
 			return keptRefusal(f)
 		}
 		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM device_field_values WHERE field_id = ?`, id).Scan(&n); err != nil {
@@ -641,22 +635,19 @@ func (s *Service) Reorder(ctx context.Context, orgID string, ids []int64) error 
 type Stored struct {
 	Value     string
 	UpdatedMS int64
-	UpdatedBy int64
 }
 
 // StoredValues reads the stored values of fields for devices: deviceIDs
 // nil reads every device. The answer maps device, then field id.
 func (s *Service) StoredValues(ctx context.Context, fields []*Field, deviceIDs []string) (map[string]map[int64]Stored, error) {
 	out := map[string]map[int64]Stored{}
-	err := s.readValues(ctx, `device_id, field_id, value, updated_ms, updated_by_id`, fields, deviceIDs, func(rows *sql.Rows) (string, error) {
+	err := s.readValues(ctx, `device_id, field_id, value, updated_ms`, fields, deviceIDs, func(rows *sql.Rows) (string, error) {
 		var device string
 		var field int64
 		var v Stored
-		var by sql.NullInt64
-		if err := rows.Scan(&device, &field, &v.Value, &v.UpdatedMS, &by); err != nil {
+		if err := rows.Scan(&device, &field, &v.Value, &v.UpdatedMS); err != nil {
 			return "", err
 		}
-		v.UpdatedBy = by.Int64
 		m := out[device]
 		if m == nil {
 			m = map[int64]Stored{}
@@ -732,10 +723,7 @@ func (s *Service) readValues(ctx context.Context, columns string, fields []*Fiel
 		return run(base, fieldIDs, nil)
 	}
 	if len(deviceIDs) > readAll {
-		want := make(map[string]bool, len(deviceIDs))
-		for _, d := range deviceIDs {
-			want[d] = true
-		}
+		want := sets.Of(deviceIDs...)
 		return run(base, fieldIDs, want)
 	}
 	for start := 0; start < len(deviceIDs); start += inBatch {

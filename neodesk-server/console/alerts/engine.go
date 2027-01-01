@@ -113,18 +113,12 @@ type Options struct {
 	// evaluations, alert mails) when the console stops. Nil means it is
 	// never cut short.
 	Context context.Context
-	// MailTimeout is how long one alert mail may take. Zero means ten
-	// minutes, the longest nodemailer itself waited on a silent server.
-	MailTimeout time.Duration
 	// MailWorkers is how many alert mails are sent at a time. Zero means
 	// DefaultMailWorkers.
 	MailWorkers int
 	// MailQueue is how many alert mails may wait to be sent. Zero means
 	// DefaultMailQueue.
 	MailQueue int
-	// BackgroundTimeout is how long one background evaluation may take.
-	// Zero means five minutes.
-	BackgroundTimeout time.Duration
 	// SweepEvery is the time between two sweeps of Run. Zero means
 	// SweepInterval.
 	SweepEvery time.Duration
@@ -141,9 +135,6 @@ type Options struct {
 	// DeviceFields holds the date fields the date field rules watch
 	// (datefield.go); nil checks none.
 	DeviceFields *devicefields.Service
-	// DateFieldsEvery is how often RunDateFields looks whether the day
-	// has changed. Zero means DateFieldCheckEvery.
-	DateFieldsEvery time.Duration
 	// DateFieldsLease reports whether this instance checks the date field
 	// rules for the installation; nil always checks.
 	DateFieldsLease func() bool
@@ -241,23 +232,14 @@ func New(opts Options) *Engine {
 	if e.base == nil {
 		e.base = context.Background()
 	}
-	if e.opts.MailTimeout <= 0 {
-		e.opts.MailTimeout = 10 * time.Minute
-	}
 	if e.opts.MailWorkers <= 0 {
 		e.opts.MailWorkers = DefaultMailWorkers
 	}
 	if e.opts.MailQueue <= 0 {
 		e.opts.MailQueue = DefaultMailQueue
 	}
-	if e.opts.BackgroundTimeout <= 0 {
-		e.opts.BackgroundTimeout = 5 * time.Minute
-	}
 	if e.opts.SweepEvery <= 0 {
 		e.opts.SweepEvery = SweepInterval
-	}
-	if e.opts.DateFieldsEvery <= 0 {
-		e.opts.DateFieldsEvery = DateFieldCheckEvery
 	}
 	return e
 }
@@ -353,7 +335,7 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 		if rule.ScopeDeviceID.Truthy() && !strictEqual(rule.ScopeDeviceID, deviceID) {
 			continue
 		}
-		op, err := jsString(rule.ConditionOp)
+		op, err := rule.ConditionOp.Text()
 		if err != nil {
 			return err
 		}
@@ -379,14 +361,14 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 		if err != nil {
 			return err
 		}
-		cooldown = jsMax(cooldown, minCooldownSecs)
+		cooldown = max(cooldown, minCooldownSecs)
 
 		severity := rule.Severity.Or(jsbind.String("warning"))
 		var decision Decision
 		if e.opts.Gate != nil {
-			ruleID, _ := jsString(rule.ID)
-			device, _ := jsString(deviceID)
-			sev, _ := jsString(severity)
+			ruleID, _ := rule.ID.Text()
+			device, _ := deviceID.Text()
+			sev, _ := severity.Text()
 			decision = e.opts.Gate.Decide(ctx, Due{RuleID: ruleID, DeviceID: device, Severity: sev, At: e.now()})
 		}
 		if decision.Drop {
@@ -456,7 +438,7 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 		}
 		var device string
 		if err == nil {
-			device, err = jsString(deviceID)
+			device, err = deviceID.Text()
 		}
 		if err != nil {
 			e.log.Error("Failed to create alert: " + jsbind.Message(err))
@@ -472,9 +454,9 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 		}
 		e.log.Info("ALERT fired: " + message + " for " + device)
 		if e.opts.Integrations != nil {
-			ruleID, _ := jsString(rule.ID)
-			ruleName, _ := jsString(rule.Name)
-			sev, _ := jsString(severity)
+			ruleID, _ := rule.ID.Text()
+			ruleName, _ := rule.Name.Text()
+			sev, _ := severity.Text()
 			data := map[string]any{
 				"rule_id": ruleID, "rule_name": ruleName, "severity": sev, "message": message,
 				"metric": metricType, "value": metric, "op": op, "threshold": limit, "triggered_at": triggeredAt,
@@ -579,7 +561,8 @@ func (e *Engine) sendMails() {
 		e.mailQueue = e.mailQueue[1:]
 		e.mailMu.Unlock()
 
-		ctx, cancel := context.WithTimeout(e.base, e.opts.MailTimeout)
+		// The longest nodemailer itself waited on a silent server
+		ctx, cancel := context.WithTimeout(e.base, 10*time.Minute)
 		if _, err := e.opts.Mail.SendAlertEmail(ctx, next.alert, next.rule); err != nil {
 			e.log.Error("Email failed: " + err.Error())
 		}
@@ -670,7 +653,7 @@ func (e *Engine) EvaluateInBackground(fn func(ctx context.Context) error) {
 	e.background.Add(1)
 	go func() {
 		defer e.background.Done()
-		ctx, cancel := context.WithTimeout(e.base, e.opts.BackgroundTimeout)
+		ctx, cancel := context.WithTimeout(e.base, 5*time.Minute)
 		defer cancel()
 		defer func() {
 			if p := recover(); p != nil {
@@ -683,7 +666,7 @@ func (e *Engine) EvaluateInBackground(fn func(ctx context.Context) error) {
 	}()
 }
 
-// PeriodicCheck is one offline sweep: every device that has been offline
+// PeriodicCheckAt is one offline sweep: every device that has been offline
 // for a while is checked against the offline_duration rules, with the
 // seconds since it was last seen. The device list is read only when such
 // a rule is on. Devices that are online, paused (their person stopped
@@ -696,13 +679,10 @@ func (e *Engine) EvaluateInBackground(fn func(ctx context.Context) error) {
 //
 // The error is what the Node console threw, as for EvaluateRules; it ends
 // the sweep where it happens.
-func (e *Engine) PeriodicCheck(ctx context.Context) error {
-	return e.PeriodicCheckAt(ctx, e.now())
-}
-
-// PeriodicCheckAt is PeriodicCheck with the time to measure "offline
-// since" from, which the Node function took as its `now` option. The
-// alerts it raises carry the database's time.
+//
+// at is the time to measure "offline since" from, which the Node function
+// took as its `now` option. The alerts it raises carry the database's
+// time.
 func (e *Engine) PeriodicCheckAt(ctx context.Context, at time.Time) error {
 	rules := e.loadRules(ctx, "offline_duration")
 	if len(rules) == 0 {
@@ -787,7 +767,7 @@ func (e *Engine) sweepOn(ctx context.Context, ticks <-chan time.Time) {
 	}
 }
 
-// Sweep is one run of the job: a PeriodicCheck, with its failure logged.
+// Sweep is one run of the job: a PeriodicCheckAt, with its failure logged.
 // A call that finds a sweep still running does nothing, so there is one
 // sweep at a time however the job is driven.
 func (e *Engine) Sweep(ctx context.Context) {
@@ -795,7 +775,7 @@ func (e *Engine) Sweep(ctx context.Context) {
 		return
 	}
 	defer e.sweeping.Store(false)
-	if err := e.PeriodicCheck(ctx); err != nil {
+	if err := e.PeriodicCheckAt(ctx, e.now()); err != nil {
 		e.log.Error("Sweep failed: " + jsbind.Message(err))
 	}
 }

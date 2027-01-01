@@ -10,7 +10,6 @@ import (
 var dispatch = map[string]func(c *Client, ctx context.Context, a []any) any{
 	"getHealth":      func(c *Client, ctx context.Context, a []any) any { return c.GetHealth(ctx) },
 	"getServerStats": func(c *Client, ctx context.Context, a []any) any { return c.GetServerStats(ctx) },
-	"getServerInfo":  func(c *Client, ctx context.Context, a []any) any { return c.GetServerInfo(ctx) },
 	"getAllPeers": func(c *Client, ctx context.Context, a []any) any {
 		return c.GetAllPeers(ctx, Truthy(prop(arg(a, 0), "includeDeleted")))
 	},
@@ -30,9 +29,6 @@ var dispatch = map[string]func(c *Client, ctx context.Context, a []any) any{
 	},
 	"restorePeer":      func(c *Client, ctx context.Context, a []any) any { return c.RestorePeer(ctx, str(a, 0)) },
 	"changePeerId":     func(c *Client, ctx context.Context, a []any) any { return c.ChangePeerID(ctx, str(a, 0), str(a, 1)) },
-	"getStatusSummary": func(c *Client, ctx context.Context, a []any) any { return c.GetStatusSummary(ctx) },
-	"getOnlinePeers":   func(c *Client, ctx context.Context, a []any) any { return c.GetOnlinePeers(ctx) },
-	"getPeerStatus":    func(c *Client, ctx context.Context, a []any) any { return c.GetPeerStatus(ctx, str(a, 0)) },
 	"getPeerTelemetry": func(c *Client, ctx context.Context, a []any) any { return c.GetPeerTelemetry(ctx, str(a, 0)) },
 	"refreshPeerHardware": func(c *Client, ctx context.Context, a []any) any {
 		return c.RefreshPeerHardware(ctx, str(a, 0))
@@ -40,11 +36,9 @@ var dispatch = map[string]func(c *Client, ctx context.Context, a []any) any{
 	"queuePeerTelemetryCommand": func(c *Client, ctx context.Context, a []any) any {
 		return c.QueuePeerTelemetryCommand(ctx, str(a, 0), arg(a, 1), arg(a, 2))
 	},
-	"getBlocklist":         func(c *Client, ctx context.Context, a []any) any { return c.GetBlocklist(ctx) },
-	"removeBlocklistEntry": func(c *Client, ctx context.Context, a []any) any { return c.RemoveBlocklistEntry(ctx, str(a, 0)) },
-	"setPeerTags":          func(c *Client, ctx context.Context, a []any) any { return c.SetPeerTags(ctx, str(a, 0), arg(a, 1)) },
-	"getPeersByTag":        func(c *Client, ctx context.Context, a []any) any { return c.GetPeersByTag(ctx, str(a, 0)) },
-	"updatePeer":           func(c *Client, ctx context.Context, a []any) any { return c.UpdatePeer(ctx, str(a, 0), arg(a, 1)) },
+	"getBlocklist": func(c *Client, ctx context.Context, a []any) any { return c.GetBlocklist(ctx) },
+	"setPeerTags":  func(c *Client, ctx context.Context, a []any) any { return c.SetPeerTags(ctx, str(a, 0), arg(a, 1)) },
+	"updatePeer":   func(c *Client, ctx context.Context, a []any) any { return c.UpdatePeer(ctx, str(a, 0), arg(a, 1)) },
 	"getAllRemoteTargets": func(c *Client, ctx context.Context, a []any) any {
 		o := arg(a, 0)
 		orgID, _ := or(prop(o, "orgId"), "").(string)
@@ -81,17 +75,8 @@ var dispatch = map[string]func(c *Client, ctx context.Context, a []any) any{
 	"getPeerConnectionSessions": func(c *Client, ctx context.Context, a []any) any {
 		return c.GetPeerConnectionSessions(ctx, str(a, 0), prop(arg(a, 1), "limit"))
 	},
-	"syncOnlineStatus":      func(c *Client, ctx context.Context, a []any) any { return c.SyncOnlineStatus() },
-	"getMeshStatus":         func(c *Client, ctx context.Context, a []any) any { return c.GetMeshStatus(ctx) },
-	"getCDAPStatus":         func(c *Client, ctx context.Context, a []any) any { return c.GetCDAPStatus(ctx) },
-	"getCDAPDevices":        func(c *Client, ctx context.Context, a []any) any { return c.GetCDAPDevices(ctx) },
-	"getCDAPDeviceInfo":     func(c *Client, ctx context.Context, a []any) any { return c.GetCDAPDeviceInfo(ctx, str(a, 0)) },
-	"getCDAPDeviceManifest": func(c *Client, ctx context.Context, a []any) any { return c.GetCDAPDeviceManifest(ctx, str(a, 0)) },
-	"getCDAPDeviceState":    func(c *Client, ctx context.Context, a []any) any { return c.GetCDAPDeviceState(ctx, str(a, 0)) },
-	"sendCDAPCommand": func(c *Client, ctx context.Context, a []any) any {
-		return c.SendCDAPCommand(ctx, str(a, 0), arg(a, 1), arg(a, 2), arg(a, 3), arg(a, 4))
-	},
-	"getCDAPAlerts":     func(c *Client, ctx context.Context, a []any) any { return c.GetCDAPAlerts(ctx, arg(a, 0)) },
+	"syncOnlineStatus":  func(c *Client, ctx context.Context, a []any) any { return c.SyncOnlineStatus() },
+	"getMeshStatus":     func(c *Client, ctx context.Context, a []any) any { return c.GetMeshStatus(ctx) },
 	"getLinkedPeers":    func(c *Client, ctx context.Context, a []any) any { return c.GetLinkedPeers(ctx, str(a, 0)) },
 	"listDeviceTokens":  func(c *Client, ctx context.Context, a []any) any { return c.ListDeviceTokens(ctx, Truthy(arg(a, 0))) },
 	"createDeviceToken": func(c *Client, ctx context.Context, a []any) any { return c.CreateDeviceToken(ctx, arg(a, 0)) },
@@ -120,7 +105,6 @@ var dispatch = map[string]func(c *Client, ctx context.Context, a []any) any{
 	"createPairingCode":  func(c *Client, ctx context.Context, a []any) any { return c.CreatePairingCode(ctx, arg(a, 0)) },
 	"listPairingCodes":   func(c *Client, ctx context.Context, a []any) any { return c.ListPairingCodes(ctx) },
 	"revokePairingCode":  func(c *Client, ctx context.Context, a []any) any { return c.RevokePairingCode(ctx, str(a, 0)) },
-	"getBranding":        func(c *Client, ctx context.Context, a []any) any { return c.GetBranding(ctx) },
 	"saveBranding":       func(c *Client, ctx context.Context, a []any) any { return c.SaveBranding(ctx, arg(a, 0)) },
 	"getAccessPolicy":    func(c *Client, ctx context.Context, a []any) any { return c.GetAccessPolicy(ctx, id(a, 0)) },
 	"saveAccessPolicy":   func(c *Client, ctx context.Context, a []any) any { return c.SaveAccessPolicy(ctx, id(a, 0), arg(a, 1)) },
@@ -148,11 +132,7 @@ var dispatch = map[string]func(c *Client, ctx context.Context, a []any) any{
 	"acknowledgeHelpRequest": func(c *Client, ctx context.Context, a []any) any { return c.AcknowledgeHelpRequest(ctx, id(a, 0)) },
 	"resolveHelpRequest":     func(c *Client, ctx context.Context, a []any) any { return c.ResolveHelpRequest(ctx, id(a, 0)) },
 	"getLDAPConfig":          func(c *Client, ctx context.Context, a []any) any { return c.GetLDAPConfig(ctx) },
-	"saveLDAPConfig":         func(c *Client, ctx context.Context, a []any) any { return c.SaveLDAPConfig(ctx, arg(a, 0)) },
-	"testLDAPConnection":     func(c *Client, ctx context.Context, a []any) any { return c.TestLDAPConnection(ctx, arg(a, 0)) },
 	"getOIDCConfig":          func(c *Client, ctx context.Context, a []any) any { return c.GetOIDCConfig(ctx) },
-	"saveOIDCConfig":         func(c *Client, ctx context.Context, a []any) any { return c.SaveOIDCConfig(ctx, arg(a, 0)) },
-	"testOIDCDiscovery":      func(c *Client, ctx context.Context, a []any) any { return c.TestOIDCDiscovery(ctx, arg(a, 0)) },
 	"getOIDCStatus":          func(c *Client, ctx context.Context, a []any) any { return c.GetOIDCStatus(ctx) },
 	"exchangeOIDCCode":       func(c *Client, ctx context.Context, a []any) any { return c.ExchangeOIDCCode(ctx, arg(a, 0)) },
 	"startOIDCAuthorize": func(c *Client, ctx context.Context, a []any) any {
@@ -162,47 +142,12 @@ var dispatch = map[string]func(c *Client, ctx context.Context, a []any) any{
 	"assignStrategy": func(c *Client, ctx context.Context, a []any) any { return c.AssignStrategy(ctx, arg(a, 0)) },
 	"getStrategy":    func(c *Client, ctx context.Context, a []any) any { return c.GetStrategy(ctx, str(a, 0)) },
 	"deleteStrategy": func(c *Client, ctx context.Context, a []any) any { return c.DeleteStrategy(ctx, str(a, 0)) },
-	"setStrategyStatus": func(c *Client, ctx context.Context, a []any) any {
-		return c.SetStrategyStatus(ctx, str(a, 0), arg(a, 1))
-	},
-	"listProDevices": func(c *Client, ctx context.Context, a []any) any { return c.ListProDevices(ctx, arg(a, 0)) },
 
-	"getPanelCatalog":       func(c *Client, ctx context.Context, a []any) any { return c.GetPanelCatalog(ctx) },
-	"listPanelDeviceGroups": func(c *Client, ctx context.Context, a []any) any { return c.ListPanelDeviceGroups(ctx) },
-	"savePanelDeviceGroup":  func(c *Client, ctx context.Context, a []any) any { return c.SavePanelDeviceGroup(ctx, arg(a, 0)) },
+	"savePanelDeviceGroup": func(c *Client, ctx context.Context, a []any) any { return c.SavePanelDeviceGroup(ctx, arg(a, 0)) },
 	"deletePanelDeviceGroup": func(c *Client, ctx context.Context, a []any) any {
 		return c.DeletePanelDeviceGroup(ctx, id(a, 0))
 	},
-	"getPanelDeviceGroupPeers": func(c *Client, ctx context.Context, a []any) any {
-		return c.GetPanelDeviceGroupPeers(ctx, id(a, 0))
-	},
-	"setPanelDeviceGroupPeers": func(c *Client, ctx context.Context, a []any) any {
-		return c.SetPanelDeviceGroupPeers(ctx, id(a, 0), arg(a, 1))
-	},
-	"getPanelDeviceGroupAcl": func(c *Client, ctx context.Context, a []any) any {
-		return c.GetPanelDeviceGroupACL(ctx, id(a, 0))
-	},
-	"setPanelDeviceGroupAcl": func(c *Client, ctx context.Context, a []any) any {
-		return c.SetPanelDeviceGroupACL(ctx, id(a, 0), arg(a, 1))
-	},
-	"listPanelFolders":  func(c *Client, ctx context.Context, a []any) any { return c.ListPanelFolders(ctx) },
-	"createPanelFolder": func(c *Client, ctx context.Context, a []any) any { return c.CreatePanelFolder(ctx, arg(a, 0)) },
-	"updatePanelFolder": func(c *Client, ctx context.Context, a []any) any {
-		return c.UpdatePanelFolder(ctx, arg(a, 0), arg(a, 1))
-	},
-	"deletePanelFolder": func(c *Client, ctx context.Context, a []any) any { return c.DeletePanelFolder(ctx, arg(a, 0)) },
-	"setPanelDeviceFolder": func(c *Client, ctx context.Context, a []any) any {
-		return c.SetPanelDeviceFolder(ctx, id(a, 0), arg(a, 1))
-	},
-	"listPanelUserGrants": func(c *Client, ctx context.Context, a []any) any { return c.ListPanelUserGrants(ctx, arg(a, 0)) },
-	"setPanelUserGrants": func(c *Client, ctx context.Context, a []any) any {
-		return c.SetPanelUserGrants(ctx, arg(a, 0), arg(a, 1))
-	},
 
-	"authService.checkGoServerHealth": func(c *Client, ctx context.Context, a []any) any { return c.CheckGoServerHealth(ctx) },
-	"authService.authenticateViaGo": func(c *Client, ctx context.Context, a []any) any {
-		return c.AuthenticateViaGo(ctx, str(a, 0), str(a, 1))
-	},
 	"authService.verifyTotpViaGo": func(c *Client, ctx context.Context, a []any) any {
 		return c.VerifyTOTPViaGo(ctx, str(a, 0), str(a, 1))
 	},
@@ -233,11 +178,11 @@ func str(a []any, i int) string {
 	if v == nil {
 		return ""
 	}
-	return jsString(v)
+	return String(v)
 }
 
 // id returns argument i as the text the Node client's id check saw:
 // String(value || "").
 func id(a []any, i int) string {
-	return jsString(or(arg(a, i), ""))
+	return String(or(arg(a, i), ""))
 }

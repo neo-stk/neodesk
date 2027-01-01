@@ -13,11 +13,12 @@ package devicegroups
 
 import (
 	"math"
-	"strconv"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // GroupPayload is a submitted device group after normalising.
@@ -119,7 +120,7 @@ func NormalizeGroupPayload(body map[string]any) GroupPayload {
 		}
 	}
 	if truthy(body["guid"]) {
-		p.GUID = cut(jsTrim(jsString(body["guid"])), 64)
+		p.GUID = cut(jsTrim(goapi.String(body["guid"])), 64)
 	}
 	name := jsTrim(text(body["name"]))
 	p.Name = cut(name, MaxGroupName)
@@ -199,86 +200,11 @@ func text(v any) string {
 	if !truthy(v) {
 		return ""
 	}
-	return jsString(v)
-}
-
-// jsString is JavaScript's String(v) for a decoded JSON value: a list is
-// its items joined by commas (null items empty), an object is "[object
-// Object]".
-func jsString(v any) string {
-	switch x := v.(type) {
-	case nil:
-		return "null"
-	case string:
-		return x
-	case bool:
-		return strconv.FormatBool(x)
-	case float64:
-		return jsNumberString(x)
-	case []any:
-		parts := make([]string, len(x))
-		for i, item := range x {
-			if item != nil {
-				parts[i] = jsString(item)
-			}
-		}
-		return strings.Join(parts, ",")
-	case []string:
-		return strings.Join(x, ",")
-	}
-	return "[object Object]"
-}
-
-// jsNumberString writes a number as JavaScript does: the shortest digits
-// that read back as the same number, plain between 1e-7 and 1e21 and with
-// an exponent outside.
-func jsNumberString(f float64) string {
-	switch {
-	case math.IsNaN(f):
-		return "NaN"
-	case math.IsInf(f, 1):
-		return "Infinity"
-	case math.IsInf(f, -1):
-		return "-Infinity"
-	case f == 0:
-		return "0"
-	}
-	sign := ""
-	if f < 0 {
-		sign, f = "-", -f
-	}
-	mantissa, exponent, _ := strings.Cut(strconv.FormatFloat(f, 'e', -1, 64), "e")
-	digits := strings.Replace(mantissa, ".", "", 1)
-	e, _ := strconv.Atoi(exponent)
-	n, k := e+1, len(digits)
-	switch {
-	case k <= n && n <= 21:
-		return sign + digits + strings.Repeat("0", n-k)
-	case 0 < n && n <= 21:
-		return sign + digits[:n] + "." + digits[n:]
-	case -6 < n && n <= 0:
-		return sign + "0." + strings.Repeat("0", -n) + digits
-	}
-	out := sign + digits[:1]
-	if k > 1 {
-		out += "." + digits[1:]
-	}
-	if n-1 < 0 {
-		return out + "e-" + strconv.Itoa(1-n)
-	}
-	return out + "e+" + strconv.Itoa(n-1)
+	return goapi.String(v)
 }
 
 // jsTrim removes what JavaScript's trim removes.
-func jsTrim(s string) string { return strings.TrimFunc(s, isJSSpace) }
-
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200a
-}
+func jsTrim(s string) string { return strings.TrimFunc(s, httpx.IsJSSpace) }
 
 // cut returns s cut to at most n UTF-16 code units, the length JavaScript
 // counts. It stops before a character outside the Basic Multilingual

@@ -60,20 +60,16 @@ func ForDevice(ctx context.Context, deviceID string) context.Context {
 	return WithRefs(ctx, deviceID, "")
 }
 
-// WithRefs gives every entry written with ctx (and no references of its
-// own) the device and organization: a route of one device sets them once
-// for all its entries.
+// WithRefs gives every entry written with ctx the device and organization:
+// a route of one device sets them once for all its entries.
 func WithRefs(ctx context.Context, deviceID, orgID string) context.Context {
 	return context.WithValue(ctx, refsKey{}, Refs{DeviceID: strings.TrimSpace(deviceID), OrgID: strings.TrimSpace(orgID)})
 }
 
-// refsOf are the references of an entry: its own, else those of ctx, with
-// the device's organization (org_devices) when only the device is known.
-func refsOf(ctx context.Context, db *store.DB, e Entry) Refs {
-	r := Refs{DeviceID: strings.TrimSpace(e.DeviceID), OrgID: strings.TrimSpace(e.OrgID)}
-	if r.empty() {
-		r, _ = ctx.Value(refsKey{}).(Refs)
-	}
+// refsOf are the references of an entry written with ctx, with the
+// device's organization (org_devices) when only the device is known.
+func refsOf(ctx context.Context, db *store.DB) Refs {
+	r, _ := ctx.Value(refsKey{}).(Refs)
 	r.Source = SourceOf(ctx)
 	if r.OrgID == "" && r.DeviceID != "" {
 		var org sql.NullString

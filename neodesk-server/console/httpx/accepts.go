@@ -13,7 +13,9 @@ import (
 // class.
 const jsWhiteChars = `\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}`
 
-func isJSWhite(r rune) bool {
+// IsJSSpace reports the white space and line ends JavaScript's trim removes
+// and its \s matches.
+func IsJSSpace(r rune) bool {
 	switch r {
 	case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
 		return true
@@ -113,14 +115,14 @@ func specificity(kind, subtype string, candidate mediaRange) (int, bool) {
 func parseAccept(header string) []mediaRange {
 	var ranges []mediaRange
 	for i, part := range splitQuoted(header, ",") {
-		m := mediaRangePattern.FindStringSubmatch(strings.TrimFunc(part, isJSWhite))
+		m := mediaRangePattern.FindStringSubmatch(strings.TrimFunc(part, IsJSSpace))
 		if m == nil {
 			continue
 		}
 		entry := mediaRange{kind: m[1], subtype: m[2], q: 1, order: i}
 		if m[3] != "" {
 			for _, param := range splitQuoted(m[3], ";") {
-				key, value, _ := strings.Cut(strings.TrimFunc(param, isJSWhite), "=")
+				key, value, _ := strings.Cut(strings.TrimFunc(param, IsJSSpace), "=")
 				if n := len(value); n > 0 && value[0] == '"' && value[n-1] == '"' {
 					if n == 1 {
 						value = ""
@@ -163,7 +165,7 @@ var floatPrefix = regexp.MustCompile(`^[+-]?(?:Infinity|(?:[0-9]+\.?[0-9]*|\.[0-
 // parseFloat reads the number a string starts with, as JavaScript's
 // parseFloat does; NaN when it starts with none.
 func parseFloat(s string) float64 {
-	m := floatPrefix.FindString(strings.TrimLeftFunc(s, isJSWhite))
+	m := floatPrefix.FindString(strings.TrimLeftFunc(s, IsJSSpace))
 	if m == "" {
 		return math.NaN()
 	}

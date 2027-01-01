@@ -3,7 +3,6 @@ package backup
 import (
 	"errors"
 	"math"
-	"math/big"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -36,20 +35,6 @@ var (
 	errNullToObjct = jsTypeError("Cannot convert undefined or null to object")
 )
 
-// prop is v[key] for a parsed value: the member of an object, undefined
-// for anything else. A string has no members a backup uses.
-func prop(v any, key string) any {
-	o, ok := v.(*branding.Object)
-	if !ok || o == nil {
-		return branding.Undefined
-	}
-	value, has := o.Get(key)
-	if !has {
-		return branding.Undefined
-	}
-	return value
-}
-
 // readProp is v.key where JavaScript throws for null and undefined.
 func readProp(v any, key string) (any, error) {
 	switch v.(type) {
@@ -59,7 +44,7 @@ func readProp(v any, key string) (any, error) {
 	if v == branding.Undefined {
 		return nil, jsTypeError("Cannot read properties of undefined (reading '" + key + "')")
 	}
-	return prop(v, key), nil
+	return branding.Field(v, key), nil
 }
 
 // objectKeys is Object.keys(v): an object's keys, a string's indexes, an
@@ -239,15 +224,6 @@ func pgArray(items []any) string {
 		case []any:
 			b.WriteString(pgArray(x))
 			continue
-		case buffer:
-			b.WriteString(`"\\x`)
-			const hex = "0123456789abcdef"
-			for _, c := range x {
-				b.WriteByte(hex[c>>4])
-				b.WriteByte(hex[c&0xf])
-			}
-			b.WriteByte('"')
-			continue
 		}
 		if item == branding.Undefined {
 			b.WriteString("NULL")
@@ -303,38 +279,6 @@ func nodeBase64(text string) []byte {
 		out = append(out, byte(acc>>10), byte(acc>>2))
 	}
 	return out
-}
-
-// ToFixed is (num / den).toFixed(digits) for a positive num and a
-// den that is a power of two, so the quotient is exact in binary: rounded
-// half up, as JavaScript rounds.
-func ToFixed(num, den int64, digits int) string {
-	scale := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(digits)), nil)
-	n := new(big.Int).Mul(big.NewInt(num), scale)
-	n.Mul(n, big.NewInt(2))
-	n.Add(n, big.NewInt(den))
-	n.Div(n, big.NewInt(2*den))
-	s := n.String()
-	if digits == 0 {
-		return s
-	}
-	if len(s) <= digits {
-		s = strings.Repeat("0", digits-len(s)+1) + s
-	}
-	return s[:len(s)-digits] + "." + s[len(s)-digits:]
-}
-
-// UTF16Len is the length of s as a JavaScript string.
-func UTF16Len(s string) int {
-	n := 0
-	for _, r := range s {
-		if r >= 0x10000 {
-			n += 2
-		} else {
-			n++
-		}
-	}
-	return n
 }
 
 // errorText is err.message as the old console's catch saw it.

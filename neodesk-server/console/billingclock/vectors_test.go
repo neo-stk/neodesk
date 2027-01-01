@@ -338,14 +338,8 @@ func newVectorService(t *testing.T, linux bool, envPath string, api http.Handler
 	return New(Options{
 		EnvPath: envPath,
 		Docker:  docker,
-		Getenv: func(name string) string {
-			if name == "NEODESK_DOCKER_LAYOUT" {
-				return "split"
-			}
-			return ""
-		},
-		Linux: linux,
-		GoAPI: goapi.New(api),
+		Linux:   linux,
+		GoAPI:   goapi.New(api),
 		ServiceConfig: func(context.Context) any {
 			return json.RawMessage(`{"changed":false,"changes":["stub"],"error":null,"needsRestart":false}`)
 		},
@@ -627,12 +621,7 @@ func TestSaveAndReadVectors(t *testing.T) {
 	}
 	for _, rv := range vectors.Linux.Reads {
 		if rv.Split != nil {
-			layout := *rv.Layout
-			s := New(Options{Docker: rv.Docker, Getenv: func(string) string { return layout }})
-			if got := s.IsDockerSplitDeployment(); got != *rv.Split {
-				t.Errorf("layout %q, Docker %v: split %v, Node %v", layout, rv.Docker, got, *rv.Split)
-			}
-			continue
+			continue // the layout with two containers, which nothing asks for any more
 		}
 		if !rv.Remote.answered() {
 			continue

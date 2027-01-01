@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // ExitRestart is the exit status that asks the supervisor (systemd, the
@@ -198,7 +200,7 @@ func StartupCheck(o StartupOptions) *Pending {
 
 	detail := fmt.Sprintf("Version %s did not become ready in %d starts; version %s was put back", m.To, MaxStarts, m.From)
 	s := swapper{paths: paths, ops: o.ops, renameAside: o.RenameAside || renameAsideByDefault, pid: os.Getpid(), now: o.Now}
-	sum, sumErr := fileSHA256(paths.Prev)
+	sum, _, sumErr := files.SHA256(paths.Prev)
 	switch {
 	case sumErr != nil:
 		detail = fmt.Sprintf("Version %s did not become ready in %d starts, and the previous binary is missing: %v", m.To, MaxStarts, sumErr)

@@ -6,27 +6,15 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The routes of this group cut command output into fields the way the
 // JavaScript they replace did. These are the few rules that takes.
 
-// isJSSpace reports the white space and line ends of JavaScript's trim and
-// of \s in its patterns.
-func isJSSpace(r rune) bool {
-	switch {
-	case r >= '\t' && r <= '\r', r == ' ', r == 0xA0, r == 0x1680:
-		return true
-	case r >= 0x2000 && r <= 0x200A:
-		return true
-	case r == 0x2028, r == 0x2029, r == 0x202F, r == 0x205F, r == 0x3000, r == 0xFEFF:
-		return true
-	}
-	return false
-}
-
 // trim is String.prototype.trim.
-func trim(s string) string { return strings.TrimFunc(s, isJSSpace) }
+func trim(s string) string { return strings.TrimFunc(s, httpx.IsJSSpace) }
 
 // fields is s.split(/\s+/): unlike strings.Fields it keeps an empty first
 // or last field when the text starts or ends with white space.
@@ -34,7 +22,7 @@ func fields(s string) []string {
 	var out []string
 	start, inSpace := 0, false
 	for i, r := range s {
-		if isJSSpace(r) {
+		if httpx.IsJSSpace(r) {
 			if !inSpace {
 				out = append(out, s[start:i])
 				inSpace = true
@@ -50,7 +38,7 @@ func fields(s string) []string {
 // parseFloat is parseFloat(s) || 0: the number at the start of the text,
 // 0 when there is none.
 func parseFloat(s string) float64 {
-	s = strings.TrimLeftFunc(s, isJSSpace)
+	s = strings.TrimLeftFunc(s, httpx.IsJSSpace)
 	end, digits := 0, 0
 	if end < len(s) && (s[end] == '+' || s[end] == '-') {
 		end++
@@ -97,7 +85,7 @@ func parseFloat(s string) float64 {
 // parseInt is parseInt(s, 10): white space, a sign and digits from the
 // start of the text. ok is false when there are no digits (NaN).
 func parseInt(s string) (n float64, ok bool) {
-	s = strings.TrimLeftFunc(s, isJSSpace)
+	s = strings.TrimLeftFunc(s, httpx.IsJSSpace)
 	sign := 1.0
 	if s != "" && (s[0] == '+' || s[0] == '-') {
 		if s[0] == '-' {

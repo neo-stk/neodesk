@@ -17,6 +17,7 @@ package tickets
 import (
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -137,15 +138,7 @@ var (
 
 // oneOf reports whether v is one of the texts.
 func oneOf(v jsbind.Value, texts []string) bool {
-	if !v.IsString() {
-		return false
-	}
-	for _, text := range texts {
-		if v.Str() == text {
-			return true
-		}
-	}
-	return false
+	return v.IsString() && slices.Contains(texts, v.Str())
 }
 
 // slaHours is the time a ticket of each priority may take.

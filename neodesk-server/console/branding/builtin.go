@@ -5,6 +5,8 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // The built-in files (the theme presets, the palettes and the favicon)
@@ -48,7 +50,7 @@ func (f themeFolder) exists(file string) bool {
 		_, err := fs.Stat(f.fsys, file)
 		return err == nil
 	}
-	return exists(file)
+	return files.Exists(file)
 }
 
 // file is the path of a preset: on disk it must lie in the folder, also

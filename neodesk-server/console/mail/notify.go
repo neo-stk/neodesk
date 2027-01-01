@@ -179,7 +179,7 @@ func (t *texts) of(v jsbind.Value) string {
 	if t.err != nil {
 		return ""
 	}
-	text, err := fromBind(v).toString()
+	text, err := v.Text()
 	if err != nil {
 		t.err = err
 		return ""
@@ -314,7 +314,7 @@ func recipients(v jsbind.Value) (to []string, list bool, err error) {
 	if v.IsArray() {
 		to = make([]string, 0, len(v.Items()))
 		for _, item := range v.Items() {
-			text, err := fromBind(item).toString()
+			text, err := item.Text()
 			if err != nil {
 				return nil, false, err
 			}
@@ -325,7 +325,7 @@ func recipients(v jsbind.Value) (to []string, list bool, err error) {
 		}
 		return to, true, nil
 	}
-	text, err := fromBind(v).toString()
+	text, err := v.Text()
 	if err != nil {
 		return nil, false, err
 	}

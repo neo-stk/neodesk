@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"unicode"
@@ -230,7 +231,7 @@ var narrowTags = map[string][]string{
 func TestNarrowTagsStayNarrow(t *testing.T) {
 	for _, r := range Rows() {
 		for tag, keys := range narrowTags {
-			if contains(r.Compliance.PCIDSS, tag) && !contains(keys, r.Key) {
+			if slices.Contains(r.Compliance.PCIDSS, tag) && !slices.Contains(keys, r.Key) {
 				t.Errorf("%s %s carries PCI DSS %s, which only %v may", r.Kind, r.Key, tag, keys)
 			}
 		}
@@ -242,7 +243,7 @@ func TestComplianceTagsAreKnown(t *testing.T) {
 		for name, tags := range map[string][]string{"pci_dss": r.Compliance.PCIDSS, "gdpr": r.Compliance.GDPR,
 			"hipaa": r.Compliance.HIPAA, "nist_800_53": r.Compliance.NIST80053, "tsc": r.Compliance.TSC} {
 			for _, tag := range tags {
-				if !contains(knownTags[name], tag) {
+				if !slices.Contains(knownTags[name], tag) {
 					t.Errorf("%s %s: %s tag %q is not known", r.Kind, r.Key, name, tag)
 				}
 			}
@@ -443,7 +444,7 @@ func TestWalkIsStable(t *testing.T) {
 	rows[0].Match[0].Value = "changed"
 	rows[0].Compliance.PCIDSS = append(rows[0].Compliance.PCIDSS, "changed")
 	if again := Rows(); again[0].Groups[0] != "neodesk" || again[0].Match[0].Value == "changed" ||
-		contains(again[0].Compliance.PCIDSS, "changed") {
+		slices.Contains(again[0].Compliance.PCIDSS, "changed") {
 		t.Fatal("Rows hands out the catalogue itself")
 	}
 	f := Fields()

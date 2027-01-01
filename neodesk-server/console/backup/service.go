@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // The format names and versions an archive and a settings snapshot carry.
@@ -257,27 +258,12 @@ type Components struct {
 	MeshAgentCert bool `json:"mesh_agent_cert"`
 }
 
-// BackupStats is getBackupStats: the counts and the backend.
-func (s *Service) BackupStats(ctx context.Context) (*goapi.Object, error) {
-	st := backupStats(ctx, s.o.Store)
-	raw, err := json.Marshal(st)
-	if err != nil {
-		return nil, err
-	}
-	v, err := goapi.Parse(raw)
-	if err != nil {
-		return nil, err
-	}
-	o, _ := v.(*goapi.Object)
-	return o.Set("backend", "neodesk"), nil
-}
-
 // FullBackupStats is getFullBackupStats. Its Parts come from the plan
 // CreateFullBackup follows, so the answer and the archive agree.
 func (s *Service) FullBackupStats(ctx context.Context) FullStats {
 	p := s.paths()
 	uploads := 0
-	if exists(p.uploadsDir) {
+	if files.Exists(p.uploadsDir) {
 		walkFiles(p.uploadsDir, "", func(string, string) { uploads++ }, func(string, error) {})
 	}
 	return FullStats{
@@ -285,15 +271,15 @@ func (s *Service) FullBackupStats(ctx context.Context) FullStats {
 		Backend: "neodesk",
 		DBType:  s.dbType(),
 		Components: Components{
-			Env:           !s.o.Docker && exists(p.env),
-			SessionSecret: exists(p.sessionSecret),
-			ConsoleDB:     exists(p.consoleDB),
+			Env:           !s.o.Docker && files.Exists(p.env),
+			SessionSecret: files.Exists(p.sessionSecret),
+			ConsoleDB:     files.Exists(p.consoleDB),
 			Uploads:       uploads,
-			GoPrivKey:     exists(p.goPrivKey),
-			GoPubKey:      exists(p.goPubKey),
-			GoAPIKey:      exists(p.goAPIKey),
-			GoDB:          exists(p.goDB),
-			MeshAgentCert: exists(p.meshAgentCert),
+			GoPrivKey:     files.Exists(p.goPrivKey),
+			GoPubKey:      files.Exists(p.goPubKey),
+			GoAPIKey:      files.Exists(p.goAPIKey),
+			GoDB:          files.Exists(p.goDB),
+			MeshAgentCert: files.Exists(p.meshAgentCert),
 		},
 		Parts: s.parts(p),
 	}
@@ -339,15 +325,6 @@ func walkFiles(dir, rel string, visit func(rel, abs string), unread func(rel str
 // diskFolders are the folders the system itself keeps at the top of a disk,
 // closed to everyone else: a folder of the backup can be a disk of its own.
 var diskFolders = map[string]bool{"lost+found": true, "System Volume Information": true, "$RECYCLE.BIN": true}
-
-// exists says that there is something at path, as far as this server can see.
-func exists(path string) bool {
-	if path == "" {
-		return false
-	}
-	_, err := os.Stat(path)
-	return err == nil
-}
 
 // ---- Full backup ----
 
@@ -475,7 +452,7 @@ func (s *Service) CreateFullBackup(ctx context.Context) ([]byte, string, error) 
 		switch {
 		case e.folder:
 			addFolder(e.name, e.path)
-		case e.part != PartTLS || s.o.HTTPS && exists(e.path) || readableFile(e.path):
+		case e.part != PartTLS || s.o.HTTPS && files.Exists(e.path) || readableFile(e.path):
 			addFile(e.name, e.path)
 		}
 	}
@@ -672,10 +649,10 @@ func (s *Service) ValidateFullBackup(buf []byte) Validation {
 		return Validation{Errors: []string{"manifest.json is not valid JSON: " + errorText(err)}}
 	}
 	var errs []string
-	if prop(manifest, "_format") != FullFormatName {
+	if branding.Field(manifest, "_format") != FullFormatName {
 		errs = append(errs, "Archive is not a NeoDesk full backup (wrong _format)")
 	}
-	version := prop(manifest, "_version")
+	version := branding.Field(manifest, "_version")
 	if n, isNumber := version.(float64); !isNumber || n > FullFormatVersion {
 		errs = append(errs, "Unsupported full-backup version: "+jsString(version))
 	} else if n < 2 {
@@ -785,7 +762,7 @@ func (e *ErrInvalidArchive) Error() string {
 // in this order and each part on its own, so that a part that fails leaves
 // a warning and the next one still runs:
 //
-//  1. the logical dump, table by table (ImportAllTables): with Database
+//  1. the logical dump, table by table (importAllTables): with Database
 //     the console's tables, with GoDB the server's own (serverTables), so
 //     that one part leaves the other's tables as they are on SQLite and
 //     PostgreSQL alike; the branding cache is loaded again when
@@ -1086,7 +1063,7 @@ var serverTables = map[string]bool{
 // dumpHasServerTables reports whether a dump holds any of the server's own
 // tables, as every dump of a 3.6 install does.
 func dumpHasServerTables(dump any) bool {
-	tables := prop(dump, "tables")
+	tables := branding.Field(dump, "tables")
 	for _, e := range entriesOf(tables) {
 		if serverTables[e.key] {
 			return true
@@ -1197,9 +1174,6 @@ func writeFile(path string, data []byte, mode os.FileMode) error {
 // what the migration gives them at start (the snake_case names of 4.0.0
 // among them) without waiting for a restart.
 func (s *Service) migrateRestored(ctx context.Context, res *RestoreResult) {
-	if s.o.Store == nil {
-		return
-	}
 	if err := s.o.Store.Migrate(ctx); err != nil {
 		res.Warnings = append(res.Warnings, "Migration after the restore failed: "+driverMessage(err))
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 )
 
 // A backup made before audit_log.target_user_id existed restores after
@@ -21,7 +22,7 @@ func TestAuditEntriesFromBeforeTheTargetColumnRestore(t *testing.T) {
 				`{"id":1,"user_id":50,"action":"login","details":"older","ip_address":"127.0.0.1","created_at":"2026-11-18 14:58:36"},`+
 				`{"id":2,"user_id":50,"action":"user_disabled","details":"newer","ip_address":"127.0.0.1","created_at":"2026-11-18 14:58:37","target_user_id":51}`+
 				`]}}`)
-			res, err := ImportAllTables(ctx, in.db, dump)
+			res, err := importAllTables(ctx, in.db, dump, time.Now, nil, 0)
 			if err != nil {
 				t.Fatal(err)
 			}

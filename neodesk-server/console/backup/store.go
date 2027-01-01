@@ -5,12 +5,14 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // The queries of the backup helpers of the old adapter (dbAdapter.js,
@@ -207,7 +209,7 @@ func restoreUsers(ctx context.Context, db *store.DB, users []any, now func() tim
 		var names []string
 		var err error
 		if db.IsPostgres() {
-			names, err = readStrings(ctx, tx, `SELECT column_name FROM information_schema.columns
+			names, err = store.ReadStrings(ctx, tx, `SELECT column_name FROM information_schema.columns
 				WHERE table_schema = current_schema() AND table_name = 'users'`)
 		} else {
 			names, err = sqliteColumns(ctx, tx, "users")
@@ -215,10 +217,7 @@ func restoreUsers(ctx context.Context, db *store.DB, users []any, now func() tim
 		if err != nil {
 			return err
 		}
-		cols := map[string]bool{}
-		for _, n := range names {
-			cols[n] = true
-		}
+		cols := sets.Of(names...)
 		if err := job.noteAccess(ctx, tx); err != nil {
 			return err
 		}
@@ -240,7 +239,7 @@ func restoreUsers(ctx context.Context, db *store.DB, users []any, now func() tim
 					continue
 				}
 				quoted = append(quoted, quoteIdent(k))
-				values = append(values, prop(u, k))
+				values = append(values, branding.Field(u, k))
 				if k != "id" {
 					updates = append(updates, quoteIdent(k)+"=EXCLUDED."+quoteIdent(k))
 				}
@@ -252,14 +251,14 @@ func restoreUsers(ctx context.Context, db *store.DB, users []any, now func() tim
 			if err != nil {
 				return err
 			}
-			marks := joinComma(repeat("?", len(quoted)))
-			query := `INSERT OR REPLACE INTO users (` + joinComma(quoted) + `) VALUES (` + marks + `)`
+			marks := strings.TrimSuffix(strings.Repeat("?, ", len(quoted)), ", ")
+			query := `INSERT OR REPLACE INTO users (` + strings.Join(quoted, ", ") + `) VALUES (` + marks + `)`
 			if db.IsPostgres() {
-				set := joinComma(updates)
+				set := strings.Join(updates, ", ")
 				if set == "" {
 					set = `"username"=EXCLUDED."username"`
 				}
-				query = `INSERT INTO users (` + joinComma(quoted) + `) VALUES (` + marks + `) ON CONFLICT(id) DO UPDATE SET ` + set
+				query = `INSERT INTO users (` + strings.Join(quoted, ", ") + `) VALUES (` + marks + `) ON CONFLICT(id) DO UPDATE SET ` + set
 			}
 			if _, err := tx.Exec(ctx, query, args...); err != nil {
 				return err
@@ -276,36 +275,9 @@ func restoreUsers(ctx context.Context, db *store.DB, users []any, now func() tim
 	return res, err
 }
 
-func repeat(s string, n int) []string {
-	out := make([]string, n)
-	for i := range out {
-		out[i] = s
-	}
-	return out
-}
-
-func joinComma(items []string) string {
-	out := ""
-	for i, s := range items {
-		if i > 0 {
-			out += ", "
-		}
-		out += s
-	}
-	return out
-}
-
-// orValue is v || fallback.
-func orValue(v, fallback any) any {
-	if truthy(v) {
-		return v
-	}
-	return fallback
-}
-
 // createFolder is the facade's createFolder(name, color, icon).
 func createFolder(ctx context.Context, db *store.DB, name, color, icon any) error {
-	args, err := bindArgs(db, 4, []any{name, orValue(color, "#6366f1"), orValue(icon, "folder"), float64(0)})
+	args, err := bindArgs(db, 4, []any{name, branding.Or(color, "#6366f1"), branding.Or(icon, "folder"), float64(0)})
 	if err != nil {
 		return err
 	}
@@ -315,7 +287,7 @@ func createFolder(ctx context.Context, db *store.DB, name, color, icon any) erro
 
 // createUserGroup is createUserGroup({guid, name, note}).
 func createUserGroup(ctx context.Context, db *store.DB, guid, name, note any) error {
-	args, err := bindArgs(db, 4, []any{guid, name, orValue(note, ""), ""})
+	args, err := bindArgs(db, 4, []any{guid, name, branding.Or(note, ""), ""})
 	if err != nil {
 		return err
 	}
@@ -326,7 +298,7 @@ func createUserGroup(ctx context.Context, db *store.DB, guid, name, note any) er
 // createDeviceGroup is createDeviceGroup({guid, name, note}): a manual
 // group.
 func createDeviceGroup(ctx context.Context, db *store.DB, guid, name, note any) error {
-	args, err := bindArgs(db, 6, []any{guid, name, orValue(note, ""), "", "manual", ""})
+	args, err := bindArgs(db, 6, []any{guid, name, branding.Or(note, ""), "", "manual", ""})
 	if err != nil {
 		return err
 	}
@@ -351,9 +323,9 @@ func createStrategy(ctx context.Context, db *store.DB, guid, name, userGroupGUID
 	}
 	text, isText := permissions.(string)
 	if !isText || text == "" {
-		text = branding.Stringify(orValue(permissions, branding.NewObject()))
+		text = branding.Stringify(branding.Or(permissions, branding.NewObject()))
 	}
-	args, err := bindArgs(db, 6, []any{guid, name, orValue(userGroupGUID, ""), orValue(deviceGroupGUID, ""), stored, text})
+	args, err := bindArgs(db, 6, []any{guid, name, branding.Or(userGroupGUID, ""), branding.Or(deviceGroupGUID, ""), stored, text})
 	if err != nil {
 		return err
 	}

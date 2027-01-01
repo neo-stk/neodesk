@@ -1,7 +1,9 @@
 package ndcli
 
 import (
+	"maps"
 	"math"
+	"slices"
 	"time"
 	"unicode"
 
@@ -194,7 +196,7 @@ func (p printer) render(w io.Writer, body any, rowsPath string, columns []string
 		// A record (it has an id) with a list field is no list
 		_, record := x["id"]
 		if key, list := onlyList(x); key != "" && !record {
-			for _, k := range sortedKeys(x) {
+			for _, k := range slices.Sorted(maps.Keys(x)) {
 				if k != key {
 					fmt.Fprintf(w, "%s: %s\n", visible(k), p.cell(k, x[k], 200))
 				}
@@ -238,7 +240,7 @@ func onlyList(obj map[string]any) (string, []any) {
 // lines writes an object as "name: value", nested objects with dotted
 // names.
 func (p printer) lines(w io.Writer, obj map[string]any, prefix string) {
-	for _, k := range sortedKeys(obj) {
+	for _, k := range slices.Sorted(maps.Keys(obj)) {
 		v := obj[k]
 		if inner, ok := v.(map[string]any); ok && len(inner) > 0 {
 			p.lines(w, inner, prefix+k+".")
@@ -246,15 +248,6 @@ func (p printer) lines(w io.Writer, obj map[string]any, prefix string) {
 		}
 		fmt.Fprintf(w, "%s: %s\n", visible(prefix+k), p.cell(k, v, 0))
 	}
-}
-
-func sortedKeys(obj map[string]any) []string {
-	keys := make([]string, 0, len(obj))
-	for k := range obj {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }
 
 // preferred are the fields a table shows first when the command names

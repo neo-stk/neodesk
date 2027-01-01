@@ -313,16 +313,6 @@ func TestDeviceStore(t *testing.T) {
 		if err := db.QueryRow(ctx, `SELECT note FROM peer WHERE id = 'P1'`).Scan(&note); err != nil || note != "new" {
 			t.Errorf("note of P1: %q %v", note, err)
 		}
-		if err := ds.SetSetting(ctx, "server_backend", "neodesk"); err != nil {
-			t.Fatal(err)
-		}
-		if err := ds.SetSetting(ctx, "server_backend", "again"); err != nil {
-			t.Fatal(err)
-		}
-		var value string
-		if err := db.QueryRow(ctx, `SELECT value FROM settings WHERE key = 'server_backend'`).Scan(&value); err != nil || value != "again" {
-			t.Errorf("setting: %q %v", value, err)
-		}
 		exec(t, db, `INSERT INTO peer_sysinfo (peer_id, hostname, platform, version, os_full) VALUES ('P1', 'host', 'Windows', '1.4', 'Windows 11')`)
 		rows, err := ds.GetAllPeerSysinfo(ctx)
 		if err != nil || jsonOf(t, rows) != `[{"peer_id":"P1","hostname":"host","platform":"Windows","version":"1.4","os_full":"Windows 11"}]` {

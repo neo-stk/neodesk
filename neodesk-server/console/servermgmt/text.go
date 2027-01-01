@@ -2,11 +2,7 @@ package servermgmt
 
 import (
 	"strings"
-	"unicode"
 	"unicode/utf8"
-
-	"golang.org/x/text/collate"
-	"golang.org/x/text/language"
 )
 
 // decodeUTF8 is Buffer.toString('utf8'): bytes that are no UTF-8 become
@@ -69,48 +65,4 @@ func decodeUTF8(b []byte) string {
 		out.WriteRune(utf8.RuneError)
 	}
 	return out.String()
-}
-
-// collator orders names as JavaScript's a.localeCompare(b) without a
-// locale did, in an English locale: letters first by their base, then
-// accents, then case with lower case first; punctuation before digits,
-// digits before letters, digits one by one. A collator is for one
-// goroutine.
-type collator struct {
-	c *collate.Collator
-}
-
-func newCollator() *collator { return &collator{c: collate.New(language.English)} }
-
-func (c *collator) compare(a, b string) int {
-	return c.c.CompareString(asciiDigits(a), asciiDigits(b))
-}
-
-// asciiDigits replaces the decimal digits of other scripts by 0 to 9:
-// JavaScript's order does not tell them apart, the collation tables do.
-// Fullwidth and mathematical digits stay, both orders put them after the
-// ASCII digit.
-func asciiDigits(s string) string {
-	if strings.IndexFunc(s, foldedDigit) < 0 {
-		return s
-	}
-	return strings.Map(func(r rune) rune {
-		if !foldedDigit(r) {
-			return r
-		}
-		zero := r
-		for unicode.IsDigit(zero - 1) {
-			zero--
-		}
-		return '0' + (r-zero)%10
-	}, s)
-}
-
-func foldedDigit(r rune) bool {
-	if r <= unicode.MaxASCII || !unicode.IsDigit(r) {
-		return false
-	}
-	fullwidth := r >= 0xFF10 && r <= 0xFF19
-	mathematical := r >= 0x1D7CE && r <= 0x1D7FF
-	return !fullwidth && !mathematical
 }

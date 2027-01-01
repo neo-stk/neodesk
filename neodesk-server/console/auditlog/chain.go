@@ -375,11 +375,9 @@ func sealOne(ctx context.Context, tx *store.Tx, s Stored, h Link) (Link, error) 
 const pendingPerWrite = 200
 
 // writeChained inserts an entry and seals it in one transaction under the
-// chain's lock, after the rows that wait to be sealed. It returns the
-// entry as stored.
-func writeChained(ctx context.Context, db *store.DB, query string, args []any, refs Refs) (Stored, error) {
-	var out Stored
-	err := db.InTx(ctx, func(tx *store.Tx) error {
+// chain's lock, after the rows that wait to be sealed.
+func writeChained(ctx context.Context, db *store.DB, query string, args []any, refs Refs) error {
+	return db.InTx(ctx, func(tx *store.Tx) error {
 		if err := lockChain(ctx, tx); err != nil {
 			return err
 		}
@@ -421,17 +419,8 @@ func writeChained(ctx context.Context, db *store.DB, query string, args []any, r
 				return err
 			}
 		}
-		out = s
 		return nil
 	})
-	if err != nil {
-		return out, err
-	}
-	// read it back as sealed
-	if s, err := scanStored(db.QueryRow(ctx, `SELECT `+storedColumns+` FROM audit_log WHERE id = ?`, out.ID)); err == nil {
-		out = s
-	}
-	return out, nil
 }
 
 // Seal seals every entry that has no place in the chain yet, oldest id

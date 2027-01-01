@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
@@ -179,6 +180,6 @@ func (s *Service) noteFilled(created string, tables []string) error {
 
 // createdOf is the time a manifest names, "" without one.
 func createdOf(manifest any) string {
-	text, _ := prop(manifest, "_created").(string)
+	text, _ := branding.Field(manifest, "_created").(string)
 	return strings.TrimSpace(text)
 }

@@ -3,8 +3,6 @@ package goapi
 import (
 	"context"
 	"net/http"
-
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
 // Live status, telemetry and connection mode of a peer.
@@ -20,26 +18,6 @@ func (c *Client) SetConnectionMode(ctx context.Context, id string, body any) *Ob
 	return c.wrapped(ctx, f3, http.MethodPost, "/peers/"+seg(id)+"/connection-mode", Body(body))
 }
 
-// GetStatusSummary calls GET /api/peers/status/summary. W or F1.
-func (c *Client) GetStatusSummary(ctx context.Context) *Object {
-	return c.wrapped(ctx, f1, http.MethodGet, "/peers/status/summary")
-}
-
-// GetOnlinePeers calls GET /api/peers/online and returns its "peers" list
-// as the API server sent it. Every failure gives an empty list.
-func (c *Client) GetOnlinePeers(ctx context.Context) []any {
-	data, e := c.data(ctx, http.MethodGet, "/peers/online")
-	var peers []any
-	if e == nil {
-		peers, e = listOf(data, "peers")
-	}
-	if e != nil {
-		logging.Logf("goapi", "getOnlinePeers error: %s", e.Message)
-		return []any{}
-	}
-	return peers
-}
-
 // FindPeer is GetPeer for a check that must tell a device the API server
 // doesn't know (nil without an error) from a call that failed.
 func (c *Client) FindPeer(ctx context.Context, id string) (*Object, error) {
@@ -51,11 +29,6 @@ func (c *Client) FindPeer(ctx context.Context, id string) (*Object, error) {
 		return nil, e
 	}
 	return normalisePeer(data, c.now()), nil
-}
-
-// GetPeerStatus calls GET /api/peers/{id}/status. W or F1.
-func (c *Client) GetPeerStatus(ctx context.Context, id string) *Object {
-	return c.wrapped(ctx, f1, http.MethodGet, "/peers/"+seg(id)+"/status")
 }
 
 // GetPeerTelemetry calls GET /api/peers/{id}/telemetry. W or F1.

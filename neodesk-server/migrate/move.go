@@ -11,7 +11,8 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -811,28 +812,19 @@ rowLoop:
 	if err := rows.Err(); err != nil {
 		return res, fmt.Errorf("read: %w", err)
 	}
-	for _, c := range sortedKeys(substituted) {
+	for _, c := range slices.Sorted(maps.Keys(substituted)) {
 		log.Printf("  %s.%s: %d empty values written as the column's default %s, as the destination does not take NULL there",
 			p.name, c, substituted[c], m.dstCat.tables[p.name].col(c).dflt)
 	}
-	for _, c := range sortedKeys(nulled) {
+	for _, c := range slices.Sorted(maps.Keys(nulled)) {
 		log.Printf("  %s.%s: %d values pointed at rows that are gone, written as NULL (the destination's ON DELETE SET NULL)",
 			p.name, c, nulled[c])
 	}
-	for _, t := range sortedKeys(res.dropped) {
+	for _, t := range slices.Sorted(maps.Keys(res.dropped)) {
 		log.Printf("  %s: %d rows pointed at rows of %s that are gone, left out (the destination's ON DELETE CASCADE)",
 			p.name, res.dropped[t], t)
 	}
 	return res, nil
-}
-
-func sortedKeys(m map[string]int) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }
 
 // nullValue is what goes into a destination column for an empty source

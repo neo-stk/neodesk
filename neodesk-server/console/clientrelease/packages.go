@@ -2,6 +2,7 @@ package clientrelease
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -39,12 +40,7 @@ type Package struct {
 
 // For reports whether the package is handed out for codes of the kind.
 func (p Package) For(kind string) bool {
-	for _, k := range p.Kinds {
-		if k == kind {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(p.Kinds, kind)
 }
 
 // Ext is the extension of the file name the package is served under.

@@ -1,10 +1,7 @@
 package generator
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,6 +10,8 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // The module folder, DataDir/modules/neodesk-companion-generator, holds
@@ -105,25 +104,18 @@ func (s *Service) SigningSeedPath() string { return filepath.Join(s.ModuleDir(),
 
 var driveLetter = regexp.MustCompile(`^[a-zA-Z]:`)
 
-var errSymlink = codeError("generator_archive_symlink")
-
 // tmpl is `${value}` of a property: "undefined" when it is missing.
 func tmpl(v any, name string) string {
 	o, _ := v.(*goapi.Object)
 	if o == nil || !o.Has(name) {
 		return "undefined"
 	}
-	return jsString(o.Get(name))
+	return goapi.String(o.Get(name))
 }
 
 func isFile(p string) bool {
 	info, err := os.Stat(p)
 	return err == nil && info.Mode().IsRegular()
-}
-
-func exists(p string) bool {
-	_, err := os.Stat(p)
-	return err == nil
 }
 
 // absPath is path.resolve(parts...).
@@ -165,11 +157,6 @@ func (s *Service) SigningSeedValid() bool {
 
 var strictBase64 = regexp.MustCompile(`^[A-Za-z0-9+/]+={0,2}$`)
 
-// errorMessage is err.message || String(err).
-func errorMessage(err error) string {
-	return err.Error()
-}
-
 // CodedError is an error with err.code set, which the routes answer
 // differently.
 type CodedError struct {
@@ -201,16 +188,11 @@ func StatusCodeOf(err error) int {
 }
 
 func sha256File(path string) (string, error) {
-	f, err := os.Open(path)
+	sum, _, err := files.SHA256(path)
 	if err != nil {
 		return "", nodeFSError(err, "open", path)
 	}
-	defer f.Close()
-	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(h.Sum(nil)), nil
+	return sum, nil
 }
 
 func hasDotDot(entry string) bool {
@@ -251,7 +233,7 @@ func (s *Service) CopySigningSeedIfPresent() (bool, error) {
 		filepath.Join(s.opts.WorkDir, signingSeedName),
 	}
 	for _, src := range candidates {
-		if !exists(src) {
+		if !files.Exists(src) {
 			continue
 		}
 		raw, err := os.ReadFile(src)
@@ -266,7 +248,7 @@ func (s *Service) CopySigningSeedIfPresent() (bool, error) {
 // removeJSSpace is text.replace(/\s+/g, ”).
 func removeJSSpace(text string) string {
 	return strings.Map(func(r rune) rune {
-		if isJSSpace(r) {
+		if httpx.IsJSSpace(r) {
 			return -1
 		}
 		return r
@@ -278,7 +260,7 @@ func removeJSSpace(text string) string {
 func (s *Service) SigningSeed() string {
 	if raw, err := os.ReadFile(s.SigningSeedPath()); err == nil {
 		return jsTrim(decodeUTF8(raw))
-	} else if exists(s.SigningSeedPath()) {
+	} else if files.Exists(s.SigningSeedPath()) {
 		return ""
 	}
 	return jsTrim(s.getenv("NEODESK_CUSTOM_CLIENT_SIGNING_SEED"))

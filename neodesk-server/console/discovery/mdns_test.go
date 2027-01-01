@@ -864,3 +864,13 @@ func TestMDNSAnswersWhileRunning(t *testing.T) {
 		t.Errorf("%d membership updates after one tick", h.sock.updates)
 	}
 }
+
+// answer is the response to one question, nil when there is nothing to
+// say (see answerRecords).
+func (r *registry) answer(q dnsQuestion) []byte {
+	answers, additionals := r.answerRecords(q)
+	if len(answers) == 0 {
+		return nil
+	}
+	return encodeResponse(answers, additionals)
+}

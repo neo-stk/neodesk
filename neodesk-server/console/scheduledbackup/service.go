@@ -41,6 +41,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jobs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
@@ -145,18 +146,6 @@ type jsError string
 func (e jsError) Error() string { return string(e) }
 
 const errToPrimitive = jsError("Cannot convert object to primitive value")
-
-func prop(v any, key string) any {
-	o, ok := v.(*branding.Object)
-	if !ok || o == nil {
-		return branding.Undefined
-	}
-	value, has := o.Get(key)
-	if !has {
-		return branding.Undefined
-	}
-	return value
-}
 
 // jsString is String(v).
 func jsString(v any) (string, error) {
@@ -294,11 +283,11 @@ type Config struct {
 // "path", and the path only for "path". A time of day ("02:00") stays
 // only on an interval of whole days; the old console had none.
 func Normalize(v any) (Config, error) {
-	interval, err := jsNumber(prop(v, "interval_hours"))
+	interval, err := jsNumber(branding.Field(v, "interval_hours"))
 	if err != nil {
 		return Config{}, err
 	}
-	retention, err := jsNumber(prop(v, "retention_count"))
+	retention, err := jsNumber(branding.Field(v, "retention_count"))
 	if err != nil {
 		return Config{}, err
 	}
@@ -307,13 +296,13 @@ func Normalize(v any) (Config, error) {
 		RetentionCount:  DefaultRetention,
 		DestinationType: "local",
 	}
-	if prop(v, "destination_type") == "path" {
+	if branding.Field(v, "destination_type") == "path" {
 		c.DestinationType = "path"
-		if p, ok := prop(v, "destination_path").(string); ok {
+		if p, ok := branding.Field(v, "destination_path").(string); ok {
 			c.DestinationPath = jsbind.Trim(p)
 		}
 	}
-	enabled := prop(v, "enabled")
+	enabled := branding.Field(v, "enabled")
 	c.Enabled = enabled == true || enabled == "true"
 	if !math.IsNaN(interval) && !math.IsInf(interval, 0) {
 		c.IntervalHours = math.Min(maxIntervalHours, math.Max(minIntervalHours, jsRound(interval)))
@@ -321,9 +310,9 @@ func Normalize(v any) (Config, error) {
 	if !math.IsNaN(retention) && !math.IsInf(retention, 0) {
 		c.RetentionCount = math.Min(maxRetention, math.Max(1, jsRound(retention)))
 	}
-	if at, ok := prop(v, "time_of_day").(string); ok && clockTime.MatchString(at) && int(c.IntervalHours)%24 == 0 {
+	if at, ok := branding.Field(v, "time_of_day").(string); ok && clockTime.MatchString(at) && int(c.IntervalHours)%24 == 0 {
 		c.TimeOfDay = at
-		if since, ok := prop(v, "changed_at").(string); ok {
+		if since, ok := branding.Field(v, "changed_at").(string); ok {
 			c.ChangedAt = since
 		}
 	}
@@ -410,7 +399,7 @@ func (s *Service) GetConfig(ctx context.Context) (Config, error) {
 // SaveConfig stores a schedule and returns it as Public shows it. A path
 // destination is checked first.
 func (s *Service) SaveConfig(ctx context.Context, v any) (Config, error) {
-	if keep := prop(v, "retention_count"); keep != branding.Undefined && !retentionGiven(keep) {
+	if keep := branding.Field(v, "retention_count"); keep != branding.Undefined && !retentionGiven(keep) {
 		return Config{}, ErrRetention
 	}
 	c, err := Normalize(v)
@@ -485,8 +474,8 @@ func (s *Service) GetStatus(ctx context.Context) (any, error) {
 		return nil, err
 	}
 	status := parseStored(stored, defaultStatus())
-	started, _ := parseDate(prop(status, "last_attempt_at"))
-	if prop(status, "last_error") == notFinished && (s.running.Load() || s.o.Now().Sub(time.UnixMilli(started)) < time.Hour) {
+	started, _ := parseDate(branding.Field(status, "last_attempt_at"))
+	if branding.Field(status, "last_error") == notFinished && (s.running.Load() || s.o.Now().Sub(time.UnixMilli(started)) < time.Hour) {
 		status = spread(status)
 		status.(*branding.Object).Set("last_error", nil)
 	}
@@ -598,18 +587,18 @@ func (s *Service) write(ctx context.Context, status *branding.Object) (*Result, 
 	// the temporary file holds what the archive holds: it goes on every
 	// failure
 	if err := os.WriteFile(tempPath, archive, 0o600); err != nil {
-		removeFile(tempPath)
+		files.Remove(tempPath)
 		return nil, backup.NodeFSError(err, "open", tempPath)
 	}
 	if err := os.Rename(tempPath, finalPath); err != nil {
-		removeFile(tempPath)
+		files.Remove(tempPath)
 		return nil, backup.NodeFSError(err, "rename", tempPath)
 	}
 	kept := false
 	defer func() {
 		if !kept {
-			removeFile(finalPath)
-			removeFile(finalPath + ".sha256")
+			files.Remove(finalPath)
+			files.Remove(finalPath + ".sha256")
 		}
 	}()
 	persisted, err := os.ReadFile(finalPath)
@@ -633,7 +622,7 @@ func (s *Service) write(ctx context.Context, status *branding.Object) (*Result, 
 	}
 
 	var components any = []any{}
-	if c := prop(second.Manifest, "components"); branding.Truthy(c) {
+	if c := branding.Field(second.Manifest, "components"); branding.Truthy(c) {
 		components = c
 	}
 	validation := branding.NewObject()
@@ -658,7 +647,7 @@ func (s *Service) check(archive []byte) backup.Validation {
 	if len(v.Errors) > 0 {
 		return v
 	}
-	parts, _ := prop(v.Manifest, "components").([]any)
+	parts, _ := branding.Field(v.Manifest, "components").([]any)
 	for _, part := range parts {
 		if name, _ := part.(string); !v.Files.Has(name) {
 			v.Errors = append(v.Errors, "Archive is missing "+name)
@@ -722,21 +711,8 @@ func removeStaleTemporaryFiles(dir string, before time.Time) {
 		if err != nil || !info.Mode().IsRegular() || !info.ModTime().Before(before) {
 			continue
 		}
-		removeFile(filepath.Join(dir, e.Name()))
+		files.Remove(filepath.Join(dir, e.Name()))
 	}
-}
-
-// removeFile is fs.rmSync(path, {force: true}): a missing file is fine, a
-// folder is an error.
-func removeFile(path string) bool {
-	info, err := os.Lstat(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return true
-	}
-	if err != nil || info.IsDir() {
-		return false
-	}
-	return os.Remove(path) == nil
 }
 
 // Skip says why RunIfDue did not run.
@@ -793,7 +769,7 @@ func (s *Service) NextRun(ctx context.Context) (next time.Time, on bool, err err
 // that set the timing, and the first one a whole interval less a day after
 // the last attempt.
 func (s *Service) nextRun(c Config, status any) time.Time {
-	last, attempted := parseDate(prop(status, "last_attempt_at"))
+	last, attempted := parseDate(branding.Field(status, "last_attempt_at"))
 	if c.TimeOfDay == "" {
 		if !attempted {
 			return s.o.Now()

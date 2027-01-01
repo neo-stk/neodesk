@@ -95,8 +95,7 @@ type ReadMark struct {
 	ReadMs     int64
 }
 
-// Reads are the marks of everyone who read a conversation. names gives a
-// reader's name (nil: none).
+// Reads are the marks of everyone who read a conversation.
 func (s *Store) Reads(ctx context.Context, conversation string) ([]ReadMark, error) {
 	rows, err := s.db.Query(ctx, `SELECT reader, last_read_id, read_ms FROM chat_reads WHERE conversation_id = ? ORDER BY reader`, conversation)
 	if err != nil {

@@ -170,8 +170,6 @@ func (r *run) loadTest(ctx context.Context) (*branding.Object, error) {
 		if estimated := estimateCapacity(baseline, snap); estimated > 0 {
 			final, mode = estimated, "estimated"
 		}
-	} else if r.total() > 0 {
-		mode = "loadtest"
 	}
 
 	tier := DetermineTier(final)
@@ -324,14 +322,11 @@ type pool struct {
 }
 
 func (p *pool) total() int {
-	if p == nil {
-		return 0
-	}
 	return len(p.signal) + len(p.relay)
 }
 
 func (p *pool) errorRate() float64 {
-	if p == nil || p.attempts == 0 {
+	if p.attempts == 0 {
 		return 0
 	}
 	return float64(p.failures) / float64(p.attempts)

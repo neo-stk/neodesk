@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
-	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -192,17 +191,12 @@ func AcceptPicture(target, mimeType string) bool {
 	return false
 }
 
-// RemovePreviousLogo deletes the logo file the current settings point to
-// when it is one this service stored (logo-<16 hex>.<picture type> under
-// /uploads/), is a regular file, and is not newFileName. Failures are
+// RemovePreviousPicture deletes the file the picture setting target
+// (PictureSetting) points to when it is one this service stored (logo-<16
+// hex>.<picture type> under /uploads/), is a regular file, and is not
+// newFileName. A file that another setting or a saved profile names too
+// stays, and so does every file while they can't be read. Failures are
 // ignored. The logo upload calls it after StoreLogo.
-func (s *Service) RemovePreviousLogo(ctx context.Context, newFileName string) {
-	s.RemovePreviousPicture(ctx, "logo_url", newFileName)
-}
-
-// RemovePreviousPicture is RemovePreviousLogo for any picture setting
-// (PictureSetting). A file that another setting or a saved profile names
-// too stays, and so does every file while they can't be read.
 func (s *Service) RemovePreviousPicture(ctx context.Context, target, newFileName string) {
 	logoURL := s.StoredBranding().Text(target)
 	if !PictureSetting(target) || !strings.HasPrefix(logoURL, "/uploads/") {
@@ -216,9 +210,6 @@ func (s *Service) RemovePreviousPicture(ctx context.Context, target, newFileName
 		return
 	}
 	previous := filepath.Join(s.opts.UploadsDir, base)
-	if !exists(previous) {
-		return
-	}
 	if info, err := os.Lstat(previous); err == nil && info.Mode().IsRegular() {
 		_ = os.Remove(previous)
 	}
@@ -250,7 +241,7 @@ func (s *Service) ListBackgrounds() ([]any, error) {
 		if !info.Mode().IsRegular() {
 			continue
 		}
-		modified := jsFileTime(info)
+		modified := info.ModTime().Round(time.Millisecond).UnixMilli()
 		found = append(found, background{
 			object: object(
 				"name", name,
@@ -267,14 +258,6 @@ func (s *Service) ListBackgrounds() ([]any, error) {
 		out[i] = b.object
 	}
 	return out, nil
-}
-
-// jsFileTime is a file's modification time in milliseconds as Node's
-// stat reports it: seconds and nanoseconds added up as floating point,
-// then rounded to the nearest millisecond.
-func jsFileTime(info os.FileInfo) int64 {
-	t := info.ModTime()
-	return int64(math.Floor(float64(t.Unix())*1e3 + float64(t.Nanosecond())/1e6 + 0.5))
 }
 
 // backgroundTargets pairs each setting that holds a background picture
@@ -321,10 +304,8 @@ func (s *Service) UploadFont(family any, originalName string, content []byte) (f
 		throw(NotAFont)
 	}
 	ext := filepath.Ext(kind.suffix)
-	if !exists(s.opts.TempDir) {
-		if err := os.MkdirAll(s.opts.TempDir, 0o777); err != nil {
-			return nil, fsError(err, "mkdir", s.opts.TempDir)
-		}
+	if err := os.MkdirAll(s.opts.TempDir, 0o777); err != nil {
+		return nil, fsError(err, "mkdir", s.opts.TempDir)
 	}
 	tmp, err := os.CreateTemp(s.opts.TempDir, "font-upload-*"+ext)
 	if err != nil {
@@ -399,7 +380,7 @@ func FontUploadFamily(family any, originalName string) (name string, err error) 
 }
 
 func fontUploadFamily(family any, originalName string) string {
-	return trim(toString(or(family, basenameWithout(originalName, posixExtname(originalName)))))
+	return trim(toString(Or(family, basenameWithout(originalName, posixExtname(originalName)))))
 }
 
 // MailLogo is the logo for a mail to carry as an inline image: its bytes

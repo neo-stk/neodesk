@@ -15,6 +15,8 @@ import (
 	"errors"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // Limits of a book's data.
@@ -413,10 +415,7 @@ func (d *Doc) SetTagColor(name string, color int64) error {
 
 // DeleteTags removes the tags from the book and from every entry.
 func (d *Doc) DeleteTags(names []string) {
-	drop := map[string]bool{}
-	for _, n := range names {
-		drop[n] = true
-	}
+	drop := sets.Of(names...)
 	kept := []string{}
 	for _, n := range d.tagNames() {
 		if !drop[n] {

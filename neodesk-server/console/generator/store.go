@@ -2,6 +2,7 @@ package generator
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -28,7 +29,6 @@ type Bundle struct {
 	ConfigFingerprint    string
 	ClientCommit         store.NullString
 	ActiveGenerationHash store.NullString
-	ProductType          string
 	Revoked              jsbind.Cell
 	DownloadCount        jsbind.Cell
 	CreatedAt            store.Time
@@ -38,8 +38,8 @@ type Bundle struct {
 // IsRevoked is !!row.revoked.
 func (b *Bundle) IsRevoked() bool { return b.Revoked.Value().Truthy() }
 
-// PublicID is the address part of the bundle.
-func (b *Bundle) PublicID() string { return PublicBundleID(b.Slug.String, b.BundleID) }
+// PublicID is the address part of the bundle: its slug, else its id.
+func (b *Bundle) PublicID() string { return cmp.Or(b.Slug.String, b.BundleID) }
 
 // ActiveBuildHash is the generation whose builds the bundle hands out:
 // the promoted one, else the current one.
@@ -51,20 +51,20 @@ func (b *Bundle) ActiveBuildHash() string {
 }
 
 const bundleColumns = `bundle_id, slug, name, branding, branding_hash, config_fingerprint, client_commit,
-	active_generation_hash, product_type, revoked, download_count, created_at, updated_at`
+	active_generation_hash, revoked, download_count, created_at, updated_at`
 
 func scanBundles(rows *store.Rows) ([]*Bundle, error) {
 	defer rows.Close()
 	var out []*Bundle
 	for rows.Next() {
 		var b Bundle
-		var slugText, name, branding, hash, fingerprint, product store.NullString
+		var slugText, name, branding, hash, fingerprint store.NullString
 		if err := rows.Scan(&b.BundleID, &slugText, &name, &branding, &hash, &fingerprint, &b.ClientCommit,
-			&b.ActiveGenerationHash, &product, &b.Revoked, &b.DownloadCount, &b.CreatedAt, &b.UpdatedAt); err != nil {
+			&b.ActiveGenerationHash, &b.Revoked, &b.DownloadCount, &b.CreatedAt, &b.UpdatedAt); err != nil {
 			return nil, err
 		}
 		b.Slug, b.Name, b.Branding, b.BrandingHash = slugText, name.String, branding.String, hash.String
-		b.ConfigFingerprint, b.ProductType = fingerprint.String, product.String
+		b.ConfigFingerprint = fingerprint.String
 		out = append(out, &b)
 	}
 	return out, rows.Err()
@@ -159,7 +159,6 @@ type NewBundle struct {
 	ConfigFingerprint string
 	ClientCommit      string
 	CreatedBy         int64
-	ProductType       string
 }
 
 func nullIfEmpty(s string) any {
@@ -184,7 +183,7 @@ func (s *Service) CreateBundle(ctx context.Context, n NewBundle) (*Bundle, error
 		config_fingerprint, client_commit, created_by, product_type
 	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		n.BundleID, nullIfEmpty(n.Slug), dbText(n.Name), dbText(n.Branding), n.BrandingHash,
-		fingerprint, nullIfEmpty(n.ClientCommit), createdBy, NormalizeProductType(n.ProductType))
+		fingerprint, nullIfEmpty(n.ClientCommit), createdBy, ProductCompanion)
 	if err != nil {
 		return nil, fmt.Errorf("create agent bundle: %w", err)
 	}
@@ -455,7 +454,7 @@ type BuildUpdate struct {
 	Format            string
 	Status            string
 	ArtifactPath      string
-	ArtifactSize      any
+	ArtifactSize      int64
 	ArtifactSHA256    string
 	ErrorMessage      string
 	ClientCommit      string
@@ -470,13 +469,9 @@ type BuildUpdate struct {
 // ready or failed.
 func (s *Service) UpsertBuild(ctx context.Context, u BuildUpdate) error {
 	status := normalizeBuildStatus(u.Status)
-	size := u.ArtifactSize
-	if !truthyGo(size) {
-		size = int64(0)
-	}
 	percent := math.Max(0, math.Min(100, u.ProgressPercent))
 	args := []any{u.BrandingHash, u.Platform, u.Arch, u.Format, status,
-		nullIfEmpty(u.ArtifactPath), size, nullIfEmpty(u.ArtifactSHA256), dbText(u.ErrorMessage),
+		nullIfEmpty(u.ArtifactPath), u.ArtifactSize, nullIfEmpty(u.ArtifactSHA256), dbText(u.ErrorMessage),
 		nullIfEmpty(u.ClientCommit), nullIfEmpty(u.GenerationID), nullIfEmpty(u.ConfigFingerprint),
 		int64(percent), dbText(u.ProgressPhase)}
 	var query string
@@ -542,21 +537,4 @@ func (s *Service) UpsertBuild(ctx context.Context, u BuildUpdate) error {
 		return fmt.Errorf("save agent bundle build %s/%s/%s: %w", u.Platform, u.Arch, u.Format, err)
 	}
 	return nil
-}
-
-// truthyGo is JavaScript truthiness of a Go value given as a size.
-func truthyGo(v any) bool {
-	switch t := v.(type) {
-	case nil:
-		return false
-	case int64:
-		return t != 0
-	case int:
-		return t != 0
-	case float64:
-		return t != 0 && !math.IsNaN(t)
-	case string:
-		return t != ""
-	}
-	return true
 }

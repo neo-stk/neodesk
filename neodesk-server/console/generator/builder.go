@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"os/exec"
@@ -22,6 +23,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // The client builder: a pinned snapshot of the neodesk-client source
@@ -68,7 +70,7 @@ var (
 // value is the request's value as it came; nil or "" take the setting. The
 // client repository's former name counts as its current one.
 func (s *Service) NormalizeRepo(value any) (string, error) {
-	repo := companionreleases.CurrentRepo(jsTrim(jsString(or(or(value, s.getenv("NEODESK_CLIENT_REPO")), defaultClientRepo))))
+	repo := companionreleases.CurrentRepo(jsTrim(goapi.String(or(or(value, s.getenv("NEODESK_CLIENT_REPO")), defaultClientRepo))))
 	if !repoPattern.MatchString(repo) {
 		return "", codeError("neodesk_client_repo_invalid")
 	}
@@ -87,7 +89,7 @@ func (s *Service) NormalizeRepo(value any) (string, error) {
 // ClientRef checks a git ref (NEODESK_CLIENT_REF, default main): not
 // empty, at most 200 characters, no NUL or line break.
 func (s *Service) ClientRef(value any) (string, error) {
-	ref := jsTrim(jsString(or(or(value, s.getenv("NEODESK_CLIENT_REF")), defaultBuilderRef)))
+	ref := jsTrim(goapi.String(or(or(value, s.getenv("NEODESK_CLIENT_REF")), defaultBuilderRef)))
 	if ref == "" || jsLength(ref) > 200 || strings.ContainsAny(ref, "\x00\r\n") {
 		return "", codeError("neodesk_client_ref_invalid")
 	}
@@ -202,7 +204,7 @@ func (s *Service) prepareClientSigningPublicKey() (SigningKey, error) {
 		return key, err
 	}
 	target := filepath.Join(s.SourceDir(), "res", "neodesk", "custom-client-signing.pub")
-	if !exists(s.SourceDir()) || !exists(filepath.Dir(target)) {
+	if !files.Exists(s.SourceDir()) || !files.Exists(filepath.Dir(target)) {
 		return key, codeError("neodesk_client_source_missing_for_signing_key")
 	}
 	info, err := os.Lstat(target)
@@ -330,7 +332,7 @@ func (s *Service) InstalledCommit() (string, error) {
 	if state == nil {
 		return "", typeError("Cannot read properties of null (reading 'installedCommit')")
 	}
-	commit := jsTrim(jsString(or(prop(state, "installed_commit"), "")))
+	commit := jsTrim(goapi.String(or(prop(state, "installed_commit"), "")))
 	if commitPattern.MatchString(commit) {
 		return commit, nil
 	}
@@ -356,7 +358,7 @@ func (s *Service) GetRemoteRevision(ctx context.Context, repo, ref any) (RemoteR
 	if err != nil {
 		return RemoteRevision{}, err
 	}
-	sha := jsTrim(jsString(or(prop(commit, "sha"), "")))
+	sha := jsTrim(goapi.String(or(prop(commit, "sha"), "")))
 	if !commitPattern.MatchString(sha) {
 		return RemoteRevision{}, codeError("neodesk_client_commit_invalid")
 	}
@@ -377,16 +379,13 @@ func (r SyncResult) Object() *goapi.Object {
 
 // runCommand runs a tool and keeps the last 16,000 characters of its
 // output.
-func (s *Service) runCommand(ctx context.Context, name string, args []string, dir string, env []string) (Result, error) {
-	if env == nil {
-		env = s.childEnv(nil)
-	}
+func (s *Service) runCommand(ctx context.Context, name string, args []string, dir string) (Result, error) {
 	if s.opts.GOOS == "windows" {
 		if found, err := exec.LookPath(name); err == nil {
 			warn(found, "PATH")
 		}
 	}
-	res, err := s.opts.Run.Run(ctx, Command{Name: name, Args: args, Dir: dir, Env: env})
+	res, err := s.opts.Run.Run(ctx, Command{Name: name, Args: args, Dir: dir, Env: s.childEnv(nil)})
 	if err != nil {
 		return res, err
 	}
@@ -407,7 +406,7 @@ func (s *Service) SyncSource(ctx context.Context, repo, ref any, force bool) (Sy
 		return SyncResult{}, err
 	}
 	installed := prop(state, "installed_commit")
-	if !force && installed == remote.SHA && exists(filepath.Join(s.SourceDir(), "Cargo.toml")) {
+	if !force && installed == remote.SHA && files.Exists(filepath.Join(s.SourceDir(), "Cargo.toml")) {
 		if prop(state, "status") != "ready" || prop(state, "phase") != "ready" {
 			if _, err := s.writeBuilderState(goapi.NewObject("status", "ready", "phase", "ready", "error", nil)); err != nil {
 				return SyncResult{}, err
@@ -426,7 +425,7 @@ func (s *Service) SyncSource(ctx context.Context, repo, ref any, force bool) (Sy
 		if err := os.MkdirAll(temporary, 0o777); err != nil {
 			return SyncResult{}, nodeFSError(err, "mkdir", temporary)
 		}
-		clone, err := s.runCommand(ctx, "git", []string{"clone", "--filter=blob:none", "--no-tags", "--no-checkout", "https://github.com/" + remote.Repo + ".git", staged}, "", nil)
+		clone, err := s.runCommand(ctx, "git", []string{"clone", "--filter=blob:none", "--no-tags", "--no-checkout", "https://github.com/" + remote.Repo + ".git", staged}, "")
 		if err != nil {
 			return SyncResult{}, err
 		}
@@ -436,17 +435,17 @@ func (s *Service) SyncSource(ctx context.Context, repo, ref any, force bool) (Sy
 		if _, err := s.writeBuilderState(goapi.NewObject("phase", "syncing_submodules")); err != nil {
 			return SyncResult{}, err
 		}
-		checkout, err := s.runCommand(ctx, "git", []string{"-C", staged, "checkout", "--detach", remote.SHA}, "", nil)
+		checkout, err := s.runCommand(ctx, "git", []string{"-C", staged, "checkout", "--detach", remote.SHA}, "")
 		if err != nil {
 			return SyncResult{}, err
 		}
 		if checkout.Code != 0 {
-			fetch, err := s.runCommand(ctx, "git", []string{"-C", staged, "fetch", "--depth", "1", "origin", remote.SHA}, "", nil)
+			fetch, err := s.runCommand(ctx, "git", []string{"-C", staged, "fetch", "--depth", "1", "origin", remote.SHA}, "")
 			if err != nil {
 				return SyncResult{}, err
 			}
 			if fetch.Code == 0 {
-				if checkout, err = s.runCommand(ctx, "git", []string{"-C", staged, "checkout", "--detach", remote.SHA}, "", nil); err != nil {
+				if checkout, err = s.runCommand(ctx, "git", []string{"-C", staged, "checkout", "--detach", remote.SHA}, ""); err != nil {
 					return SyncResult{}, err
 				}
 			}
@@ -454,25 +453,25 @@ func (s *Service) SyncSource(ctx context.Context, repo, ref any, force bool) (Sy
 		if checkout.Code != 0 {
 			return SyncResult{}, codeError("neodesk_client_git_checkout_failed:" + checkout.Stderr)
 		}
-		submodules, err := s.runCommand(ctx, "git", []string{"-C", staged, "submodule", "update", "--init", "--recursive"}, "", nil)
+		submodules, err := s.runCommand(ctx, "git", []string{"-C", staged, "submodule", "update", "--init", "--recursive"}, "")
 		if err != nil {
 			return SyncResult{}, err
 		}
 		if submodules.Code != 0 {
 			return SyncResult{}, codeError("neodesk_client_submodule_failed:" + submodules.Stderr)
 		}
-		if !exists(filepath.Join(staged, "Cargo.toml")) || !exists(filepath.Join(staged, "libs", "hbb_common", "Cargo.toml")) {
+		if !files.Exists(filepath.Join(staged, "Cargo.toml")) || !files.Exists(filepath.Join(staged, "libs", "hbb_common", "Cargo.toml")) {
 			return SyncResult{}, codeError("neodesk_client_source_invalid")
 		}
 		previous := filepath.Join(s.builderRoot(), ".source.previous")
 		_ = os.RemoveAll(previous)
-		if exists(s.SourceDir()) {
+		if files.Exists(s.SourceDir()) {
 			if err := os.Rename(s.SourceDir(), previous); err != nil {
 				return SyncResult{}, nodeFSError(err, "rename", s.SourceDir())
 			}
 		}
 		if err := os.Rename(staged, s.SourceDir()); err != nil {
-			if exists(previous) && !exists(s.SourceDir()) {
+			if files.Exists(previous) && !files.Exists(s.SourceDir()) {
 				_ = os.Rename(previous, s.SourceDir())
 			}
 			return SyncResult{}, nodeFSError(err, "rename", staged)
@@ -492,7 +491,7 @@ func (s *Service) SyncSource(ctx context.Context, repo, ref any, force bool) (Sy
 		return SyncResult{Changed: installed != remote.SHA, Remote: remote, SourceDir: s.SourceDir()}, nil
 	}()
 	if err != nil {
-		_, _ = s.writeBuilderState(goapi.NewObject("status", "error", "phase", "error", "error", errorMessage(err)))
+		_, _ = s.writeBuilderState(goapi.NewObject("status", "error", "phase", "error", "error", err.Error()))
 		return SyncResult{}, err
 	}
 	return result, nil
@@ -526,9 +525,9 @@ func (s *Service) externalProviderCommand() string {
 }
 
 func normalizeProviderTarget(raw any) *goapi.Object {
-	platform := strings.ToLower(jsTrim(jsString(or(or(prop(raw, "platform"), prop(raw, "os")), ""))))
-	arch := strings.ToLower(jsTrim(jsString(or(prop(raw, "arch"), "x64"))))
-	format := strings.ToLower(jsTrim(jsString(or(prop(raw, "format"), "portable"))))
+	platform := strings.ToLower(jsTrim(goapi.String(or(or(prop(raw, "platform"), prop(raw, "os")), ""))))
+	arch := strings.ToLower(jsTrim(goapi.String(or(prop(raw, "arch"), "x64"))))
+	format := strings.ToLower(jsTrim(goapi.String(or(prop(raw, "format"), "portable"))))
 	if !providerTargetKeys[platform+"/"+arch+"/"+format] {
 		return nil
 	}
@@ -694,7 +693,7 @@ func (s *Service) BuilderReadyErr() (bool, error) {
 		return false, err
 	}
 	return truthy(prop(state, "terms_accepted")) && truthy(prop(state, "installed_commit")) && prop(state, "status") == "ready" &&
-		exists(filepath.Join(s.SourceDir(), "Cargo.toml")) && s.signingSeedPresent(), nil
+		files.Exists(filepath.Join(s.SourceDir(), "Cargo.toml")) && s.signingSeedPresent(), nil
 }
 
 // AcceptBuilderTerms records that the operator accepted the client's
@@ -724,7 +723,7 @@ func buildTimeoutOf(raw string) time.Duration {
 
 // jsParseInt is parseInt(text, 10) for the cases a setting meets.
 func jsParseInt(text string) (int64, bool) {
-	t := strings.TrimLeftFunc(text, isJSSpace)
+	t := strings.TrimLeftFunc(text, httpx.IsJSSpace)
 	sign := int64(1)
 	if strings.HasPrefix(t, "-") || strings.HasPrefix(t, "+") {
 		if t[0] == '-' {
@@ -748,8 +747,6 @@ func jsParseInt(text string) (int64, bool) {
 // BuildResult is where a provider left its output.
 type BuildResult struct {
 	OutputDir string
-	Stdout    string
-	Stderr    string
 }
 
 // Progress takes a build's progress.
@@ -758,13 +755,13 @@ type Progress func(percent float64, phase string)
 // RunBuild hands one build request to the provider: the request file
 // with the install's public key below requests/, the output folder below
 // outputs/, both named by the generation.
-func (s *Service) RunBuild(ctx context.Context, request *goapi.Object, onProgress Progress) (BuildResult, error) {
+func (s *Service) RunBuild(ctx context.Context, request *goapi.Object, progress Progress) (BuildResult, error) {
 	readiness := s.BuildReadiness()
 	if !truthy(readiness.Get("source_ready")) {
 		return BuildResult{}, codeError("neodesk_client_builder_not_ready")
 	}
 	if !truthy(readiness.Get("build_ready")) {
-		reason := jsString(or(readiness.Get("reason"), "neodesk_client_builder_no_supported_targets"))
+		reason := goapi.String(or(readiness.Get("reason"), "neodesk_client_builder_no_supported_targets"))
 		return BuildResult{}, codeError(reason)
 	}
 	key, err := s.prepareClientSigningPublicKey()
@@ -773,7 +770,7 @@ func (s *Service) RunBuild(ctx context.Context, request *goapi.Object, onProgres
 	}
 	request = request.Clone()
 	request.Set("signing_public_key", key.PublicKey)
-	requestID := jsTrim(jsString(or(request.Get("generationId"), "")))
+	requestID := jsTrim(goapi.String(or(request.Get("generationId"), "")))
 	if !requestIDRule.MatchString(requestID) {
 		return BuildResult{}, codeError("neodesk_client_generation_id_invalid")
 	}
@@ -791,22 +788,17 @@ func (s *Service) RunBuild(ctx context.Context, request *goapi.Object, onProgres
 	if err := writeFileMode(requestPath, []byte(dbText(stringifyIndent(request)+"\n")), 0o600); err != nil {
 		return BuildResult{}, err
 	}
-	progress := func(percent float64, phase string) {
-		if onProgress != nil {
-			onProgress(percent, phase)
-		}
-	}
 
 	external := s.externalProviderCommand()
 	remote := external == "" && s.githubActionsEnabled() && s.githubTokenPresent()
 	// A build on this host takes the source as it is on disk. A workflow
 	// checks the request's commit out itself.
-	if commit := jsString(or(request.Get("clientCommit"), "")); commit != "" && !remote {
+	if commit := goapi.String(or(request.Get("clientCommit"), "")); commit != "" && !remote {
 		state, err := s.BuilderState()
 		if err != nil {
 			return BuildResult{}, err
 		}
-		if !strings.EqualFold(commit, jsString(or(prop(state, "installed_commit"), ""))) {
+		if !strings.EqualFold(commit, goapi.String(or(prop(state, "installed_commit"), ""))) {
 			return BuildResult{}, codeError("neodesk_client_source_commit_mismatch")
 		}
 	}
@@ -842,7 +834,7 @@ func (s *Service) RunBuild(ctx context.Context, request *goapi.Object, onProgres
 	if res.Code != 0 {
 		return BuildResult{}, codeError("neodesk_client_build_failed:" + codeText(res.Code) + ":" + lastChars(res.Stderr, 4000))
 	}
-	return BuildResult{OutputDir: outputDir, Stdout: lastChars(res.Stdout, 4000), Stderr: lastChars(res.Stderr, 4000)}, nil
+	return BuildResult{OutputDir: outputDir}, nil
 }
 
 // progressWriter reads NEODESK_BUILD_PROGRESS|<percent>|<phase> lines
@@ -921,8 +913,8 @@ func (s *Service) runGithubActionsBuild(ctx context.Context, request *goapi.Obje
 	if !truthy(targets) {
 		targets = []any{}
 	}
-	key := jsString(or(request.Get("signing_public_key"), ""))
-	requestID, err := s.newBuildRequestID(jsString(or(request.Get("generationId"), "")))
+	key := goapi.String(or(request.Get("signing_public_key"), ""))
+	requestID, err := s.newBuildRequestID(goapi.String(or(request.Get("generationId"), "")))
 	if err != nil {
 		return BuildResult{}, err
 	}
@@ -990,16 +982,16 @@ func (s *Service) runGithubActionsBuild(ctx context.Context, request *goapi.Obje
 		}
 		failures = 0
 		runs, _ := prop(data, "workflow_runs").([]any)
-		want := strings.ToLower(jsString(clientCommit))
+		want := strings.ToLower(goapi.String(clientCommit))
 		for _, candidate := range runs {
 			if withRequestID {
-				if !runNamesRequest(candidate, requestID) || !s.claimRun(jsString(prop(candidate, "id"))) {
+				if !runNamesRequest(candidate, requestID) || !s.claimRun(goapi.String(prop(candidate, "id"))) {
 					continue
 				}
 			} else {
 				created := jsDateMillis(prop(candidate, "created_at"))
-				if strings.ToLower(jsString(or(prop(candidate, "head_sha"), ""))) != want || created < float64(startedAt.UnixMilli()-90000) ||
-					!s.claimRun(jsString(prop(candidate, "id"))) {
+				if strings.ToLower(goapi.String(or(prop(candidate, "head_sha"), ""))) != want || created < float64(startedAt.UnixMilli()-90000) ||
+					!s.claimRun(goapi.String(prop(candidate, "id"))) {
 					continue
 				}
 			}
@@ -1016,7 +1008,7 @@ func (s *Service) runGithubActionsBuild(ctx context.Context, request *goapi.Obje
 	if run == nil {
 		return BuildResult{}, codeError("neodesk_client_workflow_run_not_found")
 	}
-	runID := jsString(prop(run, "id"))
+	runID := goapi.String(prop(run, "id"))
 	runState := run
 	failures = 0
 	for s.opts.Now().Before(deadline) {
@@ -1041,7 +1033,7 @@ func (s *Service) runGithubActionsBuild(ctx context.Context, request *goapi.Obje
 		}
 	}
 	if prop(runState, "status") != "completed" || prop(runState, "conclusion") != "success" {
-		return BuildResult{}, codeError("neodesk_client_workflow_failed:" + jsString(or(prop(runState, "status"), "unknown")) + ":" + jsString(or(prop(runState, "conclusion"), "unknown")))
+		return BuildResult{}, codeError("neodesk_client_workflow_failed:" + goapi.String(or(prop(runState, "status"), "unknown")) + ":" + goapi.String(or(prop(runState, "conclusion"), "unknown")))
 	}
 	artifacts, err := s.githubJSON(ctx, "https://api.github.com/repos/"+repo+"/actions/runs/"+runID+"/artifacts?per_page=100")
 	if err != nil {
@@ -1049,7 +1041,7 @@ func (s *Service) runGithubActionsBuild(ctx context.Context, request *goapi.Obje
 	}
 	list, _ := prop(artifacts, "artifacts").([]any)
 	var artifact any
-	generation := jsString(request.Get("generationId"))
+	generation := goapi.String(request.Get("generationId"))
 	for _, candidate := range list {
 		name := prop(candidate, "name")
 		if (name == companionArtifactPrefix+generation || name == oldCompanionArtifact+generation) && !truthy(prop(candidate, "expired")) {
@@ -1060,15 +1052,15 @@ func (s *Service) runGithubActionsBuild(ctx context.Context, request *goapi.Obje
 	if !truthy(prop(artifact, "archive_download_url")) {
 		return BuildResult{}, codeError("neodesk_client_workflow_artifact_missing")
 	}
-	archivePath := filepath.Join(s.requestRoot(), jsString(request.Get("generationId"))+".actions.zip")
-	if err := s.downloadToFile(ctx, jsString(prop(artifact, "archive_download_url")), archivePath); err != nil {
+	archivePath := filepath.Join(s.requestRoot(), goapi.String(request.Get("generationId"))+".actions.zip")
+	if err := s.downloadToFile(ctx, goapi.String(prop(artifact, "archive_download_url")), archivePath); err != nil {
 		return BuildResult{}, err
 	}
 	if err := extractWorkflowArtifact(archivePath, outputDir); err != nil {
 		return BuildResult{}, err
 	}
 	_ = os.Remove(archivePath)
-	return BuildResult{OutputDir: outputDir, Stdout: "GitHub Actions run " + runID}, nil
+	return BuildResult{OutputDir: outputDir}, nil
 }
 
 // newBuildRequestID is the ID a GitHub Actions build passes as the input
@@ -1090,7 +1082,7 @@ func (s *Service) newBuildRequestID(generation string) (string, error) {
 // "NeoDesk Companion embedded build <request_id>") carries the request ID
 // as a word of its own.
 func runNamesRequest(run any, requestID string) bool {
-	for _, word := range strings.Fields(jsString(or(prop(run, "display_title"), ""))) {
+	for _, word := range strings.Fields(goapi.String(or(prop(run, "display_title"), ""))) {
 		if word == requestID {
 			return true
 		}
@@ -1126,12 +1118,11 @@ func jsDateMillis(v any) float64 {
 	if !ok {
 		return jsNumber(v)
 	}
-	for _, layout := range []string{time.RFC3339Nano, "2006-01-02T15:04:05Z07:00"} {
-		if t, err := time.Parse(layout, text); err == nil {
-			return float64(t.UnixMilli())
-		}
+	t, err := time.Parse(time.RFC3339Nano, text)
+	if err != nil {
+		return math.NaN()
 	}
-	return mathNaN()
+	return float64(t.UnixMilli())
 }
 
 // extractWorkflowArtifact unpacks the workflow's zip: an entry with an
@@ -1198,11 +1189,11 @@ func (s *Service) BuilderStatus(ctx context.Context) (*goapi.Object, error) {
 	var updateError any
 	remote, rerr := s.GetRemoteRevision(ctx, prop(state, "repo"), prop(state, "ref"))
 	if rerr != nil {
-		updateError = errorMessage(rerr)
+		updateError = rerr.Error()
 	} else {
 		remoteSHA = remote.SHA
 	}
-	cargo := exists(filepath.Join(s.SourceDir(), "Cargo.toml"))
+	cargo := files.Exists(filepath.Join(s.SourceDir(), "Cargo.toml"))
 	out := spread(goapi.NewObject(), state)
 	out.Set("mode", "embedded")
 	out.Set("source_dir", s.SourceDir())
@@ -1230,10 +1221,7 @@ func GenerationKey(configFingerprint, clientCommit string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func isoNow(s *Service) string { return isoTimeOf(s.opts.Now()) }
-
-// isoTimeOf is Date.toISOString.
-func isoTimeOf(t time.Time) string { return httpx.ISOTime(t) }
+func isoNow(s *Service) string { return httpx.ISOTime(s.opts.Now()) }
 
 // pollFailures is how many polls of GitHub in a row may fail before a
 // build gives up: a run takes half an hour, and a moment without network

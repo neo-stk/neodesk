@@ -27,6 +27,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
 )
@@ -98,11 +99,8 @@ func ResetPassword(args []string, env Env) int {
 	return resetPassword(args, env, resetOptions{
 		random:   rand.Reader,
 		terminal: isTerminal,
-		exists: func(path string) bool {
-			_, err := os.Stat(path)
-			return err == nil
-		},
-		cwd: cwd,
+		exists:   files.Exists,
+		cwd:      cwd,
 	})
 }
 

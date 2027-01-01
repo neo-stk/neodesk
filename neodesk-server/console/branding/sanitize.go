@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The CSS cleaning rules are regular expressions written for JavaScript.
@@ -131,17 +133,12 @@ func remover(re *regexp.Regexp, with string) func(string) string {
 	return func(s string) string { return re.ReplaceAllLiteralString(s, with) }
 }
 
-// SanitizeCSSColorValue cleans a colour or gradient that goes into the
+// sanitizeCSSColorValue cleans a colour or gradient that goes into the
 // generated stylesheet. Only letters, digits, white space and # % . , ( )
 // / - stay, "expression(" and "url(" are taken out until none is left (also
 // one wrapped around itself), and the result is cut at 400 characters.
 // Only the first 8,000 bytes that stay are cleaned, and a value that is
 // not clean after maxStripPasses passes is "".
-func SanitizeCSSColorValue(value any) (out string, err error) {
-	defer catch(&err)
-	return sanitizeCSSColorValue(value), nil
-}
-
 func sanitizeCSSColorValue(value any) string {
 	if value == nil || value == Undefined {
 		return ""
@@ -156,7 +153,7 @@ func sanitizeCSSColorValue(value any) string {
 		switch {
 		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
 		case r == '#', r == '%', r == '.', r == ',', r == '(', r == ')', r == '/', r == '-':
-		case isJSSpace(r):
+		case httpx.IsJSSpace(r):
 		default:
 			continue
 		}
@@ -169,17 +166,12 @@ func sanitizeCSSColorValue(value any) string {
 	return substring(v, 400)
 }
 
-// SanitizeCustomCSS cleans the free CSS an administrator can add: no tags,
+// sanitizeCustomCSS cleans the free CSS an administrator can add: no tags,
 // no @import, expression(), behavior or -moz-binding, no script or data
 // URLs, at most 20,000 characters. The rules run until none finds
 // anything, so a word wrapped around itself is gone too. Only the first
 // 160,000 bytes are cleaned, and CSS that is not clean after
 // maxStripPasses passes is "".
-func SanitizeCustomCSS(value any) (out string, err error) {
-	defer catch(&err)
-	return sanitizeCustomCSS(value), nil
-}
-
 func sanitizeCustomCSS(value any) string {
 	if value == nil || value == Undefined {
 		return ""
@@ -202,15 +194,10 @@ func sanitizeCustomCSS(value any) string {
 	return substring(css, 20000)
 }
 
-// NormalizeBackgroundSize returns the size when it is one of contain,
+// normalizeBackgroundSize returns the size when it is one of contain,
 // repeat, center, auto and cover, and "cover" otherwise.
-func NormalizeBackgroundSize(size any) (out string, err error) {
-	defer catch(&err)
-	return normalizeBackgroundSize(size), nil
-}
-
 func normalizeBackgroundSize(size any) string {
-	switch trim(toString(or(size, ""))) {
+	switch trim(toString(Or(size, ""))) {
 	case "contain", "repeat", "center", "auto", "cover":
 		return trim(toString(size))
 	}
@@ -219,7 +206,7 @@ func normalizeBackgroundSize(size any) string {
 
 // BuildBackgroundValue returns the CSS background for a background
 // setting: the cleaned colour or gradient, url("...") for an image whose
-// address passes ValidateBrandingURL, and "" for anything else.
+// address passes validateBrandingURL, and "" for anything else.
 func BuildBackgroundValue(kind, color, gradient, imageURL any) (out string, err error) {
 	defer catch(&err)
 	return buildBackgroundValue(kind, color, gradient, imageURL), nil

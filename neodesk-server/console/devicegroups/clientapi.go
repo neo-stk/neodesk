@@ -8,9 +8,6 @@ import (
 	"sort"
 	"strings"
 
-	"golang.org/x/text/collate"
-	"golang.org/x/text/language"
-
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
@@ -106,9 +103,9 @@ func groupFolder(group *goapi.Object) (float64, bool) {
 // SortLikeLocaleCompare orders texts as Array.prototype.sort with
 // String.prototype.localeCompare did.
 func SortLikeLocaleCompare(texts []string) {
-	c := collate.New(language.English)
+	c := goapi.NewCollator()
 	sort.SliceStable(texts, func(i, j int) bool {
-		return c.CompareString(asciiDigits(texts[i]), asciiDigits(texts[j])) < 0
+		return c.Compare(texts[i], texts[j]) < 0
 	})
 }
 

@@ -78,7 +78,7 @@ func serializeBundle(b *gen.Bundle) any {
 		"created_at", timeJSON(b.CreatedAt),
 		"updated_at", timeJSON(b.UpdatedAt),
 		"download_url", "/d/"+publicID,
-		"product_type", gen.NormalizeProductType(b.ProductType),
+		"product_type", gen.ProductCompanion,
 		"client_commit", commit,
 		"active_generation_hash", generation,
 	)
@@ -400,7 +400,7 @@ func (h *handlers) createBundle(w http.ResponseWriter, r *http.Request) {
 	created, err := h.gen.CreateBundle(ctx, gen.NewBundle{
 		BundleID: bundleID, Slug: slug, Name: name, Branding: gen.Stringify(normalized),
 		BrandingHash: hash, ConfigFingerprint: fingerprint, ClientCommit: commit,
-		CreatedBy: kit.UserID(r), ProductType: gen.ProductCompanion,
+		CreatedBy: kit.UserID(r),
 	})
 	if err != nil {
 		h.serverError(w, r, "create bundle", err)

@@ -1,5 +1,3 @@
-//go:build !windows
-
 package generator
 
 import "syscall"

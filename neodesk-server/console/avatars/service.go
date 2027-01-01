@@ -27,6 +27,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
@@ -57,8 +58,8 @@ type Logger interface {
 type Options struct {
 	// DB is the console's database.
 	DB *store.DB
-	// Fetch is the network access of picture fetches and, for tests, other
-	// limits. The zero value is what the console uses.
+	// Fetch is the network access of picture fetches. The zero value is what
+	// the console uses.
 	Fetch FetchOptions
 	// Now is the clock of the directory cache. Nil means time.Now.
 	Now func() time.Time
@@ -79,7 +80,7 @@ type Service struct {
 	directory []DirectoryEntry
 	cached    bool
 	loadedAt  time.Time
-	changes   int64 // counts what forget dropped
+	changes   int64 // counts what ResetCache dropped
 	pending   map[int64]*pendingSync
 	running   sync.WaitGroup
 }
@@ -115,16 +116,14 @@ type Result struct {
 	Code   string
 }
 
-func (s *Service) forget() {
+// ResetCache drops the cached list of who has a picture.
+func (s *Service) ResetCache() {
 	s.mu.Lock()
 	s.changes++
 	s.cached = false
 	s.directory = nil
 	s.mu.Unlock()
 }
-
-// ResetCache drops the cached list of who has a picture.
-func (s *Service) ResetCache() { s.forget() }
 
 // storePicture fetches or decodes a picture, stores it for the user and
 // reports whether it did (setUserAvatar).
@@ -142,7 +141,7 @@ func (s *Service) storePicture(ctx context.Context, userID int64, picture, sourc
 	if err != nil {
 		return false, err
 	}
-	s.forget()
+	s.ResetCache()
 	return stored, nil
 }
 
@@ -181,7 +180,7 @@ func (s *Service) SyncOIDCPicture(ctx context.Context, userID int64, exchange Cl
 		return Result{Action: "skipped"}
 	}
 	picture, _ := exchange.Get("picture").(string)
-	picture = jsTrim(picture)
+	picture = jsbind.Trim(picture)
 	current, err := getUserAvatar(ctx, s.db, userID)
 	if err == nil && current != nil && current.Source == SourceUpload {
 		return Result{Action: "skipped"}
@@ -189,7 +188,7 @@ func (s *Service) SyncOIDCPicture(ctx context.Context, userID int64, exchange Cl
 	if err == nil {
 		if picture == "" {
 			if _, err = deleteUserAvatar(ctx, s.db, userID, SourceOIDC); err == nil {
-				s.forget()
+				s.ResetCache()
 				return Result{Action: "cleared"}
 			}
 		} else {
@@ -264,13 +263,13 @@ func (s *Service) Wait() { s.running.Wait() }
 // the answer tells nothing about the host the address names; the log
 // keeps the reason.
 func (s *Service) SyncProfileAvatarURL(ctx context.Context, userID int64, avatarURL string) Result {
-	value := jsTrim(avatarURL)
+	value := jsbind.Trim(avatarURL)
 	var err error
 	switch {
 	case value == "":
 		var removed int64
 		if removed, err = deleteUserAvatar(ctx, s.db, userID, "profile"); err == nil {
-			s.forget()
+			s.ResetCache()
 			if removed > 0 {
 				return Result{Action: "cleared"}
 			}
@@ -320,7 +319,7 @@ func (s *Service) SetUploadedPicture(ctx context.Context, userID int64, declared
 	if _, err := setUserAvatar(ctx, s.db, userID, p, SourceUpload); err != nil {
 		return Picture{}, err
 	}
-	s.forget()
+	s.ResetCache()
 	return p, nil
 }
 
@@ -332,7 +331,7 @@ func (s *Service) RemovePicture(ctx context.Context, userID int64) (bool, error)
 	if err != nil {
 		return false, err
 	}
-	s.forget()
+	s.ResetCache()
 	return n > 0, nil
 }
 
@@ -354,10 +353,12 @@ func (v Versions) Fields(userID int64) (hasAvatar bool, version store.NullString
 	return false, store.NullString{}
 }
 
-// loadDirectory returns the list of who has a picture, read from the
-// database when the kept one is older than 30 seconds or was dropped. A
-// list read while a picture changed is not kept: it may lack the change.
-func (s *Service) loadDirectory(ctx context.Context) ([]DirectoryEntry, error) {
+// ListDirectory returns every user with a picture: id, name and version,
+// by user id. The list is read from the database when the kept one is
+// older than 30 seconds or was dropped. A list read while a picture
+// changed is not kept: it may lack the change. The slice is shared: do not
+// change it.
+func (s *Service) ListDirectory(ctx context.Context) ([]DirectoryEntry, error) {
 	s.mu.Lock()
 	if s.cached && s.now().Sub(s.loadedAt) <= directoryTTL {
 		entries := s.directory
@@ -381,7 +382,7 @@ func (s *Service) loadDirectory(ctx context.Context) ([]DirectoryEntry, error) {
 
 // GetVersionMap returns the picture version of every user who has one.
 func (s *Service) GetVersionMap(ctx context.Context) (Versions, error) {
-	entries, err := s.loadDirectory(ctx)
+	entries, err := s.ListDirectory(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -405,10 +406,4 @@ func (s *Service) GetAvatarVersion(ctx context.Context, userID int64) store.Null
 	}
 	_, version := versions.Fields(userID)
 	return version
-}
-
-// ListDirectory returns every user with a picture: id, name and version,
-// by user id. The slice is shared: do not change it.
-func (s *Service) ListDirectory(ctx context.Context) ([]DirectoryEntry, error) {
-	return s.loadDirectory(ctx)
 }

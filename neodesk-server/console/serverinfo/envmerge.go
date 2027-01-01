@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
@@ -121,9 +122,9 @@ func ParseEnvLines(content string) *EnvFile {
 // comment, leaves the value as text without quotes, as files without
 // quotes read.
 func EnvValue(text string) string {
-	if start := strings.TrimLeftFunc(text, isJSSpace); start != "" && (start[0] == '"' || start[0] == '\'') {
+	if start := strings.TrimLeftFunc(text, httpx.IsJSSpace); start != "" && (start[0] == '"' || start[0] == '\'') {
 		if value, rest, ok := unquoteEnvValue(start); ok {
-			if rest = strings.TrimLeftFunc(rest, isJSSpace); rest == "" || rest[0] == '#' {
+			if rest = strings.TrimLeftFunc(rest, httpx.IsJSSpace); rest == "" || rest[0] == '#' {
 				return value
 			}
 		}

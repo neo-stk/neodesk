@@ -208,7 +208,7 @@ func shadeForTest(t *testing.T, accent, surface string, dark bool) string {
 	}
 	for step := 0; step < 20; step++ {
 		shade := mixHexForTest(accent, toward, float64(step)/20)
-		if ratio, ok := contrastRatio(shade, surface); !ok {
+		if ratio, ok := ContrastRatio(shade, surface); !ok {
 			t.Fatalf("no contrast of %s on %s", shade, surface)
 		} else if ratio >= 4.5 {
 			return shade
@@ -341,7 +341,7 @@ func TestABrandAccentReadsOnBothThemes(t *testing.T) {
 				}{{"light", false, surfaces.light, c.keepLight}, {"dark", true, surfaces.dark, c.keepDark}} {
 					p, _ := palettes.Get(theme.name)
 					shown := p.(*Object).Text("accent_blue")
-					ratio, ok := contrastRatio(shown, theme.surface)
+					ratio, ok := ContrastRatio(shown, theme.surface)
 					if !ok || ratio < 4.5 {
 						t.Errorf("%s, default theme %s: the %s theme shows %s, %.2f:1 on %s", c.name, mode, theme.name, shown, ratio, theme.surface)
 					}
@@ -356,7 +356,7 @@ func TestABrandAccentReadsOnBothThemes(t *testing.T) {
 					}
 					// The text on it reads too, in the theme's own rule
 					on := "html:root[data-theme='" + theme.name + "'] {\n    --on-accent: " + textOnColor(shown) + ";"
-					if r, _ := contrastRatio(textOnColor(shown), shown); r < 4.5 || !strings.Contains(css, on) {
+					if r, _ := ContrastRatio(textOnColor(shown), shown); r < 4.5 || !strings.Contains(css, on) {
 						t.Errorf("%s, default theme %s: no readable text on the %s theme's accent %s (%.2f:1) in:\n%s", c.name, mode, theme.name, shown, r, css)
 					}
 					// The stylesheet has the shade for the themes it paints

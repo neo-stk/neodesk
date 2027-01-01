@@ -7,7 +7,9 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -84,7 +86,7 @@ func parseCompute(entries map[string]string) ([]expression, error) {
 		}
 		fn, known := computeFunctions[m[1]]
 		if !known {
-			return nil, fmt.Errorf("compute %s: unknown function %q (there are %s)", target, m[1], strings.Join(computeNames(), ", "))
+			return nil, fmt.Errorf("compute %s: unknown function %q (there are %s)", target, m[1], strings.Join(slices.Sorted(maps.Keys(computeFunctions)), ", "))
 		}
 		if fn.waits {
 			waiting++
@@ -107,15 +109,6 @@ func parseCompute(entries map[string]string) ([]expression, error) {
 		return list[i].target < list[j].target
 	})
 	return list, nil
-}
-
-func computeNames() []string {
-	names := make([]string, 0, len(computeFunctions))
-	for name := range computeFunctions {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names
 }
 
 // compute sets the variables of the case's Compute.

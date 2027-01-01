@@ -49,15 +49,14 @@ const (
 // request, runs the handler against a recorder and returns what the handler
 // wrote. A Client is safe for concurrent use.
 type Client struct {
-	handler    http.Handler
-	identity   api.Identity
-	actor      func(ctx context.Context) string
-	token      func(ctx context.Context) string
-	host       string
-	remoteAddr string
-	timeout    time.Duration
-	bus        *events.Bus
-	now        func() time.Time
+	handler  http.Handler
+	identity api.Identity
+	actor    func(ctx context.Context) string
+	token    func(ctx context.Context) string
+	host     string
+	timeout  time.Duration
+	bus      *events.Bus
+	now      func() time.Time
 	// signInCap is the most a sign-in call with a capped timeout may take.
 	// Tests that sign in against real password hashing raise it.
 	signInCap time.Duration
@@ -65,12 +64,9 @@ type Client struct {
 	// waits (WithSignInWait).
 	signInWait time.Duration
 
-	cacheMu     sync.Mutex
-	healthAt    time.Time
-	healthOK    bool
-	healthKnown bool
-	ssoAt       time.Time
-	sso         *Object
+	cacheMu sync.Mutex
+	ssoAt   time.Time
+	sso     *Object
 }
 
 // Option configures a Client.
@@ -83,15 +79,6 @@ func WithHost(host string) Option {
 	return func(c *Client) {
 		if host != "" {
 			c.host = host
-		}
-	}
-}
-
-// WithRemoteAddr sets the caller address ("ip:port") the API handlers see.
-func WithRemoteAddr(addr string) Option {
-	return func(c *Client) {
-		if addr != "" {
-			c.remoteAddr = addr
 		}
 	}
 }
@@ -140,7 +127,6 @@ func New(handler http.Handler, opts ...Option) *Client {
 		handler:    handler,
 		identity:   api.Identity{Username: BridgeUsername, Role: BridgeRole},
 		host:       DefaultHost,
-		remoteAddr: DefaultRemoteAddr,
 		timeout:    DefaultTimeout,
 		now:        time.Now,
 		signInCap:  signInTimeout,
@@ -160,7 +146,7 @@ func (c *Client) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r = r.WithContext(api.WithIdentity(r.Context(), c.identityFor(r.Context())))
 		r.Host = c.host
-		r.RemoteAddr = c.remoteAddr
+		r.RemoteAddr = DefaultRemoteAddr
 		c.handler.ServeHTTP(w, r)
 	})
 }
@@ -200,7 +186,7 @@ func (c *Client) ForwardHandler() http.Handler {
 		r = r.WithContext(api.WithIdentity(r.Context(), c.identityFor(r.Context())))
 		r.Host = c.host
 		if _, _, err := net.SplitHostPort(r.RemoteAddr); err != nil {
-			r.RemoteAddr = c.remoteAddr
+			r.RemoteAddr = DefaultRemoteAddr
 		}
 		c.handler.ServeHTTP(w, r)
 	})
@@ -311,10 +297,13 @@ func Query(key string, value any) CallOption {
 	return func(c *call) { c.query = appendParam(c.query, key, value) }
 }
 
-// QueryParams adds the entries of an axios params object: an *Object, a
-// map[string]any or url.Values.
-func QueryParams(params any) CallOption {
-	return func(c *call) { c.query = append(c.query, paramsOf(params)...) }
+// QueryParams adds the entries of an axios params object.
+func QueryParams(params *Object) CallOption {
+	return func(c *call) {
+		for _, k := range params.Keys() {
+			c.query = appendParam(c.query, k, params.Get(k))
+		}
+	}
 }
 
 // Body sets the request body to v as JSON. A string follows the axios rule:
@@ -428,11 +417,6 @@ func (c *Client) Post(ctx context.Context, path string, opts ...CallOption) (*Re
 // Put sends a PUT request, with the body the Body option sets. See Get.
 func (c *Client) Put(ctx context.Context, path string, opts ...CallOption) (*Response, error) {
 	return c.Request(ctx, http.MethodPut, path, opts...)
-}
-
-// Patch sends a PATCH request, with the body the Body option sets. See Get.
-func (c *Client) Patch(ctx context.Context, path string, opts ...CallOption) (*Response, error) {
-	return c.Request(ctx, http.MethodPatch, path, opts...)
 }
 
 // Request sends a request with any method. See Get.
@@ -553,7 +537,7 @@ func (c *Client) roundTrip(ctx context.Context, method, target string, header ht
 		identity = *as
 	}
 	if from == "" {
-		from = c.remoteAddr
+		from = DefaultRemoteAddr
 	}
 	u, err := url.ParseRequestURI(target)
 	if err != nil {

@@ -78,14 +78,3 @@ func NodeFSError(err error, syscallName, path string) error {
 	}
 	return errors.New(msg)
 }
-
-// ErrnoCode is the code Node gave the errno behind err ("EACCES"), and
-// false when err carries none Node named.
-func ErrnoCode(err error) (string, bool) {
-	var errno syscall.Errno
-	if !errors.As(err, &errno) {
-		return "", false
-	}
-	name, ok := nodeErrno[errno]
-	return name[0], ok
-}

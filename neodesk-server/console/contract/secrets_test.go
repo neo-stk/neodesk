@@ -432,21 +432,18 @@ func compactJSON(raw json.RawMessage) string {
 }
 
 // An answer normalized before a secret was known is masked again from what
-// the console sent, its redirects too.
+// the console sent, its headers too.
 func TestRemaskTakesTheSecretsLearnedSince(t *testing.T) {
 	client, _ := newTestClient(t, false)
-	answer := client.NewSession(SignedOut).Do(Request{Method: "GET", Path: "/hop1", FollowRedirects: true})
-	if len(answer.Redirects) != 2 || !strings.Contains(answer.Redirects[1], "from=hop2") {
-		t.Fatalf("redirects = %q", answer.Redirects)
+	answer := client.NewSession(SignedOut).Do(Request{Method: "GET", Path: "/hop1"})
+	if got := answer.Headers["location"]; len(got) != 1 || got[0] != "/hop2?x=1" {
+		t.Fatalf("location = %q", got)
 	}
-	if err := client.secrets.add("hop", "from=hop2"); err != nil {
+	if err := client.secrets.add("hop", "hop2?x=1"); err != nil {
 		t.Fatal(err)
 	}
 	again := client.remask(answer)
-	if strings.Contains(again.Redirects[1], "from=hop2") || !strings.Contains(again.Redirects[1], "{secret:hop}") {
-		t.Errorf("redirects after the secret became known = %q", again.Redirects)
-	}
-	if strings.Contains(string(again.Body.JSON), "from=hop2") || !strings.Contains(string(again.Body.JSON), "{secret:hop}") {
-		t.Errorf("body after the secret became known = %s", again.Body.JSON)
+	if got := again.Headers["location"]; len(got) != 1 || got[0] != "/{secret:hop}" {
+		t.Errorf("location after the secret became known = %q", got)
 	}
 }

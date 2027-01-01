@@ -75,7 +75,7 @@ func account(id int64, role string) *proxytest.Account {
 // the download of a transfer of dev-2, and 403 for a start with dev-2. An
 // admin sees every transfer.
 func TestTransfersKeepToTheScope(t *testing.T) {
-	transfers := service.New(service.Options{Dir: filepath.Join(t.TempDir(), "transfers")})
+	transfers := service.New(service.Options{Dir: filepath.Join(t.TempDir(), "transfers"), Logger: quiet{}})
 	scope := withDevices(t, "restricted", map[int64][]string{5: {"dev-1"}}, "dev-1", "dev-2")
 	w := proxytest.NewWorld(t, func(d *kit.Deps) {
 		scope(d)

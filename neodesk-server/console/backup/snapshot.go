@@ -173,14 +173,14 @@ func ValidateBackup(data any) (valid bool, errs []string) {
 	if !truthy(data) || !isObject(data) {
 		return false, []string{"Invalid backup file: not a JSON object"}
 	}
-	if prop(data, "_format") != FormatName {
+	if branding.Field(data, "_format") != FormatName {
 		errs = append(errs, "Invalid backup file: missing or wrong _format field")
 	}
-	version := prop(data, "_version")
+	version := branding.Field(data, "_version")
 	if n, isNumber := version.(float64); !isNumber || n > FormatVersion {
 		errs = append(errs, "Unsupported backup version: "+jsString(version)+" (max supported: "+strconv.Itoa(FormatVersion)+")")
 	}
-	if c := prop(data, "console"); !truthy(c) || !isObject(c) {
+	if c := branding.Field(data, "console"); !truthy(c) || !isObject(c) {
 		errs = append(errs, "Invalid backup file: missing console section")
 	}
 	return len(errs) == 0, errs
@@ -229,12 +229,12 @@ type SnapshotOptions struct {
 func (s *Service) RestoreBackup(ctx context.Context, data any, o SnapshotOptions) RestoreResult {
 	res := RestoreResult{Restored: []string{}, Skipped: []string{}, Warnings: []string{}}
 	db := s.o.Store
-	if n, _ := prop(data, "_version").(float64); n < 2 {
+	if n, _ := branding.Field(data, "_version").(float64); n < 2 {
 		data = withNewArchiveNames(data)
 	}
-	cons := prop(data, "console")
+	cons := branding.Field(data, "console")
 
-	if settings := prop(cons, "settings"); o.Settings && truthy(settings) {
+	if settings := branding.Field(cons, "settings"); o.Settings && truthy(settings) {
 		err := func() error {
 			for _, e := range settingEntries(settings) {
 				if e.key == shareLoginSetting || setupguide.OwnsSetting(e.key) {
@@ -261,7 +261,7 @@ func (s *Service) RestoreBackup(ctx context.Context, data any, o SnapshotOptions
 		res.Skipped = append(res.Skipped, "settings")
 	}
 
-	if brand := prop(cons, "branding"); o.Branding && truthy(brand) && s.o.Branding != nil {
+	if brand := branding.Field(cons, "branding"); o.Branding && truthy(brand) && s.o.Branding != nil {
 		if err := s.o.Branding.SaveBranding(ctx, brand); err != nil {
 			res.Warnings = append(res.Warnings, "Branding restore failed: "+driverMessage(err))
 		} else {
@@ -271,7 +271,7 @@ func (s *Service) RestoreBackup(ctx context.Context, data any, o SnapshotOptions
 		res.Skipped = append(res.Skipped, "branding")
 	}
 
-	if users, isList := prop(cons, "users").([]any); o.Users && isList && len(users) > 0 {
+	if users, isList := branding.Field(cons, "users").([]any); o.Users && isList && len(users) > 0 {
 		access, err := restoreUsers(ctx, db, users, s.o.Now, o.Account)
 		if err != nil {
 			res.Warnings = append(res.Warnings, "Users restore failed: "+driverMessage(err))
@@ -285,7 +285,7 @@ func (s *Service) RestoreBackup(ctx context.Context, data any, o SnapshotOptions
 		res.Skipped = append(res.Skipped, "users")
 	}
 
-	if folders, isList := prop(cons, "folders").([]any); o.Folders && isList {
+	if folders, isList := branding.Field(cons, "folders").([]any); o.Folders && isList {
 		if err := s.restoreFolders(ctx, folders); err != nil {
 			res.Warnings = append(res.Warnings, "Folders restore failed: "+driverMessage(err))
 		} else {
@@ -305,19 +305,19 @@ func (s *Service) RestoreBackup(ctx context.Context, data any, o SnapshotOptions
 		res.Skipped = append(res.Skipped, "groups")
 	}
 
-	if books, isList := prop(cons, "address_books").([]any); o.AddressBooks && isList {
+	if books, isList := branding.Field(cons, "address_books").([]any); o.AddressBooks && isList {
 		err := func() error {
 			for _, ab := range books {
 				userID, err := readProp(ab, "user_id")
 				if err != nil {
 					return err
 				}
-				abType := prop(ab, "ab_type")
+				abType := branding.Field(ab, "ab_type")
 				if !truthy(abType) {
 					continue
 				}
-				data := orValue(prop(ab, "data"), "{}")
-				switch username := prop(ab, "username"); {
+				data := branding.Or(branding.Field(ab, "data"), "{}")
+				switch username := branding.Field(ab, "username"); {
 				case truthy(userID):
 					err = saveAddressBook(ctx, db, userID, abType, data)
 				case truthy(username):
@@ -399,7 +399,7 @@ func (s *Service) restoreFolders(ctx context.Context, folders []any) error {
 		if inSet(names, name) {
 			continue
 		}
-		if err := createFolder(ctx, s.o.Store, name, prop(f, "color"), prop(f, "icon")); err != nil {
+		if err := createFolder(ctx, s.o.Store, name, branding.Field(f, "color"), branding.Field(f, "icon")); err != nil {
 			return err
 		}
 	}
@@ -415,7 +415,7 @@ func (s *Service) restoreGroups(ctx context.Context, cons any, res *RestoreResul
 	// no name
 	warn := func(kind string, entry any, err error) {
 		if err != nil {
-			res.Warnings = append(res.Warnings, kind+" "+jsString(orValue(prop(entry, "name"), prop(entry, "guid")))+" restore failed: "+driverMessage(err))
+			res.Warnings = append(res.Warnings, kind+" "+jsString(branding.Or(branding.Field(entry, "name"), branding.Field(entry, "guid")))+" restore failed: "+driverMessage(err))
 		}
 	}
 	guidsOf := func(rows []*goapi.Object) map[any]bool {
@@ -427,7 +427,7 @@ func (s *Service) restoreGroups(ctx context.Context, cons any, res *RestoreResul
 		}
 		return set
 	}
-	if groups, ok := prop(cons, "user_groups").([]any); ok {
+	if groups, ok := branding.Field(cons, "user_groups").([]any); ok {
 		existing, err := s.o.Groups.AllUserGroups(ctx)
 		if err != nil {
 			return err
@@ -441,11 +441,11 @@ func (s *Service) restoreGroups(ctx context.Context, cons any, res *RestoreResul
 			if !truthy(guid) {
 				warn("User group", g, errNoGUID)
 			} else if !inSet(have, guid) {
-				warn("User group", g, createUserGroup(ctx, db, guid, prop(g, "name"), orValue(prop(g, "note"), "")))
+				warn("User group", g, createUserGroup(ctx, db, guid, branding.Field(g, "name"), branding.Or(branding.Field(g, "note"), "")))
 			}
 		}
 	}
-	if groups, ok := prop(cons, "device_groups").([]any); ok {
+	if groups, ok := branding.Field(cons, "device_groups").([]any); ok {
 		existing, err := s.o.Groups.AllDeviceGroups(ctx)
 		if err != nil {
 			return err
@@ -459,11 +459,11 @@ func (s *Service) restoreGroups(ctx context.Context, cons any, res *RestoreResul
 			if !truthy(guid) {
 				warn("Device group", g, errNoGUID)
 			} else if !inSet(have, guid) {
-				warn("Device group", g, createDeviceGroup(ctx, db, guid, prop(g, "name"), orValue(prop(g, "note"), "")))
+				warn("Device group", g, createDeviceGroup(ctx, db, guid, branding.Field(g, "name"), branding.Or(branding.Field(g, "note"), "")))
 			}
 		}
 	}
-	if rules, ok := prop(cons, "strategies").([]any); ok {
+	if rules, ok := branding.Field(cons, "strategies").([]any); ok {
 		existing, err := allStrategies(ctx, db)
 		if err != nil {
 			return err
@@ -481,11 +481,11 @@ func (s *Service) restoreGroups(ctx context.Context, cons any, res *RestoreResul
 			if inSet(have, guid) {
 				continue
 			}
-			enabled := prop(r, "enabled")
+			enabled := branding.Field(r, "enabled")
 			if enabled == branding.Undefined {
 				enabled = float64(1)
 			}
-			warn("Rule", r, createStrategy(ctx, db, guid, prop(r, "name"), prop(r, "user_group_guid"), prop(r, "device_group_guid"), enabled, prop(r, "permissions")))
+			warn("Rule", r, createStrategy(ctx, db, guid, branding.Field(r, "name"), branding.Field(r, "user_group_guid"), branding.Field(r, "device_group_guid"), enabled, branding.Field(r, "permissions")))
 		}
 	}
 	return nil

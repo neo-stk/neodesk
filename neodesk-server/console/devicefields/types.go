@@ -141,16 +141,6 @@ func ValidKey(key string) bool {
 	return len(key) <= MaxKey && keyPattern.MatchString(key)
 }
 
-// knownType reports whether t is a field type.
-func knownType(t string) bool {
-	for _, known := range Types {
-		if t == known {
-			return true
-		}
-	}
-	return false
-}
-
 // chars is the length of s in characters.
 func chars(s string) int { return utf8.RuneCountInString(s) }
 

@@ -1,7 +1,6 @@
 package alerts
 
 import (
-	"errors"
 	"math"
 	"strings"
 
@@ -9,42 +8,11 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
-// errNotPrimitive is the TypeError JavaScript throws when it needs text or
-// a number of an object that has a member named toString: the member
-// stands in the way of the method every object has.
-var errNotPrimitive = errors.New("Cannot convert object to primitive value")
-
-// jsString is String(v), with the error JavaScript throws for an object
-// it cannot make text of, also inside a list.
-func jsString(v jsbind.Value) (string, error) {
-	switch {
-	case v.IsObject():
-		if !v.Member("toString").IsUndefined() {
-			return "", errNotPrimitive
-		}
-		return "[object Object]", nil
-	case v.IsArray():
-		parts := make([]string, len(v.Items()))
-		for i, item := range v.Items() {
-			if item.IsUndefined() || item.IsNull() {
-				continue
-			}
-			text, err := jsString(item)
-			if err != nil {
-				return "", err
-			}
-			parts[i] = text
-		}
-		return strings.Join(parts, ","), nil
-	}
-	return v.ToString(), nil
-}
-
 // jsNumber is Number(v), with the error of jsString for a list or an
 // object, which become numbers by way of their text.
 func jsNumber(v jsbind.Value) (float64, error) {
 	if v.IsArray() || v.IsObject() {
-		text, err := jsString(v)
+		text, err := v.Text()
 		if err != nil {
 			return 0, err
 		}
@@ -61,7 +29,7 @@ func (t *texts) of(v jsbind.Value) string {
 	if t.err != nil {
 		return ""
 	}
-	text, err := jsString(v)
+	text, err := v.Text()
 	if err != nil {
 		t.err = err
 	}
@@ -89,14 +57,6 @@ func strictEqual(a, b jsbind.Value) bool {
 
 func isBool(v jsbind.Value) bool {
 	return !v.IsString() && !v.IsNumber() && !v.IsNull() && !v.IsUndefined() && !v.IsArray() && !v.IsObject()
-}
-
-// jsMax is Math.max(a, b): NaN when either is NaN.
-func jsMax(a, b float64) float64 {
-	if math.IsNaN(a) || math.IsNaN(b) {
-		return math.NaN()
-	}
-	return math.Max(a, b)
 }
 
 // jsRound is Math.round(x): the nearest whole number, a half rounding
@@ -145,7 +105,7 @@ func anyString(v any) (string, error) {
 			return "null", nil
 		}
 		if t.Has("toString") {
-			return "", errNotPrimitive
+			return "", jsbind.ErrNotPrimitive
 		}
 	}
 	return "[object Object]", nil

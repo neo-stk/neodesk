@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // AuditView is what an account limited to some devices reads of the server
@@ -111,10 +113,7 @@ func (v *AuditView) Where(postgres bool, device string, accounts ...string) (str
 // formerIDs follows the ID changes back: old_id IN (...) of step, again
 // for what it found, until there is nothing new.
 func formerIDs(ids []string, step func(list string) ([]string, error)) ([]string, error) {
-	known := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		known[id] = true
-	}
+	known := sets.Of(ids...)
 	var out []string
 	for next := ids; len(next) > 0; {
 		list, err := json.Marshal(next)

@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 )
 
@@ -267,7 +268,7 @@ func newResult(rel *Release) *InstallResult {
 // cannot be written the old binary is put back: a swap without a marker
 // would have no automatic rollback.
 func (s *Service) swapIn(paths BinaryPaths, staged, sum string, marker pendingMarker) (*Deploy, error) {
-	prevSum, err := fileSHA256(paths.Binary)
+	prevSum, _, err := files.SHA256(paths.Binary)
 	if err != nil {
 		return nil, fmt.Errorf("read the running binary: %w", err)
 	}
@@ -455,7 +456,7 @@ func (s *Service) Restore(ctx context.Context, name string) (*RestoreResult, err
 	if info, err := os.Lstat(binary); err != nil || !info.Mode().IsRegular() {
 		return nil, &BackupError{Message: "Invalid backup — the binary is missing"}
 	}
-	if sum, err := fileSHA256(binary); err != nil || sum != m.BinarySHA256 {
+	if sum, _, err := files.SHA256(binary); err != nil || sum != m.BinarySHA256 {
 		return nil, &BackupError{Message: "Invalid backup — the binary was changed since the backup"}
 	}
 	if err := s.selfTestVersion(ctx, binary, m.Version, m.SHA); err != nil {

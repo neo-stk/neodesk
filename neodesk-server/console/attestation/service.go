@@ -204,10 +204,8 @@ func (s *Service) Start() bool {
 	s.pool = &pool{}
 	r := &run{s: s, started: s.opts.Clock.Now(), abort: make(chan struct{})}
 	s.current = r
-	select {
-	case s.starts <- r:
-	default:
-	}
+	// No test runs, so the channel is empty and this can't block
+	s.starts <- r
 	return true
 }
 
@@ -274,12 +272,6 @@ func (s *Service) SaveBadgeConfig(ctx context.Context, input any) (BadgeConfig, 
 	s.badge = &c
 	s.mu.Unlock()
 	return c, nil
-}
-
-// BadgePresentation is the presentation of the badge texts for a tier
-// (getBadgePresentation).
-func (s *Service) BadgePresentation(ctx context.Context, tier any, t Translate, brandName any) (*Presentation, error) {
-	return ResolveBadgePresentation(s.BadgeConfig(ctx), tier, t, brandName)
 }
 
 // PublicBadge is what GET /api/public/server-attestation answers: the

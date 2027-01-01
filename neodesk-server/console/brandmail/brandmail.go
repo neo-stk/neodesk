@@ -295,29 +295,27 @@ func plated(source []byte) []byte {
 	if err != nil {
 		panic("brandmail: embedded logo is no PNG")
 	}
-	{
-		b := art.Bounds()
-		w, h := b.Dx()+2*platePad, b.Dy()+2*platePad
-		out := image.NewNRGBA(image.Rect(0, 0, w, h))
-		r := float64(plateRadius)
-		for y := 0; y < h; y++ {
-			for x := 0; x < w; x++ {
-				cx := math.Max(math.Max(r-float64(x)-0.5, float64(x)+0.5-float64(w)+r), 0)
-				cy := math.Max(math.Max(r-float64(y)-0.5, float64(y)+0.5-float64(h)+r), 0)
-				a := math.Min(math.Max(r-math.Hypot(cx, cy)+0.5, 0), 1)
-				if cx == 0 || cy == 0 {
-					a = 1
-				}
-				out.SetNRGBA(x, y, color.NRGBA{255, 255, 255, uint8(math.Round(a * 255))})
+	b := art.Bounds()
+	w, h := b.Dx()+2*platePad, b.Dy()+2*platePad
+	out := image.NewNRGBA(image.Rect(0, 0, w, h))
+	r := float64(plateRadius)
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			cx := math.Max(math.Max(r-float64(x)-0.5, float64(x)+0.5-float64(w)+r), 0)
+			cy := math.Max(math.Max(r-float64(y)-0.5, float64(y)+0.5-float64(h)+r), 0)
+			a := math.Min(math.Max(r-math.Hypot(cx, cy)+0.5, 0), 1)
+			if cx == 0 || cy == 0 {
+				a = 1
 			}
+			out.SetNRGBA(x, y, color.NRGBA{255, 255, 255, uint8(math.Round(a * 255))})
 		}
-		draw.Draw(out, b.Sub(b.Min).Add(image.Pt(platePad, platePad)), art, b.Min, draw.Over)
-		var buf bytes.Buffer
-		if err := png.Encode(&buf, out); err != nil {
-			panic("brandmail: " + err.Error())
-		}
-		return buf.Bytes()
 	}
+	draw.Draw(out, b.Sub(b.Min).Add(image.Pt(platePad, platePad)), art, b.Min, draw.Over)
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, out); err != nil {
+		panic("brandmail: " + err.Error())
+	}
+	return buf.Bytes()
 }
 
 // logoKinds says how a mail shows the server.

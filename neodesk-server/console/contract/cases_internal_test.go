@@ -112,7 +112,7 @@ func TestCaseRequest(t *testing.T) {
 			"id": "{ticket}", "title": "about {name} #{ticket}", "missing": "{nothing}",
 			"nested": []any{map[string]any{"ref": "{ticket}"}, 7, nil},
 		},
-		NoCSRF: true, NoSession: true, FollowRedirects: true,
+		NoCSRF: true, NoSession: true,
 	}
 	r, err := c.request(turnWith(vars))
 	if err != nil {
@@ -121,7 +121,7 @@ func TestCaseRequest(t *testing.T) {
 	if r.Method != "PATCH" || r.Path != "/api/tickets/42?a=1&a=2&b=printer" || r.Header.Get("X-Ticket") != "42" {
 		t.Errorf("request = %s %s, header %q", r.Method, r.Path, r.Header.Get("X-Ticket"))
 	}
-	if !r.NoCSRF || !r.NoSession || r.NoCookies || !r.FollowRedirects {
+	if !r.NoCSRF || !r.NoSession || r.NoCookies {
 		t.Errorf("flags = %+v", r)
 	}
 	want := `{"id":42,"missing":"999999999","nested":[{"ref":42},7,null],"title":"about printer #42"}`
@@ -196,13 +196,13 @@ func TestCaseInfo(t *testing.T) {
 	c := Case{
 		Name: "x", Method: "POST", Path: "/api/tickets/{ticket}", Query: url.Values{"limit": {"10"}},
 		Headers: map[string]string{"X-B": "2", "X-A": "1"}, RawBody: "a=b", ContentType: "application/x-www-form-urlencoded",
-		NoCSRF: true, NoSession: true, FollowRedirects: true, As: "admin",
+		NoCSRF: true, NoSession: true, As: "admin",
 	}
 	info := c.info()
 	wantNotes := []string{
 		`raw body, content type "application/x-www-form-urlencoded"`,
 		"header X-A: 1", "header X-B: 2",
-		"no CSRF token", "no session cookie", "redirects followed", "sent as admin in every role's turn",
+		"no CSRF token", "no session cookie", "sent as admin in every role's turn",
 	}
 	if info.Method != "POST" || info.Path != "/api/tickets/{ticket}?limit=10" || info.Body != "a=b" || !reflect.DeepEqual(info.Notes, wantNotes) {
 		t.Errorf("info = %+v", info)
@@ -238,7 +238,7 @@ func TestCoverageOf(t *testing.T) {
 		{Name: "one-device", Method: "GET", Path: "/api/devices/{device}"},
 		{Name: "any-method", Method: "DELETE", Path: "/api/any"},
 	}}}
-	withTables(skips, nil, func() {
+	withSkips(skips, func() {
 		cov := CoverageOf(routes, groups)
 		if cov.Matrix != 2 || cov.Cases != 4 || cov.Other != 1 || cov.Unreachable != 1 {
 			t.Errorf("matrix %d, cases %d, other %d, unreachable %d; want 2, 4, 1, 1", cov.Matrix, cov.Cases, cov.Other, cov.Unreachable)
@@ -261,7 +261,7 @@ func TestCoverageOf(t *testing.T) {
 		}
 	})
 
-	withTables(skips, nil, func() {
+	withSkips(skips, func() {
 		literal := []*CaseGroup{{Name: "d", Cases: []Case{{Name: "stats", Method: "GET", Path: "/api/devices/stats"}}}}
 		for _, skip := range CoverageOf(routes, literal).Uncovered {
 			if skip.ID == "GET /api/devices/stats" {

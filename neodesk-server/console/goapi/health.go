@@ -3,7 +3,6 @@ package goapi
 import (
 	"context"
 	"net/http"
-	"sync"
 )
 
 // Health and statistics.
@@ -23,33 +22,13 @@ func (c *Client) GetHealth(ctx context.Context) *Object {
 	if e != nil {
 		return NewObject("status", "unreachable", "backend", "neodesk", "error", e.Message)
 	}
-	return spread(data).Set("status", "running").Set("backend", "neodesk")
+	o, _ := data.(*Object)
+	return o.Clone().Set("status", "running").Set("backend", "neodesk")
 }
 
 // GetServerStats calls GET /api/server/stats. W or F1.
 func (c *Client) GetServerStats(ctx context.Context) *Object {
 	return c.wrapped(ctx, f1, http.MethodGet, "/server/stats")
-}
-
-// GetServerInfo calls GET /api/health and GET /api/server/stats at the same
-// time and returns {health, stats, backend:"neodesk"}. A call that fails
-// leaves {} in its place.
-func (c *Client) GetServerInfo(ctx context.Context) *Object {
-	var health, stats any
-	var wg sync.WaitGroup
-	fetch := func(path string, into *any) {
-		defer wg.Done()
-		data, e := c.data(ctx, http.MethodGet, path)
-		if e != nil {
-			data = NewObject()
-		}
-		*into = data
-	}
-	wg.Add(2)
-	go fetch("/health", &health)
-	go fetch("/server/stats", &stats)
-	wg.Wait()
-	return NewObject("health", health, "stats", stats, "backend", "neodesk")
 }
 
 // SyncOnlineStatus makes no call: the API server owns the peer state.

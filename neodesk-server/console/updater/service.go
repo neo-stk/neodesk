@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/managedconfig"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
@@ -298,7 +299,7 @@ func (s *Service) ImageMode() bool {
 	case "image":
 		return true
 	}
-	return !exists(filepath.Join(s.opts.ConsoleDir, "..", "neodesk-server", "go.mod"))
+	return !files.Exists(filepath.Join(s.opts.ConsoleDir, "..", "neodesk-server", "go.mod"))
 }
 
 // DockerUpdate is how a Docker install updates

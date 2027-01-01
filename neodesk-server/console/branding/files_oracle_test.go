@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // testdata/files.json.gz recorded everything that touches files. The tests
@@ -271,7 +272,7 @@ func (r *filesReplay) fontSteps() {
 	registered := 0
 	for i, entry := range steps {
 		step := property(entry, "step")
-		a := args(object("a", or(property(step, "args"), []any{})))
+		a := args(object("a", Or(property(step, "args"), []any{})))
 		r.google.requests = nil
 		var value any = Undefined
 		var err error
@@ -286,10 +287,10 @@ func (r *filesReplay) fontSteps() {
 			case "searchGoogleFonts":
 				value, err = s.SearchGoogleFonts(textArg(a, 0), textArg(a, 1))
 			case "isFontDownloaded":
-				value, err = s.IsFontDownloaded(argAt(a, 0))
+				value, err = caught(s.isFontDownloaded, argAt(a, 0))
 			case "getLocalFont":
 				var font *Object
-				font, err = s.GetLocalFont(argAt(a, 0))
+				font, err = caught(s.getLocalFont, argAt(a, 0))
 				value = nil
 				if font != nil {
 					value = font
@@ -297,7 +298,7 @@ func (r *filesReplay) fontSteps() {
 			case "downloadFont":
 				value, err = s.DownloadFont(ctx, textArg(a, 0), argAt(a, 1))
 			case "generateFontCss":
-				value, err = s.GenerateFontCSS(argAt(a, 0), argAt(a, 1))
+				value, err = caughtFontCSS(s, argAt(a, 0), argAt(a, 1))
 			case "deleteLocalFont":
 				value, err = s.DeleteLocalFont(argAt(a, 0))
 			default:
@@ -331,7 +332,7 @@ func (r *filesReplay) fontSteps() {
 			if err == nil {
 				value = font
 			}
-			extra = " tmpLeft=" + strconv.FormatBool(exists(tmp))
+			extra = " tmpLeft=" + strconv.FormatBool(files.Exists(tmp))
 		case "write":
 			r.write(filepath.Join(r.fontsDir(), filepath.FromSlash(toString(property(step, "file")))), []byte(toString(property(step, "text"))))
 		case "link":
@@ -375,7 +376,7 @@ func (r *filesReplay) fontSteps() {
 			if asked == nil {
 				asked = []any{}
 			}
-			if got, want := Stringify(asked), Stringify(or(property(entry, "requests"), []any{})); got != want {
+			if got, want := Stringify(asked), Stringify(Or(property(entry, "requests"), []any{})); got != want {
 				t.Errorf("font step %d %s: requests\n got  %s\n want %s", i, clip(Stringify(step)), got, want)
 			}
 		}

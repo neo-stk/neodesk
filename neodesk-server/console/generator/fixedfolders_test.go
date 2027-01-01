@@ -76,7 +76,7 @@ func TestFixedFoldersOnWindows(t *testing.T) {
 	git := file(filepath.Join(data, "bin"), "git")
 	t.Setenv("PATH", filepath.Dir(git))
 	s.opts.Run, asked = &fakeRunner{}, nil
-	if _, _ = s.runCommand(t.Context(), "git", nil, "", nil); strings.Join(asked, ", ") != git+" PATH" {
+	if _, _ = s.runCommand(t.Context(), "git", nil, ""); strings.Join(asked, ", ") != git+" PATH" {
 		t.Errorf("git: asked about %q", asked)
 	}
 	if got := b.toolchainRoot(); got != filepath.Join(data, "toolchain") {

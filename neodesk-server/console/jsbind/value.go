@@ -24,13 +24,15 @@
 package jsbind
 
 import (
+	"errors"
 	"math"
 	"math/big"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -202,6 +204,32 @@ func (v Value) ToNumber() float64 {
 	return ParseNumber(v.ToString())
 }
 
+// ErrNotPrimitive is the TypeError JavaScript throws when it needs text or
+// a number of an object that has a member named toString: the member
+// stands in the way of the method every object has.
+var ErrNotPrimitive = errors.New("Cannot convert object to primitive value")
+
+// Text is String(v) with the error JavaScript throws: ErrNotPrimitive for
+// a value with HidesToString.
+func (v Value) Text() (string, error) {
+	if v.HidesToString() {
+		return "", ErrNotPrimitive
+	}
+	return v.ToString(), nil
+}
+
+// HidesToString reports an object with a member named toString, also
+// inside a list.
+func (v Value) HidesToString() bool {
+	switch {
+	case v.IsObject():
+		return !v.Member("toString").IsUndefined()
+	case v.IsArray():
+		return slices.ContainsFunc(v.Items(), Value.HidesToString)
+	}
+	return false
+}
+
 var decimalLiteral = regexp.MustCompile(`^[+-]?(?:[0-9]+\.?[0-9]*(?:[eE][+-]?[0-9]+)?|\.[0-9]+(?:[eE][+-]?[0-9]+)?)$`)
 
 // ParseNumber is Number(s) for a string: white space around the number
@@ -285,13 +313,7 @@ func NumberString(f float64) string {
 
 // IsSpace reports the characters String.prototype.trim removes and
 // Number() skips: JavaScript's white space and line ends.
-func IsSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200a || unicode.Is(unicode.Zs, r)
-}
+func IsSpace(r rune) bool { return httpx.IsJSSpace(r) }
 
 // Trim is s.trim().
 func Trim(s string) string { return strings.TrimFunc(s, IsSpace) }

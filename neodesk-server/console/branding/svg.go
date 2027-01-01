@@ -6,6 +6,8 @@ import (
 	"errors"
 	"io"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // An administrator's logo and favicon are SVG markup. The browser reads
@@ -37,7 +39,7 @@ const (
 // else is left out with everything inside it: script, foreignObject,
 // image and feImage, the animation elements, metadata and the elements of
 // other namespaces among them.
-var svgElements = setOf(
+var svgElements = sets.Of(
 	"svg", "g", "defs", "symbol", "use", "switch", "a", "title", "desc", "style",
 	"path", "rect", "circle", "ellipse", "line", "polyline", "polygon",
 	"text", "tspan", "textPath",
@@ -51,7 +53,7 @@ var svgElements = setOf(
 // svgTextOnly are elements that keep their text and lose their child
 // elements: an HTML parser reads what is inside title and desc as HTML,
 // and a style sheet is text.
-var svgTextOnly = setOf("title", "desc", "style")
+var svgTextOnly = sets.Of("title", "desc", "style")
 
 // svgAttributes are the attributes without a namespace prefix that stay,
 // by their exact name: geometry, the presentation attributes, those of
@@ -59,7 +61,7 @@ var svgTextOnly = setOf("title", "desc", "style")
 // style and the accessibility labels. Event handlers (on...) are not among
 // them, nor target, cursor or the attributes of animation. href is checked
 // on its own (svgLink).
-var svgAttributes = setOf(
+var svgAttributes = sets.Of(
 	"id", "class", "style", "lang", "role", "aria-label", "aria-labelledby", "aria-describedby", "aria-hidden",
 	"viewBox", "preserveAspectRatio", "version", "width", "height", "x", "y", "transform",
 	"x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "ry", "fx", "fy", "fr", "d", "points", "pathLength",
@@ -84,14 +86,6 @@ var svgAttributes = setOf(
 	"stroke-width", "text-anchor", "text-decoration", "text-rendering", "transform-origin", "unicode-bidi",
 	"vector-effect", "visibility", "word-spacing", "writing-mode",
 )
-
-func setOf(names ...string) map[string]bool {
-	set := make(map[string]bool, len(names))
-	for _, name := range names {
-		set[name] = true
-	}
-	return set
-}
 
 var errNotSVG = errors.New("not one SVG document")
 
@@ -119,7 +113,7 @@ func SanitizeSVG(svg any) string {
 	if !ok || s == "" {
 		return ""
 	}
-	out, err := cleanSVG(s)
+	out, _, err := cleanSVGReporting(s)
 	if err != nil {
 		return ""
 	}
@@ -155,11 +149,6 @@ type svgCleaner struct {
 	// Comments, metadata and what an editor adds under its own prefix
 	// (inkscape:, sodipodi:) are left out without a mention.
 	removed []string
-}
-
-func cleanSVG(markup string) (string, error) {
-	out, _, err := cleanSVGReporting(markup)
-	return out, err
 }
 
 // SVGRemovals cleans markup as SanitizeSVG does and also names the parts

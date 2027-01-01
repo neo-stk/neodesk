@@ -70,7 +70,7 @@ func (s *Service) FillEmptied(ctx context.Context, buf []byte) (FillResult, erro
 	if err != nil {
 		return res, &ErrInvalidArchive{Errors: []string{"console/data.json: " + driverMessage(err)}}
 	}
-	tables := prop(dump, "tables")
+	tables := branding.Field(dump, "tables")
 	db := s.o.Store
 	live, err := liveTables(ctx, db)
 	if err != nil {
@@ -93,7 +93,7 @@ func (s *Service) FillEmptied(ctx context.Context, buf []byte) (FillResult, erro
 			res.Warnings = append(res.Warnings, "Table "+table+": empty in this backup, which was made after the repair")
 			continue
 		}
-		rows, listed := prop(tables, table).([]any)
+		rows, listed := branding.Field(tables, table).([]any)
 		if !listed {
 			res.Warnings = append(res.Warnings, "Table "+table+": not in this backup")
 			continue
@@ -131,7 +131,7 @@ func prunedEntries(ctx context.Context, db *store.DB) (func(row any) bool, error
 		return nil, fmt.Errorf("where the retention left the audit log: %w", err)
 	}
 	return func(row any) bool {
-		seq, ok := prop(row, "chain_seq").(float64)
+		seq, ok := branding.Field(row, "chain_seq").(float64)
 		return ok && seq <= anchor
 	}, nil
 }
@@ -155,7 +155,7 @@ func addRows(ctx context.Context, tx *store.Tx, j *tableJob, filled *FilledTable
 			if !has || !isSafeIdent(k) {
 				continue
 			}
-			v := prop(row, k)
+			v := branding.Field(row, k)
 			if text, ok := isBufferObject(v); ok {
 				v = buffer(nodeBase64(text))
 			}

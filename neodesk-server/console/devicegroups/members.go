@@ -5,17 +5,11 @@ import (
 	"fmt"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // The stored members of device groups: which devices an account put into
 // a manual group.
-
-// Rows runs a query and returns its rows as the old console's driver
-// handed them to JSON, the columns in the order the statement gave them.
-func Rows(ctx context.Context, q store.Querier, query string, args ...any) ([]*goapi.Object, error) {
-	return readRows(ctx, q, query, args...)
-}
 
 // AddDeviceToGroup makes a device a stored member of the device group with
 // the guid. An unknown guid does nothing, and so does a device that is a
@@ -57,7 +51,7 @@ func (s *Service) RemoveDeviceFromGroup(ctx context.Context, groupGUID, peerID s
 // member of, ordered by name: their rows as they are, without access
 // lists.
 func (s *Service) DeviceGroupsForPeer(ctx context.Context, peerID string) ([]*goapi.Object, error) {
-	rows, err := readRows(ctx, s.db, `
+	rows, err := Rows(ctx, s.db, `
 		SELECT dg.* FROM device_groups dg
 		INNER JOIN device_group_members dgm ON dg.id = dgm.device_group_id
 		WHERE dgm.peer_id = ?
@@ -74,14 +68,11 @@ func (s *Service) DeviceGroupsForPeer(ctx context.Context, peerID string) ([]*go
 // once instead of asking per device.
 func (s *Service) DeviceGroupsForPeers(ctx context.Context, peerIDs []string) (map[string][]*goapi.Object, error) {
 	out := map[string][]*goapi.Object{}
-	wanted := make(map[string]bool, len(peerIDs))
-	for _, id := range peerIDs {
-		wanted[id] = true
-	}
+	wanted := sets.Of(peerIDs...)
 	if len(wanted) == 0 {
 		return out, nil
 	}
-	rows, err := readRows(ctx, s.db, `
+	rows, err := Rows(ctx, s.db, `
 		SELECT dgm.peer_id AS member_peer_id, dg.* FROM device_groups dg
 		INNER JOIN device_group_members dgm ON dg.id = dgm.device_group_id
 		ORDER BY dg.name ASC`)

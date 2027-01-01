@@ -99,7 +99,7 @@ func FuzzDeviceList(f *testing.F) {
 		engine.store = mem
 		err = engine.PeriodicCheckAt(context.Background(), time.UnixMilli(nowMs))
 		engine.Wait()
-		if err != nil && err != errNotPrimitive {
+		if err != nil && err != jsbind.ErrNotPrimitive {
 			t.Fatalf("%s: %v", list, err)
 		}
 
@@ -146,7 +146,7 @@ func FuzzDeviceList(f *testing.F) {
 			text, textErr := anyString(last)
 			if textErr != nil {
 				// The sweep ends here
-				if err != errNotPrimitive {
+				if err != jsbind.ErrNotPrimitive {
 					t.Fatalf("%s: the sweep got past a last_online it cannot read", list)
 				}
 				break

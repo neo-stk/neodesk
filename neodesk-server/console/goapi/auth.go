@@ -13,11 +13,9 @@ import (
 // console's address.
 
 const (
-	healthCacheFor = 10 * time.Second
-	healthTimeout  = 2 * time.Second
-	ssoCacheFor    = 60 * time.Second
-	signInTimeout  = 5 * time.Second
-	fallbackWait   = 3 * time.Second
+	ssoCacheFor   = 60 * time.Second
+	signInTimeout = 5 * time.Second
+	fallbackWait  = 3 * time.Second
 )
 
 // plain are the options of a call that carries no header of the axios
@@ -69,45 +67,6 @@ func (c *Client) signIn(ctx context.Context, path string, body *Object, timeout 
 	return resp.Status, parsed, true
 }
 
-// CheckGoServerHealth calls GET /api/health with a two second limit and
-// reports whether the status was 200 to 399. The result is kept for ten
-// seconds.
-func (c *Client) CheckGoServerHealth(ctx context.Context) bool {
-	c.cacheMu.Lock()
-	if c.healthKnown && c.now().Sub(c.healthAt) < healthCacheFor {
-		ok := c.healthOK
-		c.cacheMu.Unlock()
-		return ok
-	}
-	c.cacheMu.Unlock()
-
-	opts := append(plain(false), Timeout(healthTimeout), ValidateStatus(func(int) bool { return true }))
-	resp, e := c.do(ctx, http.MethodGet, "/api/health", opts...)
-	ok := e == nil && resp.Status >= 200 && resp.Status < 400
-
-	c.cacheMu.Lock()
-	c.healthOK, c.healthKnown, c.healthAt = ok, true, c.now()
-	c.cacheMu.Unlock()
-	return ok
-}
-
-// AuthenticateViaGo calls POST /api/auth/login with {username, password}.
-// It returns the API server's body for status 200 ({token, role, username}
-// or {requires_2fa, partial_token}), {rejected:true, status, error} for 400
-// and 401, {rejected:true, rateLimited:true, error} for 429, and nil for
-// everything else, a missing answer included.
-func (c *Client) AuthenticateViaGo(ctx context.Context, username, password string) any {
-	status, parsed, ok := c.signIn(ctx, "/api/auth/login",
-		NewObject("username", username, "password", password), c.cappedTimeout())
-	if !ok {
-		return nil
-	}
-	if status == http.StatusOK {
-		return parsed
-	}
-	return rejection(status, parsed, true)
-}
-
 // VerifyTOTPViaGo calls POST /api/auth/login/2fa with {partial_token,
 // code}. It returns the API server's body for status 200 when it has a
 // token, {rejected:true, error} for 400 and 401, {rejected:true,
@@ -121,21 +80,18 @@ func (c *Client) VerifyTOTPViaGo(ctx context.Context, partialToken, code string)
 	if status == http.StatusOK && Truthy(prop(parsed, "token")) {
 		return parsed
 	}
-	return rejection(status, parsed, false)
+	return rejection(status, parsed)
 }
 
 // rejection builds the object for a refused sign-in, or nil when the status
 // is none of 400, 401 and 429. A null body is no answer at all.
-func rejection(status int, parsed any, withStatus bool) any {
+func rejection(status int, parsed any) any {
 	if parsed == nil {
 		return nil
 	}
 	o := NewObject("rejected", true)
 	switch status {
 	case http.StatusUnauthorized, http.StatusBadRequest:
-		if withStatus {
-			o.Set("status", float64(status))
-		}
 	case http.StatusTooManyRequests:
 		o.Set("rateLimited", true)
 	default:

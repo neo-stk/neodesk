@@ -200,7 +200,7 @@ func TestTablesWithOddNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := ImportAllTables(context.Background(), in.db, parsed)
+	res, err := importAllTables(context.Background(), in.db, parsed, time.Now, nil, 0)
 	if err != nil || strings.Join(res.Skipped, ",") != "odd-name" || len(res.Restored) != 0 {
 		t.Errorf("import %+v %v", res, err)
 	}

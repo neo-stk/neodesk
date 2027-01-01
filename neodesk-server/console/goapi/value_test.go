@@ -143,9 +143,6 @@ func TestDig(t *testing.T) {
 			t.Errorf("Dig(%v) = %v, want nil", path, got)
 		}
 	}
-	if got := Dig([]*Object{NewObject("a", 1.0)}, 0, "a"); got != 1.0 {
-		t.Errorf("Dig into a list of objects = %v", got)
-	}
 }
 
 func TestJSString(t *testing.T) {
@@ -158,8 +155,8 @@ func TestJSString(t *testing.T) {
 		{[]any{"a", nil, 2.0, []any{"b"}}, "a,,2,b"}, {NewObject("a", 1.0), "[object Object]"}, {7, "7"}, {int64(8), "8"},
 	}
 	for _, c := range cases {
-		if got := jsString(c.v); got != c.want {
-			t.Errorf("jsString(%#v) = %q, want %q", c.v, got, c.want)
+		if got := String(c.v); got != c.want {
+			t.Errorf("String(%#v) = %q, want %q", c.v, got, c.want)
 		}
 	}
 }
@@ -221,25 +218,6 @@ func TestSafeID(t *testing.T) {
 		if _, e := safeID(bad, "peerId"); e == nil || e.Message != "Invalid peerId" || e.Response != nil {
 			t.Errorf("safeID(%q) = %+v, want Invalid peerId", bad, e)
 		}
-	}
-}
-
-func TestSpread(t *testing.T) {
-	src := NewObject("a", 1.0)
-	cases := []struct {
-		v    any
-		want string
-	}{
-		{src, `{"a":1}`}, {nil, `{}`}, {5.0, `{}`}, {true, `{}`}, {"ab", `{"0":"a","1":"b"}`}, {[]any{"x", nil}, `{"0":"x","1":null}`},
-	}
-	for _, c := range cases {
-		if got := toJSON(t, spread(c.v)); got != c.want {
-			t.Errorf("spread(%#v) = %s, want %s", c.v, got, c.want)
-		}
-	}
-	spread(src).Set("b", 2.0)
-	if src.Has("b") {
-		t.Error("spread shares the keys of its source")
 	}
 }
 

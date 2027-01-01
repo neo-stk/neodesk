@@ -36,7 +36,7 @@ func (d DeviceStore) GetAllFolderAssignments(ctx context.Context) (map[string]an
 // GetAllPeerSysinfo returns the system information rows with the fields
 // the device layer reads: peer_id, hostname, platform, os_full, version.
 func (d DeviceStore) GetAllPeerSysinfo(ctx context.Context) ([]*goapi.Object, error) {
-	rows, err := readRows(ctx, d.db(), `SELECT * FROM peer_sysinfo`)
+	rows, err := Rows(ctx, d.db(), `SELECT * FROM peer_sysinfo`)
 	if err != nil {
 		return nil, fmt.Errorf("load system information: %w", err)
 	}
@@ -68,18 +68,6 @@ func (d DeviceStore) UpdateDevice(ctx context.Context, id string, data *goapi.Ob
 		if _, err := db.Exec(ctx, `UPDATE peer SET "`+column+`" = ? WHERE id = ?`, args...); err != nil {
 			return fmt.Errorf("update the console's row of device %s: %w", id, err)
 		}
-	}
-	return nil
-}
-
-// SetSetting stores a console setting.
-func (d DeviceStore) SetSetting(ctx context.Context, key, value string) error {
-	db := d.db()
-	now := store.NowSQL(db.Dialect())
-	_, err := db.Exec(ctx, `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, `+now+`)
-		ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = `+now, key, value)
-	if err != nil {
-		return fmt.Errorf("store setting %s: %w", key, err)
 	}
 	return nil
 }

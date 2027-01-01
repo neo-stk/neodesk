@@ -3,7 +3,9 @@ package contract
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -39,9 +41,6 @@ func detectVolatile(first, second Answer, known, knownHeaders []string, now time
 	}
 	if first.Status != second.Status {
 		d.Problems = append(d.Problems, fmt.Sprintf("status: %d in the first recording, %d in the second", first.Status, second.Status))
-	}
-	if !equalStrings(first.Redirects, second.Redirects) {
-		d.Problems = append(d.Problems, fmt.Sprintf("redirects: %s in the first recording, %s in the second", quoteList(first.Redirects), quoteList(second.Redirects)))
 	}
 	for _, diff := range compareHeaders(first.Headers, second.Headers, knownHeaders) {
 		d.Problems = append(d.Problems, strings.NewReplacer("expected", "first recording", "got", "second recording").Replace(diff.String()))
@@ -113,7 +112,7 @@ func (w walker) compare(here path, a, b any, at volatileAt) []path {
 		vb := b.(map[string]any)
 		var onlyA, onlyB []string
 		var found []path
-		for _, key := range sortedKeys(va) {
+		for _, key := range slices.Sorted(maps.Keys(va)) {
 			other, ok := vb[key]
 			if !ok {
 				if !at.key(key).isOptional() {
@@ -126,7 +125,7 @@ func (w walker) compare(here path, a, b any, at volatileAt) []path {
 				found = append(found, append(path{s}, sub...))
 			}
 		}
-		for _, key := range sortedKeys(vb) {
+		for _, key := range slices.Sorted(maps.Keys(vb)) {
 			if _, ok := va[key]; !ok && !at.key(key).isOptional() {
 				onlyB = append(onlyB, key)
 			}

@@ -1,10 +1,9 @@
 package updater
 
 import (
-	"bytes"
-	"crypto/sha256"
-	"io"
 	"os"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // defaultCLICopy is where the Linux installer keeps the command line: a
@@ -32,26 +31,13 @@ func (s *Service) cliCopyOutdated() bool {
 	if err != nil {
 		return false
 	}
-	mine, err := fileSum(paths.Binary)
+	mine, _, err := files.SHA256(paths.Binary)
 	if err != nil {
 		return false
 	}
-	theirs, err := fileSum(path)
+	theirs, _, err := files.SHA256(path)
 	if err != nil {
 		return false
 	}
-	return !bytes.Equal(mine, theirs)
-}
-
-func fileSum(path string) ([]byte, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return nil, err
-	}
-	return h.Sum(nil), nil
+	return mine != theirs
 }

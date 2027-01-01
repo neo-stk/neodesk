@@ -29,7 +29,7 @@ func withNewArchiveNames(v any) any {
 		return v
 	}
 	out := renamedMembers(o)
-	if console, ok := prop(out, "console").(*branding.Object); ok {
+	if console, ok := branding.Field(out, "console").(*branding.Object); ok {
 		console = renamedMembers(console)
 		if brand, has := console.Get("branding"); has {
 			console.Set("branding", branding.WithNewNames(brand))

@@ -79,7 +79,7 @@ func (h *handlers) manifest(w http.ResponseWriter, r *http.Request) {
 		"bundle_id", row.BundleID,
 		"public_id", row.PublicID(),
 		"name", row.Name,
-		"product_type", gen.NormalizeProductType(row.ProductType),
+		"product_type", gen.ProductCompanion,
 		"platforms", platforms,
 	))
 }
@@ -150,7 +150,7 @@ func (h *handlers) page(w http.ResponseWriter, r *http.Request) {
 		"background", background,
 		"show_powered_by", poweredBy,
 		"product", goapi.NewObject(
-			"type", gen.NormalizeProductType(row.ProductType),
+			"type", gen.ProductCompanion,
 			"label", jsString(or(prop(brand, "product_label"), "")),
 			"hidden", gen.Truthy(prop(brand, "hide_product_type")),
 		),

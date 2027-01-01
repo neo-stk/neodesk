@@ -8,22 +8,22 @@ import (
 	"golang.org/x/text/language"
 )
 
-// collator orders texts the way the device list has always been ordered:
+// Collator orders texts the way the device list has always been ordered:
 // by JavaScript's a.localeCompare(b) with no locale and no options, in an
 // English locale. The letters decide first, then the accents, then the
 // case, lower case first. Digits are compared one by one, not as numbers.
 //
-// A collator is for one goroutine.
-type collator struct {
+// A Collator is for one goroutine.
+type Collator struct {
 	c *collate.Collator
 }
 
-func newCollator() *collator {
-	return &collator{c: collate.New(language.English)}
+func NewCollator() *Collator {
+	return &Collator{c: collate.New(language.English)}
 }
 
-// compare returns a negative number, zero or a positive number.
-func (c *collator) compare(a, b string) int {
+// Compare returns a negative number, zero or a positive number.
+func (c *Collator) Compare(a, b string) int {
 	return c.c.CompareString(asciiDigits(a), asciiDigits(b))
 }
 

@@ -61,7 +61,7 @@ func expectAE3(t testing.TB, c *memCase, recent [][3]string, badLimit, badCooldo
 		secs, err := strconv.ParseFloat(recent[k][2], 64)
 		switch {
 		case c.Fn == "sweep" && (err != nil || secs < DefaultCooldownSecs || secs != math.Trunc(secs)),
-			c.Fn != "sweep" && recent[k][2] != dumpBind(jsbind.Number(jsMax(DefaultCooldownSecs, shortest))):
+			c.Fn != "sweep" && recent[k][2] != dumpBind(jsbind.Number(max(DefaultCooldownSecs, shortest))):
 			return "rule " + recent[k][0] + " checked with the cooldown " + recent[k][2]
 		}
 		calls[k][2] = recent[k][2]

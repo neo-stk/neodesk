@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
@@ -130,7 +131,7 @@ func (s *Server) checkFieldGroupFilter(r *http.Request, submitted any, existing 
 			var viewer *devicefields.Viewer
 			if _, _, hidden := s.fieldFilterView(r, &viewer, existing.TagFilter); hidden > 0 {
 				visible, _, _ := fields.FilterFor(r.Context(), viewer, existing.TagFilter)
-				if devicefields.SameFilter(conds, visible) {
+				if slices.Equal(conds, visible) {
 					return existing.TagFilter, nil
 				}
 				return "", devicefields.FilterLocked()

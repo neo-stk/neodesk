@@ -36,12 +36,9 @@ const AdminPassword = "Made-Up-Pass-1"
 
 // Server is an API server with the parts tests reach into.
 type Server struct {
-	API    *api.Server
-	DB     db.Database
-	DBPath string
-	Bus    *events.Bus
-	Peers  *peer.Map
-	Config *config.Config
+	API *api.Server
+	DB  db.Database
+	Bus *events.Bus
 }
 
 // New builds the server. Everything is closed when the test ends.
@@ -142,5 +139,5 @@ func New(t testing.TB) *Server {
 	meshGw.SetJWTManager(jwtManager)
 	srv.SetMeshGateway(meshGw)
 
-	return &Server{API: srv, DB: database, DBPath: cfg.DBPath, Bus: bus, Peers: peers, Config: cfg}
+	return &Server{API: srv, DB: database, Bus: bus}
 }

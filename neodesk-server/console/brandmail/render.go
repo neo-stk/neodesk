@@ -76,7 +76,6 @@ type Mail struct {
 
 // Built is a rendered mail, ready for the mail service.
 type Built struct {
-	Kind      string
 	Subject   string
 	Preheader string
 	Text      string
@@ -110,7 +109,7 @@ func Render(m Mail, b Branding, unsubscribeURL string) Built {
 	}
 	r := renderer{m: m, b: b, unsubscribe: unsubscribeURL}
 	return Built{
-		Kind: m.Kind, Subject: oneLine(m.Subject), Preheader: oneLine(m.Preheader),
+		Subject: oneLine(m.Subject), Preheader: oneLine(m.Preheader),
 		Text: r.text(), HTML: r.html(), Inline: Inline(b), Lang: m.Lang,
 		Automatic: m.Automatic, ReplyTo: m.ReplyTo,
 		Unsubscribe: m.Unsubscribe, UnsubscribeURL: unsubscribeURL, rendered: true,

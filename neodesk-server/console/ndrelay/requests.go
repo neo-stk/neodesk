@@ -2,11 +2,9 @@ package ndrelay
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
 )
 
@@ -120,31 +118,5 @@ func (s *Service) answer(id string, msg *goapi.Object) {
 	if !goapi.Truthy(reason) {
 		reason = "agent_error"
 	}
-	p.done <- requestResult{err: &AgentError{Message: errorText(reason)}}
-}
-
-// errorText is String(value), the message new Error(value) takes.
-func errorText(v any) string {
-	switch t := v.(type) {
-	case nil:
-		return "null"
-	case string:
-		return t
-	case bool:
-		if t {
-			return "true"
-		}
-		return "false"
-	case float64:
-		return jsbind.NumberString(t)
-	case []any:
-		parts := make([]string, len(t))
-		for i, el := range t {
-			if el != nil {
-				parts[i] = errorText(el)
-			}
-		}
-		return strings.Join(parts, ",")
-	}
-	return "[object Object]"
+	p.done <- requestResult{err: &AgentError{Message: goapi.String(reason)}}
 }

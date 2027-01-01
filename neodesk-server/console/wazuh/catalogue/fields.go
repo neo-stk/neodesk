@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -546,7 +547,7 @@ func (f *Field) check(v any) string {
 		if !ok {
 			return kindOf(v) + " where a string belongs"
 		}
-		if len(f.Values) > 0 && !contains(f.Values, s) {
+		if len(f.Values) > 0 && !slices.Contains(f.Values, s) {
 			return fmt.Sprintf("%q is not one of %s", s, strings.Join(f.Values, ", "))
 		}
 		if f.Time {
@@ -565,7 +566,7 @@ func (f *Field) check(v any) string {
 		if n.String() == "-0" {
 			return "-0 is not a number the encoder writes"
 		}
-		if len(f.Values) > 0 && !contains(f.Values, n.String()) {
+		if len(f.Values) > 0 && !slices.Contains(f.Values, n.String()) {
 			return fmt.Sprintf("%s is not one of %s", n, strings.Join(f.Values, ", "))
 		}
 	}
@@ -584,15 +585,6 @@ func kindOf(v any) string {
 		return "null"
 	}
 	return fmt.Sprintf("%T", v)
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 // CompareFields lists what a newer field table breaks of an older one: a
@@ -631,7 +623,7 @@ func CompareFields(older, newer []Field) []string {
 		}
 		if len(n.Values) > 0 {
 			for _, v := range o.Values {
-				if !contains(n.Values, v) {
+				if !slices.Contains(n.Values, v) {
 					out = append(out, fmt.Sprintf("%s: value %q no longer allowed", o.Path, v))
 				}
 			}

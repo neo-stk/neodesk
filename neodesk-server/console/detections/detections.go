@@ -210,16 +210,6 @@ func mark(ctx context.Context, q store.Querier, kind, subject, item string, at t
 	return err
 }
 
-// account is the account of a user name, 0 for none (a schedule, a name
-// of the server's own, an account that is gone).
-func (s *Service) account(ctx context.Context, name string) int64 {
-	var id int64
-	if name == "" || s.o.DB.QueryRow(ctx, `SELECT id FROM users WHERE username = ?`, name).Scan(&id) != nil {
-		return 0
-	}
-	return id
-}
-
 // tell runs take in a transaction and, when it says so, queues sec with
 // it; the alert is noted once both are written.
 func (s *Service) tell(ctx context.Context, sec integrations.Security, take func(tx *store.Tx) (bool, error)) {
@@ -386,7 +376,7 @@ func (s *Service) SessionStarted(ctx context.Context, username, device string, a
 	if settings.SweepDevices == 0 {
 		return
 	}
-	id := s.account(ctx, username)
+	id, _ := integrations.AccountNamed(ctx, s.o.DB, username)
 	if id == 0 {
 		return
 	}
@@ -424,7 +414,7 @@ func (s *Service) FleetTaskStarted(ctx context.Context, username string, task Fl
 	if s == nil {
 		return
 	}
-	id := s.account(ctx, username)
+	id, _ := integrations.AccountNamed(ctx, s.o.DB, username)
 	if id == 0 {
 		return
 	}

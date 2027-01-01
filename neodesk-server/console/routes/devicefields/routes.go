@@ -429,7 +429,7 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	}
 	// A field an integration keeps is refused before its values are
 	// counted: confirming wouldn't help
-	if h.fields.Kept(r.Context(), f) {
+	if h.fields.Kept(r.Context(), h.d.Store, f) {
 		_, _, err := h.fields.Delete(r.Context(), f.ID)
 		h.refuse(w, r, err)
 		return
@@ -604,7 +604,7 @@ func (h *handlers) setDevice(w http.ResponseWriter, r *http.Request) {
 	visible := devicefields.Visible(all, v)
 	orgs := devicefields.DeviceOrgs(r.Context(), h.d.Store, []string{id})[id]
 	var sets []devicefields.Set
-	for _, key := range sortedKeys(b.Values) {
+	for _, key := range slices.Sorted(maps.Keys(b.Values)) {
 		f := devicefields.ForDevice(visible, key, orgs)
 		if f == nil {
 			h.refuse(w, r, unknownKey(key))
@@ -785,19 +785,6 @@ func unique(list []string) []string {
 		if s != "" && !seen[s] {
 			seen[s] = true
 			out = append(out, s)
-		}
-	}
-	return out
-}
-
-func sortedKeys(m map[string]any) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	for i := 1; i < len(out); i++ {
-		for j := i; j > 0 && out[j] < out[j-1]; j-- {
-			out[j], out[j-1] = out[j-1], out[j]
 		}
 	}
 	return out

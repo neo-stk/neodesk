@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // ehloInfo is what a session reads out of an EHLO reply.
@@ -73,7 +75,7 @@ func parseEhlo(reply string) ehloInfo {
 		if !ok {
 			continue
 		}
-		for _, mechanism := range strings.FieldsFunc(list, func(r rune) bool { return r == '=' || isJSSpace(r) }) {
+		for _, mechanism := range strings.FieldsFunc(list, func(r rune) bool { return r == '=' || httpx.IsJSSpace(r) }) {
 			offered[strings.ToUpper(mechanism)] = true
 		}
 	}
@@ -133,7 +135,7 @@ func authList(line string) (string, bool) {
 	}
 	rest := line[len("AUTH"):]
 	separator, size := utf8.DecodeRuneInString(rest)
-	if size == 0 || (separator != '=' && !isJSSpace(separator)) {
+	if size == 0 || (separator != '=' && !httpx.IsJSSpace(separator)) {
 		return "", false
 	}
 	rest = rest[size:]

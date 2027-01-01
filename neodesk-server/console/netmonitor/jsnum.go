@@ -4,7 +4,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
-	"unicode"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // Number is a number as the JavaScript console held it: a float64 that can
@@ -124,20 +125,11 @@ func numberString(f float64) string {
 	return sign + digits[:1] + "." + digits[1:] + "e" + e
 }
 
-// isJSSpace is true for what JavaScript's trim and parseInt skip.
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200a || unicode.Is(unicode.Zs, r)
-}
-
 // ParseInt is parseInt(s, 10): white space, an optional sign, then the
 // digits up to the first other character. Text without a digit there is
 // NaN.
 func ParseInt(s string) Number {
-	s = strings.TrimLeftFunc(s, isJSSpace)
+	s = strings.TrimLeftFunc(s, httpx.IsJSSpace)
 	negative := false
 	if s != "" && (s[0] == '+' || s[0] == '-') {
 		negative = s[0] == '-'

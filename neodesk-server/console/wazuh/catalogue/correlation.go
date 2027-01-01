@@ -3,6 +3,7 @@ package catalogue
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -715,7 +716,7 @@ func addCountGroups(rows []Row) {
 			if !counted[string(r.Kind)+" "+r.Key] && !(child && ref.takes(r)) {
 				continue
 			}
-			if !contains(r.Groups, c.CountGroup) {
+			if !slices.Contains(r.Groups, c.CountGroup) {
 				rows[i].Groups = append(rows[i].Groups, c.CountGroup)
 			}
 		}

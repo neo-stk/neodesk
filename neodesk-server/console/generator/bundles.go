@@ -138,7 +138,7 @@ func ValidateBranding(input any, relayPort func() string) (Validation, error) {
 	// 1.4.9 clients ask the API port for the relay
 	out.Set("relay_host", serverinfo.RelayEndpoint(clip(or(or(get("relay_host"), get("relay_server")), ""), 253), "", relayPortOr(relayPort)))
 	out.Set("api_server", clip(or(get("api_server"), ""), maxContact))
-	out.Set("api_port", clip(jsString(or(get("api_port"), "")), 8))
+	out.Set("api_port", clip(goapi.String(or(get("api_port"), "")), 8))
 	out.Set("disable_settings", get("disable_settings") != false)
 
 	out.Set("short_text", clip(get("short_text"), maxShortText))
@@ -225,7 +225,7 @@ func ValidateBranding(input any, relayPort func() string) (Validation, error) {
 		"restart", capability("restart"),
 	))
 
-	lang := jsString(or(get("default_lang"), "en"))
+	lang := goapi.String(or(get("default_lang"), "en"))
 	if !supportedLangs[lang] {
 		lang = "en"
 	}
@@ -311,14 +311,6 @@ func ValidateSlug(slug string) string {
 		return "slug_invalid"
 	}
 	return ""
-}
-
-// PublicBundleID is the address part of a bundle: its slug, else its id.
-func PublicBundleID(slug, bundleID string) string {
-	if slug != "" {
-		return slug
-	}
-	return bundleID
 }
 
 // DefaultBranding is the profile the editor starts from, and what a row

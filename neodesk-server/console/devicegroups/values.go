@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -17,8 +18,8 @@ import (
 // bigint, store.Time for a time, jsbind.Cell for everything else), and
 // the keys the old code added behind them as plain JSON values.
 
-// readRows runs a query and returns its rows.
-func readRows(ctx context.Context, q store.Querier, query string, args ...any) ([]*goapi.Object, error) {
+// Rows runs a query and returns its rows.
+func Rows(ctx context.Context, q store.Querier, query string, args ...any) ([]*goapi.Object, error) {
 	rows, err := store.Select(ctx, q, query, args...)
 	if err != nil {
 		return nil, err
@@ -52,9 +53,9 @@ func readRows(ctx context.Context, q store.Querier, query string, args ...any) (
 	return out, nil
 }
 
-// readRow is readRows for at most one row; nil when there is none.
+// readRow is Rows for at most one row; nil when there is none.
 func readRow(ctx context.Context, q store.Querier, query string, args ...any) (*goapi.Object, error) {
-	rows, err := readRows(ctx, q, query, args...)
+	rows, err := Rows(ctx, q, query, args...)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
@@ -130,7 +131,7 @@ func jsText(v any) string {
 	if o, ok := Plain(v).(*goapi.Object); ok && o != nil {
 		return "[object Object]"
 	}
-	return jsString(Plain(v))
+	return goapi.String(Plain(v))
 }
 
 // textOr is String(v || fallback).
@@ -152,7 +153,7 @@ func orValue(v any, fallback any) any {
 // parseIntOf is Number.parseInt(v, 10): the whole number at the start of
 // String(v) after white space; ok is false for NaN.
 func parseIntOf(v any) (float64, bool) {
-	s := strings.TrimLeftFunc(jsText(v), isJSSpace)
+	s := strings.TrimLeftFunc(jsText(v), httpx.IsJSSpace)
 	negative := false
 	if s != "" && (s[0] == '+' || s[0] == '-') {
 		negative = s[0] == '-'

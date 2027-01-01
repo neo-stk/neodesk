@@ -696,30 +696,6 @@ func decodeLossy(s string) string {
 	return b.String()
 }
 
-// fromBind is a value a caller hands in as a jsbind.Value. Of an object
-// only what String() needs is kept: whether it has a member "toString".
-func fromBind(v jsbind.Value) value {
-	switch {
-	case v.IsUndefined():
-		return undefined
-	case v.IsNull():
-		return null
-	case v.IsString():
-		return stringValue(v.Str())
-	case v.IsNumber():
-		return numberValue(v.ToNumber())
-	case v.IsArray():
-		items := make([]value, len(v.Items()))
-		for i, item := range v.Items() {
-			items[i] = fromBind(item)
-		}
-		return value{kind: kindArray, items: items}
-	case v.IsObject():
-		return value{kind: kindObject, ownToString: !v.Member("toString").IsUndefined()}
-	}
-	return boolValue(v.Truthy())
-}
-
 // parseInt10 is parseInt(text, 10): the whole number the text starts with,
 // after white space and a sign, and NaN when it starts with none.
 func parseInt10(text string) float64 {

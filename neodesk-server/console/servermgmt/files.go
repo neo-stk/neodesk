@@ -3,6 +3,7 @@ package servermgmt
 import (
 	"bytes"
 	"errors"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 	"io"
 	"math"
@@ -116,12 +117,12 @@ func (s *Service) ListDirectory(p string) (*Listing, error) {
 		}
 		items = append(items, item)
 	}
-	c := newCollator()
+	c := goapi.NewCollator()
 	sort.SliceStable(items, func(i, j int) bool {
 		if items[i].IsDirectory != items[j].IsDirectory {
 			return items[i].IsDirectory
 		}
-		return c.compare(items[i].Name, items[j].Name) < 0
+		return c.Compare(items[i].Name, items[j].Name) < 0
 	})
 	return &Listing{Path: abs, Parent: filepath.Dir(abs), Items: items}, nil
 }

@@ -29,7 +29,7 @@ func TestRefsStayOutsideTheChain(t *testing.T) {
 			t.Fatal(err)
 		}
 		details := "organization settings changed"
-		if err := l.WriteEntry(ctx, Entry{Action: "org_changed", Details: &details, OrgID: "org-c"}); err != nil {
+		if err := l.WriteEntry(WithRefs(ctx, "", "org-c"), Entry{Action: "org_changed", Details: &details}); err != nil {
 			t.Fatal(err)
 		}
 		want := map[int64]Refs{1: {}, 2: {DeviceID: "111111111", OrgID: "org-a"}, 3: {DeviceID: "222222222", OrgID: "org-b"}, 4: {OrgID: "org-c"}}

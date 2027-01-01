@@ -159,12 +159,6 @@ func dayOf(t time.Time, loc *time.Location) int64 {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC).Unix() / 86400
 }
 
-// CheckDateFields checks the date field rules that are on, today by the
-// engine's clock, and returns how many alerts it raised.
-func (e *Engine) CheckDateFields(ctx context.Context) (int, error) {
-	return e.CheckDateFieldsAt(ctx, e.now(), "")
-}
-
 // CheckDateFieldRule checks one date field rule, today by the engine's
 // clock: right after the rule was saved.
 func (e *Engine) CheckDateFieldRule(ctx context.Context, ruleID string) (int, error) {
@@ -337,7 +331,7 @@ func (e *Engine) raiseDateAlert(ctx context.Context, rule Rule, f *devicefields.
 	// window holds the alert, quiet hours record it for their summary
 	var decision Decision
 	if e.opts.Gate != nil {
-		sev, _ := jsString(severity)
+		sev, _ := severity.Text()
 		decision = e.opts.Gate.Decide(ctx, Due{RuleID: rule.ID.ToString(), DeviceID: device, Severity: sev, At: at})
 	}
 	if decision.Drop {
@@ -393,7 +387,7 @@ func (e *Engine) raiseDateAlert(ctx context.Context, rule Rule, f *devicefields.
 	}
 	e.log.Info("ALERT fired: " + message + " for " + device)
 	if e.opts.Integrations != nil {
-		sev, _ := jsString(severity)
+		sev, _ := severity.Text()
 		data := map[string]any{
 			"rule_id": rule.ID.ToString(), "rule_name": name, "severity": sev, "message": message,
 			"metric": RuleTypeDateField, "field": f.Key, "field_label": label, "days": days, "triggered_at": triggeredAt,
@@ -454,7 +448,7 @@ func plural(n int64, word string) string {
 // elsewhere checks nothing; a check that fails is tried again an hour
 // later.
 func (e *Engine) RunDateFields(ctx context.Context) {
-	ticker := time.NewTicker(e.opts.DateFieldsEvery)
+	ticker := time.NewTicker(DateFieldCheckEvery)
 	defer ticker.Stop()
 	// Each tick carries the engine's clock
 	times := make(chan time.Time)

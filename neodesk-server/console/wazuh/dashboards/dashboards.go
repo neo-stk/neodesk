@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/encode"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 const (
@@ -133,10 +134,7 @@ func panelFields() fields {
 	for _, field := range catalogue.Fields() {
 		f.catalogue[field.Path] = field
 		if len(field.Values) != 0 {
-			allowed := make(map[string]bool, len(field.Values))
-			for _, value := range field.Values {
-				allowed[value] = true
-			}
+			allowed := sets.Of(field.Values...)
 			f.values[field.Path] = allowed
 		}
 	}

@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -310,11 +311,11 @@ func FuzzBrandingSettings(f *testing.F) {
 		probe := oracleServiceForFuzz(t)
 		for name, call := range map[string]func() (any, error){
 			"FlattenAppearanceInput":      func() (any, error) { return FlattenAppearanceInput(settings) },
-			"SanitizeLoginSlides":         func() (any, error) { return SanitizeLoginSlides(settings) },
+			"SanitizeLoginSlides":         func() (any, error) { return caught(sanitizeLoginSlides, settings) },
 			"GetAppearanceModel":          func() (any, error) { return probe.GetAppearanceModel(settings) },
-			"AssessAppearanceReadability": func() (any, error) { return probe.AssessAppearanceReadability(settings) },
-			"ResolveThemeColors":          func() (any, error) { return probe.ResolveThemeColors(settings) },
-			"UsesDefaultLogo":             func() (any, error) { return UsesDefaultLogo(settings) },
+			"AssessAppearanceReadability": func() (any, error) { return caught(probe.assessReadability, settings) },
+			"ResolveThemeColors":          func() (any, error) { return caught(probe.resolveThemeColors, settings) },
+			"UsesDefaultLogo":             func() (any, error) { return caught(usesDefaultLogo, settings) },
 		} {
 			value, err := call()
 			if err != nil && !ownError(err, "TypeError") {
@@ -344,7 +345,7 @@ func FuzzBrandingSettings(f *testing.F) {
 		branding := s.GetBranding()
 		for name, call := range map[string]func() (any, error){
 			"GetAppearanceModel":          func() (any, error) { return s.GetAppearanceModel(nil) },
-			"AssessAppearanceReadability": func() (any, error) { return s.AssessAppearanceReadability(nil) },
+			"AssessAppearanceReadability": func() (any, error) { return caught(s.assessReadability, nil) },
 			"GetPublicAppearance":         func() (any, error) { return s.GetPublicAppearance() },
 			"ExportPreset":                func() (any, error) { return s.ExportPreset() },
 			"GetBranding":                 func() (any, error) { return branding, nil },
@@ -392,7 +393,7 @@ func FuzzBrandingSettings(f *testing.F) {
 		if err != nil {
 			t.Fatalf("GenerateThemeCSS: %v", err)
 		}
-		custom, err := SanitizeCustomCSS(branding.Text("custom_css"))
+		custom, err := caught(sanitizeCustomCSS, branding.Text("custom_css"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -442,7 +443,7 @@ func FuzzBrandingURL(f *testing.F) {
 	f.Fuzz(func(t *testing.T, input string) {
 		// the routes hand over text from JSON: broken UTF-8 has become U+FFFD
 		input = decodeUTF8([]byte(input))
-		out, ok, err := ValidateBrandingURL(input)
+		out, ok, err := caughtOK(validateBrandingURL, input)
 		if err != nil {
 			t.Fatalf("error %v", err)
 		}
@@ -469,7 +470,7 @@ func FuzzBrandingURL(f *testing.F) {
 					t.Fatalf("%q from %q has the byte %#x", out, input, c)
 				}
 			}
-			if again, ok, _ := ValidateBrandingURL(out); !ok || again != out {
+			if again, ok, _ := caughtOK(validateBrandingURL, out); !ok || again != out {
 				t.Fatalf("%q from %q becomes %q when checked again", out, input, again)
 			}
 		}
@@ -514,7 +515,7 @@ func FuzzSanitizers(f *testing.F) {
 			t.Fatalf("SanitizeSVG(%q) = %q, cleaned again %q", input, svg, again)
 		}
 
-		colour, err := SanitizeCSSColorValue(input)
+		colour, err := caught(sanitizeCSSColorValue, input)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -522,12 +523,12 @@ func FuzzSanitizers(f *testing.F) {
 			t.Fatalf("colour of %d characters", utf16Len(colour))
 		}
 		for _, r := range colour {
-			if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("#%.,()/-", r) || isJSSpace(r)) {
-				t.Fatalf("SanitizeCSSColorValue(%q) = %q has %q", input, colour, r)
+			if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("#%.,()/-", r) || httpx.IsJSSpace(r)) {
+				t.Fatalf("sanitizeCSSColorValue(%q) = %q has %q", input, colour, r)
 			}
 		}
 
-		css, err := SanitizeCustomCSS(input)
+		css, err := caught(sanitizeCustomCSS, input)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -535,15 +536,15 @@ func FuzzSanitizers(f *testing.F) {
 			t.Fatalf("custom CSS of %d characters", utf16Len(css))
 		}
 		if open := strings.IndexByte(css, '<'); open >= 0 && strings.IndexByte(css[open:], '>') >= 0 {
-			t.Fatalf("SanitizeCustomCSS(%q) = %q holds a complete tag", input, css)
+			t.Fatalf("sanitizeCustomCSS(%q) = %q holds a complete tag", input, css)
 		}
 
-		escaped, err := EscapeCSSString(input)
+		escaped, err := caught(escapeCSSString, input)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if cssStructure(":root { --x: '"+escaped+"'; }", "") != nil {
-			t.Fatalf("EscapeCSSString(%q) = %q does not stay inside its quotes", input, escaped)
+			t.Fatalf("escapeCSSString(%q) = %q does not stay inside its quotes", input, escaped)
 		}
 	})
 }
@@ -625,7 +626,7 @@ func FuzzFontFile(f *testing.F) {
 				if err != nil || len(list) != 1 || property(list[0], "safe_name") != safe {
 					t.Fatalf("installed fonts: %s, %v", Stringify(list), err)
 				}
-				if _, err := s.GenerateFontCSS(font.Text("family"), ""); err != nil {
+				if _, err := caughtFontCSS(s, font.Text("family"), ""); err != nil {
 					t.Fatalf("the stylesheet for the uploaded font: %v", err)
 				}
 			}

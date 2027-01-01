@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // messageVector is one mail of a message recording such as
@@ -51,7 +53,7 @@ type messageVector struct {
 func foldedAtOtherSpace(raw []byte) bool {
 	head, _, _ := bytes.Cut(raw, []byte("\r\n\r\n"))
 	for _, line := range bytes.Split(head, []byte("\r\n"))[1:] {
-		if r, _ := utf8.DecodeRune(line); isJSSpace(r) && r != ' ' && r != '\t' {
+		if r, _ := utf8.DecodeRune(line); httpx.IsJSSpace(r) && r != ' ' && r != '\t' {
 			return true
 		}
 	}
@@ -64,7 +66,7 @@ func unfold(raw []byte) []byte {
 	head, body, _ := bytes.Cut(raw, []byte("\r\n\r\n"))
 	var out []byte
 	for i, line := range bytes.Split(head, []byte("\r\n")) {
-		if r, _ := utf8.DecodeRune(line); i > 0 && !isJSSpace(r) {
+		if r, _ := utf8.DecodeRune(line); i > 0 && !httpx.IsJSSpace(r) {
 			out = append(out, '\r', '\n')
 		}
 		out = append(out, line...)

@@ -1,6 +1,10 @@
 package smtpwire
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+)
 
 // serverMessageID reads the Message-ID a server assigned out of its final
 // reply. Some servers replace the Message-ID header of a submitted message;
@@ -41,7 +45,7 @@ func outlookMessageID(reply string) string {
 	if !strings.HasPrefix(rest, "<") {
 		return ""
 	}
-	end := strings.IndexFunc(rest[1:], func(r rune) bool { return r == '<' || r == '>' || isJSSpace(r) })
+	end := strings.IndexFunc(rest[1:], func(r rune) bool { return r == '<' || r == '>' || httpx.IsJSSpace(r) })
 	if end < 0 || rest[1+end] != '>' {
 		return ""
 	}

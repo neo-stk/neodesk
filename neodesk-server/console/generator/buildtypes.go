@@ -15,29 +15,6 @@ const ProductCompanion = "neodesk-support"
 // read as ProductCompanion.
 const ProductCompanionName = "neodesk-companion"
 
-// canonicalProductType maps the product names rows have used to
-// ProductCompanion, and anything else to "".
-func canonicalProductType(raw any) string {
-	value := ""
-	if raw != nil {
-		value = jsbind.ToLower(jsTrim(jsString(raw)))
-	}
-	switch value {
-	case ProductCompanion, ProductCompanionName, "neodesk_companion", "neodesk_support", "support-agent", "support_agent", "agent", "agent-client", "agent_client", "rdclient":
-		return ProductCompanion
-	}
-	return ""
-}
-
-// NormalizeProductType is the product of a row: always ProductCompanion,
-// whatever the column holds (lib/generatorBuildTypes.normalizeProductType).
-func NormalizeProductType(raw any) string {
-	if p := canonicalProductType(raw); p != "" {
-		return p
-	}
-	return ProductCompanion
-}
-
 // IsCompanionBundle reports whether a bundle row's profile was made by the
 // template generator (version 2): its sku or generator_kind is
 // neodesk-support (or neodesk-companion) or its generator_version is 2 or more. Rows left from

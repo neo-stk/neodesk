@@ -32,7 +32,8 @@ func (s *Service) ListValues(ctx context.Context, v *Viewer, deviceIDs []string)
 	return s.values(ctx, v, deviceIDs, true)
 }
 
-// textType reports whether the search looks through the field's values.
+// textType reports whether the search looks through the field's values,
+// which also sort as text.
 func textType(f *Field) bool {
 	return f.Type == TypeText || f.Type == TypeLongText || f.Type == TypeLink
 }
@@ -194,7 +195,7 @@ func (f *Field) SortByValue(ids []string, values map[string]map[string]any, desc
 	var buf collate.Buffer
 	for _, id := range ids {
 		k := f.sortKey(values[id][f.Key])
-		if f.textual() && !k.empty {
+		if textType(f) && !k.empty {
 			k.coll = append([]byte(nil), order.KeyFromString(&buf, k.text)...)
 			buf.Reset()
 		}
@@ -206,7 +207,7 @@ func (f *Field) SortByValue(ids []string, values map[string]map[string]any, desc
 			return !a.empty && b.empty
 		}
 		var c int
-		if f.textual() {
+		if textType(f) {
 			c = bytes.Compare(a.coll, b.coll)
 		} else if a.num < b.num {
 			c = -1
@@ -219,6 +220,3 @@ func (f *Field) SortByValue(ids []string, values map[string]map[string]any, desc
 		return c < 0
 	})
 }
-
-// textual reports whether the field's values sort as text.
-func (f *Field) textual() bool { return textType(f) }

@@ -25,6 +25,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // A seed made up for these tests.
@@ -85,7 +86,7 @@ func newBundle(t *testing.T, s *Service, profile *goapi.Object, commit string) *
 		hash = GenerationKey(fingerprint, commit)
 	}
 	b, err := s.CreateBundle(ctx, NewBundle{BundleID: id, Slug: "b" + id, Name: "Test", Branding: stringify(normalized),
-		BrandingHash: hash, ConfigFingerprint: fingerprint, ClientCommit: commit, ProductType: ProductCompanion})
+		BrandingHash: hash, ConfigFingerprint: fingerprint, ClientCommit: commit})
 	must(t, err)
 	return b
 }
@@ -153,7 +154,7 @@ func TestEmbeddedBuild(t *testing.T) {
 		seed, _ := base64.StdEncoding.DecodeString(testSeed)
 		wantKey := base64.StdEncoding.EncodeToString(ed25519.NewKeyFromSeed(seed).Public().(ed25519.PublicKey))
 		wantTxt, _, err := BuildAndSignCompanionCustomTxt(CustomTxtOptions{AppName: "Acme", Host: "desk.example.com", Relay: "desk.example.com",
-			API: "https://desk.example.com:21114", Key: "PUBKEY", DisableSettings: true, DisableSettingsSet: true,
+			API: "https://desk.example.com:21114", Key: "PUBKEY", DisableSettings: true,
 			// an embedded build names its profile (updates.go)
 			Extras: [][2]string{{ConfigCompanionBundle, bundle.BundleID}}}, testSeed)
 		must(t, err)
@@ -264,7 +265,7 @@ func (f *fakeGitHub) RoundTrip(r *http.Request) (*http.Response, error) {
 func dispatchedRequestID(r *http.Request) string {
 	raw, _ := io.ReadAll(r.Body)
 	body, _ := parseJSON(string(raw))
-	return jsString(or(prop(prop(body, "inputs"), "request_id"), ""))
+	return goapi.String(or(prop(prop(body, "inputs"), "request_id"), ""))
 }
 
 // runListWith is a run list with run 7 at commit abc, named after the
@@ -311,7 +312,7 @@ func TestSyncSource(t *testing.T) {
 	}}
 	s := New(Options{DataDir: t.TempDir(), HTTP: gh, Run: runner, Env: func() []string { return nil }})
 	result, err := s.SyncSource(context.Background(), nil, nil, false)
-	if err != nil || !result.Changed || result.Remote.SHA != commit || !exists(filepath.Join(s.SourceDir(), "Cargo.toml")) {
+	if err != nil || !result.Changed || result.Remote.SHA != commit || !files.Exists(filepath.Join(s.SourceDir(), "Cargo.toml")) {
 		t.Fatalf("sync: %+v %v", result, err)
 	}
 	want := [][]string{
@@ -342,7 +343,7 @@ func TestSyncSource(t *testing.T) {
 		t.Fatalf("failed sync: %v", err)
 	}
 	state, _ = s.BuilderState()
-	if prop(state, "status") != "error" || !exists(filepath.Join(s.SourceDir(), "Cargo.toml")) {
+	if prop(state, "status") != "error" || !files.Exists(filepath.Join(s.SourceDir(), "Cargo.toml")) {
 		t.Fatalf("after a failed sync: %s", stringify(state))
 	}
 }
@@ -448,7 +449,7 @@ func TestGithubActionsBuildTakesItsOwnRun(t *testing.T) {
 			case r.Method == http.MethodPost && strings.HasSuffix(u, "/dispatches"):
 				raw, _ := io.ReadAll(r.Body)
 				body, _ := parseJSON(string(raw))
-				id := jsString(or(prop(prop(body, "inputs"), "request_id"), ""))
+				id := goapi.String(or(prop(prop(body, "inputs"), "request_id"), ""))
 				if !current && id != "" {
 					return reply(422, []byte(`{"message":"Unexpected inputs provided: [\"request_id\"]"}`))
 				}

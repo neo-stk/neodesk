@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alertreading"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
@@ -177,23 +178,6 @@ func CheckWazuhRule(r WazuhRule) string {
 	return ""
 }
 
-func joinNames(list []string) string {
-	if len(list) == 0 {
-		return ""
-	}
-	return "," + strings.Join(list, ",") + ","
-}
-
-func splitNames(s string) []string {
-	out := []string{}
-	for _, v := range strings.Split(strings.Trim(s, ","), ",") {
-		if v != "" {
-			out = append(out, v)
-		}
-	}
-	return out
-}
-
 // SetWazuhRule writes the Wazuh part of a rule.
 func SetWazuhRule(ctx context.Context, q store.Querier, ruleID int64, r WazuhRule) error {
 	if r.BrakePerHour == 0 {
@@ -211,7 +195,7 @@ func SetWazuhRule(ctx context.Context, q store.Querier, ruleID int64, r WazuhRul
 		mitre = excluded.mitre, devices = excluded.devices, connection_id = excluded.connection_id, unlinked = excluded.unlinked,
 		neodesk_events = excluded.neodesk_events, open_ticket = excluded.open_ticket, brake_per_hour = excluded.brake_per_hour,
 		actions = excluded.actions, actions_by = excluded.actions_by`,
-		ruleID, r.MinLevel, joinNames(r.Groups), joinNames(r.RuleIDs), joinNames(r.MITRE), r.Devices, r.ConnectionID,
+		ruleID, r.MinLevel, store.JoinList(r.Groups), store.JoinList(r.RuleIDs), store.JoinList(r.MITRE), r.Devices, r.ConnectionID,
 		b2i(r.Unlinked), b2i(r.NeoDeskEvents), b2i(r.OpenTicket), r.BrakePerHour, string(actions), r.ActionsBy)
 	if err != nil {
 		return fmt.Errorf("set the Wazuh part of alert rule %d: %w", ruleID, err)
@@ -257,7 +241,7 @@ func WazuhRules(ctx context.Context, q store.Querier) (map[string]*WazuhRule, er
 				return nil, fmt.Errorf("read the actions of alert rule %d: %w", id, err)
 			}
 		}
-		r.Groups, r.RuleIDs, r.MITRE = splitNames(groups), splitNames(ids), splitNames(mitre)
+		r.Groups, r.RuleIDs, r.MITRE = store.SplitList(groups), store.SplitList(ids), store.SplitList(mitre)
 		r.Unlinked, r.NeoDeskEvents, r.OpenTicket = unlinked != 0, neodesk != 0, ticket != 0
 		out[strconv.FormatInt(id, 10)] = &r
 	}
@@ -425,21 +409,16 @@ func allDevices(scope string) bool {
 	return s == "" || strings.EqualFold(s, "all")
 }
 
-// RaiseWazuh decides on imported alerts: every enabled rule of the type
+// RaiseWazuhHeld decides on imported alerts: every enabled rule of the type
 // wazuh_alert that matches one raises an alert for it, through the Gate,
 // the cooldown and the brake. It answers how many alerts it raised. An
 // error, also a failed read of the rules, leaves the rest to the
 // caller's next try; an alert a rule raised already is refused by its
 // external id. What the raised alerts have to send is queued with them
 // (alert_work) and sent by RunWazuhWorkOnce.
-func (e *Engine) RaiseWazuh(ctx context.Context, list []WazuhAlert) (int, error) {
-	n, _, err := e.RaiseWazuhHeld(ctx, list)
-	return n, err
-}
-
-// RaiseWazuhHeld is RaiseWazuh that also answers, by the alerts' RowID,
-// the first rule that raised an alert from one, or else the first rule
-// whose cooldown held it back.
+//
+// It also answers, by the alerts' RowID, the first rule that raised an
+// alert from one, or else the first rule whose cooldown held it back.
 func (e *Engine) RaiseWazuhHeld(ctx context.Context, list []WazuhAlert) (int, map[int64]WazuhHeld, error) {
 	held := map[int64]WazuhHeld{}
 	n, err := e.raiseWazuhList(ctx, list, held)
@@ -544,10 +523,7 @@ func (e *Engine) resolveScope(ctx context.Context, scope string) (map[string]boo
 		e.log.Error("Devices of a Wazuh alert rule not resolved: " + err.Error())
 		return map[string]bool{}, nil
 	}
-	out := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		out[id] = true
-	}
+	out := sets.Of(ids...)
 	return out, nil
 }
 
@@ -578,7 +554,7 @@ func (e *Engine) raiseWazuh(ctx context.Context, rule Rule, wr *WazuhRule, a Waz
 		return false, -1, err
 	}
 	severity := rule.Severity.Or(jsbind.String("warning"))
-	sev, _ := jsString(severity)
+	sev, _ := severity.Text()
 	ruleID := int64(rule.ID.ToNumber())
 	var decision Decision
 	if e.opts.Gate != nil {
@@ -594,7 +570,7 @@ func (e *Engine) raiseWazuh(ctx context.Context, rule Rule, wr *WazuhRule, a Waz
 	// found on a read connection first so an alert in its cooldown leaves
 	// the console's write lock alone (#1128). The transaction below checks
 	// again so concurrent writers still serialize.
-	if recent, err := e.recentWazuh(ctx, db, db.Pick, rule, a, cooldown, decision.Hold != nil); err == nil && recent != "" {
+	if recent, err := e.recentWazuh(ctx, db, rule, a, cooldown, decision.Hold != nil); err == nil && recent != "" {
 		var nowAt string
 		if err := db.QueryRow(ctx, db.Pick(`SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
 			`SELECT to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`)).Scan(&nowAt); err == nil {
@@ -616,7 +592,7 @@ func (e *Engine) raiseWazuh(ctx context.Context, rule Rule, wr *WazuhRule, a Waz
 			`SELECT to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`)).Scan(&triggeredAt); err != nil {
 			return fmt.Errorf("read the database's time: %w", err)
 		}
-		recent, err := e.recentWazuh(ctx, tx, tx.Pick, rule, a, cooldown, decision.Hold != nil)
+		recent, err := e.recentWazuh(ctx, tx, rule, a, cooldown, decision.Hold != nil)
 		if err != nil {
 			return err
 		}
@@ -1000,12 +976,12 @@ const brakeBy = "brake"
 // happened, except for another late find: a sweep raises one of them per
 // cooldown. It answers the latest such alert's time, "" when there is
 // none.
-func (e *Engine) recentWazuh(ctx context.Context, q store.Querier, pick func(sqlite, postgres string) string, rule Rule, a WazuhAlert, cooldown float64, held bool) (string, error) {
+func (e *Engine) recentWazuh(ctx context.Context, q store.Querier, rule Rule, a WazuhAlert, cooldown float64, held bool) (string, error) {
 	since := `COALESCE(occurred_at, triggered_at)`
 	if a.Late {
 		since = `triggered_at`
 	}
-	recent := pick(`datetime(`+since+`) > datetime('now', '-' || ? || ' seconds')`, since+` > NOW() - INTERVAL '1 second' * ?`)
+	recent := q.Pick(`datetime(`+since+`) > datetime('now', '-' || ? || ' seconds')`, since+` > NOW() - INTERVAL '1 second' * ?`)
 	ruleID := int64(rule.ID.ToNumber())
 	var query string
 	var args []any

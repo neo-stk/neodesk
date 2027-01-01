@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // zeros is a random source that only gives zero bytes, so a fuzz input
@@ -349,7 +351,7 @@ func FuzzNormalizeAddress(f *testing.F) {
 		// White space at the end is possible: "ü@xn--0 -" comes out as
 		// "ü@0 ", because the label is decoded after the address was
 		// trimmed.
-		if got != "" && isJSSpace([]rune(got)[0]) {
+		if got != "" && httpx.IsJSSpace([]rune(got)[0]) {
 			t.Fatalf("normalizeAddress(%q) = %q with white space in front", address, got)
 		}
 	})

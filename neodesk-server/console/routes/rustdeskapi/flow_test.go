@@ -120,7 +120,7 @@ func (f *flow) keep(name, request string, answer contract.Answer, volatile ...st
 		paths = append(paths, p)
 	}
 	golden := contract.GoldenAnswer{
-		Status: answer.Status, Redirects: answer.Redirects, Headers: answer.Headers, Body: answer.Body, Volatile: marks,
+		Status: answer.Status, Headers: answer.Headers, Body: answer.Body, Volatile: marks,
 	}
 	if answer.Body.Kind == contract.BodyJSON && len(paths) > 0 {
 		masked, err := maskPaths(answer.Body.JSON, paths)

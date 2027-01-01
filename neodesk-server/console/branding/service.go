@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/brandmode"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/gate"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
@@ -289,14 +290,14 @@ func assign(dst *Object, src any) {
 func (s *Service) GetBranding() *Object {
 	s.mu.RLock()
 	cache := s.forced
-	if hidePoweredBy() {
+	if gate.HidePoweredBy() {
 		cache = s.cache
 	}
 	s.mu.RUnlock()
 	if cache != nil {
 		return cache
 	}
-	return inEffect(DefaultBranding(), s.Mode(), hidePoweredBy())
+	return inEffect(DefaultBranding(), s.Mode(), gate.HidePoweredBy())
 }
 
 // InvalidateCache empties the cache. GetBranding answers the defaults
@@ -338,7 +339,7 @@ func (s *Service) SaveBranding(ctx context.Context, updates any) (err error) {
 			text = Stringify(colors)
 		case !isSetting[key]:
 			return
-		case poweredBySettings[key] && !hidePoweredBy() && toString(value) == "false":
+		case poweredBySettings[key] && !gate.HidePoweredBy() && toString(value) == "false":
 			// the badge is not this server's to turn off: the stored
 			// switch stays as it is
 			return

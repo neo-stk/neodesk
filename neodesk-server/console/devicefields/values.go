@@ -3,7 +3,6 @@ package devicefields
 import (
 	"math"
 	"net/url"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -361,14 +360,4 @@ func (f *Field) fits(from *Field, stored string) (Parsed, bool) {
 		return Parsed{}, false
 	}
 	return p, true
-}
-
-// sortedKeys returns the keys of m in order.
-func sortedKeys[V any](m map[string]V) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }

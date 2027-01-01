@@ -1,6 +1,7 @@
 package goapi
 
 import (
+	"strconv"
 	"testing"
 	"time"
 )
@@ -75,7 +76,7 @@ func TestNormalisePeerFields(t *testing.T) {
 		{"recent agent off CDAP", `{"last_online":"` + recent + `","device_type":"os_agent"}`, map[string]string{"no_signal": "true"}},
 		{"recent mesh agent", `{"last_online":"` + recent + `","device_type":"mesh_agent","mesh_connected":true,"mesh_node_id":"n1"}`,
 			map[string]string{"no_signal": "false", "mesh_connected": "true", "mesh_node_id": `"n1"`}},
-		{"last online in milliseconds", `{"last_online":` + itoa(int(fixedNow.Add(-time.Minute).UnixMilli())) + `}`, map[string]string{"no_signal": "true"}},
+		{"last online in milliseconds", `{"last_online":` + strconv.Itoa(int(fixedNow.Add(-time.Minute).UnixMilli())) + `}`, map[string]string{"no_signal": "true"}},
 		// A time without a zone is UTC, as the database writes it
 		{"last online without a zone", `{"last_online":"` + fixedNow.Add(-time.Minute).UTC().Format("2006-01-02 15:04:05") + `"}`, map[string]string{"no_signal": "true"}},
 		{"last online that is no date", `{"last_online":"yesterday"}`, map[string]string{"no_signal": "false", "last_online": `"yesterday"`}},
@@ -114,12 +115,6 @@ func TestNormalisePeerNull(t *testing.T) {
 		if got := normalisePeer(in, fixedNow); got != nil {
 			t.Errorf("normalisePeer(%#v) = %s, want nil", in, toJSON(t, got))
 		}
-		if got := NormalisePeer(in); got != nil {
-			t.Errorf("NormalisePeer(%#v) = %#v, want nil", in, got)
-		}
-	}
-	if got, ok := NormalisePeer(mustParse(t, `{"id":"X"}`)).(*Object); !ok || got.Str("id") != "X" {
-		t.Errorf("NormalisePeer of a peer = %#v", got)
 	}
 	list := normalisePeers([]any{mustParse(t, `{"id":"A"}`), nil}, fixedNow)
 	if len(list) != 2 || list[0].Str("id") != "A" || list[1] != nil {

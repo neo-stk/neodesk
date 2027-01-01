@@ -5,20 +5,13 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The texts and decisions of a session depend on how JavaScript treats
 // strings: what counts as white space, how a string is quoted, how a number
 // is printed. The helpers here do the same in Go.
-
-// isJSSpace reports whether r is white space for JavaScript's \s and trim().
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200A
-}
 
 // isJSLineEnd reports whether r ends a line for JavaScript's "." in a
 // regular expression.
@@ -26,7 +19,7 @@ func isJSLineEnd(r rune) bool {
 	return r == '\n' || r == '\r' || r == 0x2028 || r == 0x2029
 }
 
-func jsTrim(s string) string { return strings.TrimFunc(s, isJSSpace) }
+func jsTrim(s string) string { return strings.TrimFunc(s, httpx.IsJSSpace) }
 
 // trimReplyBytes trims a server reply that is still raw bytes. JavaScript
 // sees every byte as one character there, so the no-break space 0xA0 counts

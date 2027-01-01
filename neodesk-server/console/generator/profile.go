@@ -2,11 +2,9 @@ package generator
 
 import (
 	"context"
-	"io"
-	"math"
 	"regexp"
-	"strconv"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
@@ -26,9 +24,6 @@ func Prop(v any, name string) any { return prop(v, name) }
 
 // Or is a || b.
 func Or(a, b any) any { return or(a, b) }
-
-// String is String(v).
-func String(v any) string { return jsString(v) }
 
 // Trim is s.trim().
 func Trim(s string) string { return jsTrim(s) }
@@ -99,10 +94,10 @@ func (s *Service) FinalizeSupportBranding(ctx context.Context, input any) *goapi
 	norm := serverinfo.NormalizeServerHost(hostText)
 	host := norm.Host
 	if !norm.Valid {
-		host = jsTrim(jsString(or(branding.Get("server_host"), "")))
+		host = jsTrim(goapi.String(or(branding.Get("server_host"), "")))
 	}
 	useHTTPS := truthy(nullish(branding.Get("use_https"), true))
-	apiPort := jsString(or(branding.Get("api_port"), si.DefaultAPIPort()))
+	apiPort := goapi.String(or(branding.Get("api_port"), si.DefaultAPIPort()))
 	scheme := "http"
 	if useHTTPS {
 		scheme = "https"
@@ -116,18 +111,18 @@ func (s *Service) FinalizeSupportBranding(ctx context.Context, input any) *goapi
 	pubKey := or(or(string(si.ResolvePublicKey(ctx)), branding.Get("public_key")), "")
 
 	branding.Set("server_host", host)
-	branding.Set("relay_host", jsTrim(jsString(or(branding.Get("relay_host"), host))))
+	branding.Set("relay_host", jsTrim(goapi.String(or(branding.Get("relay_host"), host))))
 	branding.Set("api_server", apiServer)
 	branding.Set("api_port", apiPort)
 	branding.Set("use_https", useHTTPS)
 	branding.Set("public_key", pubKey)
 	branding.Set("server_key", pubKey)
-	appName := jsTrim(jsString(or(or(branding.Get("app_name"), branding.Get("company_name")), DefaultAppName)))
+	appName := jsTrim(goapi.String(or(or(branding.Get("app_name"), branding.Get("company_name")), DefaultAppName)))
 	if appName == "" || appName == OldDefaultAppName {
 		appName = DefaultAppName
 	}
 	branding.Set("app_name", appName)
-	branding.Set("company_name", jsTrim(jsString(or(branding.Get("company_name"), appName))))
+	branding.Set("company_name", jsTrim(goapi.String(or(branding.Get("company_name"), appName))))
 	branding.Set("product_name", appName)
 	branding.Set("disable_settings", branding.Get("disable_settings") != false)
 	branding.Set("sku", ProductCompanion)
@@ -145,29 +140,15 @@ var sixHexDigits = regexp.MustCompile(`(?i)^#([0-9a-f]{6})$`)
 // ReadableOnWhite reports a colour on which white text has a contrast of
 // at least 4.5:1.
 func ReadableOnWhite(hex any) bool {
-	m := sixHexDigits.FindStringSubmatch(jsTrim(jsString(or(hex, ""))))
-	if m == nil {
-		return false
-	}
-	var ch [3]float64
-	for i := 0; i < 3; i++ {
-		n, _ := strconv.ParseUint(m[1][i*2:i*2+2], 16, 8)
-		ch[i] = luminanceChannel(n)
-	}
-	lum := 0.2126*ch[0] + 0.7152*ch[1] + 0.0722*ch[2]
-	return 1.05/(lum+0.05) >= 4.5
-}
-
-// luminanceChannel is the linear value of an sRGB channel from 0 to 255,
-// as JavaScript computed it (see luminanceBits).
-func luminanceChannel(n uint64) float64 {
-	return math.Float64frombits(luminanceBits[n&0xff])
+	text := jsTrim(goapi.String(or(hex, "")))
+	ratio, _ := branding.ContrastRatio(text, "#ffffff")
+	return sixHexDigits.MatchString(text) && ratio >= 4.5
 }
 
 // HTTPURLOrEmpty is the URL's normal form when it is an http or https
 // address, "" otherwise.
 func HTTPURLOrEmpty(value any) string {
-	u, ok := ssrfguard.ParseURL(jsTrim(jsString(or(value, ""))))
+	u, ok := ssrfguard.ParseURL(jsTrim(goapi.String(or(value, ""))))
 	if !ok || (u.Protocol != "http:" && u.Protocol != "https:") {
 		return ""
 	}
@@ -179,8 +160,3 @@ func Truthy(v any) bool { return truthy(v) }
 
 // ArtifactDir is the folder of the finished installers.
 func (s *Service) ArtifactDir() string { return s.opts.ArtifactDir }
-
-// UseRandom replaces the source of bundle ids and new signing seeds. The
-// tests that replay what the old routes answered use it to get the ids
-// the recording has; nothing else calls it.
-func (s *Service) UseRandom(r io.Reader) { s.opts.Rand = r }

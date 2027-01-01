@@ -187,7 +187,7 @@ func TestFailingTableKeepsItsRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := ImportAllTables(context.Background(), in.db, dump)
+	res, err := importAllTables(context.Background(), in.db, dump, time.Now, nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -592,10 +592,10 @@ func TestSQLiteNumbersComeBackAsTheyWere(t *testing.T) {
 
 	// numbers a dump holds for text columns
 	parsed := parsedJSON(t, `{"tables":{"settings":[{"key":"whole","value":7},{"key":"fraction","value":7.5},{"key":"big","value":1e21},{"key":"negative","value":-3}]}}`)
-	if _, err := ImportAllTables(ctx, dst.db, parsed); err != nil {
+	if _, err := importAllTables(ctx, dst.db, parsed, time.Now, nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := readStrings(ctx, dst.db, `SELECT key || '=' || value || ':' || typeof(value) FROM settings ORDER BY key`)
+	rows, err := store.ReadStrings(ctx, dst.db, `SELECT key || '=' || value || ':' || typeof(value) FROM settings ORDER BY key`)
 	if err != nil {
 		t.Fatal(err)
 	}

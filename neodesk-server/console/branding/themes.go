@@ -45,9 +45,9 @@ func (s *Service) ListThemes() ([]any, error) {
 			id := strings.Replace(file, ".json", "", 1)
 			themes = append(themes, object(
 				"id", id,
-				"name", or(or(property(data, "displayName"), property(branding, "app_name")), id),
-				"description", or(property(branding, "app_description"), ""),
-				"colors", or(property(branding, "colors"), NewObject()),
+				"name", Or(Or(property(data, "displayName"), property(branding, "app_name")), id),
+				"description", Or(property(branding, "app_description"), ""),
+				"colors", Or(property(branding, "colors"), NewObject()),
 			))
 		})
 	}

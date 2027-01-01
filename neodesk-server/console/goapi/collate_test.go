@@ -17,7 +17,7 @@ func sign(n int) int {
 }
 
 // localeCompare compares two texts with a new collator.
-func localeCompare(a, b string) int { return newCollator().compare(a, b) }
+func localeCompare(a, b string) int { return NewCollator().Compare(a, b) }
 
 func TestLocaleCompare(t *testing.T) {
 	cases := []struct {

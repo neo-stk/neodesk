@@ -46,7 +46,7 @@ func embeddedService(t *testing.T, db *store.DB, commit string, configs *[]map[s
 		must(t, err)
 		request, err := parseJSON(string(raw))
 		must(t, err)
-		*configs = append(*configs, signedConfig(t, jsString(prop(request, "signed_config_b64"))))
+		*configs = append(*configs, signedConfig(t, goapi.String(prop(request, "signed_config_b64"))))
 		out := ""
 		for _, kv := range c.Env {
 			if v, ok := strings.CutPrefix(kv, "NEODESK_CLIENT_OUTPUT_DIR="); ok {

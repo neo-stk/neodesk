@@ -158,7 +158,6 @@ Other fields of `Case`:
 | `Multipart` | Parts of a `multipart/form-data` upload. |
 | `NoCSRF` | Leave out the CSRF token of a write. |
 | `NoSession`, `NoCookies` | Send without the session cookie, or without any cookie. The cookies of that answer are not kept. |
-| `FollowRedirects` | Follow redirects on the console and record the last answer with the list of redirects. Without it the redirect is the answer. |
 | `Volatile`, `VolatileHeaders` | Marks set by hand, see below. |
 | `Covers` | Route IDs this case stands for in the coverage check, when method and path do not say it: `Covers: []string{"POST /api/auth/logout"}`. |
 | `CaptureSecret` | `Capture` for a secret: see "Secrets" below. |
@@ -377,10 +376,6 @@ first request. The summary of a recording ends with the count:
   frozen: 87 (goldens of requests the Go console answers, left as they are)
 ```
 
-A first recording also removes the golden files that no route and no case
-stands for any more (a case that was renamed or deleted). A leftover file
-stays when the Go console answers the request it names.
-
 The hand marks (`Volatile`, the tables in `matrix_params.go`) and the skip
 list work as before for the goldens that are recorded. A mark added to a
 case whose golden is frozen changes nothing, because the file is not
@@ -583,17 +578,15 @@ sent. For a key that names a secret (`token`, `secret`, `password`, `key`,
 `answered by node, not by the Go console` is the failure of
 `CONTRACT_REQUIRE_GO=1`.
 
-The run ends with a summary: answers passed and failed per group, how many
-routes the Go console answers itself, and findings: requests that got no
-answer, requests that ended the session, requests slower than three
-seconds.
+The run ends with a summary: answers passed and failed per group, and
+findings: requests that got no answer, requests that ended the session,
+requests slower than three seconds.
 
 ```
 == contract summary: http://bdgo-ct-1a2b3c-matrix:5000, compared with testdata/golden ==
   matrix/devices                          531 passed      0 failed
   ...
   total                                  6800 passed      0 failed   (55 groups, 2m10s)
-  answered by Go: 757 of 757 matrix routes (node 0, nobody 0)
 ```
 
 ## Who answered
@@ -601,21 +594,16 @@ seconds.
 A Go console started with `CONSOLE_DEBUG_ROUTING=1` (the test stack sets
 it) answers `GET /__nd/routing?method=GET&path=/api/x` with
 `{"handler":"go"}`: it answers every request itself. The suite asks once
-per route and case. Without `CONTRACT_REQUIRE_GO` the summary
-only counts. For a socket case it adds `upgrade=websocket` and the answer
+per route and case. For a socket case it adds `upgrade=websocket` and the answer
 says whether a Go socket takes the upgrade.
 
 ## The route list and the skip list
 
-`testdata/routes.json` is a trimmed copy of the route inventory. Make it
-again after the inventory changed:
-
-    cd neodesk-server/console/contract && go generate
-
-(in the dev container, where the inventory is at `/notes/inventory.json`).
+`testdata/routes.json` lists the routes. A change that adds, renames or
+removes a route changes it by hand.
 
 Routes of other apps than `console` (the client API on port 21121) and
-routes the inventory marks as not reachable are not sent, and the coverage
+routes the list marks as not reachable are not sent, and the coverage
 check does not ask for them. Where the console registers the same method
 and path twice (`GET /api/devices` and `GET /api/devices (2)`), one request
 stands for both and is filed under the one registered last: the first steps
@@ -631,9 +619,8 @@ app's pages, is on the list as well: pages get cases. The rule for
 borderline routes is in the comment above the list.
 `TestEveryRouteIsCovered` names the skipped routes that have no case yet.
 
-`matrix_params.go` holds the placeholders. A GET route can be pointed at
-something that exists (`matrixRouteParams`, seeded devices are `900100001`
-to `900100020`). Writes always get IDs that do not exist. `matrixQueries`
+`matrix_params.go` holds the placeholders, IDs that do not exist.
+`matrixQueries`
 gives a GET route a query where its default order changes by the minute
 (`GET /api/devices` is sorted by last contact; the matrix asks for
 `sort_by=id`). `matrixHeaders` gives a request headers of its own where

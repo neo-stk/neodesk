@@ -720,7 +720,7 @@ func signedNumberString(f float64) string {
 
 // parseIntPrefix is parseInt(s, 10).
 func parseIntPrefix(s string) (float64, bool) {
-	s = strings.TrimLeftFunc(s, isSpace)
+	s = strings.TrimLeftFunc(s, httpx.IsJSSpace)
 	i := 0
 	if i < len(s) && (s[i] == '+' || s[i] == '-') {
 		i++

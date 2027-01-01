@@ -1,6 +1,7 @@
 package branding
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -12,6 +13,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 const (
@@ -33,15 +37,6 @@ var (
 	reFontWeight   = regexp.MustCompile(`font-weight:[` + jsSpaceClass + `]*(\d+)`)
 	reThreeDigits  = regexp.MustCompile(`^\d{3}$`)
 )
-
-// CuratedFonts returns the built-in font list.
-func CuratedFonts() []any {
-	out := make([]any, len(curatedFonts))
-	for i := range curatedFonts {
-		out[i] = curatedFontObject(i)
-	}
-	return out
-}
 
 func curatedFontObject(i int) *Object {
 	f := curatedFonts[i]
@@ -72,8 +67,8 @@ func sanitizeFontName(family any) string {
 // a family that leaves no folder name.
 func fontFolderName(family any) (string, bool) {
 	var kept strings.Builder
-	for _, r := range toString(or(family, "")) {
-		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || isJSSpace(r) {
+	for _, r := range toString(Or(family, "")) {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || httpx.IsJSSpace(r) {
 			kept.WriteRune(r)
 		}
 	}
@@ -81,15 +76,10 @@ func fontFolderName(family any) (string, bool) {
 	return safe, safe != ""
 }
 
-// EscapeCSSString makes text safe inside a quoted CSS string: quotes and
+// escapeCSSString makes text safe inside a quoted CSS string: quotes and
 // the backslash get a backslash, control characters become hex escapes.
-func EscapeCSSString(value any) (out string, err error) {
-	defer catch(&err)
-	return escapeCSSString(value), nil
-}
-
 func escapeCSSString(value any) string {
-	s := toString(or(value, ""))
+	s := toString(Or(value, ""))
 	var b strings.Builder
 	b.Grow(len(s))
 	for i := 0; i < len(s); i++ {
@@ -110,7 +100,7 @@ func escapeCSSString(value any) string {
 }
 
 func (s *Service) ensureFontsDir() {
-	if !exists(s.opts.FontsDir) {
+	if !files.Exists(s.opts.FontsDir) {
 		if err := os.MkdirAll(s.opts.FontsDir, 0o777); err != nil {
 			panic(fsError(err, "mkdir", s.opts.FontsDir))
 		}
@@ -166,16 +156,11 @@ func fontFiles(dir string) (files []string, weights []any) {
 	return files, weights
 }
 
-// IsFontDownloaded reports whether a font family has a folder with at
+// isFontDownloaded reports whether a font family has a folder with at
 // least one font file.
-func (s *Service) IsFontDownloaded(family any) (downloaded bool, err error) {
-	defer catch(&err)
-	return s.isFontDownloaded(family), nil
-}
-
 func (s *Service) isFontDownloaded(family any) bool {
 	dir := s.fontDir(sanitizeFontName(family))
-	if !exists(dir) {
+	if !files.Exists(dir) {
 		return false
 	}
 	files, _ := fontFiles(dir)
@@ -222,9 +207,6 @@ func familyLower(f any) string {
 	family := property(f, "family")
 	text, ok := family.(string)
 	if !ok {
-		if family == nil || family == Undefined {
-			throwType("Cannot read properties of " + toString(family) + " (reading 'toLowerCase')")
-		}
 		throwType("f.family.toLowerCase is not a function")
 	}
 	return toLower(text)
@@ -259,7 +241,7 @@ func (s *Service) SearchGoogleFonts(query, category string) (fonts []any, err er
 			fonts = append([]any{custom}, fonts...)
 		}
 	}
-	if exists(s.opts.FontCacheFile) {
+	if files.Exists(s.opts.FontCacheFile) {
 		// A cache file that is broken, or broken from some entry on,
 		// adds what came before the broken part.
 		_ = try(func() {
@@ -307,22 +289,17 @@ func (s *Service) SearchGoogleFonts(query, category string) (fonts []any, err er
 	return fonts, nil
 }
 
-// GetLocalFont describes an installed font: its stylesheet, the weights
+// getLocalFont describes an installed font: its stylesheet, the weights
 // of its font files and their number. It answers nil when the font has
 // no font.css, and for a name that gives no folder name (no ASCII letter
 // or digit), which no installed font can have.
-func (s *Service) GetLocalFont(family any) (font *Object, err error) {
-	defer catch(&err)
-	return s.getLocalFont(family), nil
-}
-
 func (s *Service) getLocalFont(family any) *Object {
 	safeName, ok := fontFolderName(family)
 	if !ok {
 		return nil
 	}
 	dir := s.fontDir(safeName)
-	if !exists(s.fontFile(safeName, "font.css")) {
+	if !files.Exists(s.fontFile(safeName, "font.css")) {
 		return nil
 	}
 	files, weights := fontFiles(dir)
@@ -354,13 +331,13 @@ func (s *Service) ListLocalFonts() (fonts []any, err error) {
 		if try(func() { dir = s.fontDir(name) }) != nil {
 			continue
 		}
-		if !exists(s.fontFile(name, "font.css")) {
+		if !files.Exists(s.fontFile(name, "font.css")) {
 			continue
 		}
-		files, weights := fontFiles(dir)
+		fontNames, weights := fontFiles(dir)
 		var family any = name
 		var category any = "sans-serif"
-		if metaFile := s.fontFile(name, "meta.json"); exists(metaFile) {
+		if metaFile := s.fontFile(name, "meta.json"); files.Exists(metaFile) {
 			_ = try(func() {
 				raw, err := os.ReadFile(metaFile)
 				if err != nil {
@@ -391,7 +368,7 @@ func (s *Service) ListLocalFonts() (fonts []any, err error) {
 			"category", category,
 			"css_path", "/fonts/"+name+"/font.css",
 			"weights", weights,
-			"file_count", float64(len(files)),
+			"file_count", float64(len(fontNames)),
 		))
 	}
 	return fonts, nil
@@ -402,7 +379,7 @@ func (s *Service) ListLocalFonts() (fonts []any, err error) {
 func (s *Service) DeleteLocalFont(family any) (deleted bool, err error) {
 	defer catch(&err)
 	dir := s.fontDir(sanitizeFontName(family))
-	if !exists(dir) {
+	if !files.Exists(dir) {
 		return false, nil
 	}
 	if err := os.RemoveAll(dir); err != nil {
@@ -447,7 +424,7 @@ func (s *Service) RegisterUploadedFont(family any, filePath, fileName string) (f
 		throw(NotAFont)
 	}
 	dir := s.fontDir(safeName)
-	if !exists(dir) {
+	if !files.Exists(dir) {
 		if err := os.MkdirAll(dir, 0o777); err != nil {
 			return nil, fsError(err, "mkdir", dir)
 		}
@@ -480,7 +457,7 @@ func (s *Service) RegisterUploadedFont(family any, filePath, fileName string) (f
 // its folder name. It throws "Font family name is required" for a blank
 // family and "Invalid font family name" for one that gives no folder name.
 func uploadedFontName(family any) (display, safeName string) {
-	display = substring(trim(toString(or(family, "Custom Font"))), 80)
+	display = substring(trim(toString(Or(family, "Custom Font"))), 80)
 	if display == "" {
 		throw("Font family name is required")
 	}
@@ -511,15 +488,6 @@ func copyFile(from, to string) error {
 	return fsError(out.Close(), "copyfile", both)
 }
 
-// GenerateFontCSS returns the font part of the stylesheet: an @import for
-// each chosen font that is installed, the --font-heading and
-// --font-family properties, and the rule that gives headings the heading
-// font.
-func (s *Service) GenerateFontCSS(headingFont, bodyFont any) (css string, err error) {
-	defer catch(&err)
-	return s.generateFontCSS(headingFont, bodyFont), nil
-}
-
 // trimmedFont is font && font.trim() for a font setting.
 func trimmedFont(font any, name string) string {
 	if !Truthy(font) {
@@ -532,6 +500,10 @@ func trimmedFont(font any, name string) string {
 	return trim(text)
 }
 
+// generateFontCSS returns the font part of the stylesheet: an @import for
+// each chosen font that is installed, the --font-heading and
+// --font-family properties, and the rule that gives headings the heading
+// font.
 func (s *Service) generateFontCSS(headingFont, bodyFont any) string {
 	var imports, vars []string
 	heading := trimmedFont(headingFont, "headingFont")
@@ -662,9 +634,6 @@ func (s *Service) DownloadFont(ctx context.Context, family string, weights any) 
 	}
 	list, ok := weights.([]any)
 	if !ok {
-		if weights == nil {
-			throwType("Cannot read properties of null (reading 'filter')")
-		}
 		throwType("weights.filter is not a function")
 	}
 	var available []any
@@ -701,7 +670,7 @@ func (s *Service) DownloadFont(ctx context.Context, family string, weights any) 
 
 	safeName := sanitizeFontName(family)
 	dir := s.fontDir(safeName)
-	if !exists(dir) {
+	if !files.Exists(dir) {
 		if err := os.MkdirAll(dir, 0o777); err != nil {
 			return nil, fsError(err, "mkdir", dir)
 		}
@@ -734,7 +703,7 @@ func (s *Service) DownloadFont(ctx context.Context, family string, weights any) 
 			continue
 		}
 		files = append(files, fileName)
-		faces = append(faces, fontFaceCSS(orText(trim(family), "sans-serif"), weight, "/fonts/"+safeName+"/"+fileName, "woff2"))
+		faces = append(faces, fontFaceCSS(cmp.Or(trim(family), "sans-serif"), weight, "/fonts/"+safeName+"/"+fileName, "woff2"))
 	}
 	if len(files) > 0 {
 		if err := writeFile(s.fontFile(safeName, "font.css"), []byte(wellFormed(strings.Join(faces, "\n\n")))); err != nil {
@@ -747,13 +716,6 @@ func (s *Service) DownloadFont(ctx context.Context, family string, weights any) 
 		"files", files,
 		"css_path", "/fonts/"+safeName+"/font.css",
 	), nil
-}
-
-func orText(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }
 
 // joinValues is Array.prototype.join.

@@ -6,11 +6,14 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"maps"
 	"mime"
 	"net"
 	"net/http"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -24,12 +27,9 @@ type Answer struct {
 	Status int `json:"status"`
 	// Failed says why there is no answer: "timeout" when the console did
 	// not answer in time, "connection" when the connection broke.
-	Failed string `json:"failed,omitempty"`
-	// Redirects lists the Location of every redirect that was followed
-	// before this answer (cases with FollowRedirects).
-	Redirects []string            `json:"redirects,omitempty"`
-	Headers   map[string][]string `json:"headers,omitempty"`
-	Body      Body                `json:"body"`
+	Failed  string              `json:"failed,omitempty"`
+	Headers map[string][]string `json:"headers,omitempty"`
+	Body    Body                `json:"body"`
 
 	// raw is the answer as the console sent it, for what normalizing takes
 	// out: a header off the allowlist or a cookie's value for a capture, a
@@ -273,7 +273,7 @@ func (n *Normalizer) maskJSON(value any) any {
 			v[i] = n.maskJSON(element)
 		}
 	case map[string]any:
-		for _, key := range sortedKeys(v) {
+		for _, key := range slices.Sorted(maps.Keys(v)) {
 			child := v[key]
 			masked := n.secrets.mask(key)
 			if masked != key {
@@ -384,11 +384,7 @@ func decodeJSON(data []byte) (any, error) {
 	return value, nil
 }
 
-type jsonError string
-
-func (e jsonError) Error() string { return string(e) }
-
-const errTrailingJSON = jsonError("more than one JSON value")
+var errTrailingJSON = errors.New("more than one JSON value")
 
 // encodeJSON writes a value the way goldens hold it: keys sorted, no HTML
 // escaping, one line.
@@ -403,16 +399,11 @@ func encodeJSON(value any) json.RawMessage {
 	return json.RawMessage(bytes.TrimRight(buf.Bytes(), "\n"))
 }
 
-// NormalizeHeaders reduces response headers to the allowlist. Names are in
+// normalizeHeaders reduces response headers to the allowlist. Names are in
 // lower case. What changes from one answer to the next without meaning
 // anything is replaced by a placeholder: see the rules at keptHeaders.
-func NormalizeHeaders(header http.Header, n *Normalizer) map[string][]string {
-	return normalizeHeaders(header, n, nil)
-}
-
-// normalizeHeaders is NormalizeHeaders for an answer whose body has the
-// inline scripts scripts (inlineScriptHashes): a policy's hash of one of
-// them becomes a word.
+// scripts are the inline scripts of the answer's body
+// (inlineScriptHashes): a policy's hash of one of them becomes a word.
 func normalizeHeaders(header http.Header, n *Normalizer, scripts map[string]bool) map[string][]string {
 	out := map[string][]string{}
 	for name, values := range header {

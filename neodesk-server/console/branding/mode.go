@@ -9,7 +9,6 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/brandmode"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/gate"
 )
 
 // The branding mode (package brandmode): "neodesk" shows NeoDesk's name,
@@ -278,6 +277,3 @@ func (s *Service) writeMode(ctx context.Context, mode string, newRevision bool) 
 	}
 	return nil
 }
-
-// hidePoweredBy is the gate's answer, asked at every read.
-func hidePoweredBy() bool { return gate.HidePoweredBy() }

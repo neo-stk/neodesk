@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // The checks in this file read cleaned SVG markup the way a browser reads
@@ -156,8 +158,8 @@ func svgProblems(markup string) []string {
 // svgShapes are the elements that draw, and svgGeometry their attributes
 // that say what and where.
 var (
-	svgShapes   = setOf("path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "tspan")
-	svgGeometry = setOf("d", "points", "x", "y", "width", "height", "rx", "ry", "cx", "cy", "r", "x1", "y1", "x2", "y2",
+	svgShapes   = sets.Of("path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "tspan")
+	svgGeometry = sets.Of("d", "points", "x", "y", "width", "height", "rx", "ry", "cx", "cy", "r", "x1", "y1", "x2", "y2",
 		"fill", "stroke", "stroke-width", "transform", "opacity", "class", "clip-path", "style")
 )
 
