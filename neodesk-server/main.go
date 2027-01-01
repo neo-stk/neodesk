@@ -3,6 +3,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	cryptoRand "crypto/rand"
 	"crypto/sha256"
@@ -431,6 +432,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 
 	// Initialize database
 	swapRestoredDatabase(cfg.DBPath)
+	repairDamagedDatabase(cfg.DBPath)
 	moveAsideRustDeskDatabase(cfg.DBPath)
 	database, err := db.Open(cfg.DBPath)
 	if err != nil {
@@ -1894,6 +1896,28 @@ func swapRestoredDatabase(dsn string) {
 	}
 	if swapped {
 		log.Printf("Restored database put in place: %s", dsn)
+	}
+}
+
+// repairDamagedDatabase carries out the repair somebody asked for on the
+// Backups page or with neodesk-server repair-database, before anything opens
+// the database. When it fails the server starts on the file as it is.
+func repairDamagedDatabase(dsn string) {
+	lower := strings.ToLower(dsn)
+	if strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://") {
+		return
+	}
+	state, err := backup.RepairDatabase(context.Background(), dsn, time.Now(), func(dir string) (int64, error) {
+		free, _, _, err := updater.StatFree(dir)
+		return free, err
+	})
+	if err != nil {
+		log.Printf("ERROR: the database was not repaired: %v", err)
+		return
+	}
+	if state != nil {
+		log.Printf("Database repaired. Emptied: %s. Rebuilt without a loss: %s. The damaged file is %s",
+			cmp.Or(strings.Join(state.Emptied, ", "), "none"), cmp.Or(strings.Join(state.Rebuilt, ", "), "none"), state.Kept)
 	}
 }
 

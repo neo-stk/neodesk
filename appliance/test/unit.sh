@@ -99,6 +99,28 @@ else
 	fail "set valid timezone"
 fi
 
+# The damaged tables, and their repair with the restart that carries it out
+printf '#!/bin/sh\necho "server $*" >>"%s/calls"\necho "tickets"\n[ "$2" != --check ] || exit 3\n' "$work" >"$work/bin/repairs"
+chmod +x "$work/bin/repairs"
+status=0
+out=$(NEODESK_APPLIANCE_SERVER_BIN=$work/bin/repairs run database check) || status=$?
+if [ "$status" = 3 ] && [ "$out" = tickets ] && ! grep -q 'restart neodesk-server' "$work/calls"; then
+	pass "database check names the damaged tables and changes nothing"
+else
+	fail "database check: status $status, $out"
+fi
+if NEODESK_APPLIANCE_SERVER_BIN=$work/bin/repairs run database repair >/dev/null &&
+	[ "$(tail -n 2 "$work/calls")" = "$(printf 'server repair-database --yes\nsystemctl restart neodesk-server.service')" ]; then
+	pass "database repair asks for the repair and restarts the server"
+else
+	fail "database repair: $(tail -n 2 "$work/calls")"
+fi
+if NEODESK_APPLIANCE_SERVER_BIN=$work/bin/no-server run database repair >/dev/null 2>&1 || [ "$(grep -c 'restart neodesk-server' "$work/calls")" != 1 ]; then
+	fail "a repair the server refuses restarts it"
+else
+	pass "a repair the server refuses restarts nothing"
+fi
+
 codes=$work/root/etc/neodesk/setup-code
 # The API key takes the place of whatever has its name
 key=$work/root/opt/neodesk/.api_key

@@ -410,6 +410,9 @@ func (s *Service) CreateFullBackup(ctx context.Context) ([]byte, string, error) 
 	if err != nil {
 		return nil, "", fmt.Errorf("back up the database: %w", err)
 	}
+	for table, err := range dump.damaged {
+		_ = s.o.Store.SkipDamaged(table, err)
+	}
 	missing := dump.Missing
 	// The dumps hold password hashes, second-factor secrets and
 	// recovery codes: readable by their owner only (L409)

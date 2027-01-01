@@ -679,7 +679,11 @@
       "status": "Server: {server}",
       "timezone_ask": "Tijdzone, zoals Europe/Berlin. Het updatevenster volgt die.",
       "timezone_done": "De tijdzone is nu {zone}.",
-      "zone_host": "Tijdzone: {zone}    Hostnaam: {host}"
+      "zone_host": "Tijdzone: {zone}    Hostnaam: {host}",
+      "menu_database": "Database controleren",
+      "database_ok": "Geen enkele tabel van de database is beschadigd.",
+      "database_ask": "De database is beschadigd. Nu repareren en de server opnieuw starten? Actieve sessies eindigen.\n\n{report}",
+      "database_started": "De server repareert de database en start opnieuw."
     }
   },
   "attestation": {
@@ -1428,7 +1432,9 @@
     "value_computer": "de computer",
     "value_server_page": "de pagina Server",
     "value_command_line": "de opdrachtregel",
-    "value_installer": "het installatieprogramma"
+    "value_installer": "het installatieprogramma",
+    "action_database_repaired": "Reparatie van de database",
+    "action_damaged_database_deleted": "Beschadigd databasebestand verwijderd"
   },
   "auditforward": {
     "action_failed": "Dat is niet gelukt: {reason}",
@@ -1595,7 +1601,8 @@
     "detections_chain": "De hashketen van het auditlogboek elke dag controleren",
     "unit_minutes": "minuten",
     "unit_devices": "apparaten",
-    "unit_devices_within": "apparaten binnen"
+    "unit_devices_within": "apparaten binnen",
+    "chain_gap": "Een reparatie van de database heeft het auditlogboek geleegd op {when}. Vermeldingen tot en met nummer {seq} ontbreken, tenzij een back-up ze heeft teruggebracht."
   },
   "auth": {
     "account_disabled": "Dit account is uitgeschakeld. Neem contact op met een beheerder.",
@@ -2081,7 +2088,47 @@
     "restored_org_accounts": "Deze accounts van organisaties waren op deze server verwijderd. Ze zijn terug zonder wachtwoord. Stel met neodesk organizations user-set ORG-ID USER-ID -f password=... een nieuw in om een account te laten aanmelden: {names}",
     "restored_no_way_in": "Kun je met geen enkel account uit de back-up aanmelden, stel dan op de server zelf een nieuw wachtwoord in: neodesk-server reset-password",
     "restored_accounts_enabled": "Deze accounts waren op deze server verwijderd. Ze zijn terug en kunnen zich aanmelden: {names}",
-    "table_chat": "Chatberichten"
+    "table_chat": "Chatberichten",
+    "damaged_title": "Beschadigde database",
+    "damaged_note": "Deze tabellen van de database zijn beschadigd. Alles wat ze gebruikt, werkt niet:",
+    "damaged_index": "In deze tabellen is alleen een index beschadigd, dus bij een reparatie gaat niets verloren: {tables}.",
+    "repair_title": "Database repareren",
+    "repair_help": "Maakt de beschadigde tabellen leeg en bewaart al het andere. Je kunt ze daarna vullen uit een back-up. De server start opnieuw.",
+    "repair_button": "Repareren…",
+    "repair_question": "Database repareren?",
+    "repair_message": "De server start opnieuw met een nieuw databasebestand. Deze tabellen zijn dan leeg, totdat je ze terugzet uit een back-up: {tables}.",
+    "repair_message_index": "De server start opnieuw met een nieuw databasebestand. Er gaat niets verloren.",
+    "repair_message_file": "Het beschadigde bestand blijft op de server totdat je het verwijdert. Maak eerst een snapshot van de machine als dat kan.",
+    "repair_confirm": "Repareren en opnieuw starten",
+    "repair_running": "De server start opnieuw en repareert de database. Houd deze pagina open.",
+    "repair_by_hand": "Start de server nu opnieuw. Hij repareert de database bij het starten.",
+    "repair_failed": "De laatste reparatie heeft niets veranderd: {error}",
+    "repaired_title": "Gerepareerde database",
+    "emptied_title": "Leeg sinds de reparatie: {tables}",
+    "emptied_help": "Zet ze hieronder terug uit een back-up. Al het andere blijft zoals het is.",
+    "kept_title": "Beschadigd databasebestand, {size}",
+    "kept_help": "Bewaard als {file}. Verwijder het zodra er niets meer ontbreekt.",
+    "kept_question": "Beschadigd databasebestand verwijderen?",
+    "kept_message": "{file} wordt definitief verwijderd.",
+    "only_emptied": "Alleen de tabellen die de reparatie heeft geleegd",
+    "only_emptied_hint": "{tables}. Al het andere in de database blijft zoals het nu is.",
+    "confirm_emptied": "Deze tabellen worden gevuld uit {file}: {tables}. Rijen die sinds de reparatie zijn geschreven, blijven.",
+    "filled_rows": "Rijen terug in {table}: {added}",
+    "filled_rows_kept": "Rijen terug in {table}: {added}, weggelaten omdat er nieuwere zijn: {kept}",
+    "repair_postgres": "Deze server gebruikt PostgreSQL. Repareer de tabellen met de hulpmiddelen van PostgreSQL.",
+    "repair_impossible": "De console kan deze database niet repareren: {error}",
+    "repair_refused": "De server heeft de inhoud van deze tabellen nodig, dus een reparatie maakt ze niet leeg: {tables}. Zet een back-up terug op een nieuwe server.",
+    "repair_nothing": "Er is geen beschadigde tabel meer.",
+    "repair_changed": "Er is nu nog een tabel beschadigd. Laad de pagina opnieuw en controleer de lijst.",
+    "repair_no_space": "De reparatie heeft nog {missing} vrije ruimte nodig in {folder}.",
+    "fill_nothing": "Er zijn geen tabellen die een reparatie heeft geleegd.",
+    "fill_other_server": "Deze back-up is op een andere server gemaakt. De rijen zouden hier bij de verkeerde accounts en apparaten horen.",
+    "loss_audit_log": "De vermeldingen zijn weg, tenzij ze in een back-up staan. Tot de reparatie kan niemand inloggen.",
+    "loss_sign_ins": "Daarna moet iedereen opnieuw inloggen.",
+    "table_ticket_comments": "Opmerkingen bij tickets",
+    "table_ticket_files": "Bestanden bij tickets",
+    "table_sign_ins": "Aanmeldingen bij de console",
+    "table_app_sign_ins": "Aanmeldingen in de apps"
   },
   "branding": {
     "app_name": "Applicatienaam",

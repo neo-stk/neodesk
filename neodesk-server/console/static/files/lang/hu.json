@@ -685,7 +685,11 @@
       "status": "Szerver: {server}",
       "timezone_ask": "Időzóna, például Europe/Berlin. A frissítési ablak ehhez igazodik.",
       "timezone_done": "Az időzóna most {zone}.",
-      "zone_host": "Időzóna: {zone}    Gépnév: {host}"
+      "zone_host": "Időzóna: {zone}    Gépnév: {host}",
+      "menu_database": "Adatbázis ellenőrzése",
+      "database_ok": "Az adatbázis egyetlen táblája sem sérült.",
+      "database_ask": "Az adatbázis sérült. Megjavítod, és most újraindítod a szervert? Az aktív munkamenetek véget érnek.\n\n{report}",
+      "database_started": "A szerver megjavítja az adatbázist, és újraindul."
     }
   },
   "attestation": {
@@ -1434,7 +1438,9 @@
     "value_computer": "a számítógép",
     "value_server_page": "a Szerver oldal",
     "value_command_line": "a parancssor",
-    "value_installer": "a telepítő"
+    "value_installer": "a telepítő",
+    "action_database_repaired": "Adatbázis javítása",
+    "action_damaged_database_deleted": "Sérült adatbázisfájl törölve"
   },
   "auditforward": {
     "action_failed": "Nem sikerült: {reason}",
@@ -1601,7 +1607,8 @@
     "detections_chain": "Az auditnapló hash-láncának napi ellenőrzése",
     "unit_minutes": "perc",
     "unit_devices": "eszköz",
-    "unit_devices_within": "eszköz ennyi idő alatt:"
+    "unit_devices_within": "eszköz ennyi idő alatt:",
+    "chain_gap": "Az adatbázis javítása kiürítette az auditnaplót: {when}. A(z) {seq}. számig hiányoznak a bejegyzések, hacsak egy biztonsági mentés vissza nem hozta őket."
   },
   "auth": {
     "account_disabled": "Ez a fiók le van tiltva. Forduljon egy rendszergazdához.",
@@ -2087,7 +2094,47 @@
     "restored_org_accounts": "Ezeket a szervezeti fiókokat törölték ezen a kiszolgálón. Jelszó nélkül kerültek vissza. Ahhoz, hogy egy fiók bejelentkezhessen, állítson be újat ezzel: neodesk organizations user-set ORG-ID USER-ID -f password=... Fiókok: {names}",
     "restored_no_way_in": "Ha a biztonsági mentés egyik fiókjával sem lehet bejelentkezni, állítson be új jelszót magán a kiszolgálón: neodesk-server reset-password",
     "restored_accounts_enabled": "Ezeket a fiókokat törölték ezen a kiszolgálón. Visszakerültek, és be lehet velük jelentkezni: {names}",
-    "table_chat": "Csevegőüzenetek"
+    "table_chat": "Csevegőüzenetek",
+    "damaged_title": "Sérült adatbázis",
+    "damaged_note": "Az adatbázis ezen táblái sérültek. Ami ezeket használja, nem működik:",
+    "damaged_index": "Ezekben a táblákban csak egy index sérült, így a javítással semmi sem vész el: {tables}.",
+    "repair_title": "Adatbázis javítása",
+    "repair_help": "Kiüríti a sérült táblákat, minden mást megtart. Utána feltöltheted őket egy biztonsági mentésből. A szerver újraindul.",
+    "repair_button": "Javítás…",
+    "repair_question": "Javítod az adatbázist?",
+    "repair_message": "A szerver új adatbázisfájllal indul újra. Ezek a táblák üresek lesznek, amíg vissza nem állítod őket egy biztonsági mentésből: {tables}.",
+    "repair_message_index": "A szerver új adatbázisfájllal indul újra. Semmi sem vész el.",
+    "repair_message_file": "A sérült fájl a szerveren marad, amíg nem törlöd. Ha tudsz, készíts előbb pillanatképet a gépről.",
+    "repair_confirm": "Javítás és újraindítás",
+    "repair_running": "A szerver újraindul és megjavítja az adatbázist. Hagyd nyitva ezt az oldalt.",
+    "repair_by_hand": "Most indítsd újra a szervert. Indításkor megjavítja az adatbázist.",
+    "repair_failed": "A legutóbbi javítás semmit sem változtatott: {error}",
+    "repaired_title": "Megjavított adatbázis",
+    "emptied_title": "Üres a javítás óta: {tables}",
+    "emptied_help": "Állítsd vissza őket lent egy biztonsági mentésből. Minden más marad, ahogy van.",
+    "kept_title": "Sérült adatbázisfájl, {size}",
+    "kept_help": "A helye: {file}. Töröld, ha már semmi sem hiányzik.",
+    "kept_question": "Törlöd a sérült adatbázisfájlt?",
+    "kept_message": "A(z) {file} véglegesen törlődik.",
+    "only_emptied": "Csak a javítás által kiürített táblák",
+    "only_emptied_hint": "{tables}. Az adatbázisban minden más marad, ahogy most van.",
+    "confirm_emptied": "Ezek a táblák innen töltődnek fel: {file}. Táblák: {tables}. A javítás óta írt sorok megmaradnak.",
+    "filled_rows": "Visszahozott sorok, {table}: {added}",
+    "filled_rows_kept": "Visszahozott sorok, {table}: {added}, újabbak miatt kihagyva: {kept}",
+    "repair_postgres": "Ez a szerver PostgreSQL-t használ. A táblákat a PostgreSQL saját eszközeivel javítsd.",
+    "repair_impossible": "A konzol nem tudja megjavítani ezt az adatbázist: {error}",
+    "repair_refused": "A szervernek szüksége van ezeknek a tábláknak a tartalmára, ezért a javítás nem üríti ki őket: {tables}. Állíts vissza egy biztonsági mentést egy új szerveren.",
+    "repair_nothing": "Már egyetlen tábla sem sérült.",
+    "repair_changed": "Közben egy másik tábla is megsérült. Töltsd újra az oldalt, és nézd át a listát.",
+    "repair_no_space": "A javításhoz még {missing} szabad hely kell itt: {folder}.",
+    "fill_nothing": "Nincs olyan tábla, amelyet javítás ürített ki.",
+    "fill_other_server": "Ez a biztonsági mentés egy másik szerveren készült. A sorai itt rossz fiókokhoz és eszközökhöz tartoznának.",
+    "loss_audit_log": "A bejegyzései elvesznek, ha nincsenek meg egy biztonsági mentésben. A javításig senki sem tud bejelentkezni.",
+    "loss_sign_ins": "Utána mindenkinek újra be kell jelentkeznie.",
+    "table_ticket_comments": "Jegyek megjegyzései",
+    "table_ticket_files": "Jegyek fájljai",
+    "table_sign_ins": "Bejelentkezések a konzolba",
+    "table_app_sign_ins": "Bejelentkezések az alkalmazásokban"
   },
   "branding": {
     "app_name": "Alkalmazás neve",

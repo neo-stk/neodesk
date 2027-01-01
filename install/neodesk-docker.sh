@@ -1582,11 +1582,12 @@ backup_dir() { printf '%s\n' "$NEODESK_DIR/backups"; }
 # ($CLI_VOLUME) stays out: its token is no data to restore. An update's
 # backup, the one with a FOLDER, leaves the imported Companion releases out
 # too: they are some hundred MB each, and restore_volumes keeps the ones that
-# are there.
+# are there. The damaged database file a repair kept (backup.DamagedSuffix of
+# the server) is in no backup.
 backup_volumes() {
     local dir name image old from="${1:-$NEODESK_DIR}" pg_started=false dumped=true
-    local -a without=()
-    [ -z "${1:-}" ] || without=(--exclude=console/modules/neodesk-companion-releases
+    local -a without=(--exclude='neodesk/*.damaged-*')
+    [ -z "${1:-}" ] || without+=(--exclude=console/modules/neodesk-companion-releases
         --exclude=console/modules/neodesk-companion-releases-official)
     dir=$(backup_dir)
     mkdir -p "$dir"
@@ -1596,7 +1597,7 @@ backup_volumes() {
     if [ -z "$image" ] || ! docker image inspect "$image" >/dev/null 2>&1; then image=$(image_ref); fi
     docker run --rm --entrypoint tar --user 0 \
         -v "$DATA_VOLUME:/backup/neodesk:ro" -v "$CONSOLE_VOLUME:/backup/console:ro" -v "$dir:/out" \
-        "$image" czf "/out/$name.tar.gz" ${without[@]+"${without[@]}"} -C /backup neodesk console >/dev/null \
+        "$image" czf "/out/$name.tar.gz" "${without[@]}" -C /backup neodesk console >/dev/null \
         || { rm -f "$dir/$name.tar.gz"; die "The backup of the volumes failed; nothing was changed." "Is there free disk space? df -h $dir"; }
     cp -p "$from/docker-compose.yml" "$dir/$name.docker-compose.yml" 2>/dev/null || true
     cp -p "$from/docker-compose.override.yml" "$dir/$name.docker-compose.override.yml" 2>/dev/null || true
@@ -1697,13 +1698,13 @@ whole_archive() {
 # restore_volumes FILE: the volumes as the backup has them. The data volume
 # is the archive's folder neodesk, or rustdesk in a backup of 3.6.0-rc.4 or
 # older: it is mounted under both names. The imported Companion releases stay:
-# an update's backup has none.
+# an update's backup has none. So does the damaged file of a database repair.
 restore_volumes() {
     whole_archive "$1" || return 1
     docker run --rm --entrypoint sh --user 0 \
         -v "$DATA_VOLUME:/backup/neodesk" -v "$CONSOLE_VOLUME:/backup/console" \
         -v "$DATA_VOLUME:/backup/rustdesk" -v "$(dirname "$1"):/in:ro" \
-        "$(image_ref)" -c 'find /backup/neodesk /backup/console -mindepth 1 ! -path /backup/console/modules ! -path "/backup/console/modules/neodesk-companion-releases*" -delete && tar xzf "/in/$1" -C /backup' \
+        "$(image_ref)" -c 'find /backup/neodesk /backup/console -mindepth 1 ! -path /backup/console/modules ! -path "/backup/console/modules/neodesk-companion-releases*" ! -path "/backup/neodesk/*.damaged-*" -delete && tar xzf "/in/$1" -C /backup' \
         sh "$(basename "$1")"
 }
 

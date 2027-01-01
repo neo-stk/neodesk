@@ -679,7 +679,11 @@
       "status": "Server: {server}",
       "timezone_ask": "Zeitzone, etwa Europe/Berlin. Das Update-Fenster richtet sich danach.",
       "timezone_done": "Die Zeitzone ist jetzt {zone}.",
-      "zone_host": "Zeitzone: {zone}    Hostname: {host}"
+      "zone_host": "Zeitzone: {zone}    Hostname: {host}",
+      "menu_database": "Datenbank prüfen",
+      "database_ok": "Keine Tabelle der Datenbank ist beschädigt.",
+      "database_ask": "Die Datenbank ist beschädigt. Jetzt reparieren und den Server neu starten? Aktive Sitzungen enden.\n\n{report}",
+      "database_started": "Der Server repariert die Datenbank und startet neu."
     }
   },
   "attestation": {
@@ -1428,7 +1432,9 @@
     "value_computer": "dem Computer",
     "value_server_page": "die Seite „Server“",
     "value_command_line": "die Befehlszeile",
-    "value_installer": "das Installationsprogramm"
+    "value_installer": "das Installationsprogramm",
+    "action_database_repaired": "Reparatur der Datenbank",
+    "action_damaged_database_deleted": "Beschädigte Datenbankdatei gelöscht"
   },
   "auditforward": {
     "action_failed": "Das hat nicht geklappt: {reason}",
@@ -1595,7 +1601,8 @@
     "detections_chain": "Die Hash-Kette des Audit-Protokolls jeden Tag prüfen",
     "unit_minutes": "Minuten",
     "unit_devices": "Geräte",
-    "unit_devices_within": "Geräten innerhalb von"
+    "unit_devices_within": "Geräten innerhalb von",
+    "chain_gap": "Eine Reparatur der Datenbank hat das Audit-Protokoll am {when} geleert. Einträge bis Nummer {seq} fehlen, wenn keine Sicherung sie zurückgebracht hat."
   },
   "auth": {
     "account_disabled": "Dieses Konto ist deaktiviert. Wende dich an einen Administrator.",
@@ -2081,7 +2088,47 @@
     "restored_org_accounts": "Diese Konten von Organisationen waren auf diesem Server gelöscht und sind ohne Passwort wieder da. Setze mit neodesk organizations user-set ORG-ID USER-ID -f password=... ein neues, damit sich eines anmelden kann: {names}",
     "restored_no_way_in": "Kommst du mit keinem Konto aus der Sicherung hinein, setze auf dem Server selbst ein neues Passwort: neodesk-server reset-password",
     "restored_accounts_enabled": "Diese Konten waren auf diesem Server gelöscht und sind jetzt wieder da. Anmelden ist mit ihnen möglich: {names}",
-    "table_chat": "Chatnachrichten"
+    "table_chat": "Chatnachrichten",
+    "damaged_title": "Beschädigte Datenbank",
+    "damaged_note": "Diese Tabellen der Datenbank sind beschädigt. Alles, was sie nutzt, funktioniert nicht:",
+    "repair_title": "Datenbank reparieren",
+    "repair_help": "Leert die beschädigten Tabellen und behält alles andere. Du kannst sie danach aus einer Sicherung füllen. Der Server startet neu.",
+    "repair_button": "Reparieren…",
+    "repair_question": "Datenbank reparieren?",
+    "repair_message": "Der Server startet mit einer neuen Datenbankdatei. Diese Tabellen sind dann leer, bis du sie aus einer Sicherung wiederherstellst: {tables}.",
+    "repair_message_file": "Die beschädigte Datei bleibt auf dem Server, bis du sie löschst. Mach vorher einen Snapshot des Rechners, wenn du kannst.",
+    "repair_confirm": "Reparieren und neu starten",
+    "repaired_title": "Reparierte Datenbank",
+    "emptied_title": "Leer seit der Reparatur: {tables}",
+    "emptied_help": "Stelle sie unten aus einer Sicherung wieder her. Alles andere bleibt, wie es ist.",
+    "kept_title": "Beschädigte Datenbankdatei, {size}",
+    "kept_help": "Liegt als {file} auf dem Server. Lösche sie, wenn nichts mehr fehlt.",
+    "only_emptied": "Nur die Tabellen, die die Reparatur geleert hat",
+    "only_emptied_hint": "{tables}. Alles andere in der Datenbank bleibt, wie es jetzt ist.",
+    "damaged_index": "In diesen Tabellen ist nur ein Index beschädigt, bei einer Reparatur geht nichts verloren: {tables}.",
+    "repair_message_index": "Der Server startet mit einer neuen Datenbankdatei. Es geht nichts verloren.",
+    "repair_running": "Der Server startet neu und repariert die Datenbank. Lass diese Seite offen.",
+    "repair_by_hand": "Starte jetzt den Server neu. Er repariert die Datenbank beim Start.",
+    "repair_failed": "Die letzte Reparatur hat nichts geändert: {error}",
+    "kept_question": "Beschädigte Datenbankdatei löschen?",
+    "kept_message": "{file} wird endgültig gelöscht.",
+    "confirm_emptied": "Diese Tabellen werden aus {file} gefüllt: {tables}. Zeilen, die seit der Reparatur dazugekommen sind, bleiben.",
+    "filled_rows": "Zurück in {table}: {added} Zeilen",
+    "filled_rows_kept": "Zurück in {table}: {added} Zeilen, ausgelassen wegen neuerer: {kept}",
+    "repair_postgres": "Dieser Server nutzt PostgreSQL. Repariere die Tabellen mit den Werkzeugen von PostgreSQL.",
+    "repair_impossible": "Die Konsole kann diese Datenbank nicht reparieren: {error}",
+    "repair_refused": "Der Server braucht den Inhalt dieser Tabellen, darum leert eine Reparatur sie nicht: {tables}. Stelle eine Sicherung auf einem neuen Server wieder her.",
+    "repair_nothing": "Es ist keine Tabelle mehr beschädigt.",
+    "repair_changed": "Inzwischen ist eine weitere Tabelle beschädigt. Lade die Seite neu und prüfe die Liste.",
+    "repair_no_space": "Für die Reparatur fehlen {missing} freier Speicher in {folder}.",
+    "fill_nothing": "Es gibt keine Tabellen, die eine Reparatur geleert hat.",
+    "fill_other_server": "Diese Sicherung stammt von einem anderen Server. Die Zeilen darin würden hier zu falschen Konten und Geräten gehören.",
+    "loss_audit_log": "Seine Einträge sind weg, wenn sie in keiner Sicherung stehen. Bis zur Reparatur kann sich niemand anmelden.",
+    "loss_sign_ins": "Danach müssen sich alle neu anmelden.",
+    "table_ticket_comments": "Ticket-Kommentare",
+    "table_ticket_files": "Dateien an Tickets",
+    "table_sign_ins": "Anmeldungen an der Konsole",
+    "table_app_sign_ins": "Anmeldungen in den Apps"
   },
   "branding": {
     "app_name": "Anwendungsname",

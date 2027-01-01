@@ -17,6 +17,20 @@ const schedule = vi.hoisted(() => ({
 	resolve: null as null | (() => void)
 }));
 
+/** The state of the database's repair: nothing damaged, nothing repaired */
+const repair = vi.hoisted(() => (change: Partial<DatabaseRepair> = {}): DatabaseRepair => ({
+	damaged: [],
+	index: [],
+	refused: '',
+	emptied: [],
+	at: null,
+	error: '',
+	restarts: true,
+	step_up: { password: true, code: false, passkey: false, app: false },
+	kept_file: null,
+	...change
+}));
+
 vi.mock('#lib/api/settings-system.ts', async (orig) => ({
 	...(await orig<typeof import('../../../src/lib/api/settings-system.ts')>()),
 	getBackupStats: vi.fn(async () => ({
@@ -59,10 +73,14 @@ vi.mock('#lib/api/settings-system.ts', async (orig) => ({
 		missing: [],
 		incomplete: false
 	})),
-	listUpdateBackups: vi.fn(async () => [])
+	listUpdateBackups: vi.fn(async () => []),
+	getDatabaseRepair: vi.fn(async () => repair()),
+	repairDatabase: vi.fn(async () => repair()),
+	deleteDamagedFile: vi.fn(async () => repair())
 }));
 
 import * as api from '../../../src/lib/api/settings-system.ts';
+import type { DatabaseRepair } from '../../../src/lib/api/settings-system.ts';
 import BackupTab from '../../../src/lib/settings/tabs/BackupTab.svelte';
 import { formatDateTime } from '#lib/i18n/format.ts';
 import { goLogin } from '../../../src/lib/shell/session-guard.svelte.ts';
@@ -291,7 +309,8 @@ describe('Backups page', () => {
 				accounts_back_enabled: [],
 				org_accounts_back: ['guest (Acme)'],
 				missing: [],
-				incomplete: false
+				incomplete: false,
+				filled: []
 			};
 		});
 		render(BackupTab);
@@ -336,7 +355,8 @@ describe('Backups page', () => {
 			compared: true,
 			accounts_back: [],
 			accounts_back_enabled: [],
-			org_accounts_back: []
+			org_accounts_back: [],
+			filled: []
 		});
 		const user = userEvent.setup();
 		render(BackupTab);
@@ -393,5 +413,77 @@ describe('Backups page', () => {
 			)
 		);
 		session.serverTimeZone = 'UTC';
+	});
+
+	test('a damaged table: what its loss means, and a repair with the password', async () => {
+		vi.mocked(api.getDatabaseRepair).mockResolvedValueOnce(
+			repair({
+				damaged: [
+					{ name: 'audit_log', label: 'Audit log', loss: 'Its entries are gone' },
+					{ name: 'dlp_events' }
+				]
+			})
+		);
+		const user = userEvent.setup();
+		render(BackupTab);
+		await user.click(await screen.findByRole('button', { name: 'backups_page.repair_button' }));
+		expect(document.getElementById('database-damaged')).toHaveTextContent('Audit log: Its entries are gone');
+		expect(document.getElementById('database-damaged')).not.toHaveTextContent('audit_log');
+		const dialog = await screen.findByRole('dialog');
+		await user.type(within(dialog).getByLabelText(/confirm_password/), 'secret');
+		await user.click(within(dialog).getByRole('button', { name: 'backups_page.repair_confirm' }));
+		expect(api.repairDatabase).toHaveBeenCalledWith(['audit_log', 'dlp_events'], { password: 'secret' });
+		expect(await screen.findByText('backups_page.repair_running')).toBeTruthy();
+	});
+
+	test('a database no repair helps has the reason and no button', async () => {
+		vi.mocked(api.getDatabaseRepair).mockResolvedValueOnce(
+			repair({ damaged: [{ name: 'users', label: 'Users' }], refused: 'The server needs it' })
+		);
+		render(BackupTab);
+		expect(await screen.findByText('The server needs it')).toBeTruthy();
+		expect(screen.queryByRole('button', { name: 'backups_page.repair_button' })).toBeNull();
+	});
+
+	test('after a repair a restore fills only the emptied tables, without the parts with the whole database', async () => {
+		vi.mocked(api.getDatabaseRepair).mockResolvedValueOnce(
+			repair({ emptied: [{ name: 'tickets', label: 'Tickets' }] })
+		);
+		vi.mocked(api.restoreBackup).mockClear();
+		vi.mocked(api.restoreBackup).mockRejectedValueOnce(new Error('stop'));
+		const user = userEvent.setup();
+		render(BackupTab);
+		await ready();
+		const input = screen.getByLabelText('settings.backup_tab.restore_file') as HTMLInputElement;
+		const archive = new File([new Uint8Array([0x1f, 0x8b])], 'neodesk-backup.tar.gz');
+		Object.defineProperty(input, 'files', {
+			value: { 0: archive, length: 1, item: () => archive },
+			writable: true,
+			configurable: true
+		});
+		await fireEvent.change(input);
+		const only = await screen.findByRole('checkbox', { name: /only_emptied/ });
+		const database = screen.getByRole('checkbox', { name: /opt_database/ });
+		const server = screen.getByRole('checkbox', { name: /opt_godb/ });
+		expect(only).toBeChecked();
+		await user.click(only);
+		await user.click(database);
+		await user.click(only);
+		expect(database).toBeDisabled();
+		expect(database).not.toBeChecked();
+		expect(server).toBeDisabled();
+		await user.click(screen.getByRole('button', { name: 'Review and restore…' }));
+		const dialog = await screen.findByRole('dialog');
+		expect(dialog).toHaveTextContent('backups_page.confirm_emptied');
+		expect(dialog).not.toHaveTextContent(/confirm_intro|is lost|Everyone is signed out/);
+		await user.click(within(dialog).getByRole('button', { name: 'settings.backup_tab.confirm_button' }));
+		expect(vi.mocked(api.restoreBackup).mock.calls[0]?.[1]).toEqual({
+			restore_emptied: true,
+			restore_database: false,
+			restore_go_db: false,
+			restore_uploads: false,
+			restore_secrets: false,
+			restore_env: false
+		});
 	});
 });

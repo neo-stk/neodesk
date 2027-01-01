@@ -685,7 +685,11 @@
       "status": "Server: {server}",
       "timezone_ask": "Tidszon, som Europe/Berlin. Uppdateringsfönstret följer den.",
       "timezone_done": "Tidszonen är nu {zone}.",
-      "zone_host": "Tidszon: {zone}    Värdnamn: {host}"
+      "zone_host": "Tidszon: {zone}    Värdnamn: {host}",
+      "menu_database": "Kontrollera databasen",
+      "database_ok": "Ingen tabell i databasen är skadad.",
+      "database_ask": "Databasen är skadad. Reparera den och starta om servern nu? Aktiva sessioner avslutas.\n\n{report}",
+      "database_started": "Servern reparerar databasen och startar igen."
     }
   },
   "attestation": {
@@ -1434,7 +1438,9 @@
     "value_computer": "datorn",
     "value_server_page": "sidan Server",
     "value_command_line": "kommandoraden",
-    "value_installer": "installationsprogrammet"
+    "value_installer": "installationsprogrammet",
+    "action_database_repaired": "Reparation av databasen",
+    "action_damaged_database_deleted": "Skadad databasfil borttagen"
   },
   "auditforward": {
     "action_failed": "Det gick inte: {reason}",
@@ -1601,7 +1607,8 @@
     "detections_chain": "Kontrollera granskningsloggens hashkedja varje dag",
     "unit_minutes": "minuter",
     "unit_devices": "enheter",
-    "unit_devices_within": "enheter inom"
+    "unit_devices_within": "enheter inom",
+    "chain_gap": "En reparation av databasen tömde granskningsloggen {when}. Poster till och med nummer {seq} saknas om inte en säkerhetskopia har fört tillbaka dem."
   },
   "auth": {
     "account_disabled": "Det här kontot är inaktiverat. Kontakta en administratör.",
@@ -2087,7 +2094,47 @@
     "restored_org_accounts": "De här organisationskontona hade tagits bort på den här servern. De är tillbaka utan lösenord. Ange ett nytt med neodesk organizations user-set ORG-ID USER-ID -f password=... för att ett konto ska kunna logga in: {names}",
     "restored_no_way_in": "Om inget konto från säkerhetskopian kan logga in anger du ett nytt lösenord på själva servern: neodesk-server reset-password",
     "restored_accounts_enabled": "De här kontona hade tagits bort på den här servern. De är tillbaka och kan logga in: {names}",
-    "table_chat": "Chattmeddelanden"
+    "table_chat": "Chattmeddelanden",
+    "damaged_title": "Skadad databas",
+    "damaged_note": "De här tabellerna i databasen är skadade. Det som använder dem fungerar inte:",
+    "damaged_index": "I de här tabellerna är bara ett index skadat, så en reparation förlorar ingenting: {tables}.",
+    "repair_title": "Reparera databasen",
+    "repair_help": "Tömmer de skadade tabellerna och behåller allt annat. Du kan fylla dem från en säkerhetskopia efteråt. Servern startar om.",
+    "repair_button": "Reparera…",
+    "repair_question": "Reparera databasen?",
+    "repair_message": "Servern startar om med en ny databasfil. De här tabellerna är sedan tomma tills du återställer dem från en säkerhetskopia: {tables}.",
+    "repair_message_index": "Servern startar om med en ny databasfil. Inget går förlorat.",
+    "repair_message_file": "Den skadade filen finns kvar på servern tills du tar bort den. Ta en ögonblicksbild av maskinen först om du kan.",
+    "repair_confirm": "Reparera och starta om",
+    "repair_running": "Servern startar om och reparerar databasen. Låt den här sidan vara öppen.",
+    "repair_by_hand": "Starta om servern nu. Den reparerar databasen när den startar.",
+    "repair_failed": "Den senaste reparationen ändrade ingenting: {error}",
+    "repaired_title": "Reparerad databas",
+    "emptied_title": "Tomma sedan reparationen: {tables}",
+    "emptied_help": "Återställ dem från en säkerhetskopia nedan. Allt annat är kvar som det är.",
+    "kept_title": "Skadad databasfil, {size}",
+    "kept_help": "Sparad som {file}. Ta bort den när inget saknas längre.",
+    "kept_question": "Ta bort den skadade databasfilen?",
+    "kept_message": "{file} tas bort för gott.",
+    "only_emptied": "Bara tabellerna som reparationen tömde",
+    "only_emptied_hint": "{tables}. Allt annat i databasen är kvar som det är nu.",
+    "confirm_emptied": "De här tabellerna fylls från {file}: {tables}. Rader som skrivits sedan reparationen är kvar.",
+    "filled_rows": "Rader tillbaka i {table}: {added}",
+    "filled_rows_kept": "Rader tillbaka i {table}: {added}, utelämnade på grund av nyare: {kept}",
+    "repair_postgres": "Den här servern använder PostgreSQL. Reparera tabellerna med PostgreSQL:s egna verktyg.",
+    "repair_impossible": "Konsolen kan inte reparera den här databasen: {error}",
+    "repair_refused": "Servern behöver innehållet i de här tabellerna, så en reparation tömmer dem inte: {tables}. Återställ en säkerhetskopia på en ny server.",
+    "repair_nothing": "Ingen tabell är skadad längre.",
+    "repair_changed": "Nu är ytterligare en tabell skadad. Läs in sidan igen och gå igenom listan.",
+    "repair_no_space": "Reparationen behöver {missing} mer ledigt utrymme i {folder}.",
+    "fill_nothing": "Det finns inga tabeller som en reparation har tömt.",
+    "fill_other_server": "Den här säkerhetskopian gjordes på en annan server. Raderna skulle höra till fel konton och enheter här.",
+    "loss_audit_log": "Posterna är borta om de inte finns i en säkerhetskopia. Ingen kan logga in förrän efter reparationen.",
+    "loss_sign_ins": "Alla måste logga in igen efteråt.",
+    "table_ticket_comments": "Kommentarer till ärenden",
+    "table_ticket_files": "Filer i ärenden",
+    "table_sign_ins": "Inloggningar i konsolen",
+    "table_app_sign_ins": "Inloggningar i apparna"
   },
   "branding": {
     "app_name": "Applikationsnamn",

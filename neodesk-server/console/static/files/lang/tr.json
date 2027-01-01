@@ -685,7 +685,11 @@
       "status": "Sunucu: {server}",
       "timezone_ask": "Saat dilimi, örneğin Europe/Berlin. Güncelleme penceresi buna uyar.",
       "timezone_done": "Saat dilimi artık {zone}.",
-      "zone_host": "Saat dilimi: {zone}    Ana makine adı: {host}"
+      "zone_host": "Saat dilimi: {zone}    Ana makine adı: {host}",
+      "menu_database": "Veritabanını kontrol et",
+      "database_ok": "Veritabanında hasarlı tablo yok.",
+      "database_ask": "Veritabanı hasarlı. Şimdi onarılıp sunucu yeniden başlatılsın mı? Etkin oturumlar sona erer.\n\n{report}",
+      "database_started": "Sunucu veritabanını onarır ve yeniden başlar."
     }
   },
   "attestation": {
@@ -1434,7 +1438,9 @@
     "value_computer": "bilgisayar",
     "value_server_page": "Sunucu sayfası",
     "value_command_line": "komut satırı",
-    "value_installer": "yükleyici"
+    "value_installer": "yükleyici",
+    "action_database_repaired": "Veritabanı onarımı",
+    "action_damaged_database_deleted": "Hasarlı veritabanı dosyası silindi"
   },
   "auditforward": {
     "action_failed": "Bu işlem yapılamadı: {reason}",
@@ -1601,7 +1607,8 @@
     "detections_chain": "Denetim günlüğünün karma zincirini her gün denetle",
     "unit_minutes": "dakika",
     "unit_devices": "cihaz",
-    "unit_devices_within": "cihaz, süre:"
+    "unit_devices_within": "cihaz, süre:",
+    "chain_gap": "Bir veritabanı onarımı denetim günlüğünü boşalttı: {when}. Bir yedek geri getirmediyse {seq} numarasına kadar olan kayıtlar eksiktir."
   },
   "auth": {
     "account_disabled": "Bu hesap devre dışı. Bir yöneticiye başvurun.",
@@ -2087,7 +2094,47 @@
     "restored_org_accounts": "Kuruluşlara ait bu hesaplar bu sunucuda silinmişti. Parolasız olarak geri geldiler. Bir hesabın oturum açabilmesi için neodesk organizations user-set ORG-ID USER-ID -f password=... ile yeni bir parola belirleyin: {names}",
     "restored_no_way_in": "Yedekteki hiçbir hesap oturum açamıyorsa sunucunun kendisinde yeni bir parola belirleyin: neodesk-server reset-password",
     "restored_accounts_enabled": "Bu hesaplar bu sunucuda silinmişti. Geri geldiler ve oturum açabilirler: {names}",
-    "table_chat": "Sohbet mesajları"
+    "table_chat": "Sohbet mesajları",
+    "damaged_title": "Hasarlı veritabanı",
+    "damaged_note": "Veritabanının bu tabloları hasarlı. Bunları kullanan işlevler çalışmaz:",
+    "damaged_index": "Bu tablolarda yalnızca bir dizin hasarlı, bu yüzden onarımda hiçbir şey kaybolmaz: {tables}.",
+    "repair_title": "Veritabanını onar",
+    "repair_help": "Hasarlı tabloları boşaltır, geri kalan her şeyi korur. Sonra bunları bir yedekten doldurabilirsiniz. Sunucu yeniden başlar.",
+    "repair_button": "Onar…",
+    "repair_question": "Veritabanı onarılsın mı?",
+    "repair_message": "Sunucu yeni bir veritabanı dosyasıyla yeniden başlar. Bu tablolar, siz bir yedekten geri yükleyene kadar boş kalır: {tables}.",
+    "repair_message_index": "Sunucu yeni bir veritabanı dosyasıyla yeniden başlar. Hiçbir şey kaybolmaz.",
+    "repair_message_file": "Hasarlı dosya, siz silene kadar sunucuda kalır. Mümkünse önce makinenin anlık görüntüsünü alın.",
+    "repair_confirm": "Onar ve yeniden başlat",
+    "repair_running": "Sunucu yeniden başlıyor ve veritabanını onarıyor. Bu sayfayı açık tutun.",
+    "repair_by_hand": "Şimdi sunucuyu yeniden başlatın. Başlarken veritabanını onarır.",
+    "repair_failed": "Son onarım hiçbir şeyi değiştirmedi: {error}",
+    "repaired_title": "Onarılmış veritabanı",
+    "emptied_title": "Onarımdan beri boş: {tables}",
+    "emptied_help": "Bunları aşağıda bir yedekten geri yükleyin. Diğer her şey olduğu gibi kalır.",
+    "kept_title": "Hasarlı veritabanı dosyası, {size}",
+    "kept_help": "{file} olarak saklanıyor. Eksik bir şey kalmayınca silin.",
+    "kept_question": "Hasarlı veritabanı dosyası silinsin mi?",
+    "kept_message": "{file} kalıcı olarak silinir.",
+    "only_emptied": "Yalnızca onarımın boşalttığı tablolar",
+    "only_emptied_hint": "{tables}. Veritabanındaki diğer her şey şimdiki gibi kalır.",
+    "confirm_emptied": "Bu tablolar {file} dosyasından doldurulur: {tables}. Onarımdan sonra yazılan satırlar kalır.",
+    "filled_rows": "{table} tablosuna dönen satırlar: {added}",
+    "filled_rows_kept": "{table} tablosuna dönen satırlar: {added}, daha yenileri olduğu için atlananlar: {kept}",
+    "repair_postgres": "Bu sunucu PostgreSQL kullanıyor. Tabloları PostgreSQL'in kendi araçlarıyla onarın.",
+    "repair_impossible": "Konsol bu veritabanını onaramıyor: {error}",
+    "repair_refused": "Sunucunun bu tabloların içeriğine ihtiyacı var, bu yüzden onarım bunları boşaltmaz: {tables}. Yeni bir sunucuda bir yedeği geri yükleyin.",
+    "repair_nothing": "Artık hasarlı tablo yok.",
+    "repair_changed": "Şimdi başka bir tablo da hasarlı. Sayfayı yeniden yükleyin ve listeyi kontrol edin.",
+    "repair_no_space": "Onarım için {folder} içinde {missing} daha boş alan gerekiyor.",
+    "fill_nothing": "Onarımın boşalttığı tablo yok.",
+    "fill_other_server": "Bu yedek başka bir sunucuda alınmış. Satırları burada yanlış hesaplara ve cihazlara ait olurdu.",
+    "loss_audit_log": "Bir yedekte yoksa kayıtları kaybolur. Onarıma kadar kimse oturum açamaz.",
+    "loss_sign_ins": "Sonrasında herkesin yeniden oturum açması gerekir.",
+    "table_ticket_comments": "Destek talebi yorumları",
+    "table_ticket_files": "Destek talebi dosyaları",
+    "table_sign_ins": "Konsolda oturum açmalar",
+    "table_app_sign_ins": "Uygulamalarda oturum açmalar"
   },
   "branding": {
     "app_name": "Uygulama Adı",

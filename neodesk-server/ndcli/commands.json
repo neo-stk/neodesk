@@ -1066,6 +1066,19 @@
    "upload": "backup"
   },
   {
+   "name": "backups damage",
+   "summary": "Show damaged tables of the database and what the last repair left.",
+   "route": "GET /api/settings/database/repair",
+   "permission": "server.config"
+  },
+  {
+   "name": "backups damaged-file-delete",
+   "summary": "Delete the damaged database file a repair kept.",
+   "route": "DELETE /api/settings/database/repair/file",
+   "permission": "server.config",
+   "destructive": true
+  },
+  {
    "name": "backups destination-test",
    "summary": "Check that the backup destination can be written.",
    "route": "POST /api/settings/backup/destination/test",
@@ -1096,6 +1109,13 @@
      "type": "bool",
      "help": "restore the database also when the backup holds no accounts",
      "field": "allow_missing_accounts"
+    },
+    {
+     "name": "only-emptied",
+     "in": "body",
+     "type": "bool",
+     "help": "bring back only the tables a repair of the database emptied",
+     "field": "restore_emptied"
     }
    ],
    "examples": [
@@ -16371,6 +16391,10 @@
   {
    "route": "POST /api/settings/updates/appliance/os/restart",
    "reason": "Restarts the VM appliance in a browser session after confirming the signed-in admin's password."
+  },
+  {
+   "route": "POST /api/settings/database/repair",
+   "reason": "The repair restarts the server and asks for the password or second factor of the person. On the server, neodesk-server repair-database does the same."
   }
  ]
 }

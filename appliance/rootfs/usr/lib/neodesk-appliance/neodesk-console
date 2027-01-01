@@ -3,7 +3,7 @@
 # Interactive NeoDesk VM appliance console screen on tty1 (no shell).
 # Shows HTTPS URLs, first-run setup code, service state, time zone, host name,
 # SSH state, and opens a whiptail menu on Enter for Network, Time zone,
-# New password for an account, Switch SSH off, Restart, and Shut down, and for
+# New password for an account, Check the database, Switch SSH off, Restart, and Shut down, and for
 # Allow an SSH key while a new one that the web console sent waits.
 
 set -u
@@ -132,6 +132,24 @@ password_menu() {
 	fi
 }
 
+# database_menu: the damaged tables, and their repair after a yes. It is here
+# for the days when nobody can sign in to the console because of them.
+database_menu() {
+	local out status=0
+	out=$("$AGENT" database check) || status=$?
+	if [ "$status" -eq 0 ]; then
+		message "$(t database_ok "No table of the database is damaged.")"
+	elif [ "$status" -ne 3 ]; then
+		message "$out"
+	elif box yesno "$TITLE: $(t menu_database "Check the database")" "$(t database_ask "The database is damaged. Repair it and restart the server now? Active sessions end.\n\n{report}" report="$out")" 20 74 --defaultno; then
+		if out=$("$AGENT" database repair); then
+			message "$(t database_started "The server repairs the database and starts again.")"
+		else
+			message "$out"
+		fi
+	fi
+}
+
 # ssh_allow: the keys of the request that waits, for a yes or a no. The yes
 # names the request shown, so one that takes its place meanwhile is not meant.
 ssh_allow() {
@@ -167,6 +185,7 @@ menu() {
 		network "$(t menu_network "Network")"
 		timezone "$(t menu_timezone "Time zone")"
 		password "$(t menu_password "New password for an account")"
+		database "$(t menu_database "Check the database")"
 		ssh "$(t menu_ssh_off "Switch SSH off")"
 		restart "$(t menu_restart "Restart")"
 		shutdown "$(t menu_shutdown "Shut down")"
@@ -175,11 +194,12 @@ menu() {
 	if [ -n "$("$AGENT" ssh pending 2>/dev/null)" ]; then
 		entries=(sshkey "$(t menu_ssh_allow "Allow an SSH key")" "${entries[@]}")
 	fi
-	choice=$(box menu "$TITLE" "" 17 60 $((${#entries[@]} / 2)) "${entries[@]}" 3>&1 1>&4 2>&3) || return
+	choice=$(box menu "$TITLE" "" 18 60 $((${#entries[@]} / 2)) "${entries[@]}" 3>&1 1>&4 2>&3) || return
 	case "$choice" in
 	network) network_menu ;;
 	timezone) timezone_menu ;;
 	password) password_menu ;;
+	database) database_menu ;;
 	ssh) ssh_off ;;
 	sshkey) ssh_allow ;;
 	restart) box yesno "$TITLE" "$(t restart_ask "Restart now? Active sessions end.")" 8 60 && systemctl reboot ;;

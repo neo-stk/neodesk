@@ -685,7 +685,11 @@
       "status": "Server: {server}",
       "timezone_ask": "Časové pásmo, například Europe/Berlin. Řídí se jím okno aktualizací.",
       "timezone_done": "Časové pásmo je teď {zone}.",
-      "zone_host": "Časové pásmo: {zone}    Název hostitele: {host}"
+      "zone_host": "Časové pásmo: {zone}    Název hostitele: {host}",
+      "menu_database": "Zkontrolovat databázi",
+      "database_ok": "Žádná tabulka databáze není poškozená.",
+      "database_ask": "Databáze je poškozená. Opravit ji a restartovat server? Aktivní relace skončí.\n\n{report}",
+      "database_started": "Server opraví databázi a znovu se spustí."
     }
   },
   "attestation": {
@@ -1435,7 +1439,9 @@
     "value_computer": "počítač",
     "value_server_page": "stránka Server",
     "value_command_line": "příkazový řádek",
-    "value_installer": "instalační program"
+    "value_installer": "instalační program",
+    "action_database_repaired": "Oprava databáze",
+    "action_damaged_database_deleted": "Poškozený soubor databáze smazán"
   },
   "auditforward": {
     "action_failed": "Nepodařilo se: {reason}",
@@ -1602,7 +1608,8 @@
     "detections_chain": "Každý den kontrolovat řetězec hashů auditního protokolu",
     "unit_minutes": "min",
     "unit_devices": "zařízení",
-    "unit_devices_within": "zařízením během"
+    "unit_devices_within": "zařízením během",
+    "chain_gap": "Oprava databáze vyprázdnila auditní protokol {when}. Záznamy do čísla {seq} chybí, pokud je nevrátila záloha."
   },
   "auth": {
     "account_disabled": "Tento účet je zakázaný. Obraťte se na správce.",
@@ -2091,7 +2098,47 @@
     "restored_org_accounts": "Tyto účty organizací byly na tomto serveru smazané. Jsou zpět bez hesla. Aby se některý mohl přihlásit, nastavte nové pomocí neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
     "restored_no_way_in": "Pokud se nelze přihlásit žádným účtem ze zálohy, nastavte nové heslo přímo na serveru: neodesk-server reset-password",
     "restored_accounts_enabled": "Tyto účty byly na tomto serveru smazané. Jsou zpět a mohou se přihlásit: {names}",
-    "table_chat": "Zprávy chatu"
+    "table_chat": "Zprávy chatu",
+    "damaged_title": "Poškozená databáze",
+    "damaged_note": "Tyto tabulky databáze jsou poškozené. Vše, co je používá, nefunguje:",
+    "damaged_index": "V těchto tabulkách je poškozený jen index, takže se při opravě nic neztratí: {tables}.",
+    "repair_title": "Opravit databázi",
+    "repair_help": "Vyprázdní poškozené tabulky a vše ostatní zachová. Potom je můžete naplnit ze zálohy. Server se restartuje.",
+    "repair_button": "Opravit…",
+    "repair_question": "Opravit databázi?",
+    "repair_message": "Server se spustí s novým souborem databáze. Tyto tabulky pak budou prázdné, dokud je neobnovíte ze zálohy: {tables}.",
+    "repair_message_index": "Server se spustí s novým souborem databáze. Nic se neztratí.",
+    "repair_message_file": "Poškozený soubor zůstane na serveru, dokud ho nesmažete. Pokud můžete, vytvořte nejdřív snímek počítače.",
+    "repair_confirm": "Opravit a restartovat",
+    "repair_running": "Server se restartuje a opravuje databázi. Nechte tuto stránku otevřenou.",
+    "repair_by_hand": "Nyní restartujte server. Databázi opraví při spuštění.",
+    "repair_failed": "Poslední oprava nic nezměnila: {error}",
+    "repaired_title": "Opravená databáze",
+    "emptied_title": "Prázdné od opravy: {tables}",
+    "emptied_help": "Obnovte je níže ze zálohy. Vše ostatní zůstane, jak je.",
+    "kept_title": "Poškozený soubor databáze, {size}",
+    "kept_help": "Uložen jako {file}. Smažte ho, až nebude nic chybět.",
+    "kept_question": "Smazat poškozený soubor databáze?",
+    "kept_message": "Soubor {file} bude trvale smazán.",
+    "only_emptied": "Jen tabulky, které oprava vyprázdnila",
+    "only_emptied_hint": "{tables}. Vše ostatní v databázi zůstane, jak je teď.",
+    "confirm_emptied": "Tyto tabulky se naplní ze souboru {file}: {tables}. Řádky zapsané od opravy zůstanou.",
+    "filled_rows": "Vrácené řádky v {table}: {added}",
+    "filled_rows_kept": "Vrácené řádky v {table}: {added}, vynechané kvůli novějším: {kept}",
+    "repair_postgres": "Tento server používá PostgreSQL. Opravte tabulky nástroji PostgreSQL.",
+    "repair_impossible": "Konzole tuto databázi opravit nemůže: {error}",
+    "repair_refused": "Server potřebuje obsah těchto tabulek, proto je oprava nevyprázdní: {tables}. Obnovte zálohu na novém serveru.",
+    "repair_nothing": "Žádná tabulka už není poškozená.",
+    "repair_changed": "Mezitím je poškozená další tabulka. Načtěte stránku znovu a zkontrolujte seznam.",
+    "repair_no_space": "Oprava potřebuje o {missing} více volného místa v {folder}.",
+    "fill_nothing": "Žádné tabulky vyprázdněné opravou nejsou.",
+    "fill_other_server": "Tato záloha pochází z jiného serveru. Její řádky by tu patřily ke špatným účtům a zařízením.",
+    "loss_audit_log": "Jeho záznamy jsou pryč, pokud nejsou v záloze. Do opravy se nikdo nemůže přihlásit.",
+    "loss_sign_ins": "Potom se všichni musí přihlásit znovu.",
+    "table_ticket_comments": "Komentáře k ticketům",
+    "table_ticket_files": "Soubory u ticketů",
+    "table_sign_ins": "Přihlášení do konzole",
+    "table_app_sign_ins": "Přihlášení v aplikacích"
   },
   "branding": {
     "app_name": "Název aplikace",

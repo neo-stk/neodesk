@@ -147,7 +147,19 @@ export const RestoreResult = v.looseObject({
 	org_accounts_back: v.optional(v.array(v.string()), []),
 	/** The tables the backup lacks; not incomplete: they may have come with a newer version */
 	missing: v.optional(v.array(v.string()), []),
-	incomplete: BoolLike
+	incomplete: BoolLike,
+	/** The tables a repair emptied that this restore filled: rows back, and rows left out for newer ones */
+	filled: v.optional(
+		v.array(
+			v.looseObject({
+				table: v.string(),
+				label: v.optional(v.string()),
+				added_count: v.number(),
+				kept_count: v.number()
+			})
+		),
+		[]
+	)
 });
 export type RestoreResult = v.InferOutput<typeof RestoreResult>;
 
@@ -669,6 +681,47 @@ export function saveConfigFile(id: string, content: string) {
 		`/api/settings/advanced/files/${encodeURIComponent(id)}`,
 		{ method: 'PUT', body: { content } }
 	);
+}
+
+// ── Damaged tables of the database ──
+
+const RepairTable = v.looseObject({
+	name: v.string(),
+	label: v.optional(v.string()),
+	loss: v.optional(v.string())
+});
+export const DatabaseRepair = v.looseObject({
+	/** Tables that can't be read; loss says what a core table's loss means */
+	damaged: v.array(RepairTable),
+	/** Tables with a damaged index only: a repair loses nothing of them */
+	index: v.optional(v.array(RepairTable), []),
+	/** Why the repair isn't possible here, "" when it is */
+	refused: v.optional(v.string(), ''),
+	/** Tables the last repair emptied that no restore has filled yet */
+	emptied: v.array(RepairTable),
+	at: NullableText,
+	/** Why the last repair changed nothing, "" when it worked */
+	error: v.optional(v.string(), ''),
+	/** The server comes back by itself after it stops for the repair */
+	restarts: v.optional(v.boolean(), true),
+	step_up: v.optional(v.nullable(v.lazy(() => StepUpNeeds)), null),
+	kept_file: v.optional(v.nullable(v.object({ path: v.string(), size_bytes: v.number() })), null)
+});
+export type DatabaseRepair = v.InferOutput<typeof DatabaseRepair>;
+
+export function getDatabaseRepair(signal?: AbortSignal) {
+	return api(wrapped(DatabaseRepair), '/api/settings/database/repair', { signal });
+}
+
+export function repairDatabase(tables: string[], proof: StepUpProof) {
+	return api(wrapped(DatabaseRepair), '/api/settings/database/repair', {
+		method: 'POST',
+		body: { tables, ...proof }
+	});
+}
+
+export function deleteDamagedFile() {
+	return api(wrapped(DatabaseRepair), '/api/settings/database/repair/file', { method: 'DELETE' });
 }
 
 // ── VM Appliance & Docker host updater ──

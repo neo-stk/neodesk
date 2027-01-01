@@ -579,5 +579,7 @@ var auditRows = []def{
 	row(769, "generic_agent_release_removed", Fleet, 3, tNone, "Old NeoDesk Companion releases removed").anonymous(),
 	row(770, "server_allowed", Device, 5, tDeviceAccess, "Server allowed full rights on a device, as the device reported").serverEvents(),
 	row(771, "server_withdrawn", Device, 5, tDeviceAccess, "Server no longer allowed full rights on a device, as the device reported").serverEvents(),
+	row(772, "database_repaired", Admin, 10, tBackup, "Repair of a damaged database carried out, or failed"),
+	row(773, "damaged_database_deleted", Admin, 5, tBackup, "Damaged database file of a repair deleted"),
 	row(768, "signon_link_cleared", SignIn, 5, tAuthChange, "Single sign-on link of an account cleared by an admin").about(),
 }

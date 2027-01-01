@@ -203,12 +203,21 @@ func SwapInRestoredDatabase(dbPath string) (swapped bool, err error) {
 	if err := endAccessInFile(context.Background(), restored, dbPath, time.Now()); err != nil {
 		return false, err
 	}
-	keep := dbPath + BeforeRestoreSuffix
+	if err := swapIn(dbPath, restored, dbPath+BeforeRestoreSuffix); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// swapIn puts the file at made in place of dbPath and keeps the old file and
+// its -wal and -shm files as keep. When it fails, dbPath and its files are
+// as they were.
+func swapIn(dbPath, made, keep string) error {
 	// the -wal and -shm files of the file an earlier swap kept belong to
 	// that file and would be read into the one kept now
 	for _, side := range []string{keep + "-wal", keep + "-shm"} {
 		if err := os.Remove(side); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return false, fmt.Errorf("remove %s: %w", filepath.Base(side), err)
+			return fmt.Errorf("remove %s: %w", filepath.Base(side), err)
 		}
 	}
 	type move struct{ from, to string }
@@ -225,15 +234,15 @@ func SwapInRestoredDatabase(dbPath string) (swapped bool, err error) {
 		}
 		if err != nil {
 			putBack()
-			return false, fmt.Errorf("keep %s as %s: %w", filepath.Base(m.from), filepath.Base(m.to), err)
+			return fmt.Errorf("keep %s as %s: %w", filepath.Base(m.from), filepath.Base(m.to), err)
 		}
 		done = append(done, m)
 	}
-	if err := os.Rename(restored, dbPath); err != nil {
+	if err := os.Rename(made, dbPath); err != nil {
 		putBack()
-		return false, fmt.Errorf("put the restored database in place: %w", err)
+		return fmt.Errorf("put %s in place: %w", filepath.Base(made), err)
 	}
-	return true, nil
+	return nil
 }
 
 // endAccessInFile does for the SQLite file restored what a restore of the

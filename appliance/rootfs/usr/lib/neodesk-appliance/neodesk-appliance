@@ -12,6 +12,8 @@
 #   neodesk-appliance new-password USER [--create]
 #                                         random password for USER, printed once; exit 4 when there
 #                                         is no such account, which --create makes as an administrator
+#   neodesk-appliance database check      the damaged tables; exit 3 when a repair can help
+#   neodesk-appliance database repair     repair them and restart the server
 #   neodesk-appliance ssh show|off        report SSH state (on/off); switch it off
 #   neodesk-appliance ssh pending         the request with a new key that waits: its ID, then the keys
 #   neodesk-appliance ssh confirm ID|refuse
@@ -56,7 +58,7 @@ as_server() {
 }
 
 usage() {
-	sed -n '3,18s/^# \{0,1\}//p' "$0"
+	sed -n '3,20s/^# \{0,1\}//p' "$0"
 	exit 2
 }
 
@@ -337,6 +339,19 @@ cmd_new_password() {
 	printf '%s\n' "$pw"
 }
 
+# ---- Database ----
+
+cmd_database() {
+	case "${1:-}" in
+	check) NEODESK_ENV_FILE="$ENV_FILE" as_server "$SERVER_BIN" repair-database --check 2>&1 ;;
+	repair)
+		NEODESK_ENV_FILE="$ENV_FILE" as_server "$SERVER_BIN" repair-database --yes 2>&1
+		systemctl restart neodesk-server.service
+		;;
+	*) usage ;;
+	esac
+}
+
 # ---- SSH ----
 
 cmd_ssh() {
@@ -374,6 +389,7 @@ setup-code) cmd_setup_code "$@" ;;
 network) cmd_network "$@" ;;
 timezone) cmd_timezone "$@" ;;
 new-password) cmd_new_password "$@" ;;
+database) cmd_database "$@" ;;
 ssh) cmd_ssh "$@" ;;
 *) usage ;;
 esac
