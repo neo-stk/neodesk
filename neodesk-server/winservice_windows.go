@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"golang.org/x/sys/windows/svc"
+	"golang.org/x/sys/windows/svc/eventlog"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
@@ -38,6 +40,10 @@ func runAsWindowsService(server func(stop <-chan struct{}) int) (int, bool) {
 		log.SetOutput(logFile)
 		logging.SetDestination(logFile)
 		defer logFile.Close()
+	} else if events, openErr := eventlog.Open(windowsServiceName); openErr == nil {
+		// Without the file nobody would learn why there is no log
+		_ = events.Error(1, fmt.Sprintf("NeoDesk Server writes no log: %v", err))
+		_ = events.Close()
 	}
 	handler := &windowsService{server: server}
 	if err := svc.Run(windowsServiceName, handler); err != nil {

@@ -154,10 +154,8 @@ func currentDestination() io.Writer {
 
 // Setup configures the global logger based on the format and minimum level strings.
 // level: error | warn | info | debug (default info).
-// Returns a cleanup function (currently a no-op, reserved for future use).
-func Setup(format string, level string) func() {
+func Setup(format string, level string) {
 	setupTo(currentDestination(), format, level)
-	return func() {}
 }
 
 // setupTo is Setup with the log written to w. The level filter reads each

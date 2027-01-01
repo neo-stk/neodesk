@@ -76,10 +76,7 @@ func checkPorts(listeners []listener) error {
 
 // checkStartPorts is checkPorts on the listeners of this start.
 func checkStartPorts(cfg *config.Config, getenv func(string) string) error {
-	ccfg, err := consoleconfig.LoadEnv()
-	if err != nil {
-		ccfg = nil
-	}
+	ccfg, _ := consoleconfig.LoadEnv() // nil with an error, which the console's start reports
 	return checkPorts(startListeners(cfg, ccfg, getenv))
 }
 
@@ -102,10 +99,7 @@ func derivedClientPort(cfg *config.Config, listeners []listener) int {
 
 // startDerivedClientPort is derivedClientPort for the listeners of this start.
 func startDerivedClientPort(cfg *config.Config, getenv func(string) string) int {
-	ccfg, err := consoleconfig.LoadEnv()
-	if err != nil {
-		ccfg = nil
-	}
+	ccfg, _ := consoleconfig.LoadEnv() // nil with an error, which the console's start reports
 	return derivedClientPort(cfg, startListeners(cfg, ccfg, getenv))
 }
 
@@ -126,9 +120,6 @@ func consoleClientAPI(ccfg *consoleconfig.Config, getenv func(string) string) bo
 
 // startConsoleClientAPI is consoleClientAPI for this start.
 func startConsoleClientAPI() bool {
-	ccfg, err := consoleconfig.LoadEnv()
-	if err != nil {
-		ccfg = nil
-	}
+	ccfg, _ := consoleconfig.LoadEnv() // nil with an error, which the console's start reports
 	return consoleClientAPI(ccfg, os.Getenv)
 }
