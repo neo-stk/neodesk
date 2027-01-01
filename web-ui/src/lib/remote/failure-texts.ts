@@ -88,6 +88,11 @@ export const FAILURE_TEXTS = {
 		why: 'The server does not let your account start sessions to this computer.',
 		todo: 'Ask an administrator to give you access to this computer.'
 	},
+	files_not_allowed: {
+		what: "You can't open the files of {name}.",
+		why: 'Your role opens files only on a device without a desktop that has a shell user and allows file transfer.',
+		todo: 'Ask an administrator for the right to connect to this computer.'
+	},
 	feature_off: {
 		what: 'This kind of session is turned off for your account.',
 		why: "An administrator turned it off in your account's client features.",

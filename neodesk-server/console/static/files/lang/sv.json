@@ -5194,6 +5194,11 @@
       "what": "Certifikatet från {name} kan inte kontrolleras.",
       "why": "TLS-kryptering är avstängd för den här datorn, men ett betrott certifikat är sparat för den.",
       "todo": "Sätt ”TLS-kryptering” till ”Krävs” i datorns inställningar i NeoDesk. Anslut sedan igen."
+    },
+    "files_not_allowed": {
+      "what": "Du kan inte öppna filerna på {name}.",
+      "why": "Din roll öppnar bara filer på en enhet utan skrivbord som har en skalanvändare och tillåter filöverföring.",
+      "todo": "Be en administratör om rätten att ansluta till den här datorn."
     }
   },
   "file_transfer": {

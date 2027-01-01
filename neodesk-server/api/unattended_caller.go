@@ -130,55 +130,56 @@ func (s *Server) handleUnattendedCaller(w http.ResponseWriter, r *http.Request) 
 		refuse("no_account", 0)
 		return
 	}
+	rule, policies, code := s.callerRule(device)
+	if code != "" {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": code})
+		return
+	}
+	if body.SignedOut != nil {
+		shell := rule["shell"].(map[string]any)
+		shell["signed_out"], shell["signed_out_allowed"] = true, shellPolicyOf(policies).SignedOut
+	}
+	rule["account"], rule["via"] = pair.Account, via
+	writeJSON(w, http.StatusOK, rule)
+}
+
+// callerRule is a device's part of the caller answer: mode, org_operators,
+// access and shell, with its organizations' policies. code is the error to
+// answer, "" for none.
+func (s *Server) callerRule(device string) (rule, policies map[string]any, code string) {
+	fail := func(what, code string, err error) (map[string]any, map[string]any, string) {
+		log.Printf("[unattended] %s of %s: %v", what, device, err)
+		return nil, nil, code
+	}
 	orgIDs, err := s.db.DeviceOrgIDs(device)
 	if err != nil {
-		log.Printf("[unattended] organizations of %s: %v", device, err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
-		return
+		return fail("organizations", "internal", err)
 	}
 	// An organization policy that can't be read, or has another shape than
 	// the policy check stores, refuses: guessing could let everyone in
-	policies, err := s.policiesOfDevice(device, orgIDs)
-	if err != nil {
-		log.Printf("[unattended] organization policy of %s: %v", device, err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
-		return
+	if policies, err = s.policiesOfDevice(device, orgIDs); err != nil {
+		return fail("organization policy", "internal", err)
 	}
 	mode, operators, err := unattended.OrgInputs(policies)
 	if err != nil {
-		log.Printf("[unattended] organization policy of %s: %v", device, err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "policy_invalid"})
-		return
+		return fail("organization policy", "policy_invalid", err)
 	}
-	operators = nonNil(operators)
-	policy, err := s.db.GetAccessPolicy(device)
+	access, err := s.db.GetAccessPolicy(device)
 	if err != nil && !db.IsNoRows(err) {
-		log.Printf("[unattended] access policy of %s: %v", device, err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
-		return
+		return fail("access policy", "internal", err)
 	}
 	if err != nil {
-		policy = nil
+		access = nil
 	}
 	// The shell check of a device without a desktop (A282) asks the same
 	// session; the console decides which rule applies
 	shell, err := s.shellCallerBlock(device, policies)
 	if err != nil {
-		log.Printf("[unattended] shell of %s: %v", device, err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
-		return
+		return fail("shell", "internal", err)
 	}
-	if body.SignedOut != nil {
-		shell["signed_out"], shell["signed_out_allowed"] = true, shellPolicyOf(policies).SignedOut
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"account":       pair.Account,
-		"via":           via,
-		"mode":          mode,
-		"org_operators": operators,
-		"access":        unattended.FromDB(policy),
-		"shell":         shell,
-	})
+	return map[string]any{
+		"mode": mode, "org_operators": nonNil(operators), "access": unattended.FromDB(access), "shell": shell,
+	}, policies, ""
 }
 
 // SetClock replaces the clock the caller checks and the saved sign-in

@@ -5194,6 +5194,11 @@
       "what": "Certifikatet fra {name} kan ikke kontrolleres.",
       "why": "TLS-kryptering er slået fra for denne computer, men der er gemt et betroet certifikat til den.",
       "todo": "Sæt “TLS-kryptering” til “Påkrævet” i dens indstillinger i NeoDesk. Opret derefter forbindelse igen."
+    },
+    "files_not_allowed": {
+      "what": "Du kan ikke åbne filerne på {name}.",
+      "why": "Din rolle åbner kun filer på en enhed uden skrivebord, der har en shell-bruger og tillader filoverførsel.",
+      "todo": "Bed en administrator om retten til at oprette forbindelse til denne computer."
     }
   },
   "file_transfer": {

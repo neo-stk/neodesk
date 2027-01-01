@@ -5194,6 +5194,11 @@
       "what": "Sertifikat {name} tidak dapat diperiksa.",
       "why": "Enkripsi TLS dimatikan untuk komputer ini, tetapi ada sertifikat tepercaya yang tersimpan untuknya.",
       "todo": "Atur “Enkripsi TLS” ke “Wajib” di pengaturannya di NeoDesk. Lalu sambungkan ulang."
+    },
+    "files_not_allowed": {
+      "what": "Anda tidak dapat membuka file {name}.",
+      "why": "Peran Anda hanya membuka file di perangkat tanpa desktop yang memiliki pengguna shell dan mengizinkan transfer file.",
+      "todo": "Minta administrator memberi hak untuk terhubung ke komputer ini."
     }
   },
   "file_transfer": {

@@ -5194,6 +5194,11 @@
       "what": "A(z) {name} tanúsítványa nem ellenőrizhető.",
       "why": "Ennél a számítógépnél a TLS-titkosítás ki van kapcsolva, de megbízható tanúsítvány van hozzá mentve.",
       "todo": "Állítsa a(z) „TLS-titkosítás” beállítást erre: „Kötelező” a NeoDesk-beállításaiban. Ezután csatlakozzon újra."
+    },
+    "files_not_allowed": {
+      "what": "Nem nyithatja meg a(z) {name} fájljait.",
+      "why": "A szerepköre csak olyan asztal nélküli eszközön nyit meg fájlokat, amelynek van parancssori felhasználója, és engedélyezi a fájlátvitelt.",
+      "todo": "Kérjen egy rendszergazdától jogot a csatlakozáshoz ehhez a számítógéphez."
     }
   },
   "file_transfer": {

@@ -5188,6 +5188,11 @@
       "what": "Het certificaat van {name} kan niet worden gecontroleerd.",
       "why": "TLS-versleuteling staat uit voor deze computer, maar er is een vertrouwd certificaat opgeslagen.",
       "todo": "Zet “TLS-versleuteling” op “Vereist” in de instellingen van de computer in NeoDesk. Maak daarna opnieuw verbinding."
+    },
+    "files_not_allowed": {
+      "what": "U kunt de bestanden van {name} niet openen.",
+      "why": "Uw rol opent alleen bestanden op een apparaat zonder bureaublad dat een shellgebruiker heeft en bestandsoverdracht toestaat.",
+      "todo": "Vraag een beheerder om het recht om verbinding te maken met deze computer."
     }
   },
   "file_transfer": {

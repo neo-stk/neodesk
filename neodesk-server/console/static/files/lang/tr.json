@@ -5194,6 +5194,11 @@
       "what": "{name} sertifikası denetlenemiyor.",
       "why": "Bu bilgisayar için TLS şifrelemesi kapalı, ama güvenilen bir sertifika kayıtlı.",
       "todo": "NeoDesk'teki ayarlarında “TLS şifrelemesi” seçeneğini “Zorunlu” olarak ayarlayın. Sonra yeniden bağlanın."
+    },
+    "files_not_allowed": {
+      "what": "{name} dosyalarını açamazsınız.",
+      "why": "Rolünüz dosyaları yalnızca masaüstü olmayan, kabuk kullanıcısı olan ve dosya aktarımına izin veren bir cihazda açar.",
+      "todo": "Bir yöneticiden bu bilgisayara bağlanma hakkı isteyin."
     }
   },
   "file_transfer": {

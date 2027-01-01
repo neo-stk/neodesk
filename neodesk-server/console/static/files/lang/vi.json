@@ -5194,6 +5194,11 @@
       "what": "Không thể kiểm tra chứng chỉ của {name}.",
       "why": "Mã hóa TLS đang tắt cho máy tính này, nhưng có một chứng chỉ tin cậy được lưu cho nó.",
       "todo": "Hãy đặt “Mã hóa TLS” thành “Bắt buộc” trong cài đặt của máy này trong NeoDesk. Sau đó kết nối lại."
+    },
+    "files_not_allowed": {
+      "what": "Bạn không thể mở tệp của {name}.",
+      "why": "Vai trò của bạn chỉ mở tệp trên thiết bị không có màn hình nền, có người dùng shell và cho phép truyền tệp.",
+      "todo": "Hãy xin quản trị viên quyền kết nối tới máy tính này."
     }
   },
   "file_transfer": {

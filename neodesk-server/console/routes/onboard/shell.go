@@ -3,16 +3,15 @@ package onboard
 import (
 	"context"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/onboard"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 )
 
 // Devices without a desktop (A281 to A284): NeoDesk's service-only
@@ -45,11 +44,45 @@ type shellAnswer struct {
 	RunAs string `json:"run_as"`
 }
 
-// shellKinds are the session kinds a device without a desktop asks
-// about, with the permission and the client feature each needs.
-var shellKinds = map[string]struct{ permission, feature string }{
-	"terminal": {auth.PermDeviceShell, "terminal"},
-	"files":    {auth.PermDeviceShell, "file_transfer"},
+// shellRules are the shell's rules on the console's services, for the
+// device's question and for the browser's bridge (ShellFiles).
+func shellRules(d *kit.Deps) onboard.ShellRules {
+	var r onboard.ShellRules
+	if d.Access != nil {
+		r.Permission, r.FeaturesOff = d.Access.RoleHasEffectivePermission, d.Access.ClientFeaturesOff
+	}
+	if d.DeviceGroups != nil {
+		r.CanAccess = d.DeviceGroups.UserCanAccessDevice
+	}
+	if d.Backend != nil {
+		r.Device = func(ctx context.Context, id string) *goapi.Object { return d.Backend.GetDeviceByID(ctx, id, false) }
+	}
+	return r
+}
+
+// ShellFiles is why an account doesn't open a device's files as its shell
+// account, "" when it does, by the same rules before a session exists.
+func ShellFiles(d *kit.Deps) func(ctx context.Context, userID int64, deviceID string) (string, error) {
+	rules, sessions := shellRules(d), onboard.NewSessions(d.GoAPI, nil)
+	return func(ctx context.Context, userID int64, deviceID string) (string, error) {
+		acct, err := d.Authn.UserByID(ctx, userID)
+		if err != nil {
+			return "", err
+		}
+		if acct == nil {
+			return "no_permission", nil
+		}
+		pair, err := sessions.ShellDevice(ctx, deviceID)
+		if err != nil {
+			return "", err
+		}
+		return rules.Refusal(ctx, onboard.ShellFiles, deviceID, shellCallerOf(userID, acct), pair)
+	}
+}
+
+// shellCallerOf is the account as the rules read it.
+func shellCallerOf(id int64, acct *authn.Account) onboard.ShellCaller {
+	return onboard.ShellCaller{ID: id, Username: acct.Username, Role: acct.Role.String, Disabled: acct.Disabled.True()}
 }
 
 // shellCaller answers POST /api/nd/shell/caller with the body {session,
@@ -75,8 +108,7 @@ func (h *handlers) shellCaller(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	relaySession := strings.TrimSpace(body.Session)
-	need, knownKind := shellKinds[body.Kind]
-	if relaySession == "" || len(relaySession) > 128 || device == "" || !knownKind {
+	if relaySession == "" || len(relaySession) > 128 || device == "" || !onboard.IsShellKind(body.Kind) {
 		appFail(w, r, http.StatusBadRequest, "invalid_body", "")
 		return
 	}
@@ -153,73 +185,18 @@ func (h *handlers) shellCaller(w http.ResponseWriter, r *http.Request) {
 		refuse("no_permission", 0, "")
 		return
 	}
-	shell := pair.Shell
-	switch {
-	case !shell.Headless && !shell.SignedOut:
-		refuse("not_headless", account, acct.Username)
-		return
-	case shell.Login == "device_password":
-		refuse("password_login", account, acct.Username)
-		return
-	case shell.SignedOut && !shell.SignedOutAllowed:
-		refuse("signed_out_off", account, acct.Username)
-		return
-	case body.Kind == "terminal" && !shell.Allowed:
-		refuse("shell_off", account, acct.Username)
-		return
-	case body.Kind == "files" && !shell.FilesAllowed:
-		refuse("files_off", account, acct.Username)
-		return
-	case acct.Disabled.True():
-		refuse("no_permission", account, acct.Username)
-		return
-	}
-	role := acct.Role.String
-	may, err := h.d.Access.RoleHasEffectivePermission(ctx, role, need.permission)
+	reason, err := shellRules(h.d).Refusal(ctx, body.Kind, device, shellCallerOf(account, acct), pair)
 	if err != nil {
-		h.log.Error("Shell caller permission:", err)
+		h.log.Error("Shell caller:", err)
 		appFail(w, r, http.StatusInternalServerError, "server_error", "")
 		return
 	}
-	if !may || h.d.DeviceGroups == nil || h.d.Backend == nil {
-		refuse("no_permission", account, acct.Username)
-		return
-	}
-	dev := h.d.Backend.GetDeviceByID(ctx, device, false)
-	inScope, err := h.d.DeviceGroups.UserCanAccessDevice(ctx, &session.User{ID: account, Username: acct.Username, Role: role}, dev)
-	if err != nil {
-		h.log.Error("Shell caller scope:", err)
-		appFail(w, r, http.StatusInternalServerError, "server_error", "")
-		return
-	}
-	if !inScope {
-		refuse("no_permission", account, acct.Username)
-		return
-	}
-	off, err := h.d.Access.ClientFeaturesOff(ctx, account)
-	if err != nil {
-		h.log.Error("Shell caller client features:", err)
-		appFail(w, r, http.StatusInternalServerError, "server_error", "")
-		return
-	}
-	if slices.Contains(off, need.feature) {
-		refuse("feature_off", account, acct.Username)
-		return
-	}
-	if !operatorAllowed(pair, acct.Username) {
-		refuse("operator_not_allowed", account, acct.Username)
+	if reason != "" {
+		refuse(reason, account, acct.Username)
 		return
 	}
 	// Files run in a helper process as the shell account too (A283)
-	runAs := shell.User
-	if runAs == "" {
-		refuse("no_shell_user", account, acct.Username)
-		return
-	}
-	if shell.SignedOut && runAs == "root" && !shell.RootAllowed {
-		refuse("root_not_allowed", account, acct.Username)
-		return
-	}
+	shell, runAs := pair.Shell, pair.Shell.User
 	if h.d.Audit == nil {
 		appFail(w, r, http.StatusInternalServerError, "audit_failed", "")
 		return
@@ -248,27 +225,6 @@ func (h *handlers) shellCaller(w http.ResponseWriter, r *http.Request) {
 		Success: true, Vouched: true, DeviceID: device, Session: relaySession, Kind: body.Kind,
 		Helper: h.personName(ctx, account, acct.Username), HelperUsername: acct.Username, Via: pair.Via, RunAs: runAs,
 	})
-}
-
-// operatorAllowed applies the organization's and the device's allowed
-// operators: the username, trimmed, must be in each list that has names.
-func operatorAllowed(pair *onboard.UnattendedPair, username string) bool {
-	username = strings.TrimSpace(username)
-	in := func(list []string) bool {
-		if len(list) == 0 {
-			return true
-		}
-		for _, name := range list {
-			if strings.TrimSpace(name) == username {
-				return true
-			}
-		}
-		return false
-	}
-	if !in(pair.OrgOperators) {
-		return false
-	}
-	return pair.Access == nil || in(pair.Access.AllowedOperators)
 }
 
 // shellEnded writes the end of a vouched terminal or file session, with

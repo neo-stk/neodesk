@@ -61,6 +61,10 @@ describe('a device without a desktop', () => {
 		const operator = canOf(['device.view', 'device.connect', 'device.edit']);
 		expect(panelActions(mac(true), operator).connect).not.toContain('shell-terminal');
 		expect(panelActions(mac(true), operator).manage).not.toContain('shell-user');
+		// Open a shell alone opens the files of a device without a desktop only
+		const shellOnly = canOf(['device.view', 'device.shell']);
+		expect(panelActions(mac(true), shellOnly).connect).toEqual(['shell-terminal']);
+		expect(panelActions(server(), shellOnly).connect).toEqual(['shell-terminal', 'shell-files']);
 	});
 
 	test('the footer opens a terminal for accounts with the shell permission', () => {

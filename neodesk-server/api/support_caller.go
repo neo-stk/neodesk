@@ -30,6 +30,7 @@ const supportCallerMaxAge = 60 * time.Second
 func (s *Server) supportCallerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/support/caller", s.inProcessOnly(s.handleSupportCaller))
 	mux.HandleFunc("POST /api/unattended/caller", s.inProcessOnly(s.handleUnattendedCaller))
+	mux.HandleFunc("POST /api/shell/device", s.inProcessOnly(s.handleShellDevice))
 	mux.HandleFunc("POST /api/shell/session", s.inProcessOnly(s.handleShellSession))
 }
 

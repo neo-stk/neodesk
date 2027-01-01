@@ -5211,6 +5211,11 @@
       "what": "Certifikát počítače {name} nelze ověřit.",
       "why": "Šifrování TLS je pro tento počítač vypnuté, ale je pro něj uložen důvěryhodný certifikát.",
       "todo": "V jeho nastavení v NeoDesk nastavte „Šifrování TLS“ na „Vyžadováno“. Potom se připojte znovu."
+    },
+    "files_not_allowed": {
+      "what": "Soubory zařízení {name} nemůžete otevřít.",
+      "why": "Vaše role otevírá soubory jen na zařízení bez plochy, které má uživatele shellu a povoluje přenos souborů.",
+      "todo": "Požádejte administrátora o právo připojit se k tomuto počítači."
     }
   },
   "file_transfer": {

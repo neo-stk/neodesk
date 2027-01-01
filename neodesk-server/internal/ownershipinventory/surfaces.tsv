@@ -1714,6 +1714,7 @@ direct-http	POST /api/remote-targets	api/remote_target_handlers	tenant-resource
 direct-http	POST /api/remote-targets/test	api/remote_target_handlers	tenant-resource
 direct-http	POST /api/remote-targets/{id}/certificate/accept	api/remote_target_handlers	tenant-resource
 direct-http	POST /api/role-permissions	api/role_handlers	identity
+direct-http	POST /api/shell/device	api/support_caller	tenant-resource
 direct-http	POST /api/shell/session	api/support_caller	tenant-resource
 direct-http	POST /api/strategies	api/client_group_handlers	tenant-resource
 direct-http	POST /api/strategies/assign	api/strategy_assign_handlers	tenant-resource

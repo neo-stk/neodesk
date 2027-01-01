@@ -33,7 +33,8 @@ import (
 // scope, and on /ws/rendezvous also of an account without one of the two
 // permissions, and ends on a request for a device the link or the scope
 // does not hold, or on /ws/rendezvous of a kind the account may not open:
-// a terminal session needs device.shell, every other kind device.connect;
+// a terminal session needs device.shell, every other kind device.connect,
+// but device.shell also opens the files that are the shell account's;
 // a guest never opens a terminal. The device decides what a session is by
 // its login, so a device without a desktop asks the server again
 // (/api/nd/shell/caller).
@@ -248,7 +249,7 @@ func (s *Service) validate(ctx context.Context, token, peerID string) (any, erro
 
 // sessionKinds is what a role may open through the bridge: screen and
 // file sessions with device.connect, terminal sessions with device.shell
-// (A281). A failed lookup counts as no.
+// (A281), and with it files by the device (filesRefused). A failed lookup counts as no.
 func sessionKinds(u *ws.Upgrade, role string) (connect, shell bool, err error) {
 	connect, err = u.RoleHasPermission(role, "device.connect")
 	if err != nil {

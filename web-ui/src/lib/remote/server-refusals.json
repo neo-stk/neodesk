@@ -6,6 +6,7 @@
 	"Billing blocked": "billing_blocked",
 	"Relay authorization rejected": "relay_refused",
 	"File transfer is turned off for your account on this server": "feature_off",
+	"Your account opens the files of this computer only as its shell account": "files_not_allowed",
 	"TCP tunnels are turned off for your account on this server": "feature_off",
 	"The terminal is turned off for your account on this server": "feature_off",
 	"The person did not allow this in their quick support session": "consent_scope",

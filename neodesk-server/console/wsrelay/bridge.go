@@ -8,8 +8,11 @@ import (
 	"sync"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
+	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 )
 
 // bridge is one browser socket and its TCP connection.
@@ -220,7 +223,14 @@ func (b *bridge) readTargets(data []byte) (send []byte, pass, opening bool) {
 		}
 		for _, payload := range frames {
 			msg, err := decodeRendezvous(payload)
-			if err != nil || !msg.WebClient || !b.targetAllowed(msg) {
+			if err != nil || !msg.WebClient {
+				b.targetMismatch("")
+				return nil, false, false
+			}
+			if why := b.targetRefused(msg); why != "" {
+				if b.guest == nil {
+					b.tellRefusal(msg, why)
+				}
 				b.targetMismatch("")
 				return nil, false, false
 			}
@@ -283,28 +293,56 @@ func (b *bridge) firstRequest() (msg *rendezvousMessage, whole bool) {
 	return msg, true
 }
 
-// targetAllowed reports whether a rendezvous message's request names a
-// device the guest's link or the account's scope holds; a message without
-// one passes.
-func (b *bridge) targetAllowed(msg *rendezvousMessage) bool {
+// What the bridge answers to a request it refuses. The page words them by
+// web-ui/src/lib/remote/server-refusals.json.
+const (
+	refuseNotAuthorized = "Not authorized"
+	refuseFilesOff      = "File transfer is turned off for your account on this server"
+	refuseFiles         = "Your account opens the files of this computer only as its shell account"
+)
+
+// tellRefusal answers a refused request as the signal server would, so the
+// page can say why before the socket closes.
+func (b *bridge) tellRefusal(msg *rendezvousMessage, why string) {
+	answer := &pb.RendezvousMessage{Union: &pb.RendezvousMessage_RelayResponse{RelayResponse: &pb.RelayResponse{RefuseReason: why}}}
+	if msg.PunchHoleRequest != nil {
+		answer.Union = &pb.RendezvousMessage_PunchHoleResponse{PunchHoleResponse: &pb.PunchHoleResponse{OtherFailure: why}}
+	}
+	data, err := proto.Marshal(answer)
+	if err == nil {
+		data, err = EncodeRelayFrame(data)
+	}
+	if err == nil {
+		b.conn.Send(true, data)
+	}
+}
+
+// targetRefused is why a rendezvous message's request doesn't go on: it
+// names a device the guest's link or the account's scope doesn't hold, or
+// opens a kind of session it may not. "" passes, also a message without a
+// request.
+func (b *bridge) targetRefused(msg *rendezvousMessage) string {
 	if b.guest != nil {
-		return guestTargetMatches(msg, b.guest.peerID)
+		if !guestTargetMatches(msg, b.guest.peerID) {
+			return refuseNotAuthorized
+		}
+		return ""
 	}
 	req := msg.PunchHoleRequest
 	if req == nil {
 		req = msg.RequestRelay
 	}
 	if req == nil {
-		return true
-	}
-	if !b.account.mayOpen(req) {
-		return false
+		return ""
 	}
 	if b.account.limited && !b.s.inScope(b.conn.Context(), b.account, req.ID) {
-		return false
+		return refuseNotAuthorized
+	}
+	if why := b.mayOpen(req); why != "" {
+		return why
 	}
 	b.account.addTarget(req.ID)
-	return true
+	return ""
 }
 
 // targetMismatch ends the bridge on a request for a device the link or
@@ -315,7 +353,7 @@ func (b *bridge) targetMismatch(kind string) {
 		b.cleanup("guest-target-mismatch", "")
 		return
 	}
-	logf("WARN: WS proxy [%s]: %srequest for a device outside the scope of user %d", b.label, kind, b.account.userID)
+	logf("WARN: WS proxy [%s]: %srequest for a device or a kind of session user %d may not open", b.label, kind, b.account.userID)
 	b.cleanup("scope-mismatch", "")
 }
 

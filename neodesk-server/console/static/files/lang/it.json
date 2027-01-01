@@ -5188,6 +5188,11 @@
       "what": "Il certificato di {name} non può essere controllato.",
       "why": "La crittografia TLS è disattivata per questo computer, ma è salvato un certificato attendibile.",
       "todo": "Imposta «Crittografia TLS» su «Obbligatoria» nelle sue impostazioni in NeoDesk. Poi ricollegati."
+    },
+    "files_not_allowed": {
+      "what": "Non puoi aprire i file di {name}.",
+      "why": "Il tuo ruolo apre i file solo su un dispositivo senza desktop che ha un utente della shell e consente il trasferimento di file.",
+      "todo": "Chiedi a un amministratore il diritto di collegarti a questo computer."
     }
   },
   "file_transfer": {

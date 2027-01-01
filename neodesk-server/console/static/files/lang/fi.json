@@ -5194,6 +5194,11 @@
       "what": "Laitteen {name} varmennetta ei voi tarkistaa.",
       "why": "TLS-salaus on pois päältä tälle tietokoneelle, mutta sille on tallennettu luotettu varmenne.",
       "todo": "Aseta ”TLS-salaus” arvoon ”Pakollinen” sen NeoDesk-asetuksissa. Yhdistä sitten uudelleen."
+    },
+    "files_not_allowed": {
+      "what": "Et voi avata laitteen {name} tiedostoja.",
+      "why": "Roolisi avaa tiedostoja vain laitteessa, jossa ei ole työpöytää, jolla on komentotulkin käyttäjä ja joka sallii tiedostonsiirron.",
+      "todo": "Pyydä ylläpitäjältä oikeutta yhdistää tähän tietokoneeseen."
     }
   },
   "file_transfer": {

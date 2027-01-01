@@ -1,7 +1,13 @@
 package wsrelay
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -18,6 +24,106 @@ func operatorHeader() http.Header {
 
 func shellopHeader() http.Header {
 	return http.Header{"X-Oracle-Session": {`{"userId":4,"user":{"id":4,"username":"sam","role":"shellop"}}`}}
+}
+
+func relayOrPunchRefusal(t *testing.T, frames []wstest.Frame) string {
+	t.Helper()
+	for _, f := range frames {
+		payloads, err := (&frameDecoder{}).feed(f.Data)
+		if err != nil || len(payloads) != 1 {
+			t.Fatalf("the answer %x is no frame: %v", f.Data, err)
+		}
+		var msg pb.RendezvousMessage
+		if err := proto.Unmarshal(payloads[0], &msg); err != nil {
+			t.Fatal(err)
+		}
+		if why := msg.GetPunchHoleResponse().GetOtherFailure() + msg.GetRelayResponse().GetRefuseReason(); why != "" {
+			return why
+		}
+	}
+	return ""
+}
+
+// shellFiles decides as onboard.ShellRules would: TARGET01 has no desktop,
+// OTHER01 has one, and the server can't tell for any other device.
+func shellFiles(_ context.Context, userID int64, deviceID string) (string, error) {
+	switch {
+	case userID != 4:
+		return "no_permission", nil
+	case deviceID == "TARGET01":
+		return "", nil
+	case deviceID == "OTHER01":
+		return "not_headless", nil
+	case deviceID == "FEATUREOFF":
+		return "feature_off", nil
+	}
+	return "", errors.New("lookup failed")
+}
+
+// TestFilesOfAShellAccount: an account with device.shell alone opens files
+// only on a device where they are the shell account's, asked for each
+// request. It is refused, before the signal server hears of it, where the
+// device has a desktop or the server can't tell, and the page gets an
+// answer it has words for.
+func TestFilesOfAShellAccount(t *testing.T) {
+	var words map[string]string
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "web-ui", "src", "lib", "remote", "server-refusals.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &words); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, device string
+		kind         pb.ConnType
+		unset        bool
+		refused      string
+	}{
+		{name: "no desktop", device: "TARGET01", kind: pb.ConnType_FILE_TRANSFER},
+		{name: "a desktop", device: "OTHER01", kind: pb.ConnType_FILE_TRANSFER, refused: refuseFiles},
+		{name: "unknown", device: "UNKNOWN1", kind: pb.ConnType_FILE_TRANSFER, refused: refuseFiles},
+		{name: "nobody to ask", device: "TARGET01", kind: pb.ConnType_FILE_TRANSFER, unset: true, refused: refuseFiles},
+		{name: "file transfer off", device: "FEATUREOFF", kind: pb.ConnType_FILE_TRANSFER, refused: refuseFilesOff},
+		{name: "no desktop, screen", device: "TARGET01", kind: pb.ConnType_DEFAULT_CONN, refused: refuseNotAuthorized},
+		{name: "no desktop, port forward", device: "TARGET01", kind: pb.ConnType_PORT_FORWARD, refused: refuseNotAuthorized},
+		{name: "no desktop, camera", device: "TARGET01", kind: pb.ConnType_VIEW_CAMERA, refused: refuseNotAuthorized},
+	} {
+		for _, relay := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, relay %v", c.name, relay), func(t *testing.T) {
+				check := wstest.Goroutines(t)
+				defer check()
+				opts := scopedOptions()
+				if !c.unset {
+					opts.ShellFiles = shellFiles
+				}
+				h := newHarness(t, opts)
+				defer h.close()
+				client := h.dial("/ws/rendezvous", shellopHeader())
+				waitFor(t, "the server's connection", func() bool { h.sig.mu.Lock(); defer h.sig.mu.Unlock(); return len(h.sig.conns) == 1 })
+				_ = client.Binary(framedBytes(requestBytes(t, relay, c.device, c.kind)))
+				if c.refused == "" {
+					waitFor(t, "the message at the server", func() bool { return len(h.sig.received(1)) > 0 })
+					client.Close(1000)
+					return
+				}
+				var got []wstest.Frame
+				if !client.Wait(5*time.Second, func(frames []wstest.Frame, closed bool) bool { got = frames; return closed }) {
+					t.Fatal("the bridge stays open")
+				}
+				if why := relayOrPunchRefusal(t, got); why != c.refused {
+					t.Errorf("the page hears %q, want %q", why, c.refused)
+				}
+				if words[c.refused] == "" {
+					t.Errorf("the page has no words for %q", c.refused)
+				}
+				if sent := h.sig.received(1); len(sent) != 0 {
+					t.Errorf("the server got %x", sent)
+				}
+				client.Drop()
+			})
+		}
+	}
 }
 
 // requestBytes is a punch_hole_request (relay false) or request_relay for

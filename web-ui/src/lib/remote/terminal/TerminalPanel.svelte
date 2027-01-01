@@ -8,6 +8,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { tf } from '#lib/i18n/i18n.svelte.ts';
+	import { onlyTerminals } from '#lib/state/session.svelte.ts';
 	import Terminal from '#lib/remote/terminal/Terminal.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -35,6 +36,9 @@
 	// The server says this account has no shell on the device: say so here,
 	// before the device is asked (the bridge would refuse it anyway)
 	const notAllowed = $derived(shell?.may_shell === false);
+	// An account with Open a shell alone opens files only on a device
+	// without a desktop, where they are the shell account's
+	const filesToo = $derived(!notAllowed && (!onlyTerminals() || !!shell?.headless));
 
 	// One connect function for the panel's life: the session and the viewer
 	// of a tab don't change
@@ -88,7 +92,7 @@
 				{tf('headless.shell_on', 'Shell on {name}', { name })}
 			{/if}
 		</p>
-		{#if !notAllowed}
+		{#if filesToo}
 			<Button size="sm" icon="folder" onclick={() => viewer.openSheet('files')}
 				>{tf('headless.files', 'Files')}</Button
 			>

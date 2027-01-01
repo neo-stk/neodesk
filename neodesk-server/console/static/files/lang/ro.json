@@ -5217,6 +5217,11 @@
       "what": "Certificatul computerului {name} nu poate fi verificat.",
       "why": "Criptarea TLS este oprită pentru acest computer, dar există un certificat de încredere salvat.",
       "todo": "Setați „Criptare TLS” la „Obligatorie” în setările computerului din NeoDesk. Apoi reconectați-vă."
+    },
+    "files_not_allowed": {
+      "what": "Nu puteți deschide fișierele de pe {name}.",
+      "why": "Rolul dvs. deschide fișiere numai pe un dispozitiv fără desktop care are un utilizator shell și permite transferul de fișiere.",
+      "todo": "Cereți unui administrator dreptul de a vă conecta la acest computer."
     }
   },
   "file_transfer": {

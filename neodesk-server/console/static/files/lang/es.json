@@ -5188,6 +5188,11 @@
       "what": "No se puede comprobar el certificado de {name}.",
       "why": "El cifrado TLS está desactivado para este equipo, pero hay un certificado de confianza guardado.",
       "todo": "Ponga «Cifrado TLS» en «Obligatorio» en su configuración de NeoDesk. Después, vuelva a conectarse."
+    },
+    "files_not_allowed": {
+      "what": "No puede abrir los archivos de {name}.",
+      "why": "Su rol solo abre archivos en un dispositivo sin escritorio que tenga un usuario del shell y permita la transferencia de archivos.",
+      "todo": "Pida a un administrador el permiso para conectarse a este equipo."
     }
   },
   "file_transfer": {

@@ -22,6 +22,18 @@ type rendezvousRequest struct {
 	// Terminal says the request opens a terminal session (conn_type
 	// TERMINAL), which needs device.shell instead of device.connect.
 	Terminal bool
+	// Files says it opens a file session (conn_type FILE_TRANSFER), which
+	// device.shell opens too where the files are the shell account's.
+	Files bool
+}
+
+// readRequest is what the check reads of either request.
+func readRequest(req interface {
+	GetId() string
+	GetConnType() pb.ConnType
+}) *rendezvousRequest {
+	kind := req.GetConnType()
+	return &rendezvousRequest{ID: req.GetId(), Terminal: kind == pb.ConnType_TERMINAL, Files: kind == pb.ConnType_FILE_TRANSFER}
 }
 
 // rendezvousMessage is what the check reads of a decoded
@@ -46,10 +58,10 @@ func decodeRendezvous(payload []byte) (*rendezvousMessage, error) {
 	}
 	out := &rendezvousMessage{}
 	if req := msg.GetPunchHoleRequest(); req != nil {
-		out.PunchHoleRequest = &rendezvousRequest{ID: req.GetId(), Terminal: req.GetConnType() == pb.ConnType_TERMINAL}
+		out.PunchHoleRequest = readRequest(req)
 	}
 	if req := msg.GetRequestRelay(); req != nil {
-		out.RequestRelay = &rendezvousRequest{ID: req.GetId(), Terminal: req.GetConnType() == pb.ConnType_TERMINAL}
+		out.RequestRelay = readRequest(req)
 	}
 	switch msg.GetUnion().(type) {
 	case *pb.RendezvousMessage_PunchHoleRequest, *pb.RendezvousMessage_RequestRelay, *pb.RendezvousMessage_Hc:

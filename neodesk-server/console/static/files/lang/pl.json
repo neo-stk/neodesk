@@ -5234,6 +5234,11 @@
       "what": "Nie można sprawdzić certyfikatu komputera {name}.",
       "why": "Szyfrowanie TLS jest wyłączone dla tego komputera, ale zapisano dla niego zaufany certyfikat.",
       "todo": "W ustawieniach komputera w NeoDesk ustaw „Szyfrowanie TLS” na „Wymagane”. Potem połącz się ponownie."
+    },
+    "files_not_allowed": {
+      "what": "Nie możesz otworzyć plików urządzenia {name}.",
+      "why": "Twoja rola otwiera pliki tylko na urządzeniu bez pulpitu, które ma użytkownika powłoki i zezwala na przesyłanie plików.",
+      "todo": "Poproś administratora o prawo do łączenia się z tym komputerem."
     }
   },
   "file_transfer": {

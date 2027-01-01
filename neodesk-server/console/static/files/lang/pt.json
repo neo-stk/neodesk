@@ -5188,6 +5188,11 @@
       "what": "Não é possível verificar o certificado de {name}.",
       "why": "A criptografia TLS está desativada para este computador, mas há um certificado confiável guardado.",
       "todo": "Defina “Criptografia TLS” como “Obrigatória” nas definições do computador no NeoDesk. Depois volte a ligar-se."
+    },
+    "files_not_allowed": {
+      "what": "Não pode abrir os arquivos de {name}.",
+      "why": "A sua função só abre arquivos num dispositivo sem área de trabalho que tenha um usuário do shell e permita a transferência de arquivos.",
+      "todo": "Peça a um administrador o direito de se ligar a este computador."
     }
   },
   "file_transfer": {
