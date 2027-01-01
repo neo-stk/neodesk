@@ -42,6 +42,9 @@ func (g *Gateway) registerAgent(ac *AgentConn) (string, error) {
 		return "", err
 	}
 	g.db.SetConfig("mesh_node_id_"+peerID, ac.meshNodeID)
+	if assigned := g.assignedGroup(peerID); assigned != "" {
+		ac.meshGroupID = assigned
+	}
 	g.db.SetConfig("mesh_group_id_"+peerID, ac.meshGroupID)
 
 	if old, loaded := g.agents.LoadAndDelete(peerID); loaded {
@@ -211,6 +214,27 @@ func (g *Gateway) ResolveMeshIDHex(explicit string) (string, error) {
 		return NormalizeMeshIDHex(explicit), nil
 	}
 	return g.DefaultMeshIDHex()
+}
+
+// assignedGroup is the group somebody moved the device to (AssignDeviceGroup),
+// "" when nobody did or the group is gone: then the one of its .msh file counts.
+// An agent's own mesh id is stored in another form and is no group's ID.
+func (g *Gateway) assignedGroup(peerID string) string {
+	stored, err := g.db.GetConfig("mesh_group_id_" + peerID)
+	if err != nil || stored == "" {
+		return ""
+	}
+	groups, err := g.ListGroups()
+	if err != nil {
+		// Groups that can't be read for a moment don't undo the move
+		return stored
+	}
+	for _, gr := range groups {
+		if gr.ID == stored {
+			return stored
+		}
+	}
+	return ""
 }
 
 // AssignDeviceGroup stores mesh group membership for a mesh_agent peer.
