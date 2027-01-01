@@ -84,10 +84,9 @@ type Config struct {
 	// LangDir holds the <code>.json language files on disk
 	// (CONSOLE_LANG_DIR, else lang in StaticDir). Empty: lang in Static.
 	LangDir string
-	// PublicDir and ProtosDir are served as files at the root and at
-	// /protos: public and protos in StaticDir, or empty for Static's.
+	// PublicDir is served as files at the root: public in StaticDir, or
+	// empty for Static's.
 	PublicDir string
-	ProtosDir string
 	// The branding's built-in files: the theme presets (themes), the
 	// palettes (config/theme-palettes.json) and the default favicon
 	// (public/favicon.svg), in StaticDir or, when empty, in Static.
@@ -329,7 +328,6 @@ func load(getenv func(string) string, p probe) (*Config, error) {
 	if cfg.StaticDir = getenv("CONSOLE_STATIC_DIR"); cfg.StaticDir != "" {
 		cfg.LangDir = filepath.Join(cfg.StaticDir, "lang")
 		cfg.PublicDir = filepath.Join(cfg.StaticDir, "public")
-		cfg.ProtosDir = filepath.Join(cfg.StaticDir, "protos")
 		cfg.ThemesDir = filepath.Join(cfg.StaticDir, "themes")
 		cfg.PalettesFile = filepath.Join(cfg.StaticDir, "config", "theme-palettes.json")
 		cfg.FaviconFile = filepath.Join(cfg.StaticDir, "public", "favicon.svg")

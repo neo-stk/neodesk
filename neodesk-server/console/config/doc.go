@@ -20,7 +20,7 @@
 //	                                               /opt/neodesk, /var/lib/neodesk (C:\NeoDeskConsole on
 //	                                               Windows); the first of them when none has either.
 //	CONSOLE_STATIC_DIR       (the files in the     A folder on disk with the console's own files in the shape of
-//	                         binary)               console/static/files (lang, public, protos, themes, config), read
+//	                         binary)               console/static/files (lang, public, themes, config), read
 //	                                               in place of the files in the binary, for development.
 //	CONSOLE_LANG_DIR         (lang of the above)   Folder of the <code>.json language files on disk.
 //	DATA_DIR                 /app/data in a        Where the console writes: .session_secret, uploads, fonts.
@@ -122,8 +122,8 @@
 //
 // The console's own files ship in the binary (package static), or come
 // from CONSOLE_STATIC_DIR: the language files, public/ (favicon.svg and
-// img/, served at the root), protos/ (served as /protos/), the built-in
-// themes and config/theme-palettes.json.
+// img/, served at the root), the built-in themes and
+// config/theme-palettes.json.
 // CONSOLE_DIR/wallpapers, served as /wallpapers/, holds no files that
 // ship; it stays on disk.
 //

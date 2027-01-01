@@ -1500,12 +1500,12 @@ func TestUploadFileNameIsUTF8(t *testing.T) {
 
 func TestStaticFoldersMaxAge(t *testing.T) {
 	site := t.TempDir()
-	for _, f := range []string{"public/favicon.svg", "public/img/logo.png", "protos/message.proto", "uploads/logo.png", "wallpapers/w.jpg"} {
+	for _, f := range []string{"public/favicon.svg", "public/img/logo.png", "uploads/logo.png", "wallpapers/w.jpg"} {
 		full := filepath.Join(site, filepath.FromSlash(f))
 		_ = os.MkdirAll(filepath.Dir(full), 0o755)
 		_ = os.WriteFile(full, []byte("x"), 0o644)
 	}
-	opts := StaticFoldersOptions{PublicDir: filepath.Join(site, "public"), ProtosDir: filepath.Join(site, "protos"),
+	opts := StaticFoldersOptions{PublicDir: filepath.Join(site, "public"),
 		UploadsDir: filepath.Join(site, "uploads"), WallpapersDir: filepath.Join(site, "wallpapers")}
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
 	get := func(h http.Handler, target string) *httptest.ResponseRecorder {
@@ -1522,8 +1522,8 @@ func TestStaticFoldersMaxAge(t *testing.T) {
 	if rec := get(StaticFolders(partial)(next), "/wallpapers/w.jpg"); rec.Code != http.StatusTeapot {
 		t.Errorf("missing wallpapers folder: %d", rec.Code)
 	}
-	if rec := get(StaticFolders(partial)(next), "/protos/message.proto"); rec.Code != http.StatusTeapot {
-		t.Errorf("unset protos folder: %d", rec.Code)
+	if rec := get(StaticFolders(partial)(next), "/uploads/logo.png"); rec.Code != http.StatusTeapot {
+		t.Errorf("unset uploads folder: %d", rec.Code)
 	}
 }
 
@@ -1600,12 +1600,12 @@ func TestStaticFoldersAnswerPreconditionAndRange(t *testing.T) {
 // keeps the security headers' rule.
 func TestStaticFoldersMaxAgeAppliesBehindSecurityHeaders(t *testing.T) {
 	site := t.TempDir()
-	for _, f := range []string{"public/favicon.svg", "public/img/logo.png", "fonts/a.woff2", "protos/message.proto", "uploads/logo.png", "wallpapers/w.jpg"} {
+	for _, f := range []string{"public/favicon.svg", "public/img/logo.png", "fonts/a.woff2", "uploads/logo.png", "wallpapers/w.jpg"} {
 		full := filepath.Join(site, filepath.FromSlash(f))
 		_ = os.MkdirAll(filepath.Dir(full), 0o755)
 		_ = os.WriteFile(full, []byte("x"), 0o644)
 	}
-	opts := StaticFoldersOptions{PublicDir: filepath.Join(site, "public"), FontsDir: filepath.Join(site, "fonts"), ProtosDir: filepath.Join(site, "protos"),
+	opts := StaticFoldersOptions{PublicDir: filepath.Join(site, "public"), FontsDir: filepath.Join(site, "fonts"),
 		UploadsDir: filepath.Join(site, "uploads"), WallpapersDir: filepath.Join(site, "wallpapers")}
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
 	production := opts
@@ -1618,7 +1618,6 @@ func TestStaticFoldersMaxAgeAppliesBehindSecurityHeaders(t *testing.T) {
 		{production, "/favicon.svg", "public, max-age=604800"},
 		{production, "/img/logo.png", "public, max-age=604800"},
 		{production, "/fonts/a.woff2", "public, max-age=604800"},
-		{production, "/protos/message.proto", "public, max-age=604800"},
 		{production, "/uploads/logo.png", "public, max-age=2592000"},
 		{production, "/wallpapers/w.jpg", "public, max-age=2592000, immutable"},
 		{opts, "/favicon.svg", "public, max-age=0"},

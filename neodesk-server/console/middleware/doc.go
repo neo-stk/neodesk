@@ -7,7 +7,7 @@
 //	 1  SecurityHeaders          every answer, also errors and files
 //	 3  CORS                     /api/ only; answers OPTIONS /api/... itself
 //	 4  Bodies                   JSON, then forms, 2 MB each
-//	 9  StaticFolders            public files, /protos, /uploads, /wallpapers
+//	 9  StaticFolders            public files, /fonts, /uploads, /wallpapers
 //	15  NoStoreForNonFiles       after the client and device API routers
 //	17  MarkAPICompression       after the CSRF gate
 //	18  RequireJSON              first thing in front of the console's routes

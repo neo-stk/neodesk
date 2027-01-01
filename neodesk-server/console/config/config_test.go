@@ -22,7 +22,7 @@ func folders(cfg *Config) map[string]string {
 		"ConsoleDir": cfg.ConsoleDir, "DataDir": cfg.DataDir, "WebUIDir": cfg.WebUIDir, "WallpapersDir": cfg.WallpapersDir,
 		"UploadsDir": cfg.UploadsDir, "TransfersDir": cfg.TransfersDir, "FontsDir": cfg.FontsDir, "OldFontsDir": cfg.OldFontsDir,
 		"TempDir": cfg.TempDir, "StaticDir": cfg.StaticDir, "LangDir": cfg.LangDir,
-		"PublicDir": cfg.PublicDir, "ProtosDir": cfg.ProtosDir, "ThemesDir": cfg.ThemesDir, "PalettesFile": cfg.PalettesFile,
+		"PublicDir": cfg.PublicDir, "ThemesDir": cfg.ThemesDir, "PalettesFile": cfg.PalettesFile,
 		"FaviconFile": cfg.FaviconFile,
 	}
 }
@@ -60,7 +60,7 @@ func TestLoadDefaults(t *testing.T) {
 		"FontsDir":      filepath.Join(console, "data", "fonts"),
 		"OldFontsDir":   filepath.Join(console, "public", "fonts"),
 		// The console's own files come from the binary
-		"StaticDir": "", "LangDir": "", "PublicDir": "", "ProtosDir": "",
+		"StaticDir": "", "LangDir": "", "PublicDir": "",
 		"ThemesDir": "", "PalettesFile": "", "FaviconFile": "",
 	}
 	got := folders(cfg)
@@ -74,7 +74,7 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	for _, name := range []string{
 		"lang/en.json", "lang/pl.json", "lang/zh-TW.json", "public/favicon.svg", "public/img/neodesk_icon.png",
-		"public/img/login-slides/free.jpg", "protos/rendezvous.proto", "protos/message.proto", "themes/default.json",
+		"public/img/login-slides/free.jpg", "themes/default.json",
 		"config/theme-palettes.json",
 	} {
 		if info, err := fs.Stat(cfg.Static, name); err != nil || info.Size() == 0 {
@@ -155,7 +155,7 @@ func TestLoadValues(t *testing.T) {
 		"TempDir":      filepath.Join("/console", "data", "tmp"),
 		// The language files come from CONSOLE_LANG_DIR, the other
 		// files of the console from the binary
-		"LangDir": "/langs", "StaticDir": "", "PublicDir": "", "ProtosDir": "",
+		"LangDir": "/langs", "StaticDir": "", "PublicDir": "",
 		"ThemesDir": "", "PalettesFile": "", "FaviconFile": "",
 	}
 	got := folders(cfg)
@@ -180,7 +180,6 @@ func TestStaticDir(t *testing.T) {
 		"StaticDir":    "/src/static",
 		"LangDir":      filepath.Join("/src/static", "lang"),
 		"PublicDir":    filepath.Join("/src/static", "public"),
-		"ProtosDir":    filepath.Join("/src/static", "protos"),
 		"ThemesDir":    filepath.Join("/src/static", "themes"),
 		"PalettesFile": filepath.Join("/src/static", "config", "theme-palettes.json"),
 		"FaviconFile":  filepath.Join("/src/static", "public", "favicon.svg"),
