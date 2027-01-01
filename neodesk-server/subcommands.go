@@ -198,7 +198,7 @@ func runRollback(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return updater.CLI{Service: svc, In: stdin, Out: stdout}.Rollback(args)
 }
 
-const envMergeUsage = "env merge --target FILE [--fresh] [--subst-file JSON] [--subst-env]   write the env file from the template"
+const envMergeUsage = "env merge --target FILE [--fresh] [--subst-env]   write the env file from the template"
 
 const nodeUsage = "node [--join STRING] [--data-dir DIR] [--lan-addr HOST:PORT] [--public-addr HOST:PORT]   run as a relay node of a site (MODE=node)"
 

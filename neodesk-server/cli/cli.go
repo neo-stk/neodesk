@@ -15,7 +15,6 @@ import (
 	"io"
 	"os"
 	"runtime"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -42,56 +41,21 @@ func OS() Env {
 	return Env{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, Getenv: os.Getenv, Now: time.Now, GOOS: runtime.GOOS}
 }
 
-// object is a JavaScript object built by assignments, with own string
-// keys: obj[key] = value. Its keys list as Object.keys lists them: the
-// array indexes first, in numeric order, then the other keys in the order
-// they were first set. "__proto__" is never an own key (assigning it sets
-// the prototype or nothing).
-type object[V any] struct {
+// pairs are names with their values, in the order the names were first
+// set. A name set again keeps its place and takes the last value.
+type pairs struct {
 	keys   []string
-	values map[string]V
+	values map[string]string
 }
 
-func newObject[V any]() *object[V] { return &object[V]{values: map[string]V{}} }
-
-func (o *object[V]) set(key string, value V) {
-	if key == "__proto__" {
-		return
+func (p *pairs) set(key, value string) {
+	if _, ok := p.values[key]; !ok {
+		p.keys = append(p.keys, key)
 	}
-	if _, ok := o.values[key]; !ok {
-		o.keys = append(o.keys, key)
+	if p.values == nil {
+		p.values = map[string]string{}
 	}
-	o.values[key] = value
-}
-
-// entries lists the keys in JavaScript's order.
-func (o *object[V]) entries() []string {
-	keys := append([]string(nil), o.keys...)
-	sort.SliceStable(keys, func(a, b int) bool {
-		ia, aIndex := arrayIndex(keys[a])
-		ib, bIndex := arrayIndex(keys[b])
-		switch {
-		case aIndex && bIndex:
-			return ia < ib
-		case aIndex != bIndex:
-			return aIndex
-		}
-		return false
-	})
-	return keys
-}
-
-// arrayIndex reports whether key is an array index as JavaScript writes
-// one: "0", or digits without a leading zero, below 2^32-1.
-func arrayIndex(key string) (uint64, bool) {
-	if key == "" || len(key) > 10 || (len(key) > 1 && key[0] == '0') {
-		return 0, false
-	}
-	n, err := strconv.ParseUint(key, 10, 64)
-	if err != nil || n >= 1<<32-1 {
-		return 0, false
-	}
-	return n, true
+	p.values[key] = value
 }
 
 // orderedJSON is an object for writeJSON whose keys keep their order.

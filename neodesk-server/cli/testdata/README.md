@@ -10,7 +10,6 @@ with the row id (for example `checkRunDifferences` in `check_test.go`).
 | File | What it holds | Replayed by |
 |---|---|---|
 | `envmerge.json.gz` | what `web-nodejs/scripts/merge-env.js` made of env files | `envmerge_test.go` |
-| `substfiles.json.gz` | what `write-installer-env-subst.js` wrote | `envmerge_test.go` |
 | `resetpassword.json.gz` | runs of `web-nodejs/scripts/reset-password.js` on SQLite and PostgreSQL | `resetpassword_test.go` |
 | `managementcli.json.gz` | `web-nodejs/scripts/management-cli.js` with `check` and `set` | `config_test.go` |
 

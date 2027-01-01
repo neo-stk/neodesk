@@ -311,18 +311,17 @@ func TestMergeEnvFileAgainstNode(t *testing.T) {
 		if c.Target != nil && c.Template != nil && commentsOutTemplateKey(*c.Target, *c.Template) {
 			continue
 		}
-		target, template := filepath.Join(dir, c.Name), filepath.Join(dir, c.TemplateName)
-		if c.Template != nil {
-			if err := os.WriteFile(template, []byte(*c.Template), 0o644); err != nil {
-				t.Fatal(err)
-			}
+		if c.Template == nil || strings.Contains(*c.Template, "\ufffd") {
+			// The template is built in now: it is there
+			continue
 		}
+		target := filepath.Join(dir, c.Name)
 		if c.Target != nil {
 			if err := os.WriteFile(target, []byte(*c.Target), 0o644); err != nil {
 				t.Fatal(err)
 			}
 		}
-		got, err := MergeEnvFile(OSFS{}, MergeEnvFileOptions{TargetPath: target, TemplatePath: template, FreshInstall: c.FreshInstall, Substitutions: c.Subs})
+		got, err := MergeEnvFile(OSFS{}, MergeEnvFileOptions{TargetPath: target, Template: *c.Template, FreshInstall: c.FreshInstall, Substitutions: c.Subs})
 		switch {
 		case c.Err != nil:
 			want := strings.ReplaceAll(*c.Err, "{DIR}", dir)
@@ -494,14 +493,11 @@ func TestMergeEnvDropsCommentsOfKeysTheFileHas(t *testing.T) {
 // broken sequence is one U+FFFD, and that is what is written back.
 func TestMergeEnvFileBrokenUTF8(t *testing.T) {
 	dir := t.TempDir()
-	target, template := filepath.Join(dir, ".env"), filepath.Join(dir, ".env.example")
+	target := filepath.Join(dir, ".env")
 	if err := os.WriteFile(target, []byte("A=\xff\xfe\nB=\xe2\x82\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(template, []byte("C=1\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := MergeEnvFile(OSFS{}, MergeEnvFileOptions{TargetPath: target, TemplatePath: template}); err != nil {
+	if _, err := MergeEnvFile(OSFS{}, MergeEnvFileOptions{TargetPath: target, Template: "C=1\n"}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(target)

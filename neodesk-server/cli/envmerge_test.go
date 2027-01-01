@@ -3,10 +3,11 @@ package cli
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"testing"
 
@@ -98,7 +99,9 @@ func clipText(s string) string {
 
 // Every recorded run of merge-env.js (and of write-installer-env-subst.js
 // before it, replayed as --subst-env) gives the same exit status, the
-// same JSON and the same files, byte for byte and with the same mode.
+// same JSON and the same files, byte for byte and with the same mode. A
+// substitution file goes in as --subst arguments; a run whose file holds
+// anything but texts is left out, no installer wrote one.
 func TestEnvMergeLikeNode(t *testing.T) {
 	var recorded struct {
 		Templates map[string]string `json:"templates"`
@@ -108,7 +111,7 @@ func TestEnvMergeLikeNode(t *testing.T) {
 	if len(recorded.Cases) < 300 {
 		t.Fatalf("only %d cases", len(recorded.Cases))
 	}
-	kinds := map[string]int{}
+	kinds, left := map[string]int{}, 0
 	for _, c := range recorded.Cases {
 		dir := t.TempDir()
 		target := filepath.Join(dir, ".env")
@@ -129,13 +132,24 @@ func TestEnvMergeLikeNode(t *testing.T) {
 			}
 		}
 		var args []string
+		skip := false
 		for i := 0; i < len(c.Args); i++ {
 			if c.SubstEnv && c.Args[i] == "--subst-file" {
 				args = append(args, "--subst-env")
 				i++
 				continue
 			}
+			if c.Args[i] == "--subst-file" && i+1 < len(c.Args) {
+				i++
+				texts, ok := substTexts(mustDecode(t, c.Files[strings.TrimPrefix(c.Args[i], "{DIR}/")]))
+				args, skip = append(args, texts...), skip || !ok
+				continue
+			}
 			args = append(args, strings.ReplaceAll(c.Args[i], "{DIR}", dir))
+		}
+		if skip {
+			left++
+			continue
 		}
 		env, out, errOut := testEnv(c.Env)
 		status := envMerge(args, env, string(mustDecode(t, recorded.Templates[c.Template])), serverinfo.OSFS{})
@@ -176,47 +190,33 @@ func TestEnvMergeLikeNode(t *testing.T) {
 		}
 		compareFiles(t, c.Name, dir, after)
 	}
-	t.Logf("%d runs replayed (stderr: %v), %d with the .env of SI6", len(recorded.Cases), kinds, len(envMergeDifferences))
+	t.Logf("%d runs replayed (stderr: %v), %d left out", len(recorded.Cases)-left, kinds, left)
 }
 
-type substFileCase struct {
-	Text    string      `json:"text"`
-	Entries [][3]string `json:"entries"`
-	Error   string      `json:"error"`
-}
-
-// A substitution file gives the members Object.assign(subs,
-// JSON.parse(text)) gave, in the order Object.entries lists them, with
-// the text String(v ?? ”) and String(v) made of each.
-func TestSubstFilesLikeNode(t *testing.T) {
-	var cases []substFileCase
-	readVectors(t, "substfiles", &cases)
-	if len(cases) < 1000 {
-		t.Fatalf("only %d cases", len(cases))
+// substTexts are the members of a substitution file as --subst arguments.
+// ok is false for a file that is no object of texts.
+func substTexts(raw []byte) (args []string, ok bool) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if open, err := dec.Token(); err != nil || open != json.Delim('{') {
+		return nil, false
 	}
-	for _, c := range cases {
-		subs := newObject[substValue]()
-		err := readSubstFile(subs, []byte(c.Text))
-		if (err != nil) != (c.Error != "") {
-			t.Errorf("%q: error %v, Node %q", c.Text, err, c.Error)
-			continue
-		}
+	for dec.More() {
+		key, err := dec.Token()
 		if err != nil {
-			continue
+			return nil, false
 		}
-		var got [][3]string
-		for _, key := range subs.entries() {
-			v := subs.values[key]
-			checked := v.text
-			if v.null {
-				checked = "null"
-			}
-			got = append(got, [3]string{key, base64.StdEncoding.EncodeToString([]byte(v.text)), base64.StdEncoding.EncodeToString([]byte(checked))})
+		value, err := dec.Token()
+		text, isText := value.(string)
+		if err != nil || !isText || strings.Contains(key.(string), "=") || key == "__proto__" {
+			return nil, false
 		}
-		if !slices.Equal(got, c.Entries) {
-			t.Errorf("%q:\n got %q\nwant %q", c.Text, got, c.Entries)
-		}
+		args = append(args, "--subst", key.(string)+"="+text)
 	}
+	if _, err := dec.Token(); err != nil {
+		return nil, false
+	}
+	_, err := dec.Token()
+	return args, err == io.EOF
 }
 
 // The command uses the built-in template, console/managedconfig/env.example.
