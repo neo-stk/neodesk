@@ -7,15 +7,6 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
-// atomicCounter is a counter other packages add to.
-type atomicCounter struct{ v atomic.Int64 }
-
-// Add adds n.
-func (a *atomicCounter) Add(n int64) { a.v.Add(n) }
-
-// Load returns the count.
-func (a *atomicCounter) Load() int64 { return a.v.Load() }
-
 // ServerState is what the server's gauges and counters show, read on
 // every scrape. Building it has to be cheap: counts the server keeps, no
 // copy of every device and no database query.

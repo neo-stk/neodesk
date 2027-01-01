@@ -24,7 +24,7 @@ func testMux(h *HTTPMetrics) http.Handler {
 	copying := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		RecordPattern(mux).ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), struct{}{}, 1)))
 	})
-	return h.Middleware(copying)
+	return h.MiddlewareWithLookup(copying, nil)
 }
 
 func serve(h http.Handler, method, path string) {
@@ -142,7 +142,7 @@ func TestHTTPHijackedRequestsStayOutOfTheHistogram(t *testing.T) {
 		}
 		conn.Close()
 	})
-	srv := httptest.NewServer(c.HTTP().Middleware(RecordPattern(mux)))
+	srv := httptest.NewServer(c.HTTP().MiddlewareWithLookup(RecordPattern(mux), nil))
 	defer srv.Close()
 	if resp, err := http.Get(srv.URL + "/ws"); err == nil {
 		resp.Body.Close()
