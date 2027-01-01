@@ -10,15 +10,12 @@
 import type { ViewerCapabilities } from '../access.ts';
 import type { FileTransferModal } from './file-modal.ts';
 
-/** The desktop shell's bridge: commands of the Rust side and its events */
+/** The desktop shell's bridge: commands of the Rust side */
 export interface TauriApi {
 	core?: {
 		invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
 	};
 	window?: { getCurrentWindow?: () => { close?: () => Promise<unknown> } };
-	event?: {
-		listen?: (event: string, handler: (event: { payload: unknown }) => void) => Promise<() => void>;
-	};
 }
 
 export interface PageGlobals {
