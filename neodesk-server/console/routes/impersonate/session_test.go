@@ -121,6 +121,16 @@ func TestTheImpersonationCookieAloneIsWorthNothing(t *testing.T) {
 	}
 }
 
+// Without a sign-in the routes of a view answer nothing.
+func TestTheViewsRoutesNeedASignIn(t *testing.T) {
+	w, _ := newWorld(t, options{})
+	for path, method := range map[string]string{"": "GET", "/extend": "POST", "/stop": "POST"} {
+		if res := w.SignedOut().Do(method, "/api/impersonation"+path, `{}`); res.Status != http.StatusUnauthorized {
+			t.Errorf("%s /api/impersonation%s without a sign-in: %d %s", method, path, res.Status, res.Body)
+		}
+	}
+}
+
 // The cookie belongs to the admin's session that opened the view: in
 // another browser it opens nothing, whether another admin or the same one
 // is signed in there, and the view ends.

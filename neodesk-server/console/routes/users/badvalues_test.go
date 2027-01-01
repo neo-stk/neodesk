@@ -45,6 +45,10 @@ func TestUsersRefuseBadValues(t *testing.T) {
 		{"PATCH", "/api/users/6", `{"folder_ids":[1,999]}`, "folder"},
 		{"POST", "/api/users", `{"username":"bad_strategy","password":"Strong-Pass-1!","strategy_guid":"missing"}`, "strategy"},
 		{"PATCH", "/api/users/6", `{"strategy_guid":"missing"}`, "strategy"},
+		{"POST", "/api/users", `{"username":"with space","password":"Strong-Pass-1!"}`, "A username has"},
+		{"PATCH", "/api/users/6", `{"username":"<b>bold</b>"}`, "A username has"},
+		{"PATCH", "/api/users/6", `{"group_guids":["g1/../g2"]}`, "Invalid user group identifier"},
+		{"PATCH", "/api/panel/user-groups/g%201", `{"name":"Other"}`, "Invalid user group identifier"},
 	} {
 		before := count()
 		got := admin.Do(c.method, c.path, c.body)
