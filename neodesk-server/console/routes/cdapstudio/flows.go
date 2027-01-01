@@ -416,15 +416,7 @@ func (h *handlers) export(w http.ResponseWriter, r *http.Request) {
 // letter, a digit, _ or - by _. A character outside the basic plane
 // becomes two.
 func fileName(name string) string {
-	var b strings.Builder
-	for _, unit := range utf16.Encode([]rune(name)) {
-		c := byte('_')
-		if unit < 0x80 && (unit >= 'a' && unit <= 'z' || unit >= 'A' && unit <= 'Z' || unit >= '0' && unit <= '9' || unit == '_' || unit == '-') {
-			c = byte(unit)
-		}
-		b.WriteByte(c)
-	}
-	return b.String()
+	return strings.ReplaceAll(httpx.SafeFileName(name), ".", "_")
 }
 
 // importFlow answers POST /api/cdap-studio/flows/import with the body of

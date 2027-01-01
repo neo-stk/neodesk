@@ -61,6 +61,5 @@ func (h *handlers) open(open bool) http.HandlerFunc {
 }
 
 func (h *handlers) fail(w http.ResponseWriter, r *http.Request, err error) {
-	h.log.Error("Setup guide error:", err)
-	kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+	kit.ServerError(w, r, h.log, "Setup guide error:", err)
 }

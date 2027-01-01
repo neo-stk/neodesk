@@ -29,7 +29,7 @@ func TestInstallTakesTheSourceTheHostSet(t *testing.T) {
 		asked, data := &askedFor{}, t.TempDir()
 		env := []string{"NEODESK_CLIENT_REF=host-branch", "NEODESK_CUSTOM_CLIENT_SIGNING_SEED=BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU="}
 		h := &handlers{gen: gen.New(gen.Options{DataDir: data, Embedded: true, HTTP: asked, Env: func() []string { return env }}),
-			dataDir: data, log: kit.NewLogger("error", false).Child("generator")}
+			log: kit.NewLogger("error", false).Child("generator")}
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest(http.MethodPost, "/api/generator/module/install", strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")

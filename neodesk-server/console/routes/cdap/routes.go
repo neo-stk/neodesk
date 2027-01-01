@@ -23,6 +23,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/restart"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
 )
 
@@ -119,11 +120,6 @@ func (h *handlers) relay(w http.ResponseWriter, r *http.Request, method, path st
 	answer(w, r, result)
 }
 
-// failure is the answer {"error": text} of the checks of this group.
-type failure struct {
-	Error string `json:"error"`
-}
-
 // devicePath is the API server's address of the device in the path, with
 // what follows it.
 func devicePath(r *http.Request, rest string) string {
@@ -165,38 +161,24 @@ func (h *handlers) state(w http.ResponseWriter, r *http.Request) {
 	h.relay(w, r, http.MethodGet, devicePath(r, "/state"))
 }
 
-// bodyValue is req.body[key] as a parsed JSON value. defined is false
-// when the body does not have the key.
-func bodyValue(r *http.Request, key string) (value any, defined bool) {
-	raw := kit.Body(r).Get(key).Raw()
-	if raw == nil {
-		return nil, false
-	}
-	value, err := goapi.Parse(raw)
-	if err != nil {
-		return nil, false
-	}
-	return value, true
-}
-
 // command answers POST /api/cdap/devices/{id}/command with the body
 // {widget_id, action, value, reason}: it sends a command to a widget of a
 // connected device. A reason that is missing or empty goes out as "". A
 // command to a terminal widget runs in a shell and needs cdap.terminal
 // besides cdap.command (terminalWidget).
 func (h *handlers) command(w http.ResponseWriter, r *http.Request) {
-	widget, _ := bodyValue(r, "widget_id")
-	action, _ := bodyValue(r, "action")
+	widget, _ := jsreq.Member(r, "widget_id")
+	action, _ := jsreq.Member(r, "action")
 	if !goapi.Truthy(widget) || !goapi.Truthy(action) {
-		kit.JSON(w, r, http.StatusBadRequest, failure{Error: "widget_id and action are required"})
+		kit.FailText(w, r, http.StatusBadRequest, "widget_id and action are required")
 		return
 	}
 	body := goapi.NewObject("widget_id", widget, "action", action)
-	if value, defined := bodyValue(r, "value"); defined {
+	if value, defined := jsreq.Member(r, "value"); defined {
 		body.Set("value", value)
 	}
 	body.Set("reason", "")
-	if reason, _ := bodyValue(r, "reason"); goapi.Truthy(reason) {
+	if reason, _ := jsreq.Member(r, "reason"); goapi.Truthy(reason) {
 		body.Set("reason", reason)
 	}
 	if !kit.HasPermission(r, "cdap.terminal") {
@@ -384,9 +366,9 @@ func (h *handlers) linked(w http.ResponseWriter, r *http.Request) {
 // link answers POST /api/cdap/devices/{id}/link with the body
 // {linked_peer_id}: the peer to link, or "" to remove the link.
 func (h *handlers) link(w http.ResponseWriter, r *http.Request) {
-	peer, defined := bodyValue(r, "linked_peer_id")
+	peer, defined := jsreq.Member(r, "linked_peer_id")
 	if !defined {
-		kit.JSON(w, r, http.StatusBadRequest, failure{Error: "linked_peer_id is required"})
+		kit.FailText(w, r, http.StatusBadRequest, "linked_peer_id is required")
 		return
 	}
 	if !goapi.Truthy(peer) {

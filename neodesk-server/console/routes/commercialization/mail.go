@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/helpmail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
@@ -32,7 +31,7 @@ func (h *handlers) emailConfig(w http.ResponseWriter, r *http.Request) {
 // unless the body has it as false. A body with none of them is refused.
 func (h *handlers) saveEmailConfig(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
-	if refuseNothingToSave(w, r, body, "help_requests_enabled", "notify_assigned_operators", "fallback_alert_email", "include_folder_in_subject") {
+	if kit.RefuseNothingToSave(w, r, body, "help_requests_enabled", "notify_assigned_operators", "fallback_alert_email", "include_folder_in_subject") {
 		return
 	}
 	config := helpmail.ConfigFrom(body)
@@ -43,21 +42,6 @@ func (h *handlers) saveEmailConfig(w http.ResponseWriter, r *http.Request) {
 	// A failure to write the audit entry does not change the answer
 	_ = h.d.LogAction(r, "commercialization_email_config_updated", "Updated commercialization email notifications")
 	kit.JSON(w, r, http.StatusOK, emailConfigAnswer{Success: true, Config: config})
-}
-
-// refuseNothingToSave answers 400 for a body that is no object or has
-// none of fields, which a save would otherwise take as "set the
-// defaults". It reports whether it answered.
-func refuseNothingToSave(w http.ResponseWriter, r *http.Request, body any, fields ...string) bool {
-	if obj, ok := body.(*goapi.Object); ok {
-		for _, field := range fields {
-			if obj.Has(field) {
-				return false
-			}
-		}
-	}
-	kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.no_settings_save", nil))
-	return true
 }
 
 // smtpConfigured is the answer of smtp-status.

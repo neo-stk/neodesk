@@ -31,7 +31,6 @@ type handlers struct {
 	serverInfo *serverinfo.Service
 	branding   *branding.Service
 	apiURL     string
-	dataDir    string
 	artifacts  *httpx.Static
 	errors     *webui.Host
 	log        *kit.Logger
@@ -45,7 +44,6 @@ func Register(d *kit.Deps) {
 		serverInfo: d.ServerInfo,
 		branding:   d.Branding,
 		apiURL:     d.Config.APIURL,
-		dataDir:    d.Config.DataDir,
 		errors:     d.WebUI,
 		log:        d.Log.Child("generator"),
 	}

@@ -87,8 +87,7 @@ func (h *handlers) maySee(ctx context.Context, user *session.User, id string) (b
 // see, or 500 when the scope check failed.
 func (h *handlers) scoped(w http.ResponseWriter, r *http.Request, result *goapi.Object, listKey, idKey string) {
 	if err := h.keepToScope(r, result, listKey, idKey); err != nil {
-		h.log.Error("Device scope guard error:", err.Error())
-		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+		kit.ServerError(w, r, h.log, "Device scope guard error:", err)
 		return
 	}
 	answer(w, r, result)

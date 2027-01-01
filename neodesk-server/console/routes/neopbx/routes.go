@@ -20,6 +20,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"maps"
 	"net/http"
 	"strconv"
 	"strings"
@@ -227,16 +228,10 @@ func changes(a, b core.Settings) string {
 	if a.MatchEmail != b.MatchEmail {
 		out = append(out, "e-mail matching "+map[bool]string{true: "on", false: "off"}[b.MatchEmail])
 	}
-	if len(a.Extensions) != len(b.Extensions) {
+	if !maps.Equal(a.Extensions, b.Extensions) {
 		out = append(out, "extensions "+strconv.Itoa(len(b.Extensions)))
-	} else {
-		for k, v := range b.Extensions {
-			if a.Extensions[k] != v {
-				out = append(out, "extensions "+strconv.Itoa(len(b.Extensions)))
-				break
-			}
-		}
 	}
+
 	if len(out) == 0 {
 		return "NeoPBX link saved without changes"
 	}

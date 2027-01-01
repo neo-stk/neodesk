@@ -1,7 +1,6 @@
 package toolkit
 
 import (
-	"math"
 	"strconv"
 )
 
@@ -227,11 +226,7 @@ func (p *jsonParser) parseNumber() any {
 	for i := range text {
 		text[i] = byte(p.src[start+i])
 	}
-	f, err := strconv.ParseFloat(string(text), 64)
-	if err != nil && !math.IsInf(f, 0) {
-		p.failAt("Unexpected number in JSON")
-		return nil
-	}
+	f, _ := strconv.ParseFloat(string(text), 64) // the grammar above is a number's
 	return f
 }
 

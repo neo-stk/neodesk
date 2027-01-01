@@ -69,7 +69,7 @@ func (h *handlers) memberOf(pattern string, next http.HandlerFunc) http.HandlerF
 	return func(w http.ResponseWriter, r *http.Request) {
 		user := kit.User(r)
 		if user == nil {
-			fail(w, r, http.StatusForbidden, notMember)
+			kit.FailText(w, r, http.StatusForbidden, notMember)
 			return
 		}
 		if auth.IsSuperAdminRole(user.Role) || user.Role == auth.RoleGlobalAdmin {
@@ -81,7 +81,7 @@ func (h *handlers) memberOf(pattern string, next http.HandlerFunc) http.HandlerF
 			return
 		}
 		if !h.mayReach(r.Context(), user, r.PathValue("orgId")) {
-			fail(w, r, http.StatusForbidden, notMember)
+			kit.FailText(w, r, http.StatusForbidden, notMember)
 			return
 		}
 		next(w, r)

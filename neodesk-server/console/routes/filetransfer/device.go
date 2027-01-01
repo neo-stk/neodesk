@@ -41,17 +41,17 @@ func (h *handlers) deviceTransfer(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	transfer := h.transfers.GetTransfer(id)
 	if transfer == nil {
-		fail(w, r, http.StatusNotFound, "Transfer not found")
+		kit.FailText(w, r, http.StatusNotFound, "Transfer not found")
 		return
 	}
 	if device, isText := transfer.DeviceID.(string); !isText || device != kit.Device(r).DeviceID {
-		fail(w, r, http.StatusForbidden, "Access denied")
+		kit.FailText(w, r, http.StatusForbidden, "Access denied")
 		return
 	}
 	progress := h.transfers.GetProgress(id)
 	if progress == nil {
 		// The housekeeping dropped the record meanwhile
-		fail(w, r, http.StatusNotFound, "Transfer not found")
+		kit.FailText(w, r, http.StatusNotFound, "Transfer not found")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, progress)

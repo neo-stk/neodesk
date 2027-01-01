@@ -46,7 +46,7 @@ func TestInstallOutlivesTheRequest(t *testing.T) {
 	data := t.TempDir()
 	env := []string{"NEODESK_CUSTOM_CLIENT_SIGNING_SEED=" + seed}
 	service := gen.New(gen.Options{DataDir: data, Embedded: true, HTTP: probe, Env: func() []string { return env }})
-	h := &handlers{gen: service, dataDir: data, log: kit.NewLogger("error", false).Child("generator")}
+	h := &handlers{gen: service, log: kit.NewLogger("error", false).Child("generator")}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	r := httptest.NewRequest(http.MethodPost, "/api/generator/module/install", nil).WithContext(ctx)
@@ -66,7 +66,7 @@ func TestWithoutEmbeddedModeTheModuleIsUnavailable(t *testing.T) {
 	probe := &contextProbe{}
 	data := t.TempDir()
 	service := gen.New(gen.Options{DataDir: data, HTTP: probe, Env: func() []string { return nil }})
-	h := &handlers{gen: service, dataDir: data, log: kit.NewLogger("error", false).Child("generator")}
+	h := &handlers{gen: service, log: kit.NewLogger("error", false).Child("generator")}
 	for name, route := range map[string]http.HandlerFunc{"install": h.install, "install-local": h.installLocal, "accept-terms": h.acceptTerms} {
 		w := httptest.NewRecorder()
 		route(w, httptest.NewRequest(http.MethodPost, "/api/generator/module/"+name, bytes.NewReader([]byte("{}"))))

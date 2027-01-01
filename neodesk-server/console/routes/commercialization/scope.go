@@ -63,8 +63,7 @@ func (h *handlers) scoped(plain http.HandlerFunc, limited func(w http.ResponseWr
 	return func(w http.ResponseWriter, r *http.Request) {
 		scope, err := h.scope(r)
 		if err != nil {
-			h.log.Error("Billing device scope error:", err)
-			kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+			kit.ServerError(w, r, h.log, "Billing device scope error:", err)
 			return
 		}
 		if scope.Unlimited() {
@@ -122,12 +121,6 @@ func keepMember(data any, member string, keep func(item *goapi.Object) bool) {
 	obj.Set(member, kept)
 }
 
-// text is a member of an API answer as text, "" when it is none.
-func text(o *goapi.Object, name string) string {
-	s, _ := o.Get(name).(string)
-	return s
-}
-
 // listInScope is withQuery for a list of the API server in member, cut
 // for an account with a limit to the objects keep takes.
 func (h *handlers) listInScope(pattern, member string, keep func(scope *access.DeviceScope, item *goapi.Object) bool) http.HandlerFunc {
@@ -144,7 +137,7 @@ func (h *handlers) listInScope(pattern, member string, keep func(scope *access.D
 
 // sessionInScope keeps a session of a device in the scope.
 func sessionInScope(scope *access.DeviceScope, session *goapi.Object) bool {
-	return scope.Has(text(session, "device_id"))
+	return scope.Has(session.Str("device_id"))
 }
 
 // contractsInScope answers GET /api/panel/billing/contracts for an
@@ -167,8 +160,7 @@ func (h *handlers) keptContracts(w http.ResponseWriter, r *http.Request, scope *
 	targets := contractTargets{h: h, r: r, scope: scope, orgs: map[string]bool{}}
 	keepMember(data, "contracts", targets.keep)
 	if targets.err != nil {
-		h.log.Error("Billing contract scope error:", targets.err)
-		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+		kit.ServerError(w, r, h.log, "Billing contract scope error:", targets.err)
 		return nil, nil
 	}
 	return resp, data
@@ -185,7 +177,7 @@ func (h *handlers) previewInScope(pattern string) http.HandlerFunc {
 		}
 		ids := []string{}
 		keepMember(data, "contracts", func(contract *goapi.Object) bool {
-			ids = append(ids, text(contract, "id"))
+			ids = append(ids, contract.Str("id"))
 			return true
 		})
 		query := url.Values{"contract_ids": {strings.Join(ids, ",")}}.Encode()
@@ -215,9 +207,9 @@ func (c *contractTargets) keep(contract *goapi.Object) bool {
 	if c.err != nil {
 		return false
 	}
-	key := text(contract, "target_key")
+	key := contract.Str("target_key")
 	var kept bool
-	switch text(contract, "target_type") {
+	switch contract.Str("target_type") {
 	case "device":
 		return c.scope.Has(key)
 	case "device_group":
@@ -258,7 +250,7 @@ func (c *contractTargets) orgInScope(id string) (bool, error) {
 	}
 	kept := false
 	keepMember(resp.Data(), "devices", func(device *goapi.Object) bool {
-		kept = kept || c.scope.Has(text(device, "device_id"))
+		kept = kept || c.scope.Has(device.Str("device_id"))
 		return true
 	})
 	c.orgs[id] = kept
@@ -275,7 +267,7 @@ func (h *handlers) sessionDevices(w http.ResponseWriter, r *http.Request) map[st
 	}
 	devices := map[string]string{}
 	keepMember(resp.Data(), "sessions", func(session *goapi.Object) bool {
-		devices[text(session, "id")] = text(session, "device_id")
+		devices[session.Str("id")] = session.Str("device_id")
 		return true
 	})
 	return devices
@@ -295,7 +287,7 @@ func (h *handlers) reportsInScope(w http.ResponseWriter, r *http.Request, scope 
 	}
 	data := resp.Data()
 	keepMember(data, "reports", func(report *goapi.Object) bool {
-		device, found := devices[text(report, "session_id")]
+		device, found := devices[report.Str("session_id")]
 		return found && scope.Has(device)
 	})
 	goapipath.WriteJSON(w, r, resp.Status, data)
@@ -328,8 +320,7 @@ func (h *handlers) reportInScope(pattern string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		scope, err := h.scope(r)
 		if err != nil {
-			h.log.Error("Billing device scope error:", err)
-			kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+			kit.ServerError(w, r, h.log, "Billing device scope error:", err)
 			return
 		}
 		forOthers := kit.HasPermission(r, "user.edit")
@@ -362,7 +353,7 @@ func (h *handlers) reportInScope(pattern string) http.HandlerFunc {
 // name. A session that names another account or none is not.
 func ownSession(r *http.Request, session *goapi.BillingSession) bool {
 	me := kit.User(r).Username
-	return me != "" && slices.Contains([]string{text(session.Session, "operator_name"), text(session.Session, "operator_id")}, me)
+	return me != "" && slices.Contains([]string{session.Session.Str("operator_name"), session.Session.Str("operator_id")}, me)
 }
 
 // exportInScope is export. For an account with a limit the API server
@@ -403,8 +394,7 @@ func (h *handlers) sessionDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	scope, err := h.scope(r)
 	if err != nil {
-		h.log.Error("Billing device scope error:", err)
-		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+		kit.ServerError(w, r, h.log, "Billing device scope error:", err)
 		return
 	}
 	if _, err := apiPath(); err != nil || scope.Unlimited() {

@@ -39,6 +39,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -119,7 +120,7 @@ func (h *handlers) agents(w http.ResponseWriter, r *http.Request) {
 		Search: q.Get("search"), Outdated: q.Get("outdated")}
 	if raw := q.Get("status"); raw != "" {
 		for _, st := range strings.Split(raw, ",") {
-			if !oneOf(st, core.AgentStates...) {
+			if !slices.Contains(core.AgentStates, st) {
 				h.badQuery(w, r, "status")
 				return
 			}
@@ -127,16 +128,16 @@ func (h *handlers) agents(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	for name, v := range map[string]string{"linked": f.Linked, "outdated": q.Get("outdated")} {
-		if !oneOf(v, "", "yes", "no") {
+		if !slices.Contains([]string{"", "yes", "no"}, v) {
 			h.badQuery(w, r, name)
 			return
 		}
 	}
-	if !oneOf(f.Gone, "", "no", "yes", "all") {
+	if !slices.Contains([]string{"", "no", "yes", "all"}, f.Gone) {
 		h.badQuery(w, r, "gone")
 		return
 	}
-	if f.LinkKind != "" && !oneOf(f.LinkKind, core.LinkKinds...) {
+	if f.LinkKind != "" && !slices.Contains(core.LinkKinds, f.LinkKind) {
 		h.badQuery(w, r, "link_kind")
 		return
 	}
@@ -161,15 +162,6 @@ func (h *handlers) agents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.OK(w, r, list)
-}
-
-func oneOf(v string, set ...string) bool {
-	for _, s := range set {
-		if v == s {
-			return true
-		}
-	}
-	return false
 }
 
 func (h *handlers) agent(w http.ResponseWriter, r *http.Request) {
@@ -210,13 +202,6 @@ func devicesOf(scope *access.DeviceScope) []string {
 	return scope.IDs()
 }
 
-func by(r *http.Request) string {
-	if u := kit.User(r); u != nil {
-		return u.Username
-	}
-	return ""
-}
-
 func (h *handlers) link(w http.ResponseWriter, r *http.Request) {
 	s, c, ok := h.connection(w, r)
 	if !ok {
@@ -238,7 +223,7 @@ func (h *handlers) link(w http.ResponseWriter, r *http.Request) {
 		h.refused(w, r, core.ErrDeviceNotVisible)
 		return
 	}
-	a, err := s.Link(r.Context(), c.ID, r.PathValue("agent"), in.DeviceID, by(r), in.AgentVersion)
+	a, err := s.Link(r.Context(), c.ID, r.PathValue("agent"), in.DeviceID, kit.UserName(r), in.AgentVersion)
 	if h.refused(w, r, err) {
 		return
 	}
@@ -258,7 +243,7 @@ func (h *handlers) unlink(w http.ResponseWriter, r *http.Request) {
 	if _, _, ok := h.seenAgent(w, r, s, c); !ok {
 		return
 	}
-	a, was, err := s.Unlink(r.Context(), c.ID, r.PathValue("agent"), by(r), r.URL.Query().Get("agent_version"))
+	a, was, err := s.Unlink(r.Context(), c.ID, r.PathValue("agent"), kit.UserName(r), r.URL.Query().Get("agent_version"))
 	if h.refused(w, r, err) {
 		return
 	}
@@ -278,7 +263,7 @@ func (h *handlers) suggestions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	state := r.URL.Query().Get("state")
-	if !oneOf(state, "", "open", "rejected", "all") {
+	if !slices.Contains([]string{"", "open", "rejected", "all"}, state) {
 		h.badQuery(w, r, "state")
 		return
 	}
@@ -371,17 +356,15 @@ func (h *handlers) logPairs(r *http.Request, c *core.Connection, out []core.Outc
 		if len(list) == 1 {
 			device = list[0].DeviceID
 		}
-		_ = h.d.LogAction(withConnRefs(r, c, device), action, core.Label(c)+": "+verb+" "+strings.Join(pairList(list, outcome), ", "))
+		_ = h.d.LogAction(withConnRefs(r, c, device), action, core.Label(c)+": "+verb+" "+strings.Join(pairList(list), ", "))
 	}
 }
 
-// pairList names the pairs of one outcome for the audit entry.
-func pairList(out []core.Outcome, outcome string) []string {
+// pairList names the pairs for the audit entry.
+func pairList(out []core.Outcome) []string {
 	var list []string
 	for _, o := range out {
-		if o.Outcome == outcome {
-			list = append(list, "agent "+o.AgentID+" to device "+o.DeviceID)
-		}
+		list = append(list, "agent "+o.AgentID+" to device "+o.DeviceID)
 	}
 	return list
 }
@@ -399,7 +382,7 @@ func (h *handlers) confirm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out, err := s.Confirm(r.Context(), c.ID, pairs, by(r))
+	out, err := s.Confirm(r.Context(), c.ID, pairs, kit.UserName(r))
 	h.logPairs(r, c, out, "confirmed", "wazuh_suggestion_confirmed", "linked")
 	if h.refused(w, r, err) {
 		return
@@ -420,7 +403,7 @@ func (h *handlers) reject(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out, err := s.Reject(r.Context(), c.ID, pairs, by(r))
+	out, err := s.Reject(r.Context(), c.ID, pairs, kit.UserName(r))
 	h.logPairs(r, c, out, "rejected", "wazuh_suggestion_rejected", "rejected")
 	if h.refused(w, r, err) {
 		return
@@ -653,7 +636,7 @@ func (h *handlers) installAgent(w http.ResponseWriter, r *http.Request) {
 	if !h.body(w, r, &in) {
 		return
 	}
-	req := core.InstallRequest{ConnectionID: strings.TrimSpace(in.ConnectionID), DeviceID: id, Account: by(r),
+	req := core.InstallRequest{ConnectionID: strings.TrimSpace(in.ConnectionID), DeviceID: id, Account: kit.UserName(r),
 		ManagerAddress: strings.TrimSpace(in.ManagerAddress), ManagerPort: in.ManagerPort}
 	if h.d.Mail != nil {
 		req.PublicURL = h.d.Mail.GetPanelBaseURL()
@@ -745,7 +728,7 @@ func (h *handlers) upgradeAgent(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	view, err := s.UpgradeAgent(r.Context(), core.UpgradeRequest{ConnectionID: c.ID, DeviceID: id, Account: by(r)})
+	view, err := s.UpgradeAgent(r.Context(), core.UpgradeRequest{ConnectionID: c.ID, DeviceID: id, Account: kit.UserName(r)})
 	if h.agentJobRefused(w, r, err) || h.installRefused(w, r, err) || h.refused(w, r, err) {
 		return
 	}
@@ -780,7 +763,7 @@ func (h *handlers) agentAction(action string) http.HandlerFunc {
 			return
 		}
 		var err error
-		req := core.ActionRequest{ConnectionID: c.ID, DeviceID: id, Account: by(r)}
+		req := core.ActionRequest{ConnectionID: c.ID, DeviceID: id, Account: kit.UserName(r)}
 		if h.d.Mail != nil {
 			req.PublicURL = h.d.Mail.GetPanelBaseURL()
 		}

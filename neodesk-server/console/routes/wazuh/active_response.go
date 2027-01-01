@@ -198,15 +198,11 @@ func (h *handlers) arRefused(w http.ResponseWriter, r *http.Request, err error) 
 
 // jsonStrings reads a JSON object of texts into out.
 func jsonStrings(raw []byte, out map[string]string) error {
-	var m map[string]string
-	if err := json.Unmarshal(raw, &m); err != nil {
+	if err := json.Unmarshal(raw, &out); err != nil {
 		return err
 	}
-	if len(m) > 4 {
+	if len(out) > 4 {
 		return errors.New("too many fields")
-	}
-	for k, v := range m {
-		out[k] = v
 	}
 	return nil
 }

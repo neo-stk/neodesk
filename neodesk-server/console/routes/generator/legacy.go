@@ -55,6 +55,9 @@ type generatedConfigData struct {
 	FileName string `json:"file_name"`
 }
 
+// serverHostRequired refuses a configuration without an ID server.
+const serverHostRequired = "Server host is required"
+
 // generateConfig answers POST /api/generator/generate-config: the lines
 // of a rustdesk.toml from server_host, server_port (21116), relay_host,
 // relay_port and client_name, with the server's key. The relay line always
@@ -63,12 +66,12 @@ type generatedConfigData struct {
 func (h *handlers) generateConfig(w http.ResponseWriter, r *http.Request) {
 	body := requestBody(r)
 	if refused := renamed.Refusal(renamed.GeneratorConfig, func(name string) bool { o, _ := body.(*goapi.Object); return o != nil && o.Has(name) }); refused != "" {
-		kit.JSON(w, r, http.StatusBadRequest, failure{Error: refused})
+		kit.Fail(w, r, http.StatusBadRequest, refused)
 		return
 	}
 	serverHost := prop(body, "server_host")
 	if !gen.Truthy(serverHost) {
-		kit.JSON(w, r, http.StatusBadRequest, failure{Error: "Server host is required"})
+		kit.Fail(w, r, http.StatusBadRequest, serverHostRequired)
 		return
 	}
 	key := h.serverInfo.ResolvePublicKey(r.Context())

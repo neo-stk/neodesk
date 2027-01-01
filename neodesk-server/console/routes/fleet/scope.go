@@ -192,18 +192,13 @@ func (h *handlers) coversChain(ctx context.Context, scope *access.DeviceScope, a
 	return true
 }
 
-// fail answers a refusal of the scope check.
-func fail(w http.ResponseWriter, r *http.Request, status int, message string) {
-	kit.JSON(w, r, status, goapipath.ErrorBody{Error: message})
-}
-
 // limited runs the check only for an account with a device scope, and
 // next after it; a failure of the scope itself is a 500.
 func (h *handlers) limited(next http.HandlerFunc, check func(w http.ResponseWriter, r *http.Request, scope *access.DeviceScope) bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		scope, err := h.scope(r)
 		if err != nil {
-			fail(w, r, http.StatusInternalServerError, "Could not read your device scope")
+			kit.FailText(w, r, http.StatusInternalServerError, "Could not read your device scope")
 			return
 		}
 		if !scope.Unlimited() && !check(w, r, scope) {
@@ -238,7 +233,7 @@ func (h *handlers) ownTask(next http.HandlerFunc) http.HandlerFunc {
 			}
 		}
 		if task == nil || !coversRuns(scope, runs) || !h.covers(r.Context(), scope, task.Str("targets")) {
-			fail(w, r, http.StatusNotFound, "Task not found")
+			kit.FailText(w, r, http.StatusNotFound, "Task not found")
 			return false
 		}
 		return true
@@ -259,7 +254,7 @@ func (h *handlers) bodyTargets(next http.HandlerFunc) http.HandlerFunc {
 			targets = strings.TrimSpace(textOf(body.Get("device_id")))
 		}
 		if targets != "" && !h.covers(r.Context(), scope, targets) {
-			fail(w, r, http.StatusForbidden, outOfScope)
+			kit.FailText(w, r, http.StatusForbidden, outOfScope)
 			return false
 		}
 		return true
@@ -282,7 +277,7 @@ func (h *handlers) ownWorkflow(next http.HandlerFunc) http.HandlerFunc {
 			}
 		}
 		if wf == nil || !h.coversSaved(r.Context(), scope, accountOf(r), wf) {
-			fail(w, r, http.StatusNotFound, "Workflow not found")
+			kit.FailText(w, r, http.StatusNotFound, "Workflow not found")
 			return false
 		}
 		return true
@@ -295,7 +290,7 @@ func (h *handlers) bodyWorkflow(next http.HandlerFunc) http.HandlerFunc {
 	return h.limited(next, func(w http.ResponseWriter, r *http.Request, scope *access.DeviceScope) bool {
 		body, _ := goapipath.RequestBody(r).(*goapi.Object)
 		if body != nil && !h.coversSteps(r.Context(), scope, accountOf(r), body.Get("nodes")) {
-			fail(w, r, http.StatusForbidden, outOfScope)
+			kit.FailText(w, r, http.StatusForbidden, outOfScope)
 			return false
 		}
 		return true
@@ -307,7 +302,7 @@ func (h *handlers) bodyWorkflow(next http.HandlerFunc) http.HandlerFunc {
 func (h *handlers) ownDevice(next http.HandlerFunc) http.HandlerFunc {
 	return h.limited(next, func(w http.ResponseWriter, r *http.Request, scope *access.DeviceScope) bool {
 		if !scope.Has(r.PathValue("deviceId")) {
-			fail(w, r, http.StatusForbidden, outOfScope)
+			kit.FailText(w, r, http.StatusForbidden, outOfScope)
 			return false
 		}
 		return true
@@ -322,7 +317,7 @@ func (h *handlers) scoped(key string, keep func(r *http.Request, scope *access.D
 	return func(w http.ResponseWriter, r *http.Request) {
 		scope, err := h.scope(r)
 		if err != nil {
-			fail(w, r, http.StatusInternalServerError, "Could not read your device scope")
+			kit.FailText(w, r, http.StatusInternalServerError, "Could not read your device scope")
 			return
 		}
 		if scope.Unlimited() {

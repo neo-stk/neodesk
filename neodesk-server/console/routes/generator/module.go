@@ -2,7 +2,6 @@ package generator
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"time"
 
@@ -21,9 +20,6 @@ var (
 	jsSlice  = gen.Slice
 )
 
-// errorsAs is errors.As.
-func errorsAs(err error, target any) bool { return errors.As(err, target) }
-
 // requestBody is req.body as JSON.parse made it.
 func requestBody(r *http.Request) any {
 	v, err := gen.Parse(string(middleware.BodyValue(r).Raw()))
@@ -37,7 +33,7 @@ func requestBody(r *http.Request) any {
 // mode: 409 with the code embedded_builds_required and a text that points
 // to embedded mode and the NeoDesk Companion.
 func (h *handlers) embeddedRequired(w http.ResponseWriter, r *http.Request) {
-	kit.JSON(w, r, http.StatusConflict, codedFailure{Error: gen.EmbeddedBuildsRequiredMessage, Code: gen.EmbeddedBuildsRequired})
+	kit.FailCode(w, r, http.StatusConflict, gen.EmbeddedBuildsRequiredMessage, gen.EmbeddedBuildsRequired)
 }
 
 // moduleStatus answers GET /api/generator/module/status: the client
@@ -69,13 +65,6 @@ func (h *handlers) acceptTerms(w http.ResponseWriter, r *http.Request) {
 	ok(w, r, state)
 }
 
-// codedFailure is an error answer with the error's code.
-type codedFailure struct {
-	Success bool   `json:"success"`
-	Error   string `json:"error"`
-	Code    string `json:"code"`
-}
-
 // installDeadline bounds a source sync.
 const installDeadline = 30 * time.Minute
 
@@ -98,8 +87,7 @@ func (h *handlers) install(w http.ResponseWriter, r *http.Request) {
 	body := requestBody(r)
 	for _, named := range [][2]string{{"repo", "NEODESK_CLIENT_REPO"}, {"ref", "NEODESK_CLIENT_REF"}, {"tag", "NEODESK_CLIENT_REF"}} {
 		if or(prop(body, named[0]), nil) != nil {
-			kit.JSON(w, r, http.StatusBadRequest, codedFailure{
-				Error: named[1] + " is set on the server's host only, not in the console", Code: "host_only_key"})
+			kit.FailCode(w, r, http.StatusBadRequest, named[1]+" is set on the server's host only, not in the console", "host_only_key")
 			return
 		}
 	}
@@ -109,7 +97,7 @@ func (h *handlers) install(w http.ResponseWriter, r *http.Request) {
 	_, err := h.gen.EnsureSigningKey()
 	if err == nil {
 		if !h.gen.SigningSeedValid() {
-			kit.JSON(w, r, http.StatusBadRequest, failure{Error: "custom_client_signing_seed_required"})
+			kit.Fail(w, r, http.StatusBadRequest, "custom_client_signing_seed_required")
 			return
 		}
 		var result gen.SyncResult
@@ -134,7 +122,7 @@ func (h *handlers) install(w http.ResponseWriter, r *http.Request) {
 	if code == "" {
 		code = "install_failed"
 	}
-	kit.JSON(w, r, status, codedFailure{Error: message, Code: code})
+	kit.FailCode(w, r, status, message, code)
 }
 
 // installLocal answers POST /api/generator/module/install-local, which
@@ -146,5 +134,5 @@ func (h *handlers) installLocal(w http.ResponseWriter, r *http.Request) {
 		h.embeddedRequired(w, r)
 		return
 	}
-	kit.JSON(w, r, http.StatusBadRequest, failure{Error: "embedded_builder_requires_client_source_sync"})
+	kit.Fail(w, r, http.StatusBadRequest, "embedded_builder_requires_client_source_sync")
 }

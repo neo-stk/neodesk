@@ -2,6 +2,7 @@ package toolkit
 
 import (
 	"context"
+	"encoding/hex"
 	"net"
 	"net/http"
 	"regexp"
@@ -52,11 +53,7 @@ func (h *handlers) wol(w http.ResponseWriter, r *http.Request) {
 		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.invalid_mac_address_format", nil))
 		return
 	}
-	address := make([]byte, 6)
-	for i := range address {
-		b, _ := strconv.ParseUint(cleaned[2*i:2*i+2], 16, 8)
-		address[i] = byte(b)
-	}
+	address, _ := hex.DecodeString(cleaned)
 	// The magic packet: six bytes FF, then the address sixteen times
 	packet := make([]byte, 0, 102)
 	packet = append(packet, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF)

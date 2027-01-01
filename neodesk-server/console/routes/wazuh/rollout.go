@@ -14,13 +14,16 @@ package wazuh
 //	GET    /api/integrations/wazuh/connections/{id}/rollout/devices   ?state=&offset=&limit= the devices as the last run saw them
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	core "github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/encode"
 )
 
 func registerRollout(d *kit.Deps, h *handlers) {
@@ -60,7 +63,7 @@ func (h *handlers) updateRollout(w http.ResponseWriter, r *http.Request) {
 	if h.rolloutRefused(w, r, err) {
 		return
 	}
-	v, err := s.UpdateRollout(r.Context(), c.ID, in, by(r))
+	v, err := s.UpdateRollout(r.Context(), c.ID, in, kit.UserName(r))
 	if h.rolloutRefused(w, r, err) {
 		return
 	}
@@ -74,15 +77,15 @@ func rolloutChanges(a, b *core.Rollout) string {
 	var out []string
 	add := func(name, from, to string) {
 		if from != to {
-			out = append(out, fmt.Sprintf("%s %s → %s", name, orNone(from), orNone(to)))
+			out = append(out, fmt.Sprintf("%s %s → %s", name, cmp.Or(from, "none"), cmp.Or(to, "none")))
 		}
 	}
 	add("state", a.State, b.State)
 	add("scope", rolloutScopeText(a), rolloutScopeText(b))
-	add("version", orManager(a.Version), orManager(b.Version))
-	add("organization groups", yesNo(a.OrgGroups), yesNo(b.OrgGroups))
+	add("version", cmp.Or(a.Version, "the manager's"), cmp.Or(b.Version, "the manager's"))
+	add("organization groups", encode.YesNo(a.OrgGroups), encode.YesNo(b.OrgGroups))
 	add("groups", strings.Join(a.Groups, ","), strings.Join(b.Groups, ","))
-	add("remove with the device", yesNo(a.RemoveOnDelete), yesNo(b.RemoveOnDelete))
+	add("remove with the device", encode.YesNo(a.RemoveOnDelete), encode.YesNo(b.RemoveOnDelete))
 	add("manager", managerText(a), managerText(b))
 	add("runs as", a.RunAs, b.RunAs)
 	if len(out) == 0 {
@@ -101,27 +104,6 @@ func rolloutScopeText(r *core.Rollout) string {
 	return r.Scope
 }
 
-func orNone(s string) string {
-	if s == "" {
-		return "none"
-	}
-	return s
-}
-
-func orManager(v string) string {
-	if v == "" {
-		return "the manager's"
-	}
-	return v
-}
-
-func yesNo(b bool) string {
-	if b {
-		return "yes"
-	}
-	return "no"
-}
-
 func managerText(r *core.Rollout) string {
 	if r.ManagerAddress == "" && r.ManagerPort == 0 {
 		return "the API's host"
@@ -134,7 +116,7 @@ func (h *handlers) resumeRollout(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	v, err := s.ResumeRollout(r.Context(), c.ID, by(r))
+	v, err := s.ResumeRollout(r.Context(), c.ID, kit.UserName(r))
 	if h.rolloutRefused(w, r, err) {
 		return
 	}
@@ -155,7 +137,7 @@ func (h *handlers) rolloutDryRun(w http.ResponseWriter, r *http.Request) {
 	if h.refused(w, r, err) {
 		return
 	}
-	plan, err := s.RolloutDryRun(r.Context(), c.ID, in, by(r))
+	plan, err := s.RolloutDryRun(r.Context(), c.ID, in, kit.UserName(r))
 	if h.rolloutRefused(w, r, err) {
 		return
 	}
@@ -169,7 +151,7 @@ func (h *handlers) rolloutDevices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	state := r.URL.Query().Get("state")
-	if state != "" && !oneOf(state, core.RolloutStates...) {
+	if state != "" && !slices.Contains(core.RolloutStates, state) {
 		h.badQuery(w, r, "state")
 		return
 	}
