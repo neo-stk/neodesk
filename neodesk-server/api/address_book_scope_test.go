@@ -193,3 +193,49 @@ func TestAddressBookLeavesOutEveryDeviceOutsideTheScope(t *testing.T) {
 		}
 	}
 }
+
+// The tags a person's app offers name none that only devices outside the
+// person's scope have.
+func TestAddressBookTagsNameNoDeviceOutsideTheScope(t *testing.T) {
+	srv := scopedFixture(t)
+	if err := srv.db.UpdatePeerTags("PEERAAA1", "board-room"); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.db.CreateUser(&db.User{Username: "rv_op", PasswordHash: "x", Role: auth.RoleOperator}); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/api/ab/tags", "/api/ab"} {
+		status, body := callAs(t, srv, Identity{Username: "rv_op", Role: auth.RoleOperator}, http.MethodGet, path, "")
+		if status != http.StatusOK || strings.Contains(body, "board-room") || !strings.Contains(body, "rv") {
+			t.Errorf("%s: %d %s, want the tag rv and not board-room", path, status, body)
+		}
+	}
+}
+
+// An organization's shared address book is in its members' own one until the
+// organization switches it off.
+func TestAnOrganizationsAddressBookCanBeSwitchedOff(t *testing.T) {
+	srv := scopedFixture(t)
+	member := &db.User{Username: "rv_op", PasswordHash: "x", Role: auth.RoleOperator}
+	if err := srv.db.CreateUser(member); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.db.CreateOrganization(&db.Organization{ID: "org-b", Name: "Books", Slug: "books", CreatedAt: httpx.TimeOf(time.Now().UTC())}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.db.LinkUserToOrg("org-b", member.ID, "user"); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.db.SaveOrgAddressBook("org-b", "legacy", `{"tags":[],"peers":[{"id":"SHARED01","alias":"from the organization"}]}`, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	for _, enabled := range []string{"true", "false"} {
+		if err := srv.db.SetOrgSetting("org-b", orgSharedAddressBookEnabledKey, enabled); err != nil {
+			t.Fatal(err)
+		}
+		status, body := callAs(t, srv, Identity{Username: "rv_op", Role: auth.RoleOperator}, http.MethodGet, "/api/ab", "")
+		if status != http.StatusOK || strings.Contains(body, "SHARED01") != (enabled == "true") {
+			t.Errorf("with the setting %s: %d %s", enabled, status, body)
+		}
+	}
+}
