@@ -87,7 +87,7 @@ func CopyForRecovery(ctx context.Context, db store.Querier, keyPath string, dst 
 				if missing := cfg.Check(); missing != "" {
 					return false, fmt.Errorf("recordings: invalid S3 setting %s", missing)
 				}
-				src = NewS3(cfg, nil)
+				src = NewS3(cfg)
 			default:
 				return false, fmt.Errorf("recordings: unknown storage for %s", r.ID)
 			}

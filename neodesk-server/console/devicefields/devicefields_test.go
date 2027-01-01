@@ -12,8 +12,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
 
-func ptr[T any](v T) *T { return &v }
-
 // each runs fn on SQLite and PostgreSQL, on a database the server set up
 // first, so org_devices and org_users exist.
 func each(t *testing.T, fn func(t *testing.T, s *devicefields.Service, db *store.DB)) {
@@ -61,8 +59,8 @@ func match(t *testing.T, s *devicefields.Service, v *devicefields.Viewer, device
 // text: 9 < 10 and 2026-12-01 < 2027-01-01.
 func TestFiltersCompareNumbersAndDates(t *testing.T) {
 	each(t, func(t *testing.T, s *devicefields.Service, _ *store.DB) {
-		seats := create(t, s, devicefields.Input{Key: ptr("seats"), Label: ptr("Seats"), Type: ptr("number")})
-		until := create(t, s, devicefields.Input{Key: ptr("until"), Label: ptr("Warranty until"), Type: ptr("date")})
+		seats := create(t, s, devicefields.Input{Key: new("seats"), Label: new("Seats"), Type: new("number")})
+		until := create(t, s, devicefields.Input{Key: new("until"), Label: new("Warranty until"), Type: new("date")})
 		set(t, s, seats, "A", 9)
 		set(t, s, seats, "B", "10")
 		set(t, s, seats, "C", 100)
@@ -104,8 +102,8 @@ func TestFiltersCompareNumbersAndDates(t *testing.T) {
 // several, and a device without a value is judged by the default.
 func TestFiltersOnTextChoicesAndDefaults(t *testing.T) {
 	each(t, func(t *testing.T, s *devicefields.Service, _ *store.DB) {
-		customer := create(t, s, devicefields.Input{Key: ptr("customer"), Label: ptr("Customer"), Type: ptr("text"), Default: "Internal", HasDefault: true})
-		roles := create(t, s, devicefields.Input{Key: ptr("roles"), Label: ptr("Roles"), Type: ptr("choice"), Multiple: ptr(true),
+		customer := create(t, s, devicefields.Input{Key: new("customer"), Label: new("Customer"), Type: new("text"), Default: "Internal", HasDefault: true})
+		roles := create(t, s, devicefields.Input{Key: new("roles"), Label: new("Roles"), Type: new("choice"), Multiple: new(true),
 			Choices: &[]devicefields.ChoiceInput{{Label: "Server"}, {Label: "Kiosk"}, {Label: "Laptop"}}})
 		set(t, s, customer, "A", "Ärzte Müller")
 		set(t, s, customer, "B", "Acme")
@@ -136,11 +134,11 @@ func TestFiltersOnTextChoicesAndDefaults(t *testing.T) {
 func TestTypeChangeMustFit(t *testing.T) {
 	each(t, func(t *testing.T, s *devicefields.Service, db *store.DB) {
 		ctx := context.Background()
-		asset := create(t, s, devicefields.Input{Key: ptr("asset"), Label: ptr("Asset number"), Type: ptr("text")})
+		asset := create(t, s, devicefields.Input{Key: new("asset"), Label: new("Asset number"), Type: new("text")})
 		set(t, s, asset, "A", "1042")
 		set(t, s, asset, "B", "AX-7")
 		set(t, s, asset, "C", "AX-8")
-		_, err := s.Update(ctx, asset.ID, devicefields.Input{Type: ptr("number")})
+		_, err := s.Update(ctx, asset.ID, devicefields.Input{Type: new("number")})
 		r := devicefields.IsRefusal(err)
 		if r == nil || r.Code != "type_misfit" || r.Count != 2 || r.Status != 409 {
 			t.Fatalf("change to number: %#v (%v)", r, err)
@@ -156,7 +154,7 @@ func TestTypeChangeMustFit(t *testing.T) {
 
 		set(t, s, asset, "B", "7")
 		set(t, s, asset, "C", "")
-		change, err := s.Update(ctx, asset.ID, devicefields.Input{Type: ptr("number")})
+		change, err := s.Update(ctx, asset.ID, devicefields.Input{Type: new("number")})
 		if err != nil || change.Converted != 2 || change.After.Type != "number" {
 			t.Fatalf("change to number that fits: %+v %v", change, err)
 		}
@@ -173,7 +171,7 @@ func TestTypeChangeMustFit(t *testing.T) {
 func TestChoiceRenameAndRemoval(t *testing.T) {
 	each(t, func(t *testing.T, s *devicefields.Service, _ *store.DB) {
 		ctx := context.Background()
-		tier := create(t, s, devicefields.Input{Key: ptr("tier"), Label: ptr("Tier"), Type: ptr("choice"), Multiple: ptr(true),
+		tier := create(t, s, devicefields.Input{Key: new("tier"), Label: new("Tier"), Type: new("choice"), Multiple: new(true),
 			Choices: &[]devicefields.ChoiceInput{{Label: "Gold"}, {Label: "Silver"}, {Label: "Bronze"}}})
 		set(t, s, tier, "A", "Gold;Silver")
 		set(t, s, tier, "B", "Silver")
@@ -190,7 +188,7 @@ func TestChoiceRenameAndRemoval(t *testing.T) {
 		if r := devicefields.IsRefusal(err); r == nil || r.Code != "type_misfit" || r.Count != 2 {
 			t.Fatalf("removing Silver: %v", err)
 		}
-		_, err = s.Update(ctx, tier.ID, devicefields.Input{Multiple: ptr(false)})
+		_, err = s.Update(ctx, tier.ID, devicefields.Input{Multiple: new(false)})
 		if r := devicefields.IsRefusal(err); r == nil || r.Count != 1 {
 			t.Fatalf("one value only: %v", err)
 		}
@@ -214,8 +212,8 @@ func TestVisibility(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		price := create(t, s, devicefields.Input{Key: ptr("price"), Label: ptr("Contract price"), Type: ptr("number"), Restricted: ptr(true)})
-		site := create(t, s, devicefields.Input{OrgID: ptr("acme"), Key: ptr("site"), Label: ptr("Acme site"), Type: ptr("text")})
+		price := create(t, s, devicefields.Input{Key: new("price"), Label: new("Contract price"), Type: new("number"), Restricted: new(true)})
+		site := create(t, s, devicefields.Input{OrgID: new("acme"), Key: new("site"), Label: new("Acme site"), Type: new("text")})
 		set(t, s, price, "A", 120)
 		set(t, s, price, "G", 80)
 		set(t, s, site, "A", "Berlin")
@@ -276,8 +274,8 @@ func TestFilterByAKeyOfTwoOrganizations(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		acme := create(t, s, devicefields.Input{OrgID: ptr("acme"), Key: ptr("site"), Label: ptr("Acme site"), Type: ptr("text")})
-		globex := create(t, s, devicefields.Input{OrgID: ptr("globex"), Key: ptr("site"), Label: ptr("Globex site"), Type: ptr("text")})
+		acme := create(t, s, devicefields.Input{OrgID: new("acme"), Key: new("site"), Label: new("Acme site"), Type: new("text")})
+		globex := create(t, s, devicefields.Input{OrgID: new("globex"), Key: new("site"), Label: new("Globex site"), Type: new("text")})
 		set(t, s, acme, "A", "Berlin")
 		set(t, s, globex, "G", "Berlin")
 		set(t, s, globex, "H", "Paris")
@@ -301,18 +299,18 @@ func TestFilterByAKeyOfTwoOrganizations(t *testing.T) {
 func TestDefinitionRules(t *testing.T) {
 	each(t, func(t *testing.T, s *devicefields.Service, _ *store.DB) {
 		ctx := context.Background()
-		create(t, s, devicefields.Input{Key: ptr("customer"), Label: ptr("Customer"), Type: ptr("text")})
+		create(t, s, devicefields.Input{Key: new("customer"), Label: new("Customer"), Type: new("text")})
 		for _, tc := range []struct {
 			in   devicefields.Input
 			code string
 		}{
-			{devicefields.Input{Key: ptr("customer"), Label: ptr("Again"), Type: ptr("text")}, "key_taken"},
-			{devicefields.Input{OrgID: ptr("acme"), Key: ptr("customer"), Label: ptr("Again"), Type: ptr("text")}, "key_taken"},
-			{devicefields.Input{Key: ptr("Customer2"), Label: ptr("X"), Type: ptr("text")}, "bad_key"},
-			{devicefields.Input{Key: ptr("x"), Label: ptr(""), Type: ptr("text")}, "label_required"},
-			{devicefields.Input{Key: ptr("x"), Label: ptr("X"), Type: ptr("colour")}, "bad_type"},
-			{devicefields.Input{Key: ptr("x"), Label: ptr("X"), Type: ptr("choice")}, "choices_required"},
-			{devicefields.Input{Key: ptr("x"), Label: ptr("X"), Type: ptr("number"), Default: "many", HasDefault: true}, "bad_default"},
+			{devicefields.Input{Key: new("customer"), Label: new("Again"), Type: new("text")}, "key_taken"},
+			{devicefields.Input{OrgID: new("acme"), Key: new("customer"), Label: new("Again"), Type: new("text")}, "key_taken"},
+			{devicefields.Input{Key: new("Customer2"), Label: new("X"), Type: new("text")}, "bad_key"},
+			{devicefields.Input{Key: new("x"), Label: new(""), Type: new("text")}, "label_required"},
+			{devicefields.Input{Key: new("x"), Label: new("X"), Type: new("colour")}, "bad_type"},
+			{devicefields.Input{Key: new("x"), Label: new("X"), Type: new("choice")}, "choices_required"},
+			{devicefields.Input{Key: new("x"), Label: new("X"), Type: new("number"), Default: "many", HasDefault: true}, "bad_default"},
 		} {
 			_, err := s.Create(ctx, tc.in)
 			if r := devicefields.IsRefusal(err); r == nil || r.Code != tc.code {
@@ -323,14 +321,14 @@ func TestDefinitionRules(t *testing.T) {
 			}
 		}
 		for i := 1; i < devicefields.MaxFields; i++ {
-			create(t, s, devicefields.Input{Key: ptr("f" + string(rune('a'+i/26)) + string(rune('a'+i%26))), Label: ptr("F"), Type: ptr("text")})
+			create(t, s, devicefields.Input{Key: new("f" + string(rune('a'+i/26)) + string(rune('a'+i%26))), Label: new("F"), Type: new("text")})
 		}
-		_, err := s.Create(ctx, devicefields.Input{Key: ptr("onemore"), Label: ptr("F"), Type: ptr("text")})
+		_, err := s.Create(ctx, devicefields.Input{Key: new("onemore"), Label: new("F"), Type: new("text")})
 		if r := devicefields.IsRefusal(err); r == nil || r.Code != "too_many_fields" {
 			t.Errorf("field %d: %v", devicefields.MaxFields+1, err)
 		}
 		// An organization has its own fifty
-		create(t, s, devicefields.Input{OrgID: ptr("acme"), Key: ptr("onemore"), Label: ptr("F"), Type: ptr("text")})
+		create(t, s, devicefields.Input{OrgID: new("acme"), Key: new("onemore"), Label: new("F"), Type: new("text")})
 	})
 }
 

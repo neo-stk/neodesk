@@ -27,10 +27,11 @@ func windowsEvent(provider string, id int, channel, keywords string, level int, 
 	return StockEvent{Queue: "f", Location: "EventChannel", Message: string(b)}
 }
 
-// windowsGroupAdd is event 4732: a member added to a local group, by the
-// group's SID.
-func windowsGroupAdd(sid, group string) StockEvent {
-	return windowsEvent("Microsoft-Windows-Security-Auditing", 4732, "Security", "0x8020000000000000", 0, [][2]string{
+// windowsGroup is event 4732, a member added to a local group, or 4733, a
+// member removed from one, by the group's SID. Wazuh's rule 60154 answers
+// both.
+func windowsGroup(id int, sid, group string) StockEvent {
+	return windowsEvent("Microsoft-Windows-Security-Auditing", id, "Security", "0x8020000000000000", 0, [][2]string{
 		{"MemberSid", "S-1-5-21-1-2-3-1001"}, {"TargetUserName", group}, {"TargetDomainName", "Builtin"},
 		{"TargetSid", sid}, {"SubjectUserName", "vector-user"}})
 }
@@ -54,12 +55,4 @@ func firewallRuleAdded() StockEvent {
 	return windowsEvent("Microsoft-Windows-Windows Firewall With Advanced Security", 2004,
 		"Microsoft-Windows-Windows Firewall With Advanced Security/Firewall", "0x8000020000000000", 4,
 		[][2]string{{"RuleId", "vector-rule"}, {"RuleName", "vector rule"}})
-}
-
-// windowsGroupRemove is event 4733: a member removed from a local group,
-// by the group's SID. Wazuh's rule 60154 answers it as well as 4732.
-func windowsGroupRemove(sid, group string) StockEvent {
-	return windowsEvent("Microsoft-Windows-Security-Auditing", 4733, "Security", "0x8020000000000000", 0, [][2]string{
-		{"MemberSid", "S-1-5-21-1-2-3-1001"}, {"TargetUserName", group}, {"TargetDomainName", "Builtin"},
-		{"TargetSid", sid}, {"SubjectUserName", "vector-user"}})
 }

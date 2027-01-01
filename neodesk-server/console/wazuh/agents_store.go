@@ -218,10 +218,8 @@ func isProof(kind string) bool {
 	return kind == LinkReported || kind == LinkRegistered
 }
 
-// Agent states as Wazuh 4.x names them; anything else is stored empty.
-var agentStates = map[string]bool{"active": true, "pending": true, "never_connected": true, "disconnected": true}
-
-// AgentStates lists them in the order the console shows them.
+// AgentStates are the agent states as Wazuh 4.x names them, in the order
+// the console shows them; anything else is stored empty.
 var AgentStates = []string{"active", "disconnected", "pending", "never_connected"}
 
 // AgentRow is a row of wazuh_agents.
@@ -342,7 +340,7 @@ func insertAgent(ctx context.Context, q store.Querier, a *AgentRow) error {
 	a.RowKey, a.Rev = key, 1
 	_, err = q.Exec(ctx, `INSERT INTO wazuh_agents (`+agentColumns+`)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?)`,
-		a.ConnectionID, a.AgentID, nullable(a.OrgID), a.Name, a.IP, a.RegisterIP, a.OSName, a.OSPlatform, a.OSVersion, a.OSArch,
+		a.ConnectionID, a.AgentID, store.NullIfEmpty(a.OrgID), a.Name, a.IP, a.RegisterIP, a.OSName, a.OSPlatform, a.OSVersion, a.OSArch,
 		a.Version, a.VersionNum, a.Status, a.LastKeepAliveMS, a.RegisteredMS, strings.Join(a.Groups, ","), a.Node, a.GroupConfig,
 		a.HiddenCount, a.LabelDeviceID, a.LabelReadMS, a.RegisteredDeviceID, a.ReportedDeviceID, a.DeviceID, a.LinkKind, a.LinkedMS,
 		a.LinkedBy, a.RefusedProof, a.FirstSeenMS, a.LastSeenMS, a.GoneMS, key)
@@ -413,7 +411,7 @@ func writeLink(ctx context.Context, q store.Querier, a *AgentRow) error {
 		sca_retry_ms = CASE WHEN device_id <> ? THEN 0 ELSE sca_retry_ms END,
 		device_id = ?, link_kind = ?, linked_ms = ?, linked_by = ?, refused_proof = ?,
 		org_id = ?, rev = rev + 1 WHERE connection_id = ? AND agent_id = ? AND row_key = ? AND rev = ?`,
-		a.DeviceID, a.DeviceID, a.DeviceID, a.DeviceID, a.LinkKind, a.LinkedMS, a.LinkedBy, a.RefusedProof, nullable(a.OrgID), a.ConnectionID, a.AgentID, a.RowKey, a.Rev)
+		a.DeviceID, a.DeviceID, a.DeviceID, a.DeviceID, a.LinkKind, a.LinkedMS, a.LinkedBy, a.RefusedProof, store.NullIfEmpty(a.OrgID), a.ConnectionID, a.AgentID, a.RowKey, a.Rev)
 	if err != nil {
 		return err
 	}

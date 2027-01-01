@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/sitedata"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 	renamedfields "github.com/neodeskapp/neodesk/neodesk-server/renamed"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
@@ -346,11 +347,7 @@ type deviceList struct {
 
 // rowsOf is a list of rows as a JSON list, never null.
 func rowsOf(rows []*goapi.Object) []any {
-	out := make([]any, len(rows))
-	for i, row := range rows {
-		out[i] = row
-	}
-	return out
+	return anylist.Of(rows)
 }
 
 // visible keeps the devices the account may see.

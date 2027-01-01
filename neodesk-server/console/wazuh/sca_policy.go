@@ -674,9 +674,6 @@ func (s *Service) policyWarnings(ctx context.Context, c *Connection) []string {
 // unattended-access check. ErrNoPolicyFor for a kind NeoDesk makes none
 // for, or when nothing of this installation fits a check.
 func (s *Service) HandPolicy(ctx context.Context, c *Connection, os, product, format string) (*ClientPolicy, error) {
-	if os != "windows" && os != "linux" {
-		return nil, ErrNoPolicyFor
-	}
 	// A hand install of the Companion is the MSI's, with its install-time
 	// file: the only kind the policy has checks for
 	return GeneratePolicy(s.clientServers(ctx), c.ClientMinVersion, PolicyTarget{OS: os, Product: product, Format: format,
@@ -705,7 +702,7 @@ func policyDiffers(f rolloutFacts) bool {
 // generated per kind of device. known is false when the switch is on but
 // this installation's ID server or key can't be read now: then no
 // device is judged by its policy this run (W93).
-func (s *Service) policyNames(ctx context.Context, c *Connection, ids []string, orgIDs [][]string, osTexts []string, fleet map[string]FleetFacts) (map[string]string, bool) {
+func (s *Service) policyNames(ctx context.Context, c *Connection, ids []string, orgs map[string][]string, osTexts []string, fleet map[string]FleetFacts) (map[string]string, bool) {
 	out := map[string]string{}
 	if !c.SCAPolicy || len(ids) == 0 {
 		return out, true
@@ -734,10 +731,10 @@ func (s *Service) policyNames(ctx context.Context, c *Connection, ids []string, 
 	modes := map[string][]orgModeOf{}
 	names := map[string]string{}
 	for i, id := range ids {
-		orgKey := strings.Join(orgIDs[i], "\x00")
+		orgKey := strings.Join(orgs[id], "\x00")
 		m, ok := modes[orgKey]
 		if !ok {
-			m = s.orgModes(ctx, orgIDs[i])
+			m = s.orgModes(ctx, orgs[id])
 			modes[orgKey] = m
 		}
 		var row *bool

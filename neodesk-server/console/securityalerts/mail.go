@@ -124,11 +124,7 @@ var kindTexts = map[string]mailTexts{
 // gets it.
 func buildDigest(t brandmail.Translate, lang, server, base string, d *digest, admin bool) brandmail.Mail {
 	k := kindTexts[d.kind]
-	first := ""
-	if len(d.items) > 0 {
-		first = nameOf(d.items[0])
-	}
-	vars := map[string]any{"server": server, "count": len(d.items), "device": first}
+	vars := map[string]any{"server": server, "count": len(d.items), "device": nameOf(d.items[0])}
 	say := func(key string) string { return t("mail.security_alert."+key, vars) }
 	subject, heading := say(k.subjectMany), say(k.headingMany)
 	if len(d.items) == 1 {
@@ -194,18 +190,18 @@ func factOf(t brandmail.Translate, kind string, it Item) brandmail.Fact {
 
 // PreviewMails are the four digests with made-up items, for the mail
 // previews.
-func PreviewMails(t brandmail.Translate, lang, server, base string, at time.Time) []brandmail.Mail {
-	devices := &digest{kind: KindNewDevice, at: at, items: []Item{
+func PreviewMails(t brandmail.Translate, lang, server, base string) []brandmail.Mail {
+	devices := &digest{kind: KindNewDevice, items: []Item{
 		{Key: "a", Label: "FRONTDESK-01", Detail: "123456789"},
 		{Key: "b", Label: "FRONTDESK-02", Detail: "234567891"},
 		{Key: "c", Label: "LAB-PC-14", Detail: "345678912"},
 	}}
-	requests := &digest{kind: KindJoinRequest, at: at, items: []Item{{Key: "a", Label: "WAREHOUSE-PC", Detail: "456789123"}}}
-	signins := &digest{kind: KindFailedSignIn, at: at, items: []Item{
+	requests := &digest{kind: KindJoinRequest, items: []Item{{Key: "a", Label: "WAREHOUSE-PC", Detail: "456789123"}}}
+	signins := &digest{kind: KindFailedSignIn, items: []Item{
 		{Key: "account:alice@1", Label: "alice", Detail: "10"},
 		{Key: "address:203.0.113.24@1", Label: "203.0.113.24", Detail: "30"},
 	}}
-	detected := &digest{kind: KindDetection, at: at, items: []Item{{Key: "a", Label: "alice", Detail: "session_sweep"}}}
+	detected := &digest{kind: KindDetection, items: []Item{{Key: "a", Label: "alice", Detail: "session_sweep"}}}
 	return []brandmail.Mail{
 		buildDigest(t, lang, server, base, devices, true),
 		buildDigest(t, lang, server, base, requests, true),

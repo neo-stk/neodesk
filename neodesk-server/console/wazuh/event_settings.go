@@ -261,10 +261,10 @@ func (s *Service) updateEventTarget(ctx context.Context, c *Connection, in Event
 	if err != nil {
 		return EventTarget{}, false, err
 	}
-	file := boolInt(st.Enabled && st.Mode == ModeFile)
+	file := store.BoolInt(st.Enabled && st.Mode == ModeFile)
 	err = affected(s.o.DB.Exec(ctx, `UPDATE wazuh_connections SET event_settings = ?, event_enabled = ?,
 		event_file = ?, event_loopback = '', event_loopback_at_ms = 0, event_loopback_pending = 0, event_loopback_claim_ms = 0, updated_ms = ?, revision = revision + 1 WHERE id = ? AND revision = ? AND `+unclaimed(s.o.DB),
-		string(raw), boolInt(st.Enabled), file, s.o.Now().UnixMilli(), c.ID, c.Revision))
+		string(raw), store.BoolInt(st.Enabled), file, s.o.Now().UnixMilli(), c.ID, c.Revision))
 	if err != nil && file != 0 {
 		var other string
 		if s.o.DB.QueryRow(ctx, `SELECT id FROM wazuh_connections WHERE event_file = 1 AND id <> ?`, c.ID).Scan(&other) == nil {

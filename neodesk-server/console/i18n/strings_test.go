@@ -259,9 +259,8 @@ func TestLanguageSetsTheCookieForTheQuery(t *testing.T) {
 			}
 		}
 		w := httptest.NewRecorder()
-		lang, err := h.Language(w, r)
-		if lang != c.lang || err != nil {
-			t.Errorf("%q: language %q, error %v; want %q", c.query, lang, err, c.lang)
+		if lang := h.Language(w, r); lang != c.lang {
+			t.Errorf("%q: language %q, want %q", c.query, lang, c.lang)
 		}
 		if got := w.Header().Get("Set-Cookie"); got != c.setCookie {
 			t.Errorf("%q: Set-Cookie %q, want %q", c.query, got, c.setCookie)
@@ -301,7 +300,7 @@ func TestUploadWithoutABody(t *testing.T) {
 
 // What the form parser refuses is the uploader's mistake: 413 for a file
 // or field over its limit, 400 for the rest, with the parser's message
-// also in production and nothing in the server log (BUGS.md L8).
+// and nothing in the server log (BUGS.md L8).
 func TestUploadFormRefusalsAre4xx(t *testing.T) {
 	part := func(header, content string) string { return "--B\r\n" + header + "\r\n\r\n" + content + "\r\n" }
 	file := func(field, name, kind, content string) string {
@@ -322,23 +321,20 @@ func TestUploadFormRefusalsAre4xx(t *testing.T) {
 		{"no boundary", "multipart/form-data", "x", 400, "Multipart: Boundary not found"},
 		{"other multipart type", "multipart/mixed; boundary=B", "x", 400, "Unsupported content type: multipart/mixed; boundary=B"},
 	}
-	for _, production := range []bool{false, true} {
-		h, _, l := handlersFor(t, copyDir(t, "testdata/lang-upload"), time.Now())
-		h.Production = production
-		l.take()
-		for _, c := range cases {
-			r := httptest.NewRequest("POST", "/api/i18n/upload", strings.NewReader(c.body))
-			r.Header.Set("Content-Type", c.contentType)
-			r.Header.Set("Content-Length", numberString(float64(len(c.body))))
-			w := httptest.NewRecorder()
-			h.Upload(w, r)
-			if want := `{"success":false,"error":"` + c.message + `"}`; w.Code != c.status || w.Body.String() != want {
-				t.Errorf("production %v, %s: %d %s; want %d %s", production, c.name, w.Code, w.Body.String(), c.status, want)
-			}
+	h, _, l := handlersFor(t, copyDir(t, "testdata/lang-upload"), time.Now())
+	l.take()
+	for _, c := range cases {
+		r := httptest.NewRequest("POST", "/api/i18n/upload", strings.NewReader(c.body))
+		r.Header.Set("Content-Type", c.contentType)
+		r.Header.Set("Content-Length", numberString(float64(len(c.body))))
+		w := httptest.NewRecorder()
+		h.Upload(w, r)
+		if want := `{"success":false,"error":"` + c.message + `"}`; w.Code != c.status || w.Body.String() != want {
+			t.Errorf("%s: %d %s; want %d %s", c.name, w.Code, w.Body.String(), c.status, want)
 		}
-		if lines := l.take(); len(lines) != 0 {
-			t.Errorf("production %v: log lines %q", production, lines)
-		}
+	}
+	if lines := l.take(); len(lines) != 0 {
+		t.Errorf("log lines %q", lines)
 	}
 }
 

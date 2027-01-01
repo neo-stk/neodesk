@@ -118,8 +118,8 @@ func TestANarrowedSetupNeverRunsOnWazuh5(t *testing.T) {
 			t.Fatal(err)
 		}
 		c, err := s.Create(t.Context(), Input{
-			Name: ptr("Acme"), Scope: ptr(ScopeOrganization), OrgID: ptr("acme"), APIURL: ptr(f.srv.URL), IndexerURL: ptr(f.srv.URL), CACerts: ptr(f.caPEM()),
-			APIUser: ptr("neodesk"), APIPassword: ptr("api-Passw0rd."), IndexerUser: ptr("neodesk"), IndexerPassword: ptr("indexer-Passw0rd."),
+			Name: new("Acme"), Scope: new(ScopeOrganization), OrgID: new("acme"), APIURL: new(f.srv.URL), IndexerURL: new(f.srv.URL), CACerts: new(f.caPEM()),
+			APIUser: new("neodesk"), APIPassword: new("api-Passw0rd."), IndexerUser: new("neodesk"), IndexerPassword: new("indexer-Passw0rd."),
 		}, "test")
 		if err != nil {
 			t.Fatal(err)

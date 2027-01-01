@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/hub"
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
+	"github.com/neodeskapp/neodesk/neodesk-server/sites"
 	"github.com/neodeskapp/neodesk/neodesk-server/wol"
 )
 
@@ -144,7 +145,7 @@ type Device struct {
 
 // HasSite reports whether the device is at a site.
 func (r *Router) HasSite(dev Device) bool {
-	return r != nil && r.Sites != nil && dev.ID != "" && r.Sites.DeviceSite(dev.ID, parseIP(dev.IP)) != nil
+	return r != nil && r.Sites != nil && dev.ID != "" && r.Sites.DeviceSite(dev.ID, sites.ParseIP(dev.IP)) != nil
 }
 
 // Send sends the wake-on-LAN packet of mac for the device: through an
@@ -172,7 +173,7 @@ func (r *Router) viaNode(ctx context.Context, dev Device, mac net.HardwareAddr) 
 		res.Reason = ReasonNoSite
 		return res
 	}
-	site := r.Sites.DeviceSite(dev.ID, parseIP(dev.IP))
+	site := r.Sites.DeviceSite(dev.ID, sites.ParseIP(dev.IP))
 	if site == nil {
 		res.Reason = ReasonNoSite
 		return res
@@ -242,19 +243,4 @@ func detail(err error) string {
 		}
 	}
 	return text
-}
-
-// parseIP reads an address as a device reports it.
-func parseIP(text string) net.IP {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return nil
-	}
-	if ip := net.ParseIP(text); ip != nil {
-		return ip
-	}
-	if host, _, err := net.SplitHostPort(text); err == nil {
-		return net.ParseIP(strings.Trim(host, "[]"))
-	}
-	return net.ParseIP(strings.Trim(text, "[]"))
 }

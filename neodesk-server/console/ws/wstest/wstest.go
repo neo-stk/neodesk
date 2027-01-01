@@ -9,7 +9,6 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/binary"
-	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -52,10 +51,6 @@ func Raw(addr, text string) (string, error) {
 			}
 		}
 		if err != nil {
-			var netErr net.Error
-			if errors.Is(err, io.EOF) || (errors.As(err, &netErr) && netErr.Timeout()) || errors.Is(err, net.ErrClosed) {
-				return string(got), nil
-			}
 			return string(got), nil
 		}
 	}
@@ -78,9 +73,6 @@ func SameAnswer(node, got string) bool {
 // line, then the headers by name in lower case, sorted, without Date.
 func HeadKey(head string) string {
 	lines := strings.Split(head, "\r\n")
-	if len(lines) == 0 {
-		return ""
-	}
 	var fields []string
 	for _, line := range lines[1:] {
 		name, value, _ := strings.Cut(line, ":")
@@ -136,7 +128,7 @@ func Dial(addr, target string, header http.Header) (*Client, *http.Response, err
 	all := http.Header{}
 	all.Set("Upgrade", "websocket")
 	all.Set("Connection", "Upgrade")
-	all.Set("Sec-WebSocket-Key", encodeKey(key))
+	all.Set("Sec-WebSocket-Key", base64.StdEncoding.EncodeToString(key))
 	all.Set("Sec-WebSocket-Version", "13")
 	for name, values := range header {
 		all[http.CanonicalHeaderKey(name)] = values
@@ -165,8 +157,6 @@ func Dial(addr, target string, header http.Header) (*Client, *http.Response, err
 	go c.read()
 	return c, res, nil
 }
-
-func encodeKey(b []byte) string { return base64.StdEncoding.EncodeToString(b) }
 
 // Goroutines notes how many goroutines run now and returns a check for
 // the end of a test: it fails when more run then, after giving them five

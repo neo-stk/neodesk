@@ -38,8 +38,6 @@ const (
 
 func dev() *integrations.Device { return &integrations.Device{ID: "123456789", Name: "pc-01"} }
 
-func ptr[T any](v T) *T { return &v }
-
 // input is what the wiring knows for the sample's server, organization
 // and device.
 func input() Input {
@@ -64,12 +62,12 @@ func inputFor(ty integrations.Type) Input {
 func auditEvent(ty integrations.Type, action string, user, target bool, signin *integrations.SignIn) integrations.Event {
 	d := integrations.AuditData{ID: 9001, Seq: 4711, Hash: "abababababababababababababababababababababababababababababababab",
 		PrevHash: "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd", Action: action,
-		Details: ptr("Role changed from viewer to admin"), IP: ptr("198.51.100.7"), CreatedAt: "2026-12-05T10:15:00.123000Z"}
+		Details: new("Role changed from viewer to admin"), IP: new("198.51.100.7"), CreatedAt: "2026-12-05T10:15:00.123000Z"}
 	if user {
-		d.UserID, d.Username = ptr(int64(7)), "olga"
+		d.UserID, d.Username = new(int64(7)), "olga"
 	}
 	if target {
-		d.TargetUserID, d.TargetUsername = ptr(int64(12)), "kbviewer"
+		d.TargetUserID, d.TargetUsername = new(int64(12)), "kbviewer"
 	}
 	ev := integrations.Event{ID: "evt_0193a5b0-7e1c-7000-8000-000000004711", Type: ty, OccurredAt: at, Subject: action,
 		Link: base + "/security-audit", Data: map[string]any{"audit": d}}

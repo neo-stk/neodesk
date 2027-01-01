@@ -20,12 +20,12 @@ func TestPresetsNeverWriteAKeptField(t *testing.T) {
 		ctx := context.Background()
 		s.SetKeeper(func(context.Context, store.Querier, string) bool { return true })
 		text, choice := "text", "choice"
-		state, err := s.Create(ctx, devicefields.Input{Key: ptrS("agent_state"), Label: ptrS("Agent"), Type: &choice,
+		state, err := s.Create(ctx, devicefields.Input{Key: new("agent_state"), Label: new("Agent"), Type: &choice,
 			Choices: &[]devicefields.ChoiceInput{{Label: "Active"}, {Label: "Gone"}}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		other, err := s.Create(ctx, devicefields.Input{Key: ptrS("note"), Label: ptrS("Note"), Type: &text})
+		other, err := s.Create(ctx, devicefields.Input{Key: new("note"), Label: new("Note"), Type: &text})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -57,8 +57,6 @@ func TestPresetsNeverWriteAKeptField(t *testing.T) {
 	})
 }
 
-func ptrS(s string) *string { return &s }
-
 // The keeper's write, a release and a person's write run against each
 // other on PostgreSQL, the keeper and the person naming the fields in
 // opposite orders: one lock order (keeper, definitions by id, values)
@@ -72,8 +70,8 @@ func TestKeptWriteReleaseAndPeopleNeverDeadlock(t *testing.T) {
 		ctx := context.Background()
 		s.SetKeeper(func(context.Context, store.Querier, string) bool { return true })
 		text := "text"
-		a := create(t, s, devicefields.Input{Key: ptrS("kept_a"), Label: ptrS("A"), Type: &text})
-		b := create(t, s, devicefields.Input{Key: ptrS("kept_b"), Label: ptrS("B"), Type: &text})
+		a := create(t, s, devicefields.Input{Key: new("kept_a"), Label: new("A"), Type: &text})
+		b := create(t, s, devicefields.Input{Key: new("kept_b"), Label: new("B"), Type: &text})
 		sets := func(v string, fields ...*devicefields.Field) []devicefields.Set {
 			var out []devicefields.Set
 			for _, f := range fields {
@@ -153,7 +151,7 @@ func TestAPersonsWriteWaitsForAnAdoption(t *testing.T) {
 		}
 		ctx := context.Background()
 		text := "text"
-		f := create(t, s, devicefields.Input{Key: ptrS("adopted"), Label: ptrS("Adopted"), Type: &text})
+		f := create(t, s, devicefields.Input{Key: new("adopted"), Label: new("Adopted"), Type: &text})
 		locked, commit, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
 		go func() {
 			done <- db.InTx(ctx, func(tx *store.Tx) error {

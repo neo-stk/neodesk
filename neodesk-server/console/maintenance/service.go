@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
@@ -131,12 +132,9 @@ func (s *Service) Devices(ctx context.Context, w *Window) (all bool, devices []s
 		return true, nil, nil
 	}
 	if w.Source == SourceFleetTask {
-		return false, SplitScope(w.Scope), nil
+		return false, db.SplitFleetTargets(w.Scope), nil
 	}
-	if s.o.Resolve == nil {
-		return false, nil, fmt.Errorf("no device resolver")
-	}
-	devices, err = s.o.Resolve(ctx, w.Scope)
+	devices, err = s.Resolve(ctx, w.Scope)
 	return false, devices, err
 }
 
@@ -355,7 +353,7 @@ func (s *Service) announce(ctx context.Context, w *Window, r Run, now time.Time)
 			until = "until its fleet task is done"
 		}
 		s.audit(ctx, "maintenance_window_started", "Window "+w.ID+": "+w.Name+", "+until)
-		s.started(ctx, w, r)
+		s.emit(ctx, integrations.MaintenanceStarted, w, r, map[string]any{})
 	}
 	if r.End.After(now) {
 		// the end may have moved (ended early, extended)
@@ -374,7 +372,7 @@ func (s *Service) announce(ctx context.Context, w *Window, r Run, now time.Time)
 	if n, _ := res.RowsAffected(); n == 1 {
 		held := s.heldIn(ctx, w.ID, startMS, now.UnixMilli())
 		s.audit(ctx, "maintenance_window_ended", "Window "+w.ID+": "+w.Name+", held "+strconv.Itoa(held)+" alerts")
-		s.ended(ctx, w, r, held)
+		s.emit(ctx, integrations.MaintenanceEnded, w, r, map[string]any{"held_alerts": held})
 	}
 }
 
@@ -386,22 +384,12 @@ func (s *Service) heldIn(ctx context.Context, windowID string, fromMS, toMS int6
 	return n
 }
 
-// started and ended tell the integrations: maintenance.started and
-// maintenance.ended.
-func (s *Service) started(ctx context.Context, w *Window, r Run) {
-	s.emit(ctx, integrations.MaintenanceStarted, w, r, map[string]any{})
-}
-
-func (s *Service) ended(ctx context.Context, w *Window, r Run, held int) {
-	s.emit(ctx, integrations.MaintenanceEnded, w, r, map[string]any{"held_alerts": held})
-}
-
 func (s *Service) emit(ctx context.Context, ty integrations.Type, w *Window, r Run, data map[string]any) {
 	if s.o.Emit == nil {
 		return
 	}
 	data["window_id"], data["window_name"], data["note"] = w.ID, w.Name, w.Note
-	data["scope"], data["schedule"] = SplitScope(w.Scope), w.Schedule
+	data["scope"], data["schedule"] = db.SplitFleetTargets(w.Scope), w.Schedule
 	data["start"], data["end"] = r.Start.UTC().Format(time.RFC3339), r.End.UTC().Format(time.RFC3339)
 	if w.open() {
 		// the window of a fleet task ends when the task is done: not known yet

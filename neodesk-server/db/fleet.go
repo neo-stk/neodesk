@@ -27,6 +27,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // ErrFleetNotFound is a fleet row that does not exist.
@@ -710,13 +711,7 @@ func inList(n int) string {
 	return strings.TrimSuffix(strings.Repeat("?, ", n), ", ")
 }
 
-func stringArgs(values []string) []any {
-	out := make([]any, len(values))
-	for i, v := range values {
-		out[i] = v
-	}
-	return out
-}
+func stringArgs(values []string) []any { return anylist.Of(values) }
 
 // ── Resources ──────────────────────────────────────────────────────────
 

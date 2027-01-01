@@ -6,6 +6,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // A legal hold keeps a recording: while it holds, the retention skips the
@@ -111,10 +113,7 @@ func (s *Service) Held(ctx context.Context, ids []string) ([]*Recording, error) 
 		n := min(len(ids), 500)
 		part := ids[:n]
 		ids = ids[n:]
-		args := make([]any, len(part))
-		for i, id := range part {
-			args[i] = id
-		}
+		args := anylist.Of(part)
 		list, err := s.query(ctx, `WHERE `+heldSQL+` AND id IN (`+strings.TrimSuffix(strings.Repeat("?, ", len(part)), ", ")+`)`, args...)
 		if err != nil {
 			return nil, err

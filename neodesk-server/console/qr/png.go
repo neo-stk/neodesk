@@ -28,9 +28,6 @@ const maxImageSide = 8192
 // image is one pixel smaller than asked.
 func pixelGrid(size int, opts Options) (side int, source []int) {
 	margin := opts.Margin
-	if margin < 0 {
-		margin = 4
-	}
 	modules := size + 2*margin
 
 	scale := 4.0

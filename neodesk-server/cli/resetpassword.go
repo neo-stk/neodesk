@@ -23,6 +23,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -416,7 +417,7 @@ func consoleEnv(getenv func(string) string) func(string) string {
 		return getenv
 	}
 	file := map[string]string{}
-	for _, line := range serverinfo.ParseEnvLines(serverinfo.DecodeUTF8(raw)).Entries {
+	for _, line := range serverinfo.ParseEnvLines(httpx.DecodeUTF8(raw)).Entries {
 		if line.Type == serverinfo.EnvPair && file[line.Key] == "" {
 			file[line.Key] = line.Value
 		}
@@ -446,7 +447,7 @@ func firstLine(r io.Reader) (line string, ok bool, err error) {
 	text = strings.TrimSuffix(text, "\n")
 	text = strings.TrimSuffix(text, "\r")
 	// What is no UTF-8 reached the script as U+FFFD
-	return serverinfo.DecodeUTF8([]byte(text)), true, nil
+	return httpx.DecodeUTF8([]byte(text)), true, nil
 }
 
 // sqlitePath is the SQLite file of the server and the console: the one the

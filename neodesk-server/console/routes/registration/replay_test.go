@@ -278,7 +278,7 @@ func (p *replayer) play(step recordedStep, want outcome) outcome {
 		p.setOverrides(step.API)
 		p.api.Calls()
 		client := goapi.New(p.api)
-		items := registrations.New(p.db, client).WithClock(time.Now, time.UTC).Notifications(ctx)
+		items := registrations.New(p.db, client).Notifications(ctx)
 		raw, err := httpx.Marshal(items)
 		if err != nil {
 			p.t.Fatal(err)

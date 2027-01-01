@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -85,7 +86,7 @@ func SetRuleChannels(ctx context.Context, s *integrations.Service, ruleID string
 		}
 		seen[id] = true
 		t, err := s.Target(ctx, id)
-		if errors.Is(err, integrations.ErrNotFound) || err == nil && !IsKind(t.Kind) {
+		if errors.Is(err, integrations.ErrNotFound) || err == nil && !slices.Contains(Kinds, t.Kind) {
 			return nil, invalid("channels", "Pick notification channels that exist.")
 		}
 		if err != nil {
@@ -142,10 +143,7 @@ func Router(db *store.DB) integrations.Router {
 	}
 }
 
-// stringList is list for any list of texts in an event's data.
-func stringList(v any) []string { return list(v) }
-
-// list reads a list of ids from an event's data: a JSON list, or one text
+// list reads a list of texts from an event's data: a JSON list, or one text
 // with commas.
 func list(v any) []string {
 	var out []string
@@ -278,7 +276,7 @@ func Outside(ctx context.Context, s *integrations.Service, ids []string, reach R
 		if err != nil {
 			return nil, err
 		}
-		ok := IsKind(t.Kind)
+		ok := slices.Contains(Kinds, t.Kind)
 		if ok {
 			if ok, err = reach(t); err != nil {
 				return nil, err

@@ -304,7 +304,7 @@ func walkFiles(dir, rel string, visit func(rel, abs string), unread func(rel str
 			continue
 		}
 		childRel := filepath.Join(rel, e.Name())
-		if name := nodeUTF8([]byte(e.Name())); name != e.Name() {
+		if name := httpx.DecodeUTF8([]byte(e.Name())); name != e.Name() {
 			unread(filepath.Join(rel, name), errors.New("its name is not UTF-8"))
 			continue
 		}

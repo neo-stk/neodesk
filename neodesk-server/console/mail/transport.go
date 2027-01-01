@@ -109,8 +109,7 @@ func (t *SMTP) Send(ctx context.Context, settings Settings, mail Outgoing) error
 		return err
 	}
 	envelope := smtpwire.Envelope{From: built.EnvelopeFrom, To: built.EnvelopeTo}
-	_, err = smtpwire.Send(ctx, t.options(settings), envelope, built.Raw)
-	return err
+	return smtpwire.Send(ctx, t.options(settings), envelope, built.Raw)
 }
 
 // Verify connects, signs in when the settings have credentials, and

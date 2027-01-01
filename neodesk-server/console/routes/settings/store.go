@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/reports"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // auditLogs is getAuditLogs(limit, offset): the newest entries of the
@@ -42,11 +43,7 @@ func auditLogs(ctx context.Context, db *store.DB, view auditlog.View, limit, off
 		}
 		numbered(rows, view, total-int64(offset))
 	}
-	list := make([]any, len(rows))
-	for i, row := range rows {
-		list[i] = row
-	}
-	return reports.Stringify(list), nil
+	return reports.Stringify(anylist.Of(rows)), nil
 }
 
 // getSetting is db.getSetting(key): the stored value, ok false when the

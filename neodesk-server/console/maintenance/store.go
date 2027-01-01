@@ -222,8 +222,7 @@ func HeldCounts(ctx context.Context, q store.Querier) (map[string]int, error) {
 
 // Mark kinds of maintenance_alert_marks.
 const (
-	MarkWindow = "window"
-	MarkQuiet  = "quiet"
+	MarkQuiet = "quiet"
 	// MarkMail is an alert whose mail waits for a list of its rule's
 	// alerts; its channels and workflows got it.
 	MarkMail = "mail"

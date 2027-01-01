@@ -52,14 +52,10 @@ func (h *handlers) pageInfo(r *http.Request) pageInfo {
 
 // languages is every language as the remote pages list them: code, name,
 // native name (the name when there is none), flag and whether it is
-// written right to left. A list that cannot be read is empty.
+// written right to left.
 func (h *handlers) languages() []*i18n.Object {
 	out := []*i18n.Object{}
-	entries, err := h.src.languages()
-	if err != nil {
-		return out
-	}
-	for _, entry := range entries {
+	for _, entry := range h.src.languages() {
 		get := func(key string) any {
 			v, _ := entry.Get(key)
 			return v

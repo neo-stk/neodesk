@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
 )
 
@@ -404,20 +405,10 @@ func decodeURIComponent(s string) (string, bool) {
 
 // hexByte reads the %XX at s[i:].
 func hexByte(s string, i int) (byte, bool) {
-	if i+2 >= len(s) || s[i] != '%' || !isHex(s[i+1]) || !isHex(s[i+2]) {
+	if i+2 >= len(s) || s[i] != '%' || !httpx.IsHex(s[i+1]) || !httpx.IsHex(s[i+2]) {
 		return 0, false
 	}
-	return unhex(s[i+1])<<4 | unhex(s[i+2]), true
-}
-
-func unhex(c byte) byte {
-	switch {
-	case c >= '0' && c <= '9':
-		return c - '0'
-	case c >= 'a' && c <= 'f':
-		return c - 'a' + 10
-	}
-	return c - 'A' + 10
+	return httpx.HexValue(s[i+1])<<4 | httpx.HexValue(s[i+2]), true
 }
 
 // canControl reports whether the account may use remote control on the

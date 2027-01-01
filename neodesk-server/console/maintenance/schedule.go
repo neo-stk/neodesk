@@ -264,15 +264,3 @@ func (s Schedule) Runs(from, to time.Time) []Run {
 	}
 	return out
 }
-
-// Next is the first run that ends after t: the one running at t, or the
-// next to come. ok is false when none comes within 400 days.
-func (s Schedule) Next(t time.Time) (Run, bool) {
-	runs := s.Runs(t, t.AddDate(0, 0, 400))
-	for _, r := range runs {
-		if r.End.After(t) {
-			return r, true
-		}
-	}
-	return Run{}, false
-}

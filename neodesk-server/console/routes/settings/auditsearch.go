@@ -19,6 +19,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/reports"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/exportfile"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // The audit log page searches and exports the whole log on the server:
@@ -243,11 +244,7 @@ func searchAudit(ctx context.Context, db *store.DB, view auditlog.View, f auditF
 		return nil, fmt.Errorf("read the audit log: %w", err)
 	}
 	numbered(rows, view, page.Total-int64(offset))
-	list := make([]any, len(rows))
-	for i, row := range rows {
-		list[i] = row
-	}
-	page.Entries = reports.Stringify(list)
+	page.Entries = reports.Stringify(anylist.Of(rows))
 	return page, nil
 }
 

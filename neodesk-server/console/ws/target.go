@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // target is a request target read the way the old console read it on an
@@ -53,10 +55,7 @@ func relative(input string) (target, bool) {
 		}
 		return pathAndQuery(input, true), true
 	}
-	if input[0] == '?' || input[0] == '#' {
-		return pathAndQuery("/"+input, true), true
-	}
-	// A path relative to the base's empty path.
+	// A query, a fragment, or a path relative to the base's empty path.
 	return pathAndQuery("/"+input, true), true
 }
 
@@ -333,16 +332,12 @@ func validIPv6(s string) bool {
 			return false
 		}
 		for j := 0; j < len(g); j++ {
-			if !isHex(g[j]) {
+			if !httpx.IsHex(g[j]) {
 				return false
 			}
 		}
 	}
 	return true
-}
-
-func isHex(c byte) bool {
-	return isASCIIDigit(c) || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
 }
 
 func inC0ControlSet(c byte) bool { return c < 0x20 || c > 0x7e }
@@ -383,24 +378,13 @@ func percentEncode(s string, in func(byte) bool) string {
 	return b.String()
 }
 
-func unhex(c byte) byte {
-	switch {
-	case isASCIIDigit(c):
-		return c - '0'
-	case c >= 'a' && c <= 'f':
-		return c - 'a' + 10
-	default:
-		return c - 'A' + 10
-	}
-}
-
 // percentDecode turns %XX into the byte and leaves a "%" that starts no
 // escape as it is.
 func percentDecode(s string) []byte {
 	out := make([]byte, 0, len(s))
 	for i := 0; i < len(s); i++ {
-		if s[i] == '%' && i+2 < len(s) && isHex(s[i+1]) && isHex(s[i+2]) {
-			out = append(out, unhex(s[i+1])<<4|unhex(s[i+2]))
+		if s[i] == '%' && i+2 < len(s) && httpx.IsHex(s[i+1]) && httpx.IsHex(s[i+2]) {
+			out = append(out, httpx.HexValue(s[i+1])<<4|httpx.HexValue(s[i+2]))
 			i += 2
 			continue
 		}
@@ -429,62 +413,5 @@ func searchParam(query, name string) (string, bool) {
 // formDecode decodes one name or value of
 // application/x-www-form-urlencoded.
 func formDecode(s string) string {
-	return decodeUTF8(percentDecode(strings.ReplaceAll(s, "+", " ")))
-}
-
-// decodeUTF8 is the Encoding Standard's UTF-8 decoder: each maximal part
-// of a sequence that is not UTF-8 becomes one U+FFFD.
-func decodeUTF8(b []byte) string {
-	if utf8.Valid(b) {
-		return string(b)
-	}
-	var out strings.Builder
-	for i := 0; i < len(b); {
-		c := b[i]
-		need, lower, upper := 0, byte(0x80), byte(0xBF)
-		switch {
-		case c < 0x80:
-			out.WriteByte(c)
-			i++
-			continue
-		case c >= 0xC2 && c <= 0xDF:
-			need = 1
-		case c >= 0xE0 && c <= 0xEF:
-			need = 2
-			if c == 0xE0 {
-				lower = 0xA0
-			} else if c == 0xED {
-				upper = 0x9F
-			}
-		case c >= 0xF0 && c <= 0xF4:
-			need = 3
-			if c == 0xF0 {
-				lower = 0x90
-			} else if c == 0xF4 {
-				upper = 0x8F
-			}
-		default:
-			out.WriteRune(utf8.RuneError)
-			i++
-			continue
-		}
-		j := i + 1
-		ok := true
-		for k := 0; k < need; k++ {
-			if j >= len(b) || b[j] < lower || b[j] > upper {
-				ok = false
-				break
-			}
-			lower, upper = 0x80, 0xBF
-			j++
-		}
-		if !ok {
-			out.WriteRune(utf8.RuneError)
-			i = j
-			continue
-		}
-		out.Write(b[i:j])
-		i = j
-	}
-	return out.String()
+	return httpx.DecodeUTF8(percentDecode(strings.ReplaceAll(s, "+", " ")))
 }

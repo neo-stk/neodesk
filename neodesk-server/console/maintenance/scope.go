@@ -5,24 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-)
 
-// SplitScope splits a scope text as a fleet task's targets are split: at
-// commas, semicolons and line breaks when it has any (so a group name may
-// have spaces), else at spaces.
-func SplitScope(text string) []string {
-	sep := func(r rune) bool { return r == ',' || r == ';' || r == '\n' || r == '\r' }
-	if !strings.ContainsAny(text, ",;\n\r") {
-		sep = func(r rune) bool { return r == ' ' || r == '\t' }
-	}
-	var out []string
-	for _, part := range strings.FieldsFunc(text, sep) {
-		if part = strings.TrimSpace(part); part != "" {
-			out = append(out, part)
-		}
-	}
-	return out
-}
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
+)
 
 // UnknownError names the parts of a scope that are no device, group,
 // organization, tag or site.
@@ -59,7 +44,7 @@ func (r Resolver) Resolve(ctx context.Context, scope string) ([]string, error) {
 			}
 		}
 	}
-	for _, token := range SplitScope(scope) {
+	for _, token := range db.SplitFleetTargets(scope) {
 		kind, value, ok := strings.Cut(token, ":")
 		switch {
 		case ok && strings.EqualFold(kind, "site") && strings.TrimSpace(value) != "":
@@ -104,13 +89,9 @@ func (r Resolver) Resolve(ctx context.Context, scope string) ([]string, error) {
 // NormalizeScope is the scope as it is stored: its parts one per line,
 // "all" alone. It is "" for a scope without parts.
 func NormalizeScope(text string) string {
-	parts := SplitScope(text)
-	for _, p := range parts {
-		if strings.EqualFold(p, ScopeAll) {
-			if len(parts) == 1 {
-				return ScopeAll
-			}
-		}
+	parts := db.SplitFleetTargets(text)
+	if len(parts) == 1 && strings.EqualFold(parts[0], ScopeAll) {
+		return ScopeAll
 	}
 	return strings.Join(parts, "\n")
 }

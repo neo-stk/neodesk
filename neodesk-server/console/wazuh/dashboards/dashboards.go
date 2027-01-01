@@ -480,8 +480,6 @@ func panelUI(p panel) properties {
 		return properties{"vis": properties{"colors": p.colors}}
 	case p.latest.field != "":
 		widths = []properties{{"colIndex": 0, "width": 112}, {"colIndex": 1, "width": 96}}
-	case len(p.columns) != 0:
-		return properties{}
 	case len(p.buckets) == 1 && p.buckets[0].kind == "date_histogram":
 		return properties{"vis": properties{"colors": map[string]string{
 			"Count": chartPalette[0], "Alerts": chartPalette[0], p.count: chartPalette[0],

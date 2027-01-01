@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 func (p ownershipBackfillPlan) writeOrganizations(tx *ownershipTx) error {
@@ -95,13 +97,13 @@ func (p ownershipBackfillPlan) writeRecords(tx *ownershipTx) error {
 			org = f.OrganizationID
 		}
 		if err := tx.exec(`INSERT INTO tenant_migration_records (source, legacy_id, disposition, reason_code, org_id)
-			VALUES (?, ?, ?, ?, ?)`, f.Source, f.ID, f.Disposition, f.Reason, nullableOrg(org)); err != nil {
+			VALUES (?, ?, ?, ?, ?)`, f.Source, f.ID, f.Disposition, f.Reason, store.NullIfEmpty(org)); err != nil {
 			return err
 		}
 	}
 	for _, rule := range p.HistoryRules {
 		if err := tx.exec(`INSERT INTO tenant_history_owners (source, owner_org_id, disposition, reason_code) VALUES (?, ?, ?, ?)`,
-			rule.Source, nullableOrg(rule.OwnerOrgID), rule.Disposition, rule.Reason); err != nil {
+			rule.Source, store.NullIfEmpty(rule.OwnerOrgID), rule.Disposition, rule.Reason); err != nil {
 			return err
 		}
 	}

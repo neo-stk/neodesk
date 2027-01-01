@@ -24,7 +24,7 @@ func (c *Client) pairing(ctx context.Context, method, path string, opts ...CallO
 // {success:true, data} with the code once, or {success:false, error,
 // status}; status is missing when there was no answer.
 func (c *Client) CreatePairingCode(ctx context.Context, label any) *Object {
-	return c.pairing(ctx, http.MethodPost, "/pairing/codes", Body(NewObject("label", or(label, ""))))
+	return c.pairing(ctx, http.MethodPost, "/pairing/codes", Body(NewObject("label", Or(label, ""))))
 }
 
 // ListPairingCodes calls GET /api/pairing/codes. Shapes as

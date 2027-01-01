@@ -134,20 +134,6 @@ func TestIPFamily(t *testing.T) {
 	}
 }
 
-func TestAlternate(t *testing.T) {
-	for _, tc := range []struct{ in, want []string }{
-		{[]string{"::1", "::2", "10.0.0.1", "10.0.0.2", "10.0.0.3"}, []string{"::1", "10.0.0.1", "::2", "10.0.0.2", "10.0.0.3"}},
-		{[]string{"10.0.0.1", "::1", "10.0.0.2"}, []string{"10.0.0.1", "::1", "10.0.0.2"}},
-		{[]string{"10.0.0.1", "10.0.0.1", "10.0.0.2"}, []string{"10.0.0.1", "10.0.0.2"}},
-		{[]string{"::1", "not an address", "::1"}, []string{"::1"}},
-		{nil, nil},
-	} {
-		if got := alternate(tc.in); !reflect.DeepEqual(got, tc.want) {
-			t.Errorf("alternate(%q) = %q, want %q", tc.in, got, tc.want)
-		}
-	}
-}
-
 // fakeResolver answers from tables and notes what it was asked.
 type fakeResolver struct {
 	mu      sync.Mutex
@@ -452,7 +438,7 @@ func TestSocketErrors(t *testing.T) {
 				tc.conn.Conn = conn
 				return tc.conn, nil
 			}
-			_, err := Send(context.Background(), opts, Envelope{From: "a@example.test", To: []string{"b@example.test"}}, []byte("x"))
+			err := Send(context.Background(), opts, Envelope{From: "a@example.test", To: []string{"b@example.test"}}, []byte("x"))
 			wantError(t, err, tc.want, tc.code)
 		})
 	}
@@ -612,7 +598,7 @@ func TestContext(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		time.AfterFunc(100*time.Millisecond, cancel)
 		start := time.Now()
-		_, err := Send(ctx, sinkOptions(s), Envelope{From: "a@example.test", To: []string{"b@example.test"}}, []byte("x"))
+		err := Send(ctx, sinkOptions(s), Envelope{From: "a@example.test", To: []string{"b@example.test"}}, []byte("x"))
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("got %v, want context.Canceled", err)
 		}
@@ -883,11 +869,8 @@ func TestMessageWriter(t *testing.T) {
 		opts := bodyServer(t, func(conn *net.TCPConn, reader *bufio.Reader) { <-release })
 		opts.SocketTimeout = 300 * time.Millisecond
 		start := time.Now()
-		info, err := Send(context.Background(), opts, env, large)
+		err := Send(context.Background(), opts, env, large)
 		wantError(t, err, "Timeout", "ETIMEDOUT")
-		if info != nil {
-			t.Errorf("info %+v", info)
-		}
 		if took := time.Since(start); took < 250*time.Millisecond || took > 5*time.Second {
 			t.Errorf("took %v, want about 300ms", took)
 		}
@@ -919,15 +902,12 @@ func TestMessageWriter(t *testing.T) {
 		})
 		opts.SocketTimeout = 500 * time.Millisecond
 		start := time.Now()
-		info, err := Send(context.Background(), opts, env, large)
+		err := Send(context.Background(), opts, env, large)
 		if took := time.Since(start); took < 1500*time.Millisecond {
 			t.Errorf("took %v: the server was not slow for longer than the socket timeout", took)
 		}
 		if err != nil {
 			t.Fatal(err)
-		}
-		if want := int64(len(large) + 3); info.MessageSize != want {
-			t.Errorf("message size %d, want %d", info.MessageSize, want)
 		}
 	})
 
@@ -939,7 +919,7 @@ func TestMessageWriter(t *testing.T) {
 			<-release
 		})
 		start := time.Now()
-		_, err := Send(context.Background(), opts, env, large)
+		err := Send(context.Background(), opts, env, large)
 		var got *Error
 		if !errors.As(err, &got) || got.Message != "Message failed: 552 5.3.4 too big" || got.Code != "EMESSAGE" || got.Command != "DATA" {
 			t.Fatalf("got %+v", err)
@@ -956,7 +936,7 @@ func TestMessageWriter(t *testing.T) {
 			_ = conn.CloseWrite()
 			_, _ = io.Copy(io.Discard, reader)
 		})
-		_, err := Send(context.Background(), opts, env, large)
+		err := Send(context.Background(), opts, env, large)
 		wantError(t, err, "Connection closed unexpectedly", "ECONNECTION")
 	})
 
@@ -967,7 +947,7 @@ func TestMessageWriter(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		time.AfterFunc(150*time.Millisecond, cancel)
 		start := time.Now()
-		_, err := Send(ctx, opts, env, large)
+		err := Send(ctx, opts, env, large)
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("got %v, want context.Canceled", err)
 		}
@@ -987,7 +967,7 @@ func TestStartTLSBeforeLogin(t *testing.T) {
 		s := startSink(t, script)
 		opts := sinkOptions(s)
 		opts.User, opts.Pass = "console@example.test", "secret-password"
-		_, err := Send(context.Background(), opts, Envelope{From: "a@example.test", To: []string{"b@example.test"}}, []byte("the message"))
+		err := Send(context.Background(), opts, Envelope{From: "a@example.test", To: []string{"b@example.test"}}, []byte("the message"))
 		return lines(s.wait(t, 5*time.Second)), err
 	}
 	for _, ehlo := range []string{

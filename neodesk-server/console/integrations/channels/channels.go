@@ -73,16 +73,6 @@ const (
 // Kinds are the kinds of channel, in the order the console offers them.
 var Kinds = []string{KindSlack, KindTeams, KindDiscord, KindNtfy, KindGotify, KindPushover}
 
-// IsKind reports whether kind is a notification channel.
-func IsKind(kind string) bool {
-	for _, k := range Kinds {
-		if k == kind {
-			return true
-		}
-	}
-	return false
-}
-
 // Options are what the presets need from the console.
 type Options struct {
 	// Texts are the console's language files; nil writes English.

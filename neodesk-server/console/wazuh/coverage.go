@@ -10,6 +10,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // ---- views of agents, suggestions and coverage, as the routes answer
@@ -102,10 +103,7 @@ func (s *Service) deviceNames(ctx context.Context, ids []string) map[string]stri
 		return out
 	}
 	marks := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
-	args := make([]any, len(ids))
-	for i, id := range ids {
-		args[i] = id
-	}
+	args := anylist.Of(ids)
 	rows, err := s.o.DB.Query(ctx, `SELECT id, COALESCE(hostname, '') FROM peers WHERE id IN (`+marks+`)`, args...)
 	if err != nil {
 		return out
@@ -216,7 +214,7 @@ func (s *Service) Agents(ctx context.Context, connID string, f AgentFilter) (*Ag
 		where, args = append(where, "NOT (version_num > 0 AND version_num < ?)"), append(args, managerNum)
 	}
 	if q := strings.ToLower(strings.TrimSpace(f.Search)); q != "" {
-		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(q) + "%"
+		like := "%" + store.EscapeLike(q) + "%"
 		where = append(where, `(LOWER(agent_id) LIKE ? ESCAPE '\' OR LOWER(name) LIKE ? ESCAPE '\' OR LOWER(ip) LIKE ? ESCAPE '\' OR LOWER(device_id) LIKE ? ESCAPE '\')`)
 		args = append(args, like, like, like, like)
 	}

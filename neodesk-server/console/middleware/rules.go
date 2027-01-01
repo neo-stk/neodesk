@@ -159,10 +159,6 @@ func StaticFolders(opts StaticFoldersOptions) func(http.Handler) http.Handler {
 	if opts.Production {
 		week, month = 7*24*time.Hour, 30*24*time.Hour
 	}
-	var onError func(http.ResponseWriter, *http.Request, int, error)
-	if opts.OnError != nil {
-		onError = opts.OnError
-	}
 	type mount struct {
 		mount, dir string
 		static     string
@@ -179,7 +175,7 @@ func StaticFolders(opts StaticFoldersOptions) func(http.Handler) http.Handler {
 		handler := next
 		for i := len(mounts) - 1; i >= 0; i-- {
 			m := mounts[i]
-			m.options.OnError = onError
+			m.options.OnError = opts.OnError
 			m.options.AnswerClientErrors = true
 			m.options.FS = opts.FS
 			m.options.OwnCacheControl = true

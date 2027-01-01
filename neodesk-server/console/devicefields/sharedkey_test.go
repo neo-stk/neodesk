@@ -26,8 +26,8 @@ func orgs(t *testing.T, db *store.DB) {
 func TestSharedKeyFiltersEachOrganization(t *testing.T) {
 	each(t, func(t *testing.T, s *devicefields.Service, db *store.DB) {
 		orgs(t, db)
-		acme := create(t, s, devicefields.Input{OrgID: ptr("acme"), Key: ptr("site"), Label: ptr("Acme site"), Type: ptr("text")})
-		globex := create(t, s, devicefields.Input{OrgID: ptr("globex"), Key: ptr("site"), Label: ptr("Globex site"), Type: ptr("text")})
+		acme := create(t, s, devicefields.Input{OrgID: new("acme"), Key: new("site"), Label: new("Acme site"), Type: new("text")})
+		globex := create(t, s, devicefields.Input{OrgID: new("globex"), Key: new("site"), Label: new("Globex site"), Type: new("text")})
 		set(t, s, acme, "A1", "Berlin")
 		set(t, s, acme, "A2", "Paris")
 		set(t, s, globex, "G1", "Berlin")

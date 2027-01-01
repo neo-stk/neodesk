@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
@@ -143,10 +144,7 @@ func (c *Client) SetPeerTags(ctx context.Context, id string, tags any) *Object {
 	case []any:
 		payload = t
 	case []string:
-		list := make([]any, len(t))
-		for i, tag := range t {
-			list[i] = tag
-		}
+		list := anylist.Of(t)
 		payload = list
 	case string:
 		list := []any{}

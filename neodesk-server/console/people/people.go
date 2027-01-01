@@ -26,12 +26,6 @@ func Name(first, last, username string) string {
 	return username
 }
 
-// FullName is first and last name joined as Name joins them, "" when both
-// are empty: the display name an account has besides its username.
-func FullName(first, last string) string {
-	return strings.TrimSpace(strings.TrimSpace(first) + " " + strings.TrimSpace(last))
-}
-
 // NameOf reads the display name of the account with the id; fallback when
 // the account is gone or cannot be read.
 func NameOf(ctx context.Context, q store.Querier, id int64, fallback string) string {
@@ -48,7 +42,21 @@ func NameOf(ctx context.Context, q store.Querier, id int64, fallback string) str
 	return fallback
 }
 
-// FullNameSQL is the SQL of FullName for the users table under the alias:
+// NameOfUsername reads the display name of the account with the username;
+// the username itself when there is no such account.
+func NameOfUsername(ctx context.Context, q store.Querier, username string) string {
+	if username == "" {
+		return ""
+	}
+	var first, last sql.NullString
+	if err := q.QueryRow(ctx, `SELECT first_name, last_name FROM users WHERE username = ?`, username).Scan(&first, &last); err != nil {
+		return username
+	}
+	return Name(first.String, last.String, username)
+}
+
+// FullNameSQL is the SQL of first and last name joined as Name joins them,
+// "" when both are empty, for the users table under the alias:
 // TRIM(first_name || ' ' || last_name) with NULL as "", which both SQLite
 // and PostgreSQL read.
 func FullNameSQL(alias string) string {

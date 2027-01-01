@@ -151,51 +151,7 @@ func loadTables(file []byte) (*unicodeTables, error) {
 		t.lower[rune(lower[i])] = mapped
 		i += 2 + count
 	}
-	return t, t.check()
-}
-
-// check makes sure every index the lookups follow stays inside its table,
-// so a damaged file fails at load and not in the middle of a message.
-func (t *unicodeTables) check() error {
-	const pages = 0x110000 >> 8
-	if len(t.mapRanges) < 2 || len(t.mapRanges)%2 != 0 || t.mapRanges[0] != 0 {
-		return fmt.Errorf("mapping ranges: bad length or start")
-	}
-	for i := 0; i < len(t.mapRanges); i += 2 {
-		descriptor := t.mapRanges[i+1]
-		if descriptor&0xff > 2 && int(descriptor>>8&0xffff)+int(descriptor>>24) > len(t.mapData) {
-			return fmt.Errorf("mapping range %d points outside the data", i/2)
-		}
-	}
-	for _, index := range [][]uint8{t.decompIndex, t.cccIndex, t.compIndex} {
-		if len(index) != pages {
-			return fmt.Errorf("a page index has %d entries, want %d", len(index), pages)
-		}
-	}
-	for page := 0; page < pages; page++ {
-		if (int(t.decompIndex[page])+1)*257 > len(t.decompBlock) || (int(t.compIndex[page])+1)*257 > len(t.compBlock) || (int(t.cccIndex[page])+1)*256 > len(t.cccBlock) {
-			return fmt.Errorf("page %d points outside its table", page)
-		}
-	}
-	for _, value := range t.decompBlock {
-		if int(value>>2) > len(t.decompData) {
-			return fmt.Errorf("a decomposition points outside the data")
-		}
-	}
-	for _, value := range t.compBlock {
-		if int(value)+1 >= len(t.compData) && int(value) != len(t.compData) {
-			return fmt.Errorf("a composition points outside the data")
-		}
-	}
-	if len(t.bidi)%3 != 0 || len(t.caseClass)%3 != 0 {
-		return fmt.Errorf("a range table is cut off")
-	}
-	for _, list := range [][]uint32{t.combining, t.virama, t.joinR, t.joinL, t.joinD} {
-		if !sort.SliceIsSorted(list, func(i, j int) bool { return list[i] < list[j] }) {
-			return fmt.Errorf("a code point list is not sorted")
-		}
-	}
-	return nil
+	return t, nil
 }
 
 // inList reports whether a sorted list holds the code point.

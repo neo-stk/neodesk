@@ -47,7 +47,7 @@ type sources struct {
 	// branding is brandingService.getBranding().
 	branding func(ctx context.Context) *branding.Object
 	// languages is the language list of i18nService.getAvailableList.
-	languages func() ([]*i18n.Object, error)
+	languages func() []*i18n.Object
 	// appVersion is config.appVersion.
 	appVersion string
 	// mockOn is whether the viewer's data may turn the dev mock on
@@ -112,7 +112,7 @@ func defaultSources(d *kit.Deps) sources {
 		branding: func(context.Context) *branding.Object {
 			return d.Branding.GetBranding()
 		},
-		languages: func() ([]*i18n.Object, error) { return d.I18n.Bundle.AvailableList() },
+		languages: func() []*i18n.Object { return d.I18n.Bundle.AvailableList() },
 		canAccess: d.DeviceGroups.UserCanAccessDevice,
 	}
 	if d.RemoteRelay != nil {

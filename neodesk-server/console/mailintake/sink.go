@@ -2,7 +2,6 @@ package mailintake
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"strconv"
 	"strings"
@@ -176,7 +175,7 @@ func (k *sink) Deliver(ctx context.Context, d *integrations.Delivery, ev integra
 	id := outID(d, m.Address)
 	out := consolemail.Threaded{
 		To: t.Email, Mail: s.mailOf(ctx, kind, m, t, ev), MessageID: id,
-		Headers: []message.Header{{Name: TicketHeader, Value: itoa(t.ID)}, {Name: "X-Auto-Response-Suppress", Value: "All"}},
+		Headers: []message.Header{{Name: TicketHeader, Value: strconv.FormatInt(t.ID, 10)}, {Name: "X-Auto-Response-Suppress", Value: "All"}},
 	}
 	for _, known := range ids {
 		if known != id {
@@ -211,42 +210,25 @@ func (s *Service) saveOut(ctx context.Context, row *Message) {
 	ctx = context.WithoutCancel(ctx)
 	_, _ = s.o.DB.Exec(ctx, `DELETE FROM mailintake_messages WHERE id = ?`, row.ID)
 	if err := record(ctx, s.o.DB, row, s.tick()); err != nil {
-		s.logError("Noting a mail of ticket #"+itoa(row.TicketID)+":", err)
+		s.logError("Noting a mail of ticket #"+strconv.FormatInt(row.TicketID, 10)+":", err)
 	}
 }
 
 // mailOf is what a mail about a ticket says, in the console's default
 // language.
 func (s *Service) mailOf(ctx context.Context, kind string, m *Mailbox, t *Ticket, ev integrations.Event) brandmail.Mail {
-	var translate brandmail.Translate
-	lang := ""
-	if s.o.Mail != nil {
-		translate, lang = s.o.Mail.Translator("")
-	}
+	translate, lang := s.o.Mail.Translator("")
 	author := text(mapOf(ev.Data["comment"])["author"])
 	if !synced(ev) {
-		// The name an external ticket system gave is no user name here
-		author = s.staffName(ctx, author)
+		// The name an external ticket system gave is no user name here. A
+		// person outside reads the mail, and a login name is not theirs to
+		// see where a name is known.
+		author = people.NameOfUsername(ctx, s.o.DB, author)
 	}
 	return TicketMail(kind, translate, lang, MailFacts{
 		Number: t.ID, Title: t.Title, Address: m.Address, Status: text(ev.Data["status"]),
 		Author: author, Comment: text(mapOf(ev.Data["comment"])["body"]),
 	})
-}
-
-// staffName is how a mail names the staff member with the user name:
-// their first and last name when the account has them, else the user
-// name. A person outside reads the mail, and a login name is not theirs
-// to see where a name is known.
-func (s *Service) staffName(ctx context.Context, username string) string {
-	if username == "" {
-		return username
-	}
-	var first, last sql.NullString
-	if err := s.o.DB.QueryRow(ctx, `SELECT first_name, last_name FROM users WHERE username = ?`, username).Scan(&first, &last); err != nil {
-		return username
-	}
-	return people.Name(first.String, last.String, username)
 }
 
 func mapOf(v any) map[string]any {
@@ -306,7 +288,7 @@ func TicketMail(kind string, t brandmail.Translate, lang string, f MailFacts) br
 	if kind == KindConfirm {
 		f.Title = say("mailintake.mail.confirm_heading", nil)
 	}
-	vars := map[string]any{"number": itoa(f.Number), "title": f.Title, "address": f.Address, "name": f.Author}
+	vars := map[string]any{"number": strconv.FormatInt(f.Number, 10), "title": f.Title, "address": f.Address, "name": f.Author}
 	mail := brandmail.Mail{
 		Kind: "ticket-" + kind, T: t, Lang: lang, ReplyTo: f.Address,
 		Subject: SubjectTag(f.Number) + " " + f.Title,

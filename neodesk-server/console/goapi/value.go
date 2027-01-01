@@ -408,8 +408,8 @@ func prop(v any, key string) any {
 	return nil
 }
 
-// or is JavaScript's a || b.
-func or(a, b any) any {
+// Or is JavaScript's a || b.
+func Or(a, b any) any {
 	if Truthy(a) {
 		return a
 	}

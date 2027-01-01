@@ -15,6 +15,7 @@ import (
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -37,7 +38,7 @@ func getBrandingConfig(ctx context.Context, q store.Querier) ([]configRow, error
 		if err := rows.Scan(&key, &value); err != nil {
 			return nil, err
 		}
-		out = append(out, configRow{decodeUTF8(key), decodeUTF8(value)})
+		out = append(out, configRow{httpx.DecodeUTF8(key), httpx.DecodeUTF8(value)})
 	}
 	return out, rows.Err()
 }
@@ -139,8 +140,8 @@ func listBrandingProfiles(ctx context.Context, q store.Querier) ([]Profile, erro
 		if err := rows.Scan(&p.ID, &name, &p.Description, &p.IsActive, &p.CreatedAt, &p.UpdatedAt); err != nil {
 			return nil, err
 		}
-		p.Name = decodeUTF8(name)
-		p.Description.String = decodeUTF8([]byte(p.Description.String))
+		p.Name = httpx.DecodeUTF8(name)
+		p.Description.String = httpx.DecodeUTF8([]byte(p.Description.String))
 		out = append(out, p)
 	}
 	return out, rows.Err()
@@ -162,8 +163,8 @@ func getBrandingProfile(ctx context.Context, q store.Querier, id int64) (p profi
 	if err != nil {
 		return p, false, err
 	}
-	p.Name, p.Data = decodeUTF8(name), decodeUTF8(data)
-	p.Description.String = decodeUTF8([]byte(p.Description.String))
+	p.Name, p.Data = httpx.DecodeUTF8(name), httpx.DecodeUTF8(data)
+	p.Description.String = httpx.DecodeUTF8([]byte(p.Description.String))
 	return p, true, nil
 }
 
@@ -180,7 +181,7 @@ func listBrandingProfileData(ctx context.Context, q store.Querier) ([]string, er
 		if err := rows.Scan(&data); err != nil {
 			return nil, err
 		}
-		out = append(out, decodeUTF8(data))
+		out = append(out, httpx.DecodeUTF8(data))
 	}
 	return out, rows.Err()
 }
@@ -277,7 +278,7 @@ func listBrandingProfileRows(ctx context.Context, q store.Querier) ([]profileDat
 		if err := rows.Scan(&p.id, &data); err != nil {
 			return nil, err
 		}
-		p.data = decodeUTF8(data)
+		p.data = httpx.DecodeUTF8(data)
 		out = append(out, p)
 	}
 	return out, rows.Err()

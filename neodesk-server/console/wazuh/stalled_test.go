@@ -66,7 +66,7 @@ func TestAStalledManagerHoldsNoWrite(t *testing.T) {
 			}},
 			{"a read", func(ctx context.Context) error { _, err := s.Connections(ctx); return err }},
 			{"a change of the connection", func(ctx context.Context) error {
-				_, _, err := s.Update(ctx, id, Input{Name: ptr("renamed")})
+				_, _, err := s.Update(ctx, id, Input{Name: new("renamed")})
 				return err
 			}},
 			{"its deletion", func(ctx context.Context) error { _, _, err := s.Delete(ctx, id, AdminLogin{}); return err }},

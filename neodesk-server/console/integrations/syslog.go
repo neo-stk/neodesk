@@ -223,7 +223,7 @@ func (p syslogPreset) Send(ctx context.Context, s *Service, t *Target, _ Opened,
 		return Attempt{Err: err.Error(), Final: true}
 	}
 	start := time.Now()
-	c, err := dialSyslog(ctx, guardOf(s), t, st)
+	c, err := dialSyslog(ctx, s.o.Guard, t, st)
 	if err != nil {
 		return Attempt{Err: err.Error(), Duration: time.Since(start), Final: IsBlocked(err)}
 	}
@@ -232,13 +232,6 @@ func (p syslogPreset) Send(ctx context.Context, s *Service, t *Target, _ Opened,
 		return Attempt{Err: err.Error(), Duration: time.Since(start), Final: syslogSizeError(err)}
 	}
 	return Attempt{OK: true, Duration: time.Since(start)}
-}
-
-func guardOf(s *Service) *Guard {
-	if s == nil {
-		return DefaultGuard
-	}
-	return s.o.Guard
 }
 
 // syslogSink delivers to the syslog targets, keeping a connection per
@@ -613,7 +606,7 @@ func CheckWazuhSyslog(g *Guard, raw string) (string, error) {
 // SendWazuhSyslog sends encoded JSON through the syslog sender using
 // RFC 3164 and a newline on TCP. The first unacknowledged line can retry.
 func (s *Service) SendWazuhSyslog(ctx context.Context, address string, evs []Event, lines [][]byte) (int, Attempt) {
-	c, err := dialSyslog(ctx, guardOf(s), &Target{URL: address}, SyslogSettings{})
+	c, err := dialSyslog(ctx, s.o.Guard, &Target{URL: address}, SyslogSettings{})
 	if err != nil {
 		return 0, Attempt{Err: err.Error()}
 	}

@@ -250,7 +250,8 @@ func TestNotificationsFromBothSources(t *testing.T) {
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"devices":[{"device_id":"enr-1","hostname":"E","created_at":"2001-01-01T00:01:30Z"}],"count":1}`))
 		}))
-		s := New(db, api).WithClock(func() time.Time { return time.UnixMilli(0) }, time.UTC)
+		s := New(db, api)
+		s.now = func() time.Time { return time.UnixMilli(0) }
 		for _, id := range []string{"lan-1", "lan-2", "lan-3"} {
 			if _, err := s.Create(ctx, Request{DeviceID: id, IPAddress: "10.0.0.9"}); err != nil {
 				t.Fatal(err)

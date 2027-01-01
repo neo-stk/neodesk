@@ -3,7 +3,6 @@ package updater
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -160,7 +159,7 @@ func (d dataFiles) resultForDisplay(localSHA, remoteSHA string) any {
 	if record == nil {
 		return nil
 	}
-	recordSHA := jsText(goapi.Dig(record, "sha"))
+	recordSHA, _ := goapi.Dig(record, "sha").(string)
 	failed, _ := goapi.Dig(record, "failed").([]any)
 	critical, nonCritical := splitFailures(failed)
 	services, _ := goapi.Dig(record, "servicesFailed").([]any)
@@ -189,21 +188,6 @@ func (d dataFiles) resultForDisplay(localSHA, remoteSHA string) any {
 	out.Set("failed", critical)
 	out.Set("nonCriticalFailures", nonCritical)
 	return out
-}
-
-// jsText is String(v) for the values a stored sha can have, "" for a
-// value that is not truthy.
-func jsText(v any) string {
-	if !goapi.Truthy(v) {
-		return ""
-	}
-	switch t := v.(type) {
-	case string:
-		return t
-	case float64, bool:
-		return fmt.Sprint(t)
-	}
-	return ""
 }
 
 // ---- the stale binary marker ----

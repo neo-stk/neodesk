@@ -1,7 +1,6 @@
 package statuspush
 
 import (
-	"strconv"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
@@ -23,19 +22,8 @@ var undefined = undefinedValue{}
 
 // prop reads v[key] as JavaScript does for the values JSON.parse makes.
 func prop(v any, key string) any {
-	switch t := v.(type) {
-	case *goapi.Object:
-		if t.Has(key) {
-			return t.Get(key)
-		}
-	case []any:
-		if key == "length" {
-			return float64(len(t))
-		}
-	case string:
-		if key == "length" {
-			return float64(len(t))
-		}
+	if o, ok := v.(*goapi.Object); ok && o.Has(key) {
+		return o.Get(key)
 	}
 	return undefined
 }
@@ -69,10 +57,6 @@ func set(o *goapi.Object, key string, value any) {
 // client. event is one frame as JSON.parse read it. ok is false for an
 // event the browsers do not get.
 func transform(event any, now func() time.Time) (output, bool) {
-	if event == nil {
-		// event.data on null throws; the frame was dropped
-		return output{}, false
-	}
 	payload := prop(event, "data")
 	if !truthy(payload) {
 		payload = goapi.NewObject()
@@ -113,7 +97,11 @@ func transform(event any, now func() time.Time) (output, bool) {
 		// The data's fields stay at the top, where the web app reads them,
 		// but a type in them does not change the message's.
 		msg := goapi.NewObject("type", "help_request")
-		spread(msg, payload)
+		if data, ok := payload.(*goapi.Object); ok {
+			for _, k := range data.Keys() {
+				msg.Set(k, data.Get(k))
+			}
+		}
 		msg.Set("type", "help_request")
 		msg.Set("timestamp", timestamp())
 		return output{panel: true, message: msg}, true
@@ -130,27 +118,6 @@ func transform(event any, now func() time.Time) (output, bool) {
 		return output{message: msg}, true
 	}
 	return output{}, false
-}
-
-// spread copies the own properties of v into o, as {...v} in an object
-// literal does: an object's keys, an array's or a string's indexes.
-func spread(o *goapi.Object, v any) {
-	switch t := v.(type) {
-	case *goapi.Object:
-		for _, k := range t.Keys() {
-			o.Set(k, t.Get(k))
-		}
-	case []any:
-		for i, el := range t {
-			o.Set(strconv.Itoa(i), el)
-		}
-	case string:
-		i := 0
-		for _, r := range t {
-			o.Set(strconv.Itoa(i), string(r))
-			i++
-		}
-	}
 }
 
 // stringify is JSON.stringify for the values JSON.parse makes and the

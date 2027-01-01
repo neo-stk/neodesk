@@ -49,16 +49,6 @@ func Sign(secret string, timestamp int64, body []byte) string {
 	return "sha256=" + hex.EncodeToString(mac.Sum(nil))
 }
 
-// Verify checks a signature the way a receiver does: it must match and
-// the timestamp may be at most tolerance away from now.
-func Verify(secret, signature string, timestamp int64, body []byte, now time.Time, tolerance time.Duration) bool {
-	at := time.Unix(timestamp, 0)
-	if now.Sub(at) > tolerance || at.Sub(now) > tolerance {
-		return false
-	}
-	return hmac.Equal([]byte(signature), []byte(Sign(secret, timestamp, body)))
-}
-
 // Opened are a target's secrets, opened for one request.
 type Opened struct {
 	// Secret is the webhook's signing secret.

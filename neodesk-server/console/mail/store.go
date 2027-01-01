@@ -41,44 +41,28 @@ func setSetting(ctx context.Context, q store.Querier, key, value string) error {
 // entry for the event and the recipient (dbAdapter
 // hasEmailNotificationSent). The three texts are compared as they are:
 // case and white space count.
-func HasEmailNotificationSent(ctx context.Context, q store.Querier, eventType, eventID, recipient string) (bool, error) {
-	var one int
-	err := q.QueryRow(ctx, `SELECT 1 FROM email_notification_log
-		WHERE event_type = ? AND event_id = ? AND recipient = ?`, eventType, eventID, recipient).Scan(&one)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
+func (s *Service) HasEmailNotificationSent(ctx context.Context, eventType, eventID, recipient string) (bool, error) {
+	found, err := s.opts.DB.Exists(ctx, `SELECT 1 FROM email_notification_log
+		WHERE event_type = ? AND event_id = ? AND recipient = ?`, eventType, eventID, recipient)
 	if err != nil {
 		return false, fmt.Errorf("read the notification log: %w", err)
 	}
-	return true, nil
+	return found, nil
 }
 
 // LogEmailNotificationSent notes in the notification log that the
 // recipient was told about the event, with the database's clock (dbAdapter
 // logEmailNotificationSent). A second note for the same three texts
 // changes nothing.
-func LogEmailNotificationSent(ctx context.Context, q store.Querier, eventType, eventID, recipient string) error {
-	query := q.Pick(
+func (s *Service) LogEmailNotificationSent(ctx context.Context, eventType, eventID, recipient string) error {
+	query := s.opts.DB.Pick(
 		`INSERT OR IGNORE INTO email_notification_log (event_type, event_id, recipient, sent_at)
 		 VALUES (?, ?, ?, datetime('now'))`,
 		`INSERT INTO email_notification_log (event_type, event_id, recipient, sent_at)
 		 VALUES (?, ?, ?, NOW())
 		 ON CONFLICT (event_type, event_id, recipient) DO NOTHING`)
-	if _, err := q.Exec(ctx, query, eventType, eventID, recipient); err != nil {
+	if _, err := s.opts.DB.Exec(ctx, query, eventType, eventID, recipient); err != nil {
 		return fmt.Errorf("write the notification log: %w", err)
 	}
 	return nil
-}
-
-// HasEmailNotificationSent is the package function on the service's
-// database.
-func (s *Service) HasEmailNotificationSent(ctx context.Context, eventType, eventID, recipient string) (bool, error) {
-	return HasEmailNotificationSent(ctx, s.opts.DB, eventType, eventID, recipient)
-}
-
-// LogEmailNotificationSent is the package function on the service's
-// database.
-func (s *Service) LogEmailNotificationSent(ctx context.Context, eventType, eventID, recipient string) error {
-	return LogEmailNotificationSent(ctx, s.opts.DB, eventType, eventID, recipient)
 }

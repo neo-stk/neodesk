@@ -152,9 +152,6 @@ var blocks = [...]Block{
 	{"correlation rules", 900, 999},
 }
 
-// Blocks returns the blocks of rule id offsets in offset order.
-func Blocks() []Block { return append([]Block(nil), blocks[:]...) }
-
 // RootBlock is the block of the root rule and the category rules.
 func RootBlock() Block { return blocks[0] }
 
@@ -166,17 +163,6 @@ func AuditActionBlock() Block { return blocks[2] }
 
 // CorrelationBlock is kept for the correlation rules of the content pack.
 func CorrelationBlock() Block { return blocks[3] }
-
-// BlockOf is the block of a kind's rows.
-func BlockOf(k Kind) Block {
-	switch k {
-	case Event:
-		return EventBlock()
-	case Correlation:
-		return CorrelationBlock()
-	}
-	return AuditActionBlock()
-}
 
 // Compliance holds the compliance tags of a rule. Wazuh 4.x takes them as
 // prefixed group names (pci_dss_10.2.4, gdpr_IV_32.2, hipaa_164.312.b,

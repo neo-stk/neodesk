@@ -16,6 +16,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/binderr"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
@@ -278,7 +279,7 @@ func notFound(w http.ResponseWriter, r *http.Request) {
 // taken or may not be bound; nil for any other listen error.
 func apiBindFailureLines(port int, err error) []string {
 	switch {
-	case InUse(err):
+	case binderr.InUse(err):
 		return []string{
 			fmt.Sprintf("ERROR: API Port: %d FAILED (port in use)", port),
 			"ERROR: Hint: Check if hbbs uses the same port, or set API_PORT env var (default: 21121)",
@@ -286,13 +287,13 @@ func apiBindFailureLines(port int, err error) []string {
 			"ERROR: Likely cause: hbbs API is on the same port. Client API default is 21121.",
 			"ERROR: The console keeps running",
 		}
-	case Held(err):
+	case binderr.Held(err):
 		return []string{
 			fmt.Sprintf("ERROR: WARNING: RustDesk Client API could not start on port %d: another program holds it or Windows has reserved it", port),
 			fmt.Sprintf("ERROR: Hint: Get-NetTCPConnection -LocalPort %d shows who holds it, netsh interface ipv4 show excludedportrange protocol=tcp the reserved ranges; or set API_PORT to a free port", port),
 			"ERROR: The console keeps running",
 		}
-	case Denied(err):
+	case binderr.Denied(err):
 		return []string{
 			fmt.Sprintf("ERROR: WARNING: RustDesk Client API could not bind port %d (permission denied)", port),
 			"ERROR: Ports below 1024 require root or CAP_NET_BIND_SERVICE — set API_PORT to a high port.",

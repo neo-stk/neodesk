@@ -798,7 +798,7 @@ func TestOneRunAtATime(t *testing.T) {
 	if _, _, err := s.Delete(t.Context(), working, AdminLogin{}); !errors.Is(err, ErrPackInWork) {
 		t.Errorf("delete: %v", err)
 	}
-	if _, _, err := s.Update(t.Context(), working, Input{APIURL: ptr("https://other.example:55000")}); !errors.Is(err, ErrPackInWork) {
+	if _, _, err := s.Update(t.Context(), working, Input{APIURL: new("https://other.example:55000")}); !errors.Is(err, ErrPackInWork) {
 		t.Errorf("re-point: %v", err)
 	}
 	close(m.block)
@@ -981,17 +981,17 @@ func TestAnAuditEntryThatFailsIsReported(t *testing.T) {
 // another base, or a file of the pack with another base, is refused.
 func TestTheBaseIsASetting(t *testing.T) {
 	_, m, s, c := packWorld(t, "4.14.11")
-	if _, _, err := s.Update(t.Context(), c.ID, Input{PackBase: ptr(119500)}); err == nil {
+	if _, _, err := s.Update(t.Context(), c.ID, Input{PackBase: new(119500)}); err == nil {
 		t.Error("a base whose ids leave Wazuh's range was taken")
 	}
-	if _, _, err := s.Update(t.Context(), c.ID, Input{PackBase: ptr(101000)}); err != nil {
+	if _, _, err := s.Update(t.Context(), c.ID, Input{PackBase: new(101000)}); err != nil {
 		t.Fatal(err)
 	}
 	m.base = 101000
 	if run := install(t, s, c.ID); run.Result != PackInstalled || !bytes.Contains(m.file("rules", pack.RulesFile), []byte(`<rule id="101063"`)) {
 		t.Fatalf("run:%s", dump(run))
 	}
-	if _, _, err := s.Update(t.Context(), c.ID, Input{PackBase: ptr(117000)}); err != nil {
+	if _, _, err := s.Update(t.Context(), c.ID, Input{PackBase: new(117000)}); err != nil {
 		t.Fatal(err)
 	}
 	if run := install(t, s, c.ID); run.Result != PackRefused || !strings.Contains(dump(run), "start at 101000") {
@@ -1011,7 +1011,7 @@ func TestTheBaseIsASetting(t *testing.T) {
 // and never deletes a list or writes the manager's configuration. A role
 // that still deletes every file is named.
 func TestTheRoleIsNarrowedToThePacksFiles(t *testing.T) {
-	roles := V4Roles()
+	roles := v4RolesFor("<suffix>", v4ReloadSince, "")
 	var files []string
 	for _, p := range roles.API.Permissions {
 		if strings.Contains(p.Resource, ":file:") {
@@ -1153,7 +1153,7 @@ func TestASetupTakesListDeletesAway(t *testing.T) {
 // reload needs it; never cluster:restart.
 func TestTheRoleFitsTheVersion(t *testing.T) {
 	has := func(v Version, action string) bool {
-		for _, p := range v4Roles("x", v).API.Permissions {
+		for _, p := range v4RolesFor("x", v, "").API.Permissions {
 			if p.Action == action {
 				return true
 			}
@@ -1352,12 +1352,8 @@ func TestRestoreLeavesAFileWithoutTheHeader(t *testing.T) {
 // renewal fails.
 func TestTheLeaseFencesByTime(t *testing.T) {
 	d := defaultPackTiming
-	if !d.fenced() || d.request > requestTimeout || d.margin <= 0 {
+	if d.renew+d.renewTimeout+d.request >= d.lease || d.request > requestTimeout || d.margin <= 0 {
 		t.Errorf("lease %v, renewal every %v (%v each), request %v, margin %v", d.lease, d.renew, d.renewTimeout, d.request, d.margin)
-	}
-	d.request = d.lease
-	if d.fenced() {
-		t.Error("a request as long as the lease counts as fenced")
 	}
 }
 
@@ -1482,7 +1478,7 @@ func TestASnapshotHoldsTheConnection(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	if _, _, err := s.Update(t.Context(), c.ID, Input{APIURL: ptr("https://other.example:55000"), APIUser: ptr("x"), APIPassword: ptr("Other-Passw0rd.")}); !errors.Is(err, ErrPackInWork) {
+	if _, _, err := s.Update(t.Context(), c.ID, Input{APIURL: new("https://other.example:55000"), APIUser: new("x"), APIPassword: new("Other-Passw0rd.")}); !errors.Is(err, ErrPackInWork) {
 		t.Errorf("address change: %v", err)
 	}
 	s.beforeSettingsWrite = nil

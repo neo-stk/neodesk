@@ -58,7 +58,6 @@ func TestPNGScalesModulesToPixels(t *testing.T) {
 		{"no width: 4 pixels per module", Options{Margin: 2}, 4, 2},
 		{"tiny width", Options{Width: 20, Margin: 0}, 4, 0},
 		{"width one less than the modules", Options{Width: size + 3, Margin: 2}, 4, 2},
-		{"negative margin: the standard's 4 modules", Options{Width: (size + 8) * 2, Margin: -1}, 2, 4},
 		{"negative width", Options{Width: -5, Margin: 1}, 4, 1},
 	}
 	for _, c := range cases {

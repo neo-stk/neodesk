@@ -419,7 +419,9 @@ func waitClients(t *testing.T, svc *Service, status, panel int) {
 	t.Helper()
 	deadline := time.Now().Add(15 * time.Second)
 	for {
-		s, p := svc.Clients()
+		svc.mu.Lock()
+		s, p := len(svc.status), len(svc.panel)
+		svc.mu.Unlock()
 		if s == status && p == panel {
 			return
 		}

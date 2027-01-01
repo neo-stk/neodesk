@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // Tags are free text on devices, kept by the server. Renaming or deleting
@@ -26,11 +27,7 @@ func (h *handlers) tags(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "Get tags error:", err)
 		return
 	}
-	list := make([]any, len(devices))
-	for i, device := range devices {
-		list[i] = device
-	}
-	tags := devicegroups.CollectVisibleTags(list)
+	tags := devicegroups.CollectVisibleTags(anylist.Of(devices))
 	answer(w, r, http.StatusOK, withData{Success: true, Data: tagList{Tags: tags}})
 }
 

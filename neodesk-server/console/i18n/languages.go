@@ -5,8 +5,9 @@ import (
 	"math"
 	"net/http"
 	"path/filepath"
-	"sort"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The translations page of the console. These routes read the files in the
@@ -73,7 +74,7 @@ func (b *Bundle) readJSONFile(path string) (data any, message string, ok bool) {
 	if err != nil {
 		return nil, nodeFSMessage(err, "read", path), false
 	}
-	data, err = parseJSON(strings.TrimPrefix(decodeUTF8(raw), byteOrderMark))
+	data, err = parseJSON(strings.TrimPrefix(httpx.DecodeUTF8(raw), byteOrderMark))
 	if err != nil {
 		return nil, err.Error(), false
 	}
@@ -86,16 +87,13 @@ type references struct {
 	// keys are the keys of English, then the keys only Polish has.
 	keys []string
 	has  map[string]bool
-	// node counts a text the same as English as translated, as the Node
-	// console did (Handlers.nodeCoverage).
-	node bool
 }
 
 // englishCopy reports whether value, the text of key in language code, is
 // the English text and so not translated yet (englishCopy of same.go).
 func (refs *references) englishCopy(code, key, value string) bool {
 	en := refs.byCode["en"]
-	if refs.node || en == nil || isMetaKey(key) {
+	if en == nil || isMetaKey(key) {
 		return false
 	}
 	english, ok := en.values[key]
@@ -105,7 +103,7 @@ func (refs *references) englishCopy(code, key, value string) bool {
 // loadReferences reads English and Polish. A reference file that is
 // missing, broken or holds null counts with no keys.
 func (h *Handlers) loadReferences() *references {
-	refs := &references{byCode: map[string]*flatKeys{}, has: map[string]bool{}, node: h.nodeCoverage}
+	refs := &references{byCode: map[string]*flatKeys{}, has: map[string]bool{}}
 	for _, code := range []string{"en", "pl"} {
 		path := filepath.Join(h.Bundle.Dir, code+".json")
 		if err := h.Bundle.stat(path); err != nil {
@@ -141,16 +139,6 @@ func (b *Bundle) jsonNames() ([]string, error) {
 			names = append(names, item.Name())
 		}
 	}
-	// JavaScript's default sort: by UTF-16 code units.
-	sort.SliceStable(names, func(i, j int) bool {
-		a, b := units(decodeUTF8([]byte(names[i]))), units(decodeUTF8([]byte(names[j])))
-		for k := 0; k < len(a) && k < len(b); k++ {
-			if a[k] != b[k] {
-				return a[k] < b[k]
-			}
-		}
-		return len(a) < len(b)
-	})
 	return names, nil
 }
 
@@ -170,11 +158,7 @@ func (h *Handlers) PanelLanguages(w http.ResponseWriter, r *http.Request) {
 		send(w, r, http.StatusInternalServerError, obj("error", "Failed to load languages"))
 		return
 	}
-	totalName := "ref_key_count"
-	if h.nodeCoverageName {
-		totalName = "refKeyCount"
-	}
-	send(w, r, http.StatusOK, obj("languages", languages, totalName, float64(total)))
+	send(w, r, http.StatusOK, obj("languages", languages, "ref_key_count", float64(total)))
 }
 
 // panelLanguages lists every language file. A file that cannot be read,
@@ -191,21 +175,14 @@ func (h *Handlers) panelLanguages() ([]any, int, error) {
 		return nil, 0, err
 	}
 	total := len(refs.keys)
-	coverageName := "coverage_percent"
-	if h.nodeCoverageName {
-		coverageName = "coverage"
-	}
 	for _, file := range names {
-		code := strings.Replace(decodeUTF8([]byte(file)), ".json", "", 1)
+		code := strings.Replace(httpx.DecodeUTF8([]byte(file)), ".json", "", 1)
 		reference := code == "en" || code == "pl"
 		broken := func(message string) {
 			languages = append(languages, obj(
 				"code", code, "name", code, "native", code, "flag", "", "rtl", false, "needs_review", true,
 				"is_reference", reference, "total_keys", 0.0, "missing_keys", float64(total), "extra_keys", 0.0,
-				"empty_keys", 0.0, coverageName, 0.0, "error", message))
-			if !h.nodeCoverage {
-				languages[len(languages)-1].(*Object).Set("untranslated_keys", 0.0)
-			}
+				"empty_keys", 0.0, "coverage_percent", 0.0, "error", message, "untranslated_keys", 0.0))
 		}
 		data, message, ok := h.Bundle.readJSONFile(filepath.Join(h.Bundle.Dir, file))
 		if !ok {
@@ -248,30 +225,19 @@ func (h *Handlers) panelLanguages() ([]any, int, error) {
 		}
 		coverage := 100.0
 		if code != "en" {
-			coverage = jsRound(float64(total-missing-untranslated) / float64(total) * 100)
+			coverage = math.Round(float64(total-missing-untranslated) / float64(total) * 100)
 		}
 		if reference {
 			missing = 0
 		}
-		var rtl any = writtenRTL(code, meta)
-		if h.nodeDirection {
-			rtl = or(false, "rtl")
-		}
 		languages = append(languages, obj(
 			"code", code, "name", or(code, "name"), "native", or(code, "native_name", "name"), "flag", or("", "flag"),
-			"rtl", rtl, "needs_review", or(false, "needs_review"), "is_reference", reference,
+			"rtl", writtenRTL(code, meta), "needs_review", or(false, "needs_review"), "is_reference", reference,
 			"total_keys", float64(len(keys.order)), "missing_keys", float64(missing), "extra_keys", float64(extra),
-			"empty_keys", float64(empty), coverageName, coverage, "error", nil))
-		if !h.nodeCoverage {
-			languages[len(languages)-1].(*Object).Set("untranslated_keys", float64(untranslated))
-		}
+			"empty_keys", float64(empty), "coverage_percent", coverage, "error", nil,
+			"untranslated_keys", float64(untranslated)))
 	}
 	return languages, total, nil
-}
-
-// jsRound is Math.round: halves go up.
-func jsRound(x float64) float64 {
-	return math.Floor(x + 0.5)
 }
 
 // PanelMissing answers GET /api/panel/languages/{code}/missing: the
@@ -329,17 +295,13 @@ func (h *Handlers) panelMissing(code string) (*Object, int) {
 			extra = append(extra, k)
 		}
 	}
-	answer := obj("code", code, "missing", missing, "extra", extra, "total", float64(len(refs.keys)))
-	if !h.nodeCoverage {
-		untranslated := []any{}
-		for _, k := range refs.keys {
-			if value, ok := keys.values[k]; ok && refs.englishCopy(code, k, value) {
-				untranslated = append(untranslated, obj("key", k, "en_value", value))
-			}
+	untranslated := []any{}
+	for _, k := range refs.keys {
+		if value, ok := keys.values[k]; ok && refs.englishCopy(code, k, value) {
+			untranslated = append(untranslated, obj("key", k, "en_value", value))
 		}
-		answer.Set("untranslated", untranslated)
 	}
-	return answer, http.StatusOK
+	return obj("code", code, "missing", missing, "extra", extra, "total", float64(len(refs.keys)), "untranslated", untranslated), http.StatusOK
 }
 
 // PanelFix answers POST /api/panel/languages/{code}/fix. Filling missing

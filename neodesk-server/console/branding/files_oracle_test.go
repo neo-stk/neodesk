@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
@@ -70,7 +71,7 @@ func tree(t testing.TB, dir string) []any {
 					t.Fatal(err)
 				}
 				if len(data) <= 300 && !bytes.Contains(data, []byte{0}) {
-					lines = append(lines, rel+" = "+Stringify(decodeUTF8(data)))
+					lines = append(lines, rel+" = "+Stringify(httpx.DecodeUTF8(data)))
 				} else {
 					sum := sha256.Sum256(data)
 					lines = append(lines, rel+" = "+strconv.Itoa(len(data))+" bytes "+hex.EncodeToString(sum[:]))

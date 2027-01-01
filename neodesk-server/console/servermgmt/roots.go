@@ -1,6 +1,7 @@
 package servermgmt
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -14,7 +15,7 @@ import (
 // are made absolute except LogDir, the temp folder and the TempDirs, which
 // are listed as they are.
 func (s *Service) ReadRoots() []string {
-	roots := newRootSet()
+	roots := &rootSet{}
 	roots.add(s.serverPath())
 	roots.add(s.consolePath())
 	roots.add(s.resolve(s.home()))
@@ -65,17 +66,10 @@ func (s *Service) addListed(roots *rootSet, key string) {
 
 // rootSet keeps folders once each, in the order they were added, as a
 // JavaScript Set of strings did.
-type rootSet struct {
-	list []string
-	seen map[string]bool
-}
-
-func newRootSet() *rootSet { return &rootSet{seen: map[string]bool{}} }
+type rootSet struct{ list []string }
 
 func (r *rootSet) add(dir string) {
-	if r.seen[dir] {
-		return
+	if !slices.Contains(r.list, dir) {
+		r.list = append(r.list, dir)
 	}
-	r.seen[dir] = true
-	r.list = append(r.list, dir)
 }

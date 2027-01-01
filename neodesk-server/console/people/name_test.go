@@ -15,7 +15,4 @@ func TestNameIsFirstAndLastElseTheUsername(t *testing.T) {
 			t.Errorf("Name(%q, %q, %q) = %q, want %q", c.first, c.last, c.username, got, c.want)
 		}
 	}
-	if got := FullName("  ", ""); got != "" {
-		t.Errorf("FullName of nothing = %q", got)
-	}
 }

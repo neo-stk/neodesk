@@ -60,10 +60,6 @@ type Options struct {
 	// Dir is a build directory on disk. Empty (and Embedded false) means no
 	// build.
 	Dir string
-	// Base is the URL prefix the app is served under: "" for the root, or a
-	// path such as "/console". nil means the base the build was made for,
-	// and the root without a build.
-	Base *string
 	// HTTPS says the console runs with HTTPS on. Pages then carry
 	// upgrade-insecure-requests.
 	HTTPS bool
@@ -130,10 +126,7 @@ func newHost(opts Options, dir string, files fileSystem) *Host {
 		files:      files,
 	}
 	h.page = h.loadPage()
-	switch {
-	case opts.Base != nil:
-		h.base = *opts.Base
-	case h.page != nil:
+	if h.page != nil {
 		h.base, _ = readBase(h.page.html)
 	}
 	return h
@@ -325,7 +318,7 @@ func isPublicPage(sub string) bool {
 		return false
 	}
 	for i := 0; i < len(id); i++ {
-		if c := id[i]; !isAlphanumeric(c) && c != '_' && c != '-' {
+		if c := id[i]; !httpx.IsAlphanumeric(c) && c != '_' && c != '-' {
 			return false
 		}
 	}

@@ -40,12 +40,21 @@ func TestRouteMatchesLikeExpress(t *testing.T) {
 }
 
 // TestStepAsideInTheLaterStageEndsInTheNotFound: a route that steps aside
-// (kit.OnMount at another mount) with no later route to take the request
+// (reached at another mount) with no later route to take the request
 // leaves it to the end of the pipeline, the 404.
 func TestStepAsideInTheLaterStageEndsInTheNotFound(t *testing.T) {
 	w := goOnly(t, setup{})
+	onlyAtTwo := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+			if kit.MountPath(r) != "/api/test-two" {
+				kit.PassOn(rw, r)
+				return
+			}
+			next.ServeHTTP(rw, r)
+		})
+	}
 	for _, mount := range []string{"/api/test-one", "/api/test-two"} {
-		w.s.Router().Mount(mount).Get("/rules", probe, kit.OnMount("/api/test-two"))
+		w.s.Router().Mount(mount).Get("/rules", probe, onlyAtTwo)
 	}
 	if res := w.agent().get("/api/test-one/rules"); res.status != 404 || res.body != `{"success":false,"error":"Not Found"}` {
 		t.Errorf("route that steps aside: %d %.100s, want the 404", res.status, res.body)

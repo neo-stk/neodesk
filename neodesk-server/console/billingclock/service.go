@@ -8,9 +8,9 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/advancedconfig"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 )
 
@@ -235,7 +235,7 @@ func (s *Service) readEnv() (string, error) {
 	if err != nil {
 		return "", readError(err, s.opts.EnvPath)
 	}
-	return advancedconfig.DecodeUTF8(data), nil
+	return httpx.DecodeUTF8(data), nil
 }
 
 // GetClockSettings is the settings in the .env file.

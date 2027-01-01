@@ -472,12 +472,11 @@ func pdFields(t *testing.T, w *pdWorld) {
 		}
 		return f
 	}
-	str := func(s string) *string { return &s }
-	badge := create(devicefields.Input{Key: str("badge"), Label: str("Badge number"), Type: str("text"), Personal: &yes})
-	shifts := create(devicefields.Input{Key: str("shifts"), Label: str("Shifts"), Type: str("choice"), Personal: &yes, Multiple: &yes,
+	badge := create(devicefields.Input{Key: new("badge"), Label: new("Badge number"), Type: new("text"), Personal: &yes})
+	shifts := create(devicefields.Input{Key: new("shifts"), Label: new("Shifts"), Type: new("choice"), Personal: &yes, Multiple: &yes,
 		Choices: &[]devicefields.ChoiceInput{{Label: "Early"}, {Label: "Late"}}})
-	secret := create(devicefields.Input{Key: str("home_phone"), Label: str("Home phone"), Type: str("text"), Personal: &yes, Restricted: &yes})
-	asset := create(devicefields.Input{Key: str("asset"), Label: str("Asset tag"), Type: str("text")})
+	secret := create(devicefields.Input{Key: new("home_phone"), Label: new("Home phone"), Type: new("text"), Personal: &yes, Restricted: &yes})
+	asset := create(devicefields.Input{Key: new("asset"), Label: new("Asset tag"), Type: new("text")})
 	set := func(f *devicefields.Field, device string, v any, by int64) {
 		t.Helper()
 		p, err := f.Parse(v)

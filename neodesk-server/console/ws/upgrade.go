@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/coder/websocket"
@@ -53,10 +54,7 @@ func (u *Upgrade) SessionID() string {
 // Context ends when the console stops or the session the upgrade's cookie
 // named ends.
 func (u *Upgrade) Context() context.Context {
-	if u.ctx != nil {
-		return u.ctx
-	}
-	return u.reg.ctx
+	return u.ctx
 }
 
 // CheckOrigin is enforceOrigin: it refuses an upgrade from a page the
@@ -214,7 +212,7 @@ func (u *Upgrade) Accept(opts AcceptOptions) (*Conn, bool) {
 	if err != nil {
 		return nil, false
 	}
-	return newConn(u.Context(), c, opts.MaxPayload, h.protocol), true
+	return newConn(u.Context(), c, opts.MaxPayload), true
 }
 
 // ClientIP is the client's address as the console's TRUST_PROXY setting
@@ -275,10 +273,7 @@ func refusalStatus(text refusal) int {
 	if len(fields) < 2 {
 		return http.StatusBadRequest
 	}
-	status := 0
-	for _, c := range fields[1] {
-		status = status*10 + int(c-'0')
-	}
+	status, _ := strconv.Atoi(fields[1])
 	return status
 }
 

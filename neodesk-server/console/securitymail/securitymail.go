@@ -41,9 +41,6 @@ const (
 	KeyEmailChanged     = "security_notice_email_changed"
 )
 
-// Keys are the switches, in the order the settings page shows them.
-var Keys = []string{KeyNewSignIn, KeyPasswordChanged, KeyTwoFactorChanged, KeyEmailChanged}
-
 // sendTimeout bounds the sending of one notice.
 const sendTimeout = time.Minute
 
@@ -122,7 +119,7 @@ func languageOr(d *kit.Deps, preferred string) string {
 }
 
 // Translator gives the texts of a language with their placeholders
-// filled, for the mail builders (passwordlinks.Translate has its form).
+// filled, for the mail builders (brandmail.Translate has its form).
 func Translator(d *kit.Deps, language string) func(key string, vars map[string]any) string {
 	return func(key string, vars map[string]any) string {
 		if d.I18n == nil || d.I18n.Bundle == nil {
@@ -132,7 +129,7 @@ func Translator(d *kit.Deps, language string) func(key string, vars map[string]a
 		for k, v := range vars {
 			pairs = append(pairs, k, v)
 		}
-		return d.I18n.Bundle.T(language, key, i18n.V(pairs...))
+		return d.I18n.Bundle.Translate(language, key, i18n.V(pairs...))
 	}
 }
 

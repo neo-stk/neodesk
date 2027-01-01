@@ -1146,7 +1146,7 @@ func TestAgentErrorsAreTheAgents(t *testing.T) {
 	defer agent.Close()
 	admin := w.As("admin")
 	for _, reason := range []string{"agent_offline", "agent_timeout"} {
-		agent.Answer(func(fakeagent.Request) any { return fakeagent.JSON(`{"ok":false,"error":"` + reason + `"}`) })
+		agent.Answer(func(fakeagent.Request) any { return json.RawMessage(`{"ok":false,"error":"` + reason + `"}`) })
 		api.Calls()
 		got := admin.Do("GET", "/api/devices/A1001/services", "")
 		if want := `{"success":false,"error":"` + reason + `"}`; got.Status != http.StatusBadGateway || got.Body != want {

@@ -238,7 +238,7 @@ func TestResolveEndpointsAgainstNode(t *testing.T) {
 		if got := s.ResolveRustDeskEndpoints(nil, c.QueryHost); got != c.NoReq {
 			m.errorf("%s: endpoints without a request %+v, want %+v", label, got, c.NoReq)
 		}
-		if got := s.ReadPanelPublicHost(); got != c.Panel {
+		if got := s.ReadPanelPublicHostValue(); got != c.Panel {
 			m.errorf("%s: panel host %q, Node answers %q", label, got, c.Panel)
 		}
 		// Node copied the environment into the public endpoints file at

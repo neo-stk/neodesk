@@ -163,7 +163,7 @@ func parse5424(t *testing.T, m string) parsed {
 
 func syslogTarget(t *testing.T, s *Service, url string, settings map[string]any, events ...Type) *Target {
 	t.Helper()
-	tg, _, err := s.Create(context.Background(), Input{Kind: KindSyslog, Name: ptr("SIEM"), URL: ptr(url), Events: &events, Settings: &settings}, "admin")
+	tg, _, err := s.Create(context.Background(), Input{Kind: KindSyslog, Name: new("SIEM"), URL: new(url), Events: &events, Settings: &settings}, "admin")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -576,13 +576,13 @@ func TestSyslogAddressesAndSettings(t *testing.T) {
 			{"format": "xml"}, {"facility": float64(24)}, {"facility": 1.5}, {"app_name": "with space"},
 			{"ca_pem": "not a certificate"},
 		} {
-			_, _, err := s.Create(context.Background(), Input{Kind: KindSyslog, Name: ptr("x"), URL: ptr("tls://siem.example.com"),
+			_, _, err := s.Create(context.Background(), Input{Kind: KindSyslog, Name: new("x"), URL: new("tls://siem.example.com"),
 				Events: &[]Type{AuditEntry}, Settings: &bad}, "admin")
 			if _, ok := IsInvalid(err); !ok {
 				t.Errorf("%v: %v", bad, err)
 			}
 		}
-		_, _, err := s.Create(context.Background(), Input{Kind: KindSyslog, Name: ptr("x"), URL: ptr("tcp://siem.example.com"),
+		_, _, err := s.Create(context.Background(), Input{Kind: KindSyslog, Name: new("x"), URL: new("tcp://siem.example.com"),
 			Events: &[]Type{AuditEntry}, Settings: &map[string]any{"tls_server_name": "siem"}}, "admin")
 		if _, ok := IsInvalid(err); !ok {
 			t.Errorf("a certificate name for tcp:// taken: %v", err)

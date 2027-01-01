@@ -143,14 +143,12 @@ func testService(t *testing.T, db *store.DB) *Service {
 	return New(Options{DB: db, Box: box, Guard: func() *integrations.Guard { return guard }, Now: time.Now})
 }
 
-func ptr[T any](v T) *T { return &v }
-
 // connect makes a connection to the fake with users and passwords.
 func connect(t *testing.T, s *Service, f *fake) *Connection {
 	t.Helper()
 	c, err := s.Create(t.Context(), Input{
-		Name: ptr("Fake"), APIURL: ptr(f.srv.URL), IndexerURL: ptr(f.srv.URL), CACerts: ptr(f.caPEM()),
-		APIUser: ptr("neodesk"), APIPassword: ptr("api-Passw0rd."), IndexerUser: ptr("neodesk"), IndexerPassword: ptr("indexer-Passw0rd."),
+		Name: new("Fake"), APIURL: new(f.srv.URL), IndexerURL: new(f.srv.URL), CACerts: new(f.caPEM()),
+		APIUser: new("neodesk"), APIPassword: new("api-Passw0rd."), IndexerUser: new("neodesk"), IndexerPassword: new("indexer-Passw0rd."),
 	}, "test")
 	if err != nil {
 		t.Fatal(err)

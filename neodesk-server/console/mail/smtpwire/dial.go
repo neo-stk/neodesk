@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
 
 // attemptTimeout is how long one address of a host with addresses of both
@@ -107,7 +109,7 @@ func (c *client) resolve() (target, error) {
 		if len(v4)+len(v6) == 0 {
 			// connecting by name: every address the system knows is tried
 			// in the order it gave them
-			return target{addresses: alternate(known), perAttempt: attemptTimeout}, nil
+			return target{addresses: ssrfguard.TakeTurns(known), perAttempt: attemptTimeout}, nil
 		}
 	}
 	if len(v4)+len(v6) == 1 {
@@ -115,7 +117,7 @@ func (c *client) resolve() (target, error) {
 	}
 	c.shuffle(len(v6), func(i, j int) { v6[i], v6[j] = v6[j], v6[i] })
 	c.shuffle(len(v4), func(i, j int) { v4[i], v4[j] = v4[j], v4[i] })
-	t := target{addresses: alternate(append(v6, v4...)), perAttempt: attemptTimeout}
+	t := target{addresses: ssrfguard.TakeTurns(append(v6, v4...)), perAttempt: attemptTimeout}
 	if len(v4) == 0 || len(v6) == 0 {
 		// with one family every address gets its share of the time left
 		share := time.Until(c.connectionDeadline) / time.Duration(len(t.addresses))
@@ -131,39 +133,6 @@ func (c *client) dnsTimeoutError() error {
 		return context.Cause(c.ctx)
 	}
 	return &Error{Message: "DNS lookup for " + c.host + " timed out", Code: "EDNS", Command: "CONN"}
-}
-
-// alternate orders addresses for connecting: the family of the first address
-// first, then the families in turn. An address is tried once.
-func alternate(addresses []string) []string {
-	var first, second []string
-	firstFamily := 0
-	seen := map[string]bool{}
-	for _, address := range addresses {
-		family := ipFamily(address)
-		if family == 0 || seen[address] {
-			continue
-		}
-		seen[address] = true
-		if firstFamily == 0 {
-			firstFamily = family
-		}
-		if family == firstFamily {
-			first = append(first, address)
-		} else {
-			second = append(second, address)
-		}
-	}
-	var out []string
-	for i := 0; i < len(first) || i < len(second); i++ {
-		if i < len(first) {
-			out = append(out, first[i])
-		}
-		if i < len(second) {
-			out = append(out, second[i])
-		}
-	}
-	return out
 }
 
 // lookupErrorText is Node's text for a failed system lookup.

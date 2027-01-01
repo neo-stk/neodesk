@@ -34,10 +34,10 @@
 //
 // A descriptor names its kind in "type". The package undoes "go-config"
 // itself (a value of the server's configuration, through the API client).
-// Every other kind is a function in Options.Rollbacks or added with
-// SetRollback: "connection-mode", "advanced-file", "billing-clock" and
-// "env-config" are the kinds the old console knew. A kind without a
-// function fails with "unknown_restart_rollback".
+// Every other kind is a function added with SetRollback: "connection-mode",
+// "advanced-file", "billing-clock" and "env-config" are the kinds the old
+// console knew. A kind without a function fails with
+// "unknown_restart_rollback".
 package restart
 
 import (
@@ -104,9 +104,6 @@ type Options struct {
 	// shows in the result; the error is for "there is nothing to restart
 	// with". Nil fails every Confirm with "no_restart".
 	RestartServer func(ctx context.Context) (serverinfo.RestartResult, error)
-	// Rollbacks are the functions for the kinds of rollback other than
-	// "go-config", by the "type" of the descriptor.
-	Rollbacks map[string]Rollback
 	// Exit ends the process with the exit status that asks its
 	// supervisor to start it again (DECISIONS A30): ExitDelay after a
 	// confirmed restart, and through ExitLater after an installed update
@@ -158,9 +155,6 @@ func New(opts Options) *Service {
 		opts.Logger = packageLogger{}
 	}
 	s := &Service{opts: opts, rollbacks: map[string]Rollback{}}
-	for kind, fn := range opts.Rollbacks {
-		s.rollbacks[kind] = fn
-	}
 	s.bootID = s.randomHex(16)
 	return s
 }
@@ -174,11 +168,6 @@ func (packageLogger) Info(args ...any) { logging.Logf("console", "%s", fmt.Sprin
 func (s *Service) StatePath() string {
 	return filepath.Join(s.opts.DataDir, stateFile)
 }
-
-// BootID is the random id of this console process. A transaction that is
-// restarting under another boot id has outlived the process that
-// confirmed it.
-func (s *Service) BootID() string { return s.bootID }
 
 // Supervised reports whether the process ends, to be started again, after
 // a confirmed restart, an installed update or a restore.
@@ -272,9 +261,6 @@ func (p *Public) ID() string { return p.text("id") }
 
 // Phase is the transaction's phase, or "unknown".
 func (p *Public) Phase() string { return p.text("phase") }
-
-// Token is the token of a confirmed restart.
-func (p *Public) Token() string { return p.text("token") }
 
 func (p *Public) text(key string) string {
 	text, _ := p.Get(key).(string)

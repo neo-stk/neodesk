@@ -102,8 +102,7 @@ func (h *handlers) previewList(w http.ResponseWriter, r *http.Request) {
 	}
 	var langs []language
 	if h.d.I18n != nil && h.d.I18n.Bundle != nil {
-		list, _ := h.d.I18n.Bundle.AvailableList()
-		for _, l := range list {
+		for _, l := range h.d.I18n.Bundle.AvailableList() {
 			code, _ := l.Get("code")
 			name, _ := l.Get("native")
 			c, _ := code.(string)

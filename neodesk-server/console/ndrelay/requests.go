@@ -28,7 +28,7 @@ var (
 // socket conn it was sent to.
 type pendingRequest struct {
 	done  chan requestResult
-	timer Timer
+	timer ws.Timer
 	conn  *ws.Conn
 }
 

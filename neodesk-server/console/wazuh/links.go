@@ -654,13 +654,13 @@ func (s *Service) suggestIn(ctx context.Context, tx *store.Tx, c *Connection, ag
 			case ok:
 				if _, err := tx.Exec(ctx, `UPDATE wazuh_link_suggestions SET score = ?, reasons = ?, org_id = ?, updated_ms = ?, review_key = ?
 					WHERE connection_id = ? AND agent_id = ? AND device_id = ? AND state = 'open'`,
-					cand.score, reasons, nullable(org), now, rand.Text(), c.ID, a.AgentID, cand.deviceID); err != nil {
+					cand.score, reasons, store.NullIfEmpty(org), now, rand.Text(), c.ID, a.AgentID, cand.deviceID); err != nil {
 					return err
 				}
 			default:
 				if _, err := tx.Exec(ctx, `INSERT INTO wazuh_link_suggestions (connection_id, agent_id, device_id, org_id, score,
 					reasons, state, created_ms, updated_ms, review_key) VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?, ?) ON CONFLICT DO NOTHING`,
-					c.ID, a.AgentID, cand.deviceID, nullable(org), cand.score, reasons, now, now, rand.Text()); err != nil {
+					c.ID, a.AgentID, cand.deviceID, store.NullIfEmpty(org), cand.score, reasons, now, now, rand.Text()); err != nil {
 					return err
 				}
 				res.Suggested++
@@ -822,7 +822,7 @@ func (s *Service) Unlink(ctx context.Context, connID, agentID, by string, expect
 			created_ms, updated_ms, decided_ms, decided_by) VALUES (?, ?, ?, ?, 0, '', 'rejected', ?, ?, ?, ?)
 			ON CONFLICT (connection_id, agent_id, device_id) DO UPDATE SET state = 'rejected', decided_ms = excluded.decided_ms,
 			decided_by = excluded.decided_by, updated_ms = excluded.updated_ms`,
-			connID, agentID, was, nullable(wasOrg), now, now, now, by)
+			connID, agentID, was, store.NullIfEmpty(wasOrg), now, now, now, by)
 		return err
 	})
 	if err != nil {
@@ -1040,12 +1040,8 @@ func (s *Service) visibleDevice(ctx context.Context, c *Connection, id string) (
 	return d, nil
 }
 
-// DeviceOrg is the organization a device's rows of the connection carry:
+// deviceOrgOf is the organization a device's rows of the connection carry:
 // the connection's, or for a connection of the server the device's own.
-func (s *Service) DeviceOrg(ctx context.Context, c *Connection, id string) string {
-	return deviceOrgOf(ctx, s.o.DB, c, id)
-}
-
 func deviceOrgOf(ctx context.Context, q store.Querier, c *Connection, id string) string {
 	if c.Scope == ScopeOrganization {
 		return c.OrgID

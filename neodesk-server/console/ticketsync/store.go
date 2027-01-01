@@ -395,20 +395,13 @@ func listConnections(ctx context.Context, q store.Querier) ([]*Connection, error
 	return out, rows.Err()
 }
 
-func boolInt(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
-}
-
 func insertConnection(ctx context.Context, q store.Querier, c *Connection) error {
 	settings, _ := json.Marshal(c.Settings)
 	mapping, _ := json.Marshal(c.Mapping)
 	_, err := q.Exec(ctx, `INSERT INTO ticketsync_connections (`+connectionColumns+`)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		c.ID, c.Kind, c.Name, c.URL, c.ScopeType, c.ScopeID, string(settings), string(mapping), c.SecretsSealed,
-		boolInt(c.Enabled), c.DisabledReason, c.Failures, c.FailingSinceMS, c.LastSyncMS, c.LastOKMS, c.LastError,
+		store.BoolInt(c.Enabled), c.DisabledReason, c.Failures, c.FailingSinceMS, c.LastSyncMS, c.LastOKMS, c.LastError,
 		c.LastPollMS, c.CreatedBy, c.CreatedMS, c.UpdatedMS, c.PollCursor)
 	return err
 }
@@ -420,7 +413,7 @@ func updateConnection(ctx context.Context, q store.Querier, c *Connection) error
 		settings = ?, mapping = ?, secrets_sealed = ?, enabled = ?, disabled_reason = ?, failures = ?,
 		failing_since_ms = ?, updated_ms = ? WHERE id = ?`,
 		c.Name, c.URL, c.ScopeType, c.ScopeID, string(settings), string(mapping), c.SecretsSealed,
-		boolInt(c.Enabled), c.DisabledReason, c.Failures, c.FailingSinceMS, c.UpdatedMS, c.ID)
+		store.BoolInt(c.Enabled), c.DisabledReason, c.Failures, c.FailingSinceMS, c.UpdatedMS, c.ID)
 	if err != nil {
 		return err
 	}
@@ -482,7 +475,7 @@ func insertLink(ctx context.Context, q store.Querier, l *Link) error {
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
 		l.ID, l.ConnectionID, l.TicketID, l.RemoteID, l.RemoteNumber, l.RemoteURL,
 		l.LastRemoteState, l.LastRemotePriority, l.LastRemoteOwner, l.LastRemoteTitle,
-		l.RemoteUpdatedAt, l.CreatedMS, l.UpdatedMS, boolInt(l.RemoteGone))
+		l.RemoteUpdatedAt, l.CreatedMS, l.UpdatedMS, store.BoolInt(l.RemoteGone))
 	return written(res, err)
 }
 

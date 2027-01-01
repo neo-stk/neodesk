@@ -5,8 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/versions"
 )
 
 // The server names its version on the answers to API token requests
@@ -25,50 +26,12 @@ const versionHeader = "X-NeoDesk-Version"
 const setupCommand = "/usr/local/sbin/neodesk-setup"
 
 // releaseVersion is a version X.Y.Z with an optional pre-release suffix.
-var releaseVersion = regexp.MustCompile(`^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.]+))?$`)
+var releaseVersion = regexp.MustCompile(`^\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?$`)
 
 // olderVersion reports whether a is an older release than b; false when
 // either is no release version.
 func olderVersion(a, b string) bool {
-	ma, mb := releaseVersion.FindStringSubmatch(a), releaseVersion.FindStringSubmatch(b)
-	if ma == nil || mb == nil {
-		return false
-	}
-	for i := 1; i <= 3; i++ {
-		x, _ := strconv.Atoi(ma[i])
-		y, _ := strconv.Atoi(mb[i])
-		if x != y {
-			return x < y
-		}
-	}
-	switch {
-	case ma[4] == mb[4]:
-		return false
-	case ma[4] == "":
-		return false
-	case mb[4] == "":
-		return true
-	}
-	// Pre-releases: identifier by identifier, numbers as numbers and
-	// before text, a shorter list first
-	pa, pb := strings.Split(ma[4], "."), strings.Split(mb[4], ".")
-	for i := 0; i < len(pa) && i < len(pb); i++ {
-		x, errX := strconv.Atoi(pa[i])
-		y, errY := strconv.Atoi(pb[i])
-		switch {
-		case errX == nil && errY == nil:
-			if x != y {
-				return x < y
-			}
-		case errX == nil:
-			return true
-		case errY == nil:
-			return false
-		case pa[i] != pb[i]:
-			return pa[i] < pb[i]
-		}
-	}
-	return len(pa) < len(pb)
+	return releaseVersion.MatchString(a) && releaseVersion.MatchString(b) && versions.Compare(a, b) < 0
 }
 
 // noteServerVersion tells once when the command line is older than the

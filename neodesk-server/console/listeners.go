@@ -16,6 +16,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/discovery"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/listen"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/binderr"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
@@ -238,19 +239,19 @@ func (s *Server) startClientAPI(ctx context.Context) error {
 // start's own error names them.
 func bindFailureLines(label string, port int, err error) []string {
 	switch {
-	case listen.Denied(err):
+	case binderr.Denied(err):
 		return []string{
 			fmt.Sprintf("ERROR: Cannot bind %s port %d — permission denied", label, port),
 			"ERROR:   → Ports below 1024 require root or CAP_NET_BIND_SERVICE in the systemd unit",
 			"ERROR:   → Or set HTTPS_PORT=5443 / CONSOLE_PORT=3375 and use a reverse proxy on :443",
 		}
-	case listen.Held(err):
+	case binderr.Held(err):
 		return []string{
 			fmt.Sprintf("ERROR: %s port %d is held by another program or reserved by Windows", label, port),
 			fmt.Sprintf("ERROR:   → Who holds it: Get-NetTCPConnection -LocalPort %d; reserved ranges: netsh interface ipv4 show excludedportrange protocol=tcp", port),
 			"ERROR:   → Or set CONSOLE_PORT / HTTPS_PORT to a free port",
 		}
-	case listen.InUse(err):
+	case binderr.InUse(err):
 		return []string{fmt.Sprintf("ERROR: %s port %d is already in use", label, port)}
 	}
 	return nil
@@ -342,18 +343,6 @@ func (s *Server) closeListeners() {
 		s.net.clientAPI.Stop()
 	}
 }
-
-// ClientAPIAddr is the address of the client API port, "" when it does
-// not listen.
-func (s *Server) ClientAPIAddr() string {
-	if s.net.clientAPI == nil {
-		return ""
-	}
-	return s.net.clientAPI.Addr()
-}
-
-// ClientAPI is the client API port, nil when API_ENABLED is off.
-func (s *Server) ClientAPI() *listen.ClientAPI { return s.net.clientAPI }
 
 // ClientAPIHandler answers the client API as its port does, also when the
 // console has no such port (API_ENABLED off, as in Docker). It is nil only

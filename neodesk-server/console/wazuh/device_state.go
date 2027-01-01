@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -191,7 +192,7 @@ func (s *Service) writeState(ctx context.Context, c *Connection, run *syncRun, t
 				payload = CASE WHEN excluded.observed_ms > 0 THEN excluded.payload ELSE wazuh_device_state.payload END,
 				critical_count = CASE WHEN excluded.observed_ms > 0 THEN excluded.critical_count ELSE wazuh_device_state.critical_count END,
 				high_count = CASE WHEN excluded.observed_ms > 0 THEN excluded.high_count ELSE wazuh_device_state.high_count END`,
-				c.ID, t.agentID, run.kind, t.rowKey, t.device.ID, t.device.Key, nullable(t.device.OrgID),
+				c.ID, t.agentID, run.kind, t.rowKey, t.device.ID, t.device.Key, store.NullIfEmpty(t.device.OrgID),
 				c.InventoryGen, now, observed, payload, value.critical, value.high)
 			if err != nil {
 				return err
@@ -262,12 +263,9 @@ func (s *Service) stateVersion(ctx context.Context, c *Connection, cl Client) Ve
 	return v
 }
 
-// stateSlots gives a bounded share of the connection's requests per minute.
+// stateIntervalSlots gives a bounded share of the connection's requests per
+// minute.
 // Carry fractions across minute boundaries so a small budget still advances.
-func stateSlots(now time.Time, budget, share int) int {
-	return stateIntervalSlots(now, budget, share, time.Minute)
-}
-
 func stateIntervalSlots(now time.Time, budget, share int, interval time.Duration) int {
 	index := now.UnixNano() / int64(interval)
 	period := int64(100 * (time.Minute / interval))
@@ -307,10 +305,10 @@ func (s *Service) syncDeviceStateDue(ctx context.Context) {
 		if ctx.Err() != nil || (s.o.SyncLease != nil && !s.o.SyncLease()) {
 			return
 		}
-		if n := stateSlots(now, c.Budget, 10); n > 0 {
+		if n := stateIntervalSlots(now, c.Budget, 10, time.Minute); n > 0 {
 			_, _ = s.syncVulnerabilityState(ctx, c, n)
 		}
-		if n := stateSlots(now, c.Budget, 10); n > 0 {
+		if n := stateIntervalSlots(now, c.Budget, 10, time.Minute); n > 0 {
 			_, _ = s.syncInventoryState(ctx, c, n)
 		}
 	}
@@ -549,7 +547,7 @@ func (s *Service) statePayload(ctx context.Context, c *Connection, a *AgentRow, 
 }
 
 func clearDeviceState(ctx context.Context, q store.Querier, connID string, kinds ...string) error {
-	if len(kinds) == 0 || containsString(kinds, SyncSCA) {
+	if len(kinds) == 0 || slices.Contains(kinds, SyncSCA) {
 		if err := resetSCASchedule(ctx, q, connID, ""); err != nil {
 			return err
 		}

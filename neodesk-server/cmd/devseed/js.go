@@ -141,18 +141,6 @@ func numberString(f float64) string {
 	return mantissa + "e" + sign + exp
 }
 
-// round is Math.round: the nearest integer, halves towards +Infinity.
-func round(x float64) float64 {
-	if math.IsNaN(x) || math.IsInf(x, 0) {
-		return x
-	}
-	r := math.Floor(x)
-	if x-r >= 0.5 {
-		r++
-	}
-	return r
-}
-
 // mul is a*b rounded to a float64 on its own, so the compiler never fuses
 // it with an addition into one instruction with another rounding.
 func mul(a, b float64) float64 { return float64(a * b) }

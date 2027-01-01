@@ -16,8 +16,8 @@ func TestFieldGroupFilter(t *testing.T) {
 	each(t, func(t *testing.T, s *devicefields.Service, db *store.DB) {
 		ctx := context.Background()
 		orgs(t, db)
-		customer := create(t, s, devicefields.Input{Key: ptr("customer"), Label: ptr("Customer"), Type: ptr("text")})
-		price := create(t, s, devicefields.Input{Key: ptr("price"), Label: ptr("Price"), Type: ptr("number"), Restricted: ptr(true)})
+		customer := create(t, s, devicefields.Input{Key: new("customer"), Label: new("Customer"), Type: new("text")})
+		price := create(t, s, devicefields.Input{Key: new("price"), Label: new("Price"), Type: new("number"), Restricted: new(true)})
 		set(t, s, customer, "A1", "Initech")
 		set(t, s, customer, "G1", "Initech")
 		set(t, s, price, "A1", 500)

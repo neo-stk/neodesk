@@ -77,11 +77,11 @@ func TestAFailedDeleteKeepsTheConnectionWithItsRows(t *testing.T) {
 		if _, err := db.Exec(ctx, `INSERT INTO organizations (id, name, slug) VALUES ('org1', 'org1', 'org1')`); err != nil {
 			t.Fatal(err)
 		}
-		server, err := s.Create(ctx, Input{Name: ptr("Server"), APIURL: ptr("https://10.0.0.6:55000")}, "x")
+		server, err := s.Create(ctx, Input{Name: new("Server"), APIURL: new("https://10.0.0.6:55000")}, "x")
 		if err != nil {
 			t.Fatal(err)
 		}
-		org, err := s.Create(ctx, Input{Name: ptr("Org"), Scope: ptr(ScopeOrganization), OrgID: ptr("org1"), APIURL: ptr("https://10.0.0.5:55000")}, "x")
+		org, err := s.Create(ctx, Input{Name: new("Org"), Scope: new(ScopeOrganization), OrgID: new("org1"), APIURL: new("https://10.0.0.5:55000")}, "x")
 		if err != nil {
 			t.Fatal(err)
 		}

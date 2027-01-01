@@ -4,6 +4,8 @@ import (
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // formField is one key of a form body. A key sent once has one value, a
@@ -49,16 +51,6 @@ func isHexByte(c byte) bool {
 	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
 }
 
-func hexValue(c byte) byte {
-	switch {
-	case c >= 'a':
-		return c - 'a' + 10
-	case c >= 'A':
-		return c - 'A' + 10
-	}
-	return c - '0'
-}
-
 // formDecode decodes one key or value. Text without a valid %XX is taken
 // as it is, apart from + for space.
 func formDecode(s string) string {
@@ -84,7 +76,7 @@ func formDecode(s string) string {
 	for i := 0; i < len(s); {
 		c := s[i]
 		if c == '%' && i+2 < len(s) && isHexByte(s[i+1]) && isHexByte(s[i+2]) {
-			out = append(out, hexValue(s[i+1])<<4|hexValue(s[i+2]))
+			out = append(out, httpx.HexValue(s[i+1])<<4|httpx.HexValue(s[i+2]))
 			i += 3
 			continue
 		}
@@ -101,7 +93,7 @@ func formDecode(s string) string {
 		}
 		i += size
 	}
-	return decodeUTF8(out)
+	return httpx.DecodeUTF8(out)
 }
 
 // decodeURIComponent decodes %XX the way JavaScript does and fails where
@@ -113,7 +105,7 @@ func decodeURIComponent(s string) (string, bool) {
 		if i+2 >= len(s) || s[i] != '%' || !isHexByte(s[i+1]) || !isHexByte(s[i+2]) {
 			return 0, false
 		}
-		return hexValue(s[i+1])<<4 | hexValue(s[i+2]), true
+		return httpx.HexValue(s[i+1])<<4 | httpx.HexValue(s[i+2]), true
 	}
 	for i := 0; i < len(s); i++ {
 		if s[i] != '%' {

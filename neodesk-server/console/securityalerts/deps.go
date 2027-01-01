@@ -31,23 +31,14 @@ func (m depsMailer) Send(ctx context.Context, to string, msg brandmail.Mail) err
 }
 
 func (m depsMailer) BaseURL() string {
-	if m.d.Mail == nil {
-		return ""
-	}
 	return strings.TrimRight(m.d.Mail.GetPanelBaseURL(), "/")
 }
 
 func (m depsMailer) ServerName(ctx context.Context) string {
-	if m.d.Mail == nil {
-		return brandmail.DefaultServer
-	}
 	return m.d.Mail.Branding(ctx).Name()
 }
 
 func (m depsMailer) AlertEmail(ctx context.Context) string {
-	if m.d.Mail == nil {
-		return ""
-	}
 	address, err := m.d.Mail.GetAlertEmail(ctx)
 	if err != nil {
 		return ""

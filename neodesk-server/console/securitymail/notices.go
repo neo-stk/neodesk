@@ -129,15 +129,6 @@ func emailNotice(oldAddress, newAddress string, at time.Time) notice {
 	}
 }
 
-// EmailChanged tells the old address that the account has a new one
-// (switch KeyEmailChanged). An empty old address sends nothing.
-func (n *Notices) EmailChanged(ctx context.Context, userID int64, oldAddress, newAddress string) {
-	if oldAddress == "" {
-		return
-	}
-	n.send(ctx, userID, emailNotice(oldAddress, newAddress, n.now()))
-}
-
 // timeFact is the row that says when a change happened.
 func timeFact(at time.Time) factsFunc {
 	return func(t brandmail.Translate, when func(time.Time) string) []brandmail.Fact {

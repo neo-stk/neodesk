@@ -863,7 +863,7 @@ func (s *Service) Create(ctx context.Context, in Input, by string) (*Connection,
 			return err
 		}
 		_, err := tx.Exec(ctx, `UPDATE wazuh_connections SET agent_group = ?, audit_file = ?, sca_policy = ?, client_min_version = ?, whole_manager = ? WHERE id = ?`,
-			c.AgentGroup, boolInt(c.AuditFile), boolInt(c.SCAPolicy), c.ClientMinVersion, boolInt(c.WholeManager), c.ID)
+			c.AgentGroup, store.BoolInt(c.AuditFile), store.BoolInt(c.SCAPolicy), c.ClientMinVersion, store.BoolInt(c.WholeManager), c.ID)
 		return err
 	}); err != nil {
 		return nil, err

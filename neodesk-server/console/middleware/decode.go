@@ -5,73 +5,11 @@ import (
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 const replacement = "�"
-
-// decodeUTF8 turns body bytes into text. Bytes that are not UTF-8 become
-// U+FFFD, one for each ill-formed sequence (the WHATWG decoder's rule, so
-// a truncated three-byte letter is one U+FFFD and not two).
-func decodeUTF8(b []byte) string {
-	if utf8.Valid(b) {
-		return string(b)
-	}
-	var out strings.Builder
-	out.Grow(len(b))
-	var (
-		needed, seen int
-		codepoint    rune
-		lower, upper byte = 0x80, 0xbf
-	)
-	for i := 0; i < len(b); i++ {
-		c := b[i]
-		if needed == 0 {
-			switch {
-			case c <= 0x7f:
-				out.WriteByte(c)
-			case c >= 0xc2 && c <= 0xdf:
-				needed, codepoint = 1, rune(c&0x1f)
-			case c >= 0xe0 && c <= 0xef:
-				if c == 0xe0 {
-					lower = 0xa0
-				}
-				if c == 0xed {
-					upper = 0x9f
-				}
-				needed, codepoint = 2, rune(c&0x0f)
-			case c >= 0xf0 && c <= 0xf4:
-				if c == 0xf0 {
-					lower = 0x90
-				}
-				if c == 0xf4 {
-					upper = 0x8f
-				}
-				needed, codepoint = 3, rune(c&0x07)
-			default:
-				out.WriteString(replacement)
-			}
-			continue
-		}
-		if c < lower || c > upper {
-			// The sequence ends here; this byte starts over
-			needed, seen, codepoint, lower, upper = 0, 0, 0, 0x80, 0xbf
-			out.WriteString(replacement)
-			i--
-			continue
-		}
-		lower, upper = 0x80, 0xbf
-		codepoint = codepoint<<6 | rune(c&0x3f)
-		seen++
-		if seen == needed {
-			out.WriteRune(codepoint)
-			needed, seen, codepoint = 0, 0, 0
-		}
-	}
-	if needed != 0 {
-		out.WriteString(replacement)
-	}
-	return out.String()
-}
 
 // decodeUTF16 turns UTF-16 bytes into text. A single byte at the end is
 // dropped, a surrogate without its partner becomes U+FFFD.
@@ -166,7 +104,7 @@ func decodeBody(b []byte, cs charset) []byte {
 		b = []byte(decodeUTF16(b, true))
 	default:
 		if !utf8.Valid(b) {
-			b = []byte(decodeUTF8(b))
+			b = []byte(httpx.DecodeUTF8(b))
 		}
 	}
 	return bytes.TrimPrefix(b, []byte(byteOrderMark))

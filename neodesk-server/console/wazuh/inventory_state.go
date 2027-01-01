@@ -29,12 +29,16 @@ type InventoryState struct {
 	BrowserExtensions *int64        `json:"browser_extension_count"`
 }
 
-func normalizedMAC(s string) string {
+func normalizedMAC(s string) string { return macWithout(s, 1) }
+
+// macWithout is s as a MAC address, "" for one with any of the bits set in
+// its first byte.
+func macWithout(s string, bits byte) string {
 	if len(s) > 24 {
 		return ""
 	}
 	mac, err := net.ParseMAC(s)
-	if err != nil || len(mac) != 6 || mac[0]&1 != 0 || mac.String() == "00:00:00:00:00:00" {
+	if err != nil || len(mac) != 6 || mac[0]&bits != 0 || mac.String() == "00:00:00:00:00:00" {
 		return ""
 	}
 	return mac.String()
@@ -46,11 +50,7 @@ func scoringMAC(raw string) string {
 	if len(raw) > 24 {
 		return ""
 	}
-	mac, err := net.ParseMAC(strings.Trim(raw, " "))
-	if err != nil || len(mac) != 6 || mac[0]&3 != 0 || mac.String() == "00:00:00:00:00:00" {
-		return ""
-	}
-	return mac.String()
+	return macWithout(strings.Trim(raw, " "), 3)
 }
 
 // Inventory targets include unlinked agents for MAC suggestions. Only
@@ -93,7 +93,7 @@ func (s *Service) writeInventoryMACs(ctx context.Context, run *syncRun, targets 
 			_, err := tx.Exec(ctx, `UPDATE wazuh_agents SET inventory_attempt_ms = ?,
 				inventory_macs = CASE WHEN ? = 1 THEN ? ELSE inventory_macs END
 				WHERE connection_id = ? AND agent_id = ? AND row_key = ? AND rev = ? AND gone_ms = 0 AND missed = 0`,
-				now, boolInt(ok), string(macs), run.connID, t.agentID, t.rowKey, t.rev)
+				now, store.BoolInt(ok), string(macs), run.connID, t.agentID, t.rowKey, t.rev)
 			if err != nil {
 				return err
 			}

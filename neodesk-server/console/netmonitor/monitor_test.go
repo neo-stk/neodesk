@@ -366,55 +366,18 @@ func TestCheckAllWithoutDatabase(t *testing.T) {
 }
 
 func TestSQLiteArgs(t *testing.T) {
-	cases := []struct {
-		name   string
-		count  int
-		params []Param
-		want   string
-	}{
-		{"plain values", 4, []Param{Text("a"), Num(1), Null(), Num(Number(math.NaN()))}, "[a 1 <nil> NaN]"},
-		{"a list stands for its elements", 3, []Param{Text("a"), List(Text("b"), Num(2))}, "[a b 2]"},
-		{"an empty list is nothing", 1, []Param{Text("a"), List()}, "[a]"},
-		{"an object is nothing", 1, []Param{Text("a"), Object(`{"x":1}`)}, "[a]"},
-		{"too few", 2, []Param{Text("a")}, bindTooFew},
-		{"an object in place of a value", 1, []Param{Object(`{}`)}, bindTooFew},
-		{"an empty list in place of a value", 2, []Param{Text("a"), List()}, bindTooFew},
-		{"too many", 1, []Param{Text("a"), Text("b")}, bindTooMany},
-		{"a list of two in place of a value", 2, []Param{List(Text("a"), Text("b")), Text("c")}, bindTooMany},
-		{"a boolean", 1, []Param{Bool(true)}, bindWrongType},
-		{"a boolean beyond the placeholders", 1, []Param{Text("a"), Bool(false)}, bindWrongType},
-		{"a list in a list", 1, []Param{List(List(Text("a")))}, bindWrongType},
-		{"an object in a list", 1, []Param{List(Object(`{}`))}, bindWrongType},
-		{"a boolean in a list", 2, []Param{List(Text("a"), Bool(true))}, bindWrongType},
-		{"two objects", 1, []Param{Object(`{}`), Object(`{}`), Text("a")}, bindTwoNamed},
-		{"the first problem counts", 1, []Param{Text("a"), Text("b"), Bool(true)}, bindTooMany},
-	}
-	for _, c := range cases {
-		args, err := sqliteArgs(c.count, c.params)
-		got := fmt.Sprint(args)
-		if err != nil {
-			var bind *BindError
-			if !errors.As(err, &bind) {
-				t.Errorf("%s: error of type %T", c.name, err)
-			}
-			got = err.Error()
-		}
-		if got != c.want {
-			t.Errorf("%s: %s, want %s", c.name, got, c.want)
-		}
+	args := sqliteArgs([]Param{Text("a"), Num(1), Null(), Num(Number(math.NaN()))})
+	if got, want := fmt.Sprint(args), "[a 1 <nil> NaN]"; got != want {
+		t.Errorf("%s, want %s", got, want)
 	}
 }
 
 func TestPostgresArgs(t *testing.T) {
 	args := postgresArgs([]Param{
 		Text("a"), Num(42), Num(1.5), Num(1e21), Num(Number(math.NaN())), Num(Number(math.Inf(-1))), Null(), Bool(true), Bool(false),
-		List(), List(Text("a"), Num(2), Null(), Bool(true)), List(Text(`say "hi"`), Text(`back\slash`), List(Text("in"), Null()), Object(`{"k":"v"}`)),
-		Object(`{"2":[1.5],"b":1}`),
 	})
 	want := []any{
 		"a", "42", "1.5", "1e+21", "NaN", "-Infinity", nil, "true", "false",
-		"{}", `{"a","2",NULL,"true"}`, `{"say \"hi\"","back\\slash",{"in",NULL},"{\"k\":\"v\"}"}`,
-		`{"2":[1.5],"b":1}`,
 	}
 	if fmt.Sprintf("%q", args) != fmt.Sprintf("%q", want) {
 		t.Errorf("got  %q\nwant %q", args, want)
@@ -426,8 +389,6 @@ func TestDriverMessage(t *testing.T) {
 		err  error
 		want string
 	}{
-		{&BindError{Message: bindTooFew}, bindTooFew},
-		{fmt.Errorf("create network target: %w", &BindError{Message: bindWrongType}), bindWrongType},
 		{fmt.Errorf("update network target: %w", &pgconn.PgError{Message: `invalid input syntax for type integer: "x"`, Code: "22P02"}), `invalid input syntax for type integer: "x"`},
 		{fmt.Errorf("update network target: %w", errors.New("constraint failed: NOT NULL constraint failed: network_targets.name (1299)")), "NOT NULL constraint failed: network_targets.name"},
 		{errors.New("datatype mismatch (20)"), "datatype mismatch"},

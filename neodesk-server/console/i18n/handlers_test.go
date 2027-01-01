@@ -78,7 +78,6 @@ func handlersFor(t testing.TB, dir string, now time.Time) (*Handlers, *recorder,
 // perRequest sets what the Node console read from its environment.
 func perRequest(h *Handlers, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h.Production = r.Header.Get("X-Production") == "1"
 		h.SecureCookie = func(r *http.Request) bool {
 			return r.Header.Get("X-Production") == "1" || r.Header.Get("X-Https") == "1"
 		}
@@ -853,7 +852,7 @@ func TestPluralFormsAreNoKeysOfTheirOwn(t *testing.T) {
 			t.Errorf("Validate(%s) extra %q, want %d", code, r.Extra, want)
 		}
 	}
-	if got := b.T("pl", "a#few", nil); got != "A-pl few" {
+	if got := b.Translate("pl", "a#few", nil); got != "A-pl few" {
 		t.Errorf("T(pl, a#few) = %q: the console sends the forms", got)
 	}
 }

@@ -467,9 +467,6 @@ func TestValueHelpers(t *testing.T) {
 	if got := marshalJS(t, []any{null, empty, text}); got != `[null,"","x"]` {
 		t.Errorf("NullString = %s", got)
 	}
-	if got := marshalJS(t, []any{null.OrEmpty(), empty.OrEmpty(), text.OrEmpty()}); got != `["","","x"]` {
-		t.Errorf("OrEmpty = %s", got)
-	}
 	if got := marshalJS(t, []any{null.OrNull(), empty.OrNull(), text.OrNull()}); got != `[null,null,"x"]` {
 		t.Errorf("OrNull = %s", got)
 	}
@@ -480,17 +477,8 @@ func TestValueHelpers(t *testing.T) {
 	if err := store.SelectRow(ctx, db, `SELECT '{"b": [1.0, 2]}'`).Scan(&raw); err != nil {
 		t.Fatal(err)
 	}
-	if got := marshalJS(t, []any{raw, raw.Parsed("{}")}); got != `["{\"b\": [1.0, 2]}",{"b":[1,2]}]` {
-		t.Errorf("JSONText and its Parsed = %s", got)
-	}
-	if raw.Text() != `{"b": [1.0, 2]}` || raw.IsNull() {
-		t.Errorf("JSONText.Text = %q", raw.Text())
-	}
-	if err := store.SelectRow(ctx, db, `SELECT 'broken'`).Scan(&raw); err != nil {
-		t.Fatal(err)
-	}
-	if got := marshalJS(t, []any{raw.Parsed("[]"), raw.Parsed("")}); got != `[[],null]` {
-		t.Errorf("Parsed of broken JSON with and without a fallback = %s", got)
+	if got := marshalJS(t, []any{raw}); got != `["{\"b\": [1.0, 2]}"]` {
+		t.Errorf("JSONText = %s", got)
 	}
 }
 

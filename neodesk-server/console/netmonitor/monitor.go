@@ -349,17 +349,10 @@ type CheckResult struct {
 // network_checks and on the target, and returns it. A result that cannot
 // be stored is logged and returned all the same.
 func (m *Monitor) CheckTarget(ctx context.Context, target *Target) CheckResult {
-	timeout := Number(target.TimeoutMs.V)
-	if !target.TimeoutMs.Valid {
-		timeout = 0
-	}
-	timeout = boundTimeout(timeout.Or(DefaultTimeoutMs))
+	timeout := boundTimeout(Number(target.TimeoutMs.V).Or(DefaultTimeoutMs))
 	checkCtx, cancel := withDeadline(ctx, timeout)
 	defer cancel()
 	port := Number(target.Port.V)
-	if !target.Port.Valid {
-		port = 0
-	}
 	host := "null"
 	if target.Host.Valid {
 		host = target.Host.String
@@ -439,11 +432,7 @@ func (m *Monitor) IsDue(target *Target, now time.Time) bool {
 		return true
 	}
 	pollInterval := m.PollInterval()
-	interval := Number(target.IntervalMs.V)
-	if !target.IntervalMs.Valid {
-		interval = 0
-	}
-	interval = interval.Or(pollInterval)
+	interval := Number(target.IntervalMs.V).Or(pollInterval)
 	allowance := Number(math.Min(5000, float64(pollInterval)/2))
 	return Number(now.UnixMilli()-last.UnixMilli()) >= interval-allowance
 }

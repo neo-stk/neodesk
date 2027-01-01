@@ -211,7 +211,7 @@ func (b ownershipBackfill) prepare(ctx context.Context, review ownershipMappingF
 			state.DefaultOrgID = plan.DefaultOrgID
 		}
 		return tx.exec(`UPDATE tenant_ownership_migration SET snapshot_digest = ?, checkpoint = ?, default_org_id = ? WHERE id = 1`,
-			state.Digest, state.Checkpoint, nullableOrg(state.DefaultOrgID))
+			state.Digest, state.Checkpoint, store.NullIfEmpty(state.DefaultOrgID))
 	})
 	if err != nil {
 		return plan, state, fmt.Errorf("prepare ownership backfill: %w", err)
@@ -259,11 +259,4 @@ func (b ownershipBackfill) apply(ctx context.Context, plan ownershipBackfillPlan
 		}
 	}
 	return fmt.Errorf("unknown ownership checkpoint %q", through)
-}
-
-func nullableOrg(org string) any {
-	if org == "" {
-		return nil
-	}
-	return org
 }

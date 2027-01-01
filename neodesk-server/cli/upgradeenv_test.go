@@ -36,9 +36,25 @@ func settings(list []upgradeSetting) map[string]string {
 // A Node console's .env as the installer wrote it, with what older
 // installers and updaters added: the plan of spec 4.3.
 func TestUpgradeEnvOnAnInstallersFile(t *testing.T) {
-	subs, err := serverinfo.BuildEnvSubstitutions(serverinfo.EnvSubstitutionInput{Config: serverinfo.EnvConfig{RustdeskDir: "/opt/neodesk", DataDir: "/opt/NeoDeskConsole/data"}})
-	if err != nil {
-		t.Fatal(err)
+	subs := []serverinfo.Substitution{
+		{Key: "RUSTDESK_DIR", Value: "/opt/neodesk"},
+		{Key: "PUB_KEY_PATH", Value: "/opt/neodesk/id_ed25519.pub"},
+		{Key: "API_KEY_PATH", Value: "/opt/neodesk/.api_key"},
+		{Key: "DB_TYPE", Value: "sqlite"},
+		{Key: "DB_PATH", Value: "/opt/neodesk/db_v2.sqlite3"},
+		{Key: "DATABASE_URL"},
+		{Key: "DATA_DIR", Value: "/opt/NeoDeskConsole/data"},
+		{Key: "GO_API_PORT", Value: "21114"},
+		{Key: "HBBS_API_URL", Value: "http://localhost:21114/api"},
+		{Key: "NEODESK_API_URL", Value: "http://localhost:21114/api"},
+		{Key: "API_PORT", Value: "21121"},
+		{Key: "DEFAULT_ADMIN_PASSWORD"},
+		{Key: "SESSION_SECRET"},
+		{Key: "ORG_PEER_VAULT_KEY"},
+		{Key: "REMOTE_TARGET_VAULT_KEY", Value: strings.Repeat("k", 43)},
+		{Key: "GUACD_ADDRESS", Value: "127.0.0.1:4822"},
+		{Key: "SSL_CERT_PATH", Value: "/opt/neodesk/ssl/neodesk.crt"},
+		{Key: "SSL_KEY_PATH", Value: "/opt/neodesk/ssl/neodesk.key"},
 	}
 	old := serverinfo.ApplySubstitutions(managedconfig.Template(), subs) +
 		"WEB_UI_DIR=/opt/NeoDeskConsole/web-ui/build\nNODE_EXTRA_CA_CERTS=/opt/neodesk/ssl/neodesk.crt\nGOCACHE=/var/cache/go\n" +

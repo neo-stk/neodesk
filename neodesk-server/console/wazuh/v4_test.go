@@ -255,12 +255,12 @@ func TestTheRoleIsWhatWazuhKnows(t *testing.T) {
 	if err := json.Unmarshal(load(t, "actions").Body, &answer); err != nil || len(answer.Data) < 50 {
 		t.Fatalf("actions: %v %d", err, len(answer.Data))
 	}
-	roles := V4Roles()
+	roles := v4RolesFor("<suffix>", v4ReloadSince, "")
 	seen := map[string]bool{}
 	for _, p := range roles.API.Permissions {
 		a, ok := answer.Data[p.Action]
 		kind := p.Resource[:strings.LastIndexByte(p.Resource, ':')]
-		if !ok || !containsString(a.Resources, kind) {
+		if !ok || !slices.Contains(a.Resources, kind) {
 			t.Errorf("Wazuh 4.14 does not know %s", p)
 		}
 		if seen[p.String()] {

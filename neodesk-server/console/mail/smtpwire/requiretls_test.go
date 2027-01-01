@@ -38,7 +38,7 @@ func TestCredentialsNeverGoOutWithoutTLS(t *testing.T) {
 				if from, ok := sc.Envelope.From.(string); ok {
 					env.From = from
 				}
-				_, _ = Send(ctx, opts, env, sc.Message.bytes())
+				_ = Send(ctx, opts, env, sc.Message.bytes())
 			}
 			encrypted := sc.Server.TLS || sc.Options.Secure
 			for _, event := range s.wait(t, 20*time.Second) {
@@ -95,7 +95,7 @@ func TestRequireTLSOnTheRecordedDowngrades(t *testing.T) {
 		if sc.Call == "verify" {
 			err = Verify(context.Background(), opts)
 		} else {
-			_, err = Send(context.Background(), opts, Envelope{From: "sender@example.test", To: sc.Envelope.To}, sc.Message.bytes())
+			err = Send(context.Background(), opts, Envelope{From: "sender@example.test", To: sc.Envelope.To}, sc.Message.bytes())
 		}
 		var got []string
 		for _, event := range s.wait(t, 20*time.Second) {
@@ -125,7 +125,7 @@ func TestRequireTLSOnTheRecordedDowngrades(t *testing.T) {
 	s := startSink(t, sc.Server)
 	opts := scenarioOptions(t, sc, s, roots)
 	opts.RequireTLS, opts.User, opts.Pass = true, "", ""
-	if _, err := Send(context.Background(), opts, Envelope{From: "sender@example.test", To: sc.Envelope.To}, sc.Message.bytes()); err != nil {
+	if err := Send(context.Background(), opts, Envelope{From: "sender@example.test", To: sc.Envelope.To}, sc.Message.bytes()); err != nil {
 		t.Errorf("without credentials: %v", err)
 	}
 }

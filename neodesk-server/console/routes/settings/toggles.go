@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/advancedconfig"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
@@ -600,7 +600,7 @@ func (g *general) writeExpiryToEnv(days string) {
 	}
 	data, err := os.ReadFile(path)
 	if err == nil {
-		content := serverinfo.UpsertEnvKey(advancedconfig.DecodeUTF8(data), "API_TOKEN_EXPIRY_DAYS", days)
+		content := serverinfo.UpsertEnvKey(httpx.DecodeUTF8(data), "API_TOKEN_EXPIRY_DAYS", days)
 		err = os.WriteFile(path, []byte(content), 0o600)
 	}
 	if err != nil {

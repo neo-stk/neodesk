@@ -55,8 +55,8 @@ type bridge struct {
 	cleaned        bool
 	openedReported bool
 	openedAt       int64
-	idle           Timer
-	revalidation   Timer
+	idle           ws.Timer
+	revalidation   ws.Timer
 	tcp            net.Conn
 }
 

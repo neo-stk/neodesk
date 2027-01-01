@@ -73,7 +73,7 @@ func runTexts(args []string, _ io.Reader, stdout, stderr io.Writer) int {
 	esc := strings.NewReplacer("\n", `\n`, "\t", " ", "\r", "")
 	for _, key := range bundle.Keys("en") {
 		if rest, ok := strings.CutPrefix(key, prefix); ok {
-			fmt.Fprintf(stdout, "%s\t%s\n", rest, esc.Replace(bundle.T(chosen, key, nil)))
+			fmt.Fprintf(stdout, "%s\t%s\n", rest, esc.Replace(bundle.Translate(chosen, key, nil)))
 		}
 	}
 	return 0

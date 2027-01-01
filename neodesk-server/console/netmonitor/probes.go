@@ -527,7 +527,7 @@ func (c *connector) dial(ctx context.Context, network, address string) (net.Conn
 		}
 		return conn, nil
 	}
-	ordered := takeTurns(addresses)
+	ordered := ssrfguard.TakeTurns(addresses)
 	var first error
 	for i, ip := range ordered {
 		attemptCtx, cancel := ctx, context.CancelFunc(func() {})
@@ -552,30 +552,6 @@ func (c *connector) dial(ctx context.Context, network, address string) (net.Conn
 	}
 	// Every address failed: the message is the first one's
 	return nil, first
-}
-
-// takeTurns orders addresses so that IPv4 and IPv6 alternate, starting
-// with the family of the first.
-func takeTurns(addresses []string) []string {
-	var first, second []string
-	firstIsV6 := strings.Contains(addresses[0], ":")
-	for _, a := range addresses {
-		if strings.Contains(a, ":") == firstIsV6 {
-			first = append(first, a)
-		} else {
-			second = append(second, a)
-		}
-	}
-	ordered := make([]string, 0, len(addresses))
-	for i := 0; i < len(first) || i < len(second); i++ {
-		if i < len(first) {
-			ordered = append(ordered, first[i])
-		}
-		if i < len(second) {
-			ordered = append(ordered, second[i])
-		}
-	}
-	return ordered
 }
 
 // dialTLS connects and does the TLS handshake. The certificate is checked

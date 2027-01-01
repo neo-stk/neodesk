@@ -12,7 +12,7 @@ import (
 // prepareDir makes the folder when it is missing and checks it is a real
 // folder, not a link. Owners and modes are left to the system's access
 // lists here.
-func prepareDir(dataDir, dir string, group *int) (bool, error) {
+func prepareDir(dir string, group *int) (bool, error) {
 	created := false
 	if err := os.Mkdir(dir, FolderMode); err == nil {
 		created = true
@@ -50,6 +50,3 @@ func openInDir(dir, name string) (*os.File, bool, error) {
 // lockFile takes no lock here; the lease of the wiring keeps a second
 // process off the file.
 func lockFile(*os.File) error { return nil }
-
-// syncDir does nothing: Windows has no sync of a folder.
-func syncDir(string) error { return nil }

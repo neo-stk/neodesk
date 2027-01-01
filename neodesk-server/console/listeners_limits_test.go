@@ -25,7 +25,7 @@ func TestClientAPIPortReachesTheAPIInProcess(t *testing.T) {
 	})
 	req := httptest.NewRequest(http.MethodGet, "/api/health", nil)
 	req.RemoteAddr = "203.0.113.7:40000"
-	w.s.ClientAPI().Handler().ServeHTTP(httptest.NewRecorder(), req)
+	w.s.net.clientAPI.Handler().ServeHTTP(httptest.NewRecorder(), req)
 	select {
 	case addr := <-seen:
 		if addr != "203.0.113.7:0" {

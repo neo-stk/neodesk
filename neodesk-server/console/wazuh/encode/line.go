@@ -68,8 +68,6 @@ func (l *line) num(path string, n int64) {
 	l.leaves[path] = &leaf{path: path, n: n, isNum: true, order: orderOf(path)}
 }
 
-func (l *line) has(path string) bool { return l.leaves[path] != nil }
-
 // clean makes text fit for the line: bytes that are not UTF-8 become
 // U+FFFD, control characters a space. Line feeds and tabs stay; the JSON
 // escapes them, so the line stays one line. Wazuh cuts a decoded value

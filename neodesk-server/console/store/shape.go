@@ -64,13 +64,9 @@ type Column struct {
 // Table is the shape of one table. The zero Table stands for a table that
 // does not exist.
 type Table struct {
-	name    string
 	columns []Column
 	byName  map[string]int
 }
-
-// Name returns the table's name.
-func (t *Table) Name() string { return t.name }
 
 // Exists reports whether the table is in the database.
 func (t *Table) Exists() bool { return len(t.columns) > 0 }
@@ -123,7 +119,7 @@ func (s *Shape) Table(name string) *Table {
 	if t, ok := s.tables[name]; ok {
 		return t
 	}
-	return &Table{name: name}
+	return &Table{}
 }
 
 // Tables returns the names of all tables, sorted.
@@ -216,7 +212,7 @@ func inspect(ctx context.Context, q contextQuerier, dialect Dialect) (*Shape, er
 		}
 		t := shape.tables[table]
 		if t == nil {
-			t = &Table{name: table, byName: map[string]int{}}
+			t = &Table{byName: map[string]int{}}
 			shape.tables[table] = t
 		}
 		t.byName[col.Name] = len(t.columns)

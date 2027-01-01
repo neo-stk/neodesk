@@ -114,9 +114,6 @@ const (
 var rolloutBackoff = []time.Duration{time.Hour, 4 * time.Hour, 12 * time.Hour, 24 * time.Hour}
 
 func backoffAfter(attempts int) time.Duration {
-	if attempts < 1 {
-		return 0
-	}
 	return rolloutBackoff[min(attempts, len(rolloutBackoff))-1]
 }
 
@@ -299,10 +296,8 @@ type RolloutInput struct {
 // Errors of the rollout.
 var (
 	ErrRolloutNotStopped = errors.New("wazuh: the rollout is not stopped")
-	// ErrRolloutSyncOff is ErrAgentsSyncOff: a rollout installs agents
-	ErrRolloutSyncOff = ErrAgentsSyncOff
-	ErrRolloutBusy    = errors.New("wazuh: a run of the rollout is working")
-	ErrGroupMissing   = errors.New("wazuh: Wazuh has no agent group of this name")
+	ErrRolloutBusy       = errors.New("wazuh: a run of the rollout is working")
+	ErrGroupMissing      = errors.New("wazuh: Wazuh has no agent group of this name")
 	// errRolloutChanged is a rollout whose state or stop changed between
 	// reading and writing it (a run stopped it): the change reads again
 	errRolloutChanged = errors.New("wazuh: the rollout changed meanwhile")
@@ -436,7 +431,7 @@ func (s *Service) UpdateRollout(ctx context.Context, connID string, in RolloutIn
 			switch {
 			case *in.Enabled && r.State == RolloutOff:
 				if !c.Sync.Agents {
-					return ErrRolloutSyncOff
+					return ErrAgentsSyncOff
 				}
 				r.State, r.StartedAt, r.Stop = RolloutRunning, httpx.MilliTime(now), nil
 				r.LastRunAt = 0
@@ -614,8 +609,8 @@ func saveRollout(ctx context.Context, q store.Querier, c *Connection, r *Rollout
 	if r.Stop != nil {
 		stop, stopMS = *r.Stop, int64(r.Stop.At)
 	}
-	values := []any{nullable(c.OrgID), r.State, r.Scope, r.ScopeOrgID, r.ScopeGroupID, r.Version, boolInt(r.OrgGroups), string(groups),
-		boolInt(r.RemoveOnDelete), r.ManagerAddress, r.ManagerPort, r.RunAs, int64(r.StartedAt), int64(r.LastRunAt), stopMS, stop.Failed,
+	values := []any{store.NullIfEmpty(c.OrgID), r.State, r.Scope, r.ScopeOrgID, r.ScopeGroupID, r.Version, store.BoolInt(r.OrgGroups), string(groups),
+		store.BoolInt(r.RemoveOnDelete), r.ManagerAddress, r.ManagerPort, r.RunAs, int64(r.StartedAt), int64(r.LastRunAt), stopMS, stop.Failed,
 		stop.Finished, stop.Code, stop.CodeCount, r.UpdatedBy, int64(r.UpdatedAt), c.ID}
 	var res sql.Result
 	var err error

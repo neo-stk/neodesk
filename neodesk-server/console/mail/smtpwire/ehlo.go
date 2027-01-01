@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
 // ehloInfo is what a session reads out of an EHLO reply.
@@ -54,7 +55,7 @@ func keywordEnd(reply, keyword string, boundary bool) int {
 // (lines joined with "\n").
 func parseEhlo(reply string) ehloInfo {
 	var info ehloInfo
-	for _, line := range splitLines(reply) {
+	for _, line := range jsbind.Lines(reply) {
 		if line = jsTrim(stripReplyCode(line)); line != "" {
 			info.lines = append(info.lines, line)
 		}
@@ -103,15 +104,6 @@ func parseEhlo(reply string) ehloInfo {
 		}
 	}
 	return info
-}
-
-// splitLines splits at "\n" and drops one "\r" before it.
-func splitLines(s string) []string {
-	lines := strings.Split(s, "\n")
-	for i, line := range lines[:len(lines)-1] {
-		lines[i] = strings.TrimSuffix(line, "\r")
-	}
-	return lines
 }
 
 // stripReplyCode removes the digits and the separator a reply line starts

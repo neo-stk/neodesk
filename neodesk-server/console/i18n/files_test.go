@@ -44,12 +44,7 @@ func TestBundleOnFSReadsAsOnDisk(t *testing.T) {
 		}
 	}
 	same("Available", inFS.Available(), onDisk.Available())
-	listFS, errFS := inFS.AvailableList()
-	listDisk, errDisk := onDisk.AvailableList()
-	if errFS != nil || errDisk != nil {
-		t.Fatal(errFS, errDisk)
-	}
-	same("AvailableList", listFS, listDisk)
+	same("AvailableList", inFS.AvailableList(), onDisk.AvailableList())
 	for _, l := range append(knownLanguages, knownLanguage{code: "xx"}) {
 		same("Translations "+l.code, inFS.Translations(l.code), onDisk.Translations(l.code))
 		same("Merged "+l.code, inFS.Merged(l.code), onDisk.Merged(l.code))

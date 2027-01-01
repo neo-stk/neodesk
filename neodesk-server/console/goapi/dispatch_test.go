@@ -41,7 +41,7 @@ var dispatch = map[string]func(c *Client, ctx context.Context, a []any) any{
 	"updatePeer":   func(c *Client, ctx context.Context, a []any) any { return c.UpdatePeer(ctx, str(a, 0), arg(a, 1)) },
 	"getAllRemoteTargets": func(c *Client, ctx context.Context, a []any) any {
 		o := arg(a, 0)
-		orgID, _ := or(prop(o, "orgId"), "").(string)
+		orgID, _ := Or(prop(o, "orgId"), "").(string)
 		return c.GetAllRemoteTargets(ctx, orgID, Truthy(prop(o, "includeDisabled")))
 	},
 	"testRemoteTarget":   func(c *Client, ctx context.Context, a []any) any { return c.TestRemoteTarget(ctx, arg(a, 0)) },
@@ -119,7 +119,7 @@ var dispatch = map[string]func(c *Client, ctx context.Context, a []any) any{
 	"listRoles":          func(c *Client, ctx context.Context, a []any) any { return c.ListRoles(ctx) },
 	"getRolePermissions": func(c *Client, ctx context.Context, a []any) any { return c.GetRolePermissions(ctx, id(a, 0)) },
 	"listRolePermissionOverrides": func(c *Client, ctx context.Context, a []any) any {
-		role, _ := or(arg(a, 0), "").(string)
+		role, _ := Or(arg(a, 0), "").(string)
 		return c.ListRolePermissionOverrides(ctx, role)
 	},
 	"setRolePermission": func(c *Client, ctx context.Context, a []any) any {
@@ -136,7 +136,7 @@ var dispatch = map[string]func(c *Client, ctx context.Context, a []any) any{
 	"getOIDCStatus":          func(c *Client, ctx context.Context, a []any) any { return c.GetOIDCStatus(ctx) },
 	"exchangeOIDCCode":       func(c *Client, ctx context.Context, a []any) any { return c.ExchangeOIDCCode(ctx, arg(a, 0)) },
 	"startOIDCAuthorize": func(c *Client, ctx context.Context, a []any) any {
-		returnURL, _ := or(arg(a, 0), "").(string)
+		returnURL, _ := Or(arg(a, 0), "").(string)
 		return c.StartOIDCAuthorize(ctx, returnURL)
 	},
 	"assignStrategy": func(c *Client, ctx context.Context, a []any) any { return c.AssignStrategy(ctx, arg(a, 0)) },
@@ -184,5 +184,5 @@ func str(a []any, i int) string {
 // id returns argument i as the text the Node client's id check saw:
 // String(value || "").
 func id(a []any, i int) string {
-	return String(or(arg(a, i), ""))
+	return String(Or(arg(a, i), ""))
 }

@@ -145,7 +145,7 @@ func FuzzSettingsBody(f *testing.F) {
 		}
 		config, refused := nextConfig(body, existing, true)
 		if refused != "" {
-			if refused == passwordRequired || refused == passwordRequiredUnverified {
+			if refused == RefusalPasswordRequired || refused == RefusalPasswordRequiredUnverified {
 				// BUGS RV33, L57: only to keep a stored password for another
 				// account, or with the certificate check turned off
 				if sent := bodyValue(body, "pass"); !existing.member("pass").truthy() || sent.kind == kindString && sent.str != MaskedPass {
@@ -194,7 +194,7 @@ func FuzzSettingsBody(f *testing.F) {
 		if a := stored.member("alert_email"); a.kind != kindString || !PlainAddressList(a.str) {
 			t.Fatalf("%s stores the alert address %s", raw, a.json())
 		}
-		if v := stored.member("tls_verify"); !v.isUndefined() && v.kind != kindBool {
+		if v := stored.member("tls_verify"); v.kind != kindUndefined && v.kind != kindBool {
 			t.Fatalf("%s stores tls_verify %s", raw, v.json())
 		}
 		if !stored.member("from").truthy() || utf8.RuneCountInString(stored.member("from").str) > maxFromLength {

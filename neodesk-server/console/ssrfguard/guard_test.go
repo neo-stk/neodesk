@@ -3,6 +3,7 @@ package ssrfguard
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -24,9 +25,6 @@ func message(err error) string {
 	var refused *BlockedError
 	if !errors.As(err, &refused) {
 		return "<not a BlockedError>"
-	}
-	if refused.Code != "SSRF_BLOCKED" {
-		return "<code " + refused.Code + ">"
 	}
 	return refused.Message
 }
@@ -361,6 +359,20 @@ func TestEmbeddedAndMetadataAddresses(t *testing.T) {
 		}
 		if got := IsBlockedIP(c.ip, Options{AllowPrivate: true}); got != c.private {
 			t.Errorf("IsBlockedIP(%q) for the network tools = %v, want %v", c.ip, got, c.private)
+		}
+	}
+}
+
+func TestTakeTurns(t *testing.T) {
+	for _, tc := range []struct{ in, want []string }{
+		{[]string{"::1", "::2", "10.0.0.1", "10.0.0.2", "10.0.0.3"}, []string{"::1", "10.0.0.1", "::2", "10.0.0.2", "10.0.0.3"}},
+		{[]string{"10.0.0.1", "::1", "10.0.0.2"}, []string{"10.0.0.1", "::1", "10.0.0.2"}},
+		{[]string{"10.0.0.1", "10.0.0.1", "10.0.0.2"}, []string{"10.0.0.1", "10.0.0.2"}},
+		{[]string{"::1", "not an address", "::1"}, []string{"::1"}},
+		{nil, nil},
+	} {
+		if got := TakeTurns(tc.in); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("TakeTurns(%q) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
 }

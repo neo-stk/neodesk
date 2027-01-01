@@ -200,7 +200,7 @@ func encodeURIComponent(s string) string {
 func DecodeURIComponent(s string) (string, error) {
 	malformed := &Error{Name: "URIError", Message: "URI malformed"}
 	escaped := func(i int) (byte, bool) {
-		if i+2 >= len(s) || s[i] != '%' || !isHex(s[i+1]) || !isHex(s[i+2]) {
+		if i+2 >= len(s) || s[i] != '%' || !httpx.IsHex(s[i+1]) || !httpx.IsHex(s[i+2]) {
 			return 0, false
 		}
 		v, _ := strconv.ParseUint(s[i+1:i+3], 16, 8)
@@ -247,10 +247,6 @@ func DecodeURIComponent(s string) (string, error) {
 		b.Write(seq)
 	}
 	return b.String(), nil
-}
-
-func isHex(c byte) bool {
-	return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
 }
 
 // posixBasename is path.basename on POSIX: the last part of a path, without

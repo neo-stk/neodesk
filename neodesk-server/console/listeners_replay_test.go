@@ -297,7 +297,9 @@ func newGoStackWith(t *testing.T, db *store.DB, scenario oracleScenario, certs *
 		return nil, err
 	}
 	t.Cleanup(s.Stop)
-	g.ports["api"] = s.ClientAPIAddr()
+	if s.net.clientAPI != nil {
+		g.ports["api"] = s.net.clientAPI.Addr()
+	}
 	if s.net.cert != nil {
 		g.ports["https"] = s.net.addr
 		g.ports["redirect"] = s.net.redirectAddr
@@ -531,7 +533,7 @@ func (g *goStack) replayExchanges(t *testing.T, scenario oracleScenario, known m
 			// A client API route answers here where the Node console of
 			// the recording, whose client API routes had already moved to
 			// Go, answered the empty 404
-			if r := requestOf(e.Parts); r != nil && g.s != nil && g.s.ClientAPI() != nil && e.Listener == "api" && g.s.ClientAPI().Router().Match(r) &&
+			if r := requestOf(e.Parts); r != nil && g.s != nil && g.s.net.clientAPI != nil && e.Listener == "api" && g.s.net.clientAPI.Router().Match(r) &&
 				len(want) == 1 && want[0].status == http.StatusNotFound && len(want[0].body) == 0 {
 				res.routed++
 				return

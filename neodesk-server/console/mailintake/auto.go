@@ -1,7 +1,6 @@
 package mailintake
 
 import (
-	"net/mail"
 	"regexp"
 	"slices"
 	"strings"
@@ -54,7 +53,7 @@ func Automatic(p *Parsed) string {
 			return ReasonAutoReply
 		}
 	}
-	switch precedence(h) {
+	switch strings.ToLower(strings.TrimSpace(h.Get("Precedence"))) {
 	case "bulk", "junk", "list":
 		return ReasonBulk
 	case "auto_reply":
@@ -85,8 +84,4 @@ var dmarcFail = regexp.MustCompile(`(?i)(^|[;\s])dmarc\s*=\s*fail\b`)
 // verdict dmarc=fail.
 func FalseSender(p *Parsed) bool {
 	return slices.ContainsFunc(p.Header["Authentication-Results"], dmarcFail.MatchString)
-}
-
-func precedence(h mail.Header) string {
-	return strings.ToLower(strings.TrimSpace(h.Get("Precedence")))
 }

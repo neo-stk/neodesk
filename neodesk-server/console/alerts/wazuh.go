@@ -196,7 +196,7 @@ func SetWazuhRule(ctx context.Context, q store.Querier, ruleID int64, r WazuhRul
 		neodesk_events = excluded.neodesk_events, open_ticket = excluded.open_ticket, brake_per_hour = excluded.brake_per_hour,
 		actions = excluded.actions, actions_by = excluded.actions_by`,
 		ruleID, r.MinLevel, store.JoinList(r.Groups), store.JoinList(r.RuleIDs), store.JoinList(r.MITRE), r.Devices, r.ConnectionID,
-		b2i(r.Unlinked), b2i(r.NeoDeskEvents), b2i(r.OpenTicket), r.BrakePerHour, string(actions), r.ActionsBy)
+		store.BoolInt(r.Unlinked), store.BoolInt(r.NeoDeskEvents), store.BoolInt(r.OpenTicket), r.BrakePerHour, string(actions), r.ActionsBy)
 	if err != nil {
 		return fmt.Errorf("set the Wazuh part of alert rule %d: %w", ruleID, err)
 	}
@@ -209,13 +209,6 @@ func ClearWazuhRule(ctx context.Context, q store.Querier, ruleID int64) error {
 		return fmt.Errorf("clear the Wazuh part of alert rule %d: %w", ruleID, err)
 	}
 	return nil
-}
-
-func b2i(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // WazuhRules reads the Wazuh part of every rule, by rule id as text.

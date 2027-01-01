@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // FileName is the file the Wazuh agent reads, in the folder wazuh of the
@@ -168,8 +170,8 @@ func openFile(dataDir string, o FileOptions, set func(w *FileWriter)) (*FileWrit
 	if inUse[path] {
 		return nil, fmt.Errorf("%s: %w", path, ErrInUse)
 	}
-	w := &FileWriter{dataDir: dataDir, dir: dir, path: path, o: o.withDefaults(), now: time.Now, sleep: sleepCtx,
-		wrap: func(f *os.File) file { return f }, sync: syncDir}
+	w := &FileWriter{dataDir: dataDir, dir: dir, path: path, o: o.withDefaults(), now: time.Now, sleep: wait.Sleep,
+		wrap: func(f *os.File) file { return f }, sync: files.SyncDir}
 	if set != nil {
 		set(w)
 	}
@@ -182,14 +184,11 @@ func openFile(dataDir string, o FileOptions, set func(w *FileWriter)) (*FileWrit
 	return w, nil
 }
 
-// Path is the file's path.
-func (w *FileWriter) Path() string { return w.path }
-
 // open opens the file at the path in the checked folder, making both
 // when they are missing, with the modes and the group, and takes the
 // file's lock. The next write looks at the file's end first.
 func (w *FileWriter) open() error {
-	created, err := prepareDir(w.dataDir, w.dir, w.o.Group)
+	created, err := prepareDir(w.dir, w.o.Group)
 	if err != nil {
 		return err
 	}
@@ -316,17 +315,6 @@ func (w *FileWriter) take(ctx context.Context, n int) error {
 		if err := w.sleep(ctx, wait); err != nil {
 			return err
 		}
-	}
-}
-
-func sleepCtx(ctx context.Context, d time.Duration) error {
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-t.C:
-		return nil
 	}
 }
 

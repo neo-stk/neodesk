@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/chatstore"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The chat of version 3 speaks plain JSON on both sockets:
@@ -20,7 +21,7 @@ import (
 // wireTime is a time of the chat store (milliseconds) as the wire writes
 // it: "2026-12-02T14:03:05.123Z".
 func wireTime(ms int64) string {
-	return time.UnixMilli(ms).UTC().Format("2006-01-02T15:04:05.000Z")
+	return httpx.ISOTime(time.UnixMilli(ms))
 }
 
 // wireTimeOrNull is wireTime, nil for an unset time (0).

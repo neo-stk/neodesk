@@ -26,20 +26,14 @@ type Options struct {
 	AllowPrivate bool
 }
 
-// Code is the code of every BlockedError.
-const Code = "SSRF_BLOCKED"
-
 // BlockedError is the refusal of a check (SsrfBlockedError). Its message
 // goes to the client as it is.
-type BlockedError struct {
-	Message string
-	Code    string
-}
+type BlockedError struct{ Message string }
 
 func (e *BlockedError) Error() string { return e.Message }
 
 func blocked(message string) *BlockedError {
-	return &BlockedError{Message: message, Code: Code}
+	return &BlockedError{Message: message}
 }
 
 // blockedHostnames are refused by name, before any lookup.

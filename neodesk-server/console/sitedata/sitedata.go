@@ -9,7 +9,6 @@
 package sitedata
 
 import (
-	"net"
 	"sort"
 	"strconv"
 	"strings"
@@ -158,7 +157,7 @@ func (s *Service) DeviceSite(deviceID, ip string) *SiteRef {
 	if s == nil || deviceID == "" {
 		return nil
 	}
-	site := s.Sites().DeviceSite(deviceID, ParseIP(ip))
+	site := s.Sites().DeviceSite(deviceID, sites.ParseIP(ip))
 	if site == nil {
 		return nil
 	}
@@ -264,22 +263,6 @@ func (s *Service) FolderPins() map[string]string {
 		}
 	}
 	return out
-}
-
-// ParseIP reads an address as devices report it: "1.2.3.4",
-// "1.2.3.4:5678", "[::1]:5678", "::ffff:1.2.3.4". nil for anything else.
-func ParseIP(text string) net.IP {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return nil
-	}
-	if ip := net.ParseIP(text); ip != nil {
-		return ip
-	}
-	if host, _, err := net.SplitHostPort(text); err == nil {
-		return net.ParseIP(strings.Trim(host, "[]"))
-	}
-	return net.ParseIP(strings.Trim(text, "[]"))
 }
 
 // Relay is how a session was relayed, for the console.

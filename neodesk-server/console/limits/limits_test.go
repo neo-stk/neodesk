@@ -21,6 +21,11 @@ type clock struct{ ms int64 }
 
 func (c *clock) now() time.Time { return time.UnixMilli(c.ms) }
 
+// All lists the limiters.
+func (s *Set) All() []*Limiter {
+	return []*Limiter{s.API, s.SessionRead, s.TelemetryKey, s.Sealed, s.Widget, s.PanelRead, s.PanelPreference, s.ViewerPage, s.Login, s.TOTPVerify, s.PasswordChange, s.Upload, s.FileAccess, s.Register, s.Invitation, s.recordings.limiters[0], s.recordings.limiters[1]}
+}
+
 func ok(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }
 
 func request(method, target, ip string) *http.Request {
@@ -445,11 +450,11 @@ func TestPathClassification(t *testing.T) {
 		t.Error("POST is never a panel poll")
 	}
 	for _, p := range []string{"/api/stats", "/api/dashboard/activity", "/api/folders", "/api/tags", "/api/device-groups", "/api/nd/notifications"} {
-		if !contains(pollPaths, p) || !poll("GET", p) || !poll("HEAD", p) {
+		if !slices.Contains(pollPaths, p) || !poll("GET", p) || !poll("HEAD", p) {
 			t.Errorf("%s is a poll path", p)
 		}
 	}
-	if !contains(readPaths, "/api/settings/branding") || !read("GET", "/api/settings/branding") || !read("HEAD", "/api/settings/info") {
+	if !slices.Contains(readPaths, "/api/settings/branding") || !read("GET", "/api/settings/branding") || !read("HEAD", "/api/settings/info") {
 		t.Error("settings reads")
 	}
 	if read("POST", "/api/settings/branding") || read("GET", "/api/settings/backup") {

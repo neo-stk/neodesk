@@ -4,15 +4,6 @@
 // writes or deletes anything, and a path that leaves its folder, by ".."
 // or through a symbolic link, is an error.
 //
-// The functions and their error texts are those of the old console's
-// lib/safePath.js:
-//
-//	ResolveChild(root, name)            resolveChildPath          one file or folder name below root
-//	ResolveUnderRoot(root, relative)    resolvePathUnderRoot      a relative path with slashes below root
-//	ResolveWithinRoot(path, root)       resolvePathWithinRoot     a whole path that has to lie in root
-//	ResolveWithinAnyRoot(path, roots)   resolvePathWithinAnyRoot  the same for several folders
-//	IsInsideRoot(path, root)            isPathInsideRoot          the check behind all of them
-//
 // Relative paths are taken from the working directory of the process.
 //
 // OpenRegular opens a file that has to be one itself, not a link to one.
@@ -38,8 +29,6 @@ var (
 	ErrResolvesOutsideRoots = errors.New("Path resolves outside allowed directory roots")
 	ErrPathRequired         = errors.New("Path is required")
 	ErrInvalidPath          = errors.New("Invalid path")
-	ErrRelativeRequired     = errors.New("Relative path is required")
-	ErrInvalidRelative      = errors.New("Invalid relative path")
 )
 
 // Absolute is path.resolve(p): the absolute, cleaned path.
@@ -226,33 +215,4 @@ func ResolveWithinAnyRoot(path string, roots []string) (string, error) {
 		return "", ErrResolvesOutsideRoots
 	}
 	return real, nil
-}
-
-// ResolveUnderRoot returns the path of a relative path below root. The
-// path may use slashes or backslashes; empty parts are skipped, and every
-// other part has to pass ResolveChild, so "." and ".." are errors. An
-// absolute path is ErrInvalidRelative.
-func ResolveUnderRoot(root, relative string) (string, error) {
-	if relative == "" {
-		return "", ErrRelativeRequired
-	}
-	if strings.ContainsRune(relative, 0) {
-		return "", ErrInvalidRelative
-	}
-	normalized := strings.ReplaceAll(relative, `\`, "/")
-	if strings.HasPrefix(normalized, "/") || filepath.IsAbs(normalized) {
-		return "", ErrInvalidRelative
-	}
-	current := Absolute(root)
-	for _, segment := range strings.Split(normalized, "/") {
-		if segment == "" {
-			continue
-		}
-		next, err := ResolveChild(current, segment)
-		if err != nil {
-			return "", err
-		}
-		current = next
-	}
-	return current, nil
 }

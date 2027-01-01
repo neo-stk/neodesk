@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
 
@@ -677,8 +678,8 @@ func FuzzTextTools(f *testing.F) {
 		if len(raw) > len(text)*3/4+2 {
 			t.Fatalf("%d bytes out of %d characters of base64", len(raw), len(text))
 		}
-		if decoded := decodeUTF8(raw); !utf8.ValidString(decoded) {
-			t.Fatalf("decodeUTF8(%x) is not UTF-8", raw)
+		if decoded := httpx.DecodeUTF8(raw); !utf8.ValidString(decoded) {
+			t.Fatalf("httpx.DecodeUTF8(%x) is not UTF-8", raw)
 		}
 
 		// URL encoding: a text without lone halves encodes and comes back

@@ -137,7 +137,7 @@ func TestClientAPIPathWithoutThePort(t *testing.T) {
 	default:
 		t.Error("the request did not reach the API")
 	}
-	if w.s.ClientAPI() != nil {
+	if w.s.net.clientAPI != nil {
 		t.Error("the console has a client API port with API_ENABLED off")
 	}
 
@@ -175,7 +175,7 @@ func clientAPIAddresses(t *testing.T, check func(t *testing.T, w *world, addr, p
 		if err := w.s.startClientAPI(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		check(t, w, w.s.ClientAPI().Addr(), "")
+		check(t, w, w.s.net.clientAPI.Addr(), "")
 	})
 }
 

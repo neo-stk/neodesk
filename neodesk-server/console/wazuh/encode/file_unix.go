@@ -15,7 +15,7 @@ import (
 // folder, not a link, of this user, written by nobody else. A folder of
 // this user with other modes gets FolderMode. It reports whether it made
 // the folder.
-func prepareDir(dataDir, dir string, group *int) (bool, error) {
+func prepareDir(dir string, group *int) (bool, error) {
 	created := false
 	if err := os.Mkdir(dir, FolderMode); err == nil {
 		created = true
@@ -102,23 +102,6 @@ func lockFile(f *os.File) error {
 	case errors.Is(err, syscall.EWOULDBLOCK):
 		return ErrInUse
 	case errors.Is(err, syscall.ENOLCK), errors.Is(err, syscall.EOPNOTSUPP), errors.Is(err, syscall.ENOTSUP):
-		return nil
-	}
-	return err
-}
-
-// syncDir makes a new or renamed file's name durable. A file system that
-// can't sync a folder (EINVAL) has nothing to do.
-func syncDir(dir string) error {
-	d, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	err = d.Sync()
-	if cerr := d.Close(); err == nil {
-		err = cerr
-	}
-	if errors.Is(err, syscall.EINVAL) {
 		return nil
 	}
 	return err

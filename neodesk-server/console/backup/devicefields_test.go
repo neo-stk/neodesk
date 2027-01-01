@@ -8,8 +8,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 )
 
-func fieldPtr[T any](v T) *T { return &v }
-
 // A full backup carries the device fields and their values: a restore of
 // the console data puts both back as they were, with the account that set
 // each value, and the next new field gets a free id.
@@ -19,12 +17,12 @@ func TestFullBackupCarriesDeviceFields(t *testing.T) {
 		in := newInstall(t, dialect)
 		in.seed(t)
 		fields := devicefields.New(in.db)
-		contract, err := fields.Create(ctx, devicefields.Input{Key: fieldPtr("contract"), Label: fieldPtr("Contract"), Type: fieldPtr("choice"),
-			Multiple: fieldPtr(true), Personal: fieldPtr(true), Choices: &[]devicefields.ChoiceInput{{Label: "Gold"}, {Label: "Silver"}}})
+		contract, err := fields.Create(ctx, devicefields.Input{Key: new("contract"), Label: new("Contract"), Type: new("choice"),
+			Multiple: new(true), Personal: new(true), Choices: &[]devicefields.ChoiceInput{{Label: "Gold"}, {Label: "Silver"}}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		seats, err := fields.Create(ctx, devicefields.Input{Key: fieldPtr("seats"), Label: fieldPtr("Seats"), Type: fieldPtr("number")})
+		seats, err := fields.Create(ctx, devicefields.Input{Key: new("seats"), Label: new("Seats"), Type: new("number")})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -58,7 +56,7 @@ func TestFullBackupCarriesDeviceFields(t *testing.T) {
 			t.Fatal(err)
 		}
 		set(seats, "900100001", 99, 50)
-		if _, err := fields.Create(ctx, devicefields.Input{Key: fieldPtr("later"), Label: fieldPtr("Later"), Type: fieldPtr("text")}); err != nil {
+		if _, err := fields.Create(ctx, devicefields.Input{Key: new("later"), Label: new("Later"), Type: new("text")}); err != nil {
 			t.Fatal(err)
 		}
 
@@ -98,7 +96,7 @@ func TestFullBackupCarriesDeviceFields(t *testing.T) {
 				t.Errorf("%s in the new install:\n  %q\nwant\n  %q", table, fresh[table], before[table])
 			}
 		}
-		next, err := devicefields.New(dst.db).Create(ctx, devicefields.Input{Key: fieldPtr("next"), Label: fieldPtr("Next"), Type: fieldPtr("text")})
+		next, err := devicefields.New(dst.db).Create(ctx, devicefields.Input{Key: new("next"), Label: new("Next"), Type: new("text")})
 		if err != nil {
 			t.Fatalf("new field after the restore: %v", err)
 		}

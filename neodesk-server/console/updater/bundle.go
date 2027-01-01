@@ -75,38 +75,6 @@ func BundleName(version, arch string) string {
 // with no leading slash, no dot segments, and only safe filename characters.
 var bundlePath = regexp.MustCompile(`^[A-Za-z0-9_+-][A-Za-z0-9._+-]*(/[A-Za-z0-9_+-][A-Za-z0-9._+-]*){0,9}$`)
 
-// ParsePrivateKey reads an ed25519 signing key in PKCS#8 PEM format, or a raw
-// 32-byte seed or 64-byte private key encoded in base64.
-func ParsePrivateKey(raw []byte) (ed25519.PrivateKey, error) {
-	text := strings.TrimSpace(string(raw))
-	if text == "" {
-		return nil, errors.New("signing key is empty")
-	}
-	if block, _ := pem.Decode([]byte(text)); block != nil {
-		parsed, err := x509.ParsePKCS8PrivateKey(block.Bytes)
-		if err != nil {
-			return nil, errors.New("signing key is a PEM block but not a PKCS#8 private key")
-		}
-		key, ok := parsed.(ed25519.PrivateKey)
-		if !ok {
-			return nil, errors.New("signing key is not an ed25519 key")
-		}
-		return key, nil
-	}
-	decoded, err := base64.StdEncoding.DecodeString(text)
-	if err != nil {
-		return nil, errors.New("signing key is neither PKCS#8 PEM nor base64")
-	}
-	switch len(decoded) {
-	case ed25519.SeedSize:
-		return ed25519.NewKeyFromSeed(decoded), nil
-	case ed25519.PrivateKeySize:
-		return ed25519.PrivateKey(decoded), nil
-	default:
-		return nil, fmt.Errorf("signing key has %d bytes, expected 32 or 64", len(decoded))
-	}
-}
-
 // PrivateKeyPEM encodes an ed25519 private key as PKCS#8 PEM.
 func PrivateKeyPEM(key ed25519.PrivateKey) ([]byte, error) {
 	der, err := x509.MarshalPKCS8PrivateKey(key)
@@ -329,11 +297,15 @@ func WriteBundle(out io.Writer, dir string, m BundleManifestData, key ed25519.Pr
 	}
 	for _, n := range names {
 		full := filepath.Join(dir, filepath.FromSlash(n))
-		sum, size, err := files.SHA256(full)
+		sum, _, err := files.SHA256(full)
 		if err != nil {
 			return err
 		}
-		m.Files = append(m.Files, BundleFile{Name: n, SizeBytes: size, SHA256: sum})
+		info, err := os.Stat(full)
+		if err != nil {
+			return err
+		}
+		m.Files = append(m.Files, BundleFile{Name: n, SizeBytes: info.Size(), SHA256: sum})
 	}
 	data, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {

@@ -153,7 +153,7 @@ func (s *Service) finishStateRun(ctx context.Context, c *Connection, run *syncRu
 				device_count = ?, error_count = error_count + ?, page_size = CASE WHEN ? > 0 THEN ? ELSE page_size END, error = ?,
 				last_error = CASE WHEN ? <> '' THEN ? ELSE last_error END,
 				last_error_ms = CASE WHEN ? <> '' THEN ? ELSE last_error_ms END WHERE connection_id = ? AND kind = ?`,
-				nullable(c.OrgID), started, res.DurationMS, res.Requests, res.Agents, boolInt(msg != ""), res.PageSize, res.PageSize, msg,
+				store.NullIfEmpty(c.OrgID), started, res.DurationMS, res.Requests, res.Agents, store.BoolInt(msg != ""), res.PageSize, res.PageSize, msg,
 				msg, msg, msg, finished, run.connID, run.kind)
 			if err != nil {
 				return err

@@ -12,6 +12,8 @@ package i18n
 import (
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 	"io/fs"
 	"log"
 	"math"
@@ -24,18 +26,12 @@ import (
 	"strings"
 	"sync"
 	"syscall"
-
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // RTL reports whether a language of the table is written right to left.
 func RTL(code string) bool {
-	for _, l := range knownLanguages {
-		if l.code == code {
-			return l.rtl
-		}
-	}
-	return false
+	l, _ := knownLanguageFor(code)
+	return l.rtl
 }
 
 // writtenRTL reports whether a language file is written right to left.
@@ -187,7 +183,10 @@ func (b *Bundle) logf(format string, args ...any) {
 // 120 characters.
 func logValue(s string) string {
 	s = strings.NewReplacer("\r", " ", "\n", " ", "\x00", " ").Replace(s)
-	return sliceUnits(s, 120)
+	if r := []rune(s); len(r) > 120 {
+		return string(r[:120])
+	}
+	return s
 }
 
 // Load reads every known language from Dir, in the order of the table, and
@@ -392,17 +391,11 @@ func (b *Bundle) Available() *Object {
 	return out
 }
 
-// AvailableList returns the listed languages sorted as sortedList sorts
-// them. The error is always nil.
-func (b *Bundle) AvailableList() ([]*Object, error) {
-	return b.sortedList(), nil
-}
-
-// sortedList returns the listed languages sorted by their native name,
+// AvailableList returns the listed languages sorted by their native name,
 // else their name, else their code, the first of these that is a string
 // that is not empty, ignoring case and accents. Names that compare equal
 // keep their load order.
-func (b *Bundle) sortedList() []*Object {
+func (b *Bundle) AvailableList() []*Object {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	list := make([]*Object, 0, len(b.order))
@@ -447,35 +440,7 @@ func V(pairs ...any) Vars {
 	return out
 }
 
-// Undefined is a placeholder value that prints as "undefined", like a
-// variable the JavaScript caller passed without a value.
-var Undefined any = undefined
-
 func varText(v any) string {
-	switch x := v.(type) {
-	case int:
-		v = float64(x)
-	case int8:
-		v = float64(x)
-	case int16:
-		v = float64(x)
-	case int32:
-		v = float64(x)
-	case int64:
-		v = float64(x)
-	case uint:
-		v = float64(x)
-	case uint8:
-		v = float64(x)
-	case uint16:
-		v = float64(x)
-	case uint32:
-		v = float64(x)
-	case uint64:
-		v = float64(x)
-	case float32:
-		v = float64(x)
-	}
 	if s, ok := jsString(v); ok {
 		return s
 	}
@@ -516,11 +481,6 @@ func (b *Bundle) Translate(lang, key string, vars Vars) string {
 		text = strings.ReplaceAll(text, "{"+name+"}", varText(v))
 	}
 	return text
-}
-
-// T is Translate, for the console's handlers (kit.T).
-func (b *Bundle) T(lang, key string, vars Vars) string {
-	return b.Translate(lang, key, vars)
 }
 
 // Keys returns the sorted list of leaf translation keys in language code.
@@ -570,22 +530,14 @@ func (r Report) Object() *Object {
 		out.Set("error", "Language not found")
 		return out
 	}
-	out.Set("missing", stringList(r.Missing))
-	out.Set("extra", stringList(r.Extra))
+	out.Set("missing", anylist.Of(r.Missing))
+	out.Set("extra", anylist.Of(r.Extra))
 	if r.Counted {
 		if math.IsNaN(r.CoveragePercent) {
 			out.Set("coverage_percent", nil)
 		} else {
 			out.Set("coverage_percent", r.CoveragePercent)
 		}
-	}
-	return out
-}
-
-func stringList(in []string) []any {
-	out := make([]any, len(in))
-	for i, s := range in {
-		out[i] = s
 	}
 	return out
 }

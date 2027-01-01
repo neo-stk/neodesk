@@ -3,6 +3,8 @@ package goapi
 import (
 	"context"
 	"net/http"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // The panel grouping of the API server (/api/panel/...): device groups and
@@ -37,10 +39,6 @@ func (c *Client) SetPanelDeviceGroup(ctx context.Context, deviceID, guid string,
 	if e != nil {
 		return fail(f4, e)
 	}
-	list := make([]any, len(groups))
-	for i, g := range groups {
-		list[i] = g
-	}
-	body := Body(NewObject("guid", guid, "groups", list))
+	body := Body(NewObject("guid", guid, "groups", anylist.Of(groups)))
 	return c.wrapped(ctx, f4, http.MethodPut, "/panel/devices/"+seg(safe)+"/device-group", append([]CallOption{body}, opts...)...)
 }

@@ -487,7 +487,7 @@ func altNames(cert *x509.Certificate) []string {
 	if len(printed) == 0 {
 		return names
 	}
-	for _, part := range strings.Split(decodeUTF8([]byte(strings.Join(printed, ", "))), ", ") {
+	for _, part := range strings.Split(httpx.DecodeUTF8([]byte(strings.Join(printed, ", "))), ", ") {
 		names = append(names, strings.Replace(part, "DNS:", "", 1))
 	}
 	return names

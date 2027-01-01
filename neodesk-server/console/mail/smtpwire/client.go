@@ -86,7 +86,6 @@ type client struct {
 
 	// returned says the call has its result
 	returned bool
-	info     *Info
 	err      error
 
 	mu sync.Mutex
@@ -390,19 +389,18 @@ func (c *client) abort() {
 // onError ends the session after a failure of the connection or of a step
 // every later step depends on.
 func (c *client) onError(err *Error) {
-	c.finish(nil, err)
+	c.finish(err)
 	c.close()
 }
 
 // finish gives the call its result and closes the connection. Only the
 // first result counts.
-func (c *client) finish(info *Info, err *Error) {
+func (c *client) finish(err *Error) {
 	if c.returned {
 		return
 	}
 	c.returned = true
 	c.sending = false
-	c.info = info
 	if err != nil {
 		c.err = err
 	}
@@ -489,10 +487,10 @@ func (c *client) onServerClosing(reply string) {
 		return
 	}
 	if env != nil && env.mailError != nil {
-		c.finish(nil, env.mailError)
+		c.finish(env.mailError)
 		return
 	}
-	c.finish(nil, newError("Server closed the connection", "ECONNECTION", reply, "CONN"))
+	c.finish(newError("Server closed the connection", "ECONNECTION", reply, "CONN"))
 }
 
 // sendCommand writes one command line.
@@ -645,7 +643,7 @@ func (c *client) ready() {
 	}
 	c.login(func(err *Error) {
 		if err != nil {
-			c.finish(nil, err)
+			c.finish(err)
 			return
 		}
 		c.afterLogin()
@@ -749,37 +747,22 @@ func isCramSuccess(reply string) bool {
 
 func (c *client) sendMessage() {
 	if c.ehlo.maxSize != 0 && float64(c.envelope.Size) > c.ehlo.maxSize {
-		c.finish(nil, newError("Message size larger than allowed "+jsNumber(c.ehlo.maxSize), "EMESSAGE", "", "MAIL FROM"))
+		c.finish(newError("Message size larger than allowed "+jsNumber(c.ehlo.maxSize), "EMESSAGE", "", "MAIL FROM"))
 		return
 	}
 	c.sending = true
-	started := time.Now()
 	c.sendEnvelope(func(err *Error) {
 		if err != nil {
-			c.finish(nil, err)
+			c.finish(err)
 			return
 		}
-		accepted := time.Now()
 		c.body = startBody(c, c.message)
 		c.expect(func(reply string) {
 			if !strings.HasPrefix(reply, "2") {
-				c.finish(nil, newError("Message failed", "EMESSAGE", reply, "DATA"))
+				c.finish(newError("Message failed", "EMESSAGE", reply, "DATA"))
 				return
 			}
-			info := &Info{
-				Accepted:        c.env.accepted,
-				Rejected:        c.env.rejected,
-				RejectedErrors:  c.env.rejectedErrors,
-				Response:        reply,
-				EnvelopeFrom:    c.env.from,
-				EnvelopeTo:      c.env.to,
-				Ehlo:            c.ehlo.lines,
-				MessageSize:     c.body.size.Load(),
-				EnvelopeTime:    accepted.Sub(started),
-				MessageTime:     time.Since(accepted),
-				ServerMessageID: serverMessageID(reply, c.opts.Host),
-			}
-			c.finish(info, nil)
+			c.finish(nil)
 		})
 	})
 }
@@ -929,9 +912,6 @@ const (
 // bodyWriter writes the message after DATA while the session keeps reading,
 // so that a reply the server sends before it has everything is seen.
 type bodyWriter struct {
-	// size counts the bytes handed to the connection so far, the end line
-	// included
-	size atomic.Int64
 	// stopped is set when the connection is closed under the writer
 	stopped atomic.Bool
 	// first is closed when the first piece is written, done when the writer
@@ -969,7 +949,6 @@ func startBody(c *client, message []byte) *bodyWriter {
 			if len(rest) == 0 {
 				out = stream.finish(out)
 			}
-			body.size.Store(stream.out)
 			_, err := sock.Write(out)
 			if !started {
 				started = true

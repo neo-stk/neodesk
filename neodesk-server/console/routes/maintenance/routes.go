@@ -30,6 +30,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/maintenance"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
 )
 
@@ -345,7 +346,7 @@ func (h *handlers) apply(win *maintenance.Window, b body, now time.Time, creatin
 	if win.Scope == "" {
 		return bad("Name the devices, groups, organizations, tags or sites the window is for", "maintenance_scope_empty")
 	}
-	parts := maintenance.SplitScope(win.Scope)
+	parts := db.SplitFleetTargets(win.Scope)
 	if len(parts) > 500 {
 		return bad("Name at most 500 devices or groups", "maintenance_scope_empty")
 	}

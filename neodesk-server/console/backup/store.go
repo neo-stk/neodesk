@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
@@ -55,7 +56,7 @@ func allSettings(ctx context.Context, db *store.DB) (*goapi.Object, error) {
 			return nil, err
 		}
 		if value.Valid {
-			out.Set(nodeUTF8([]byte(key)), nodeUTF8([]byte(value.String)))
+			out.Set(httpx.DecodeUTF8([]byte(key)), httpx.DecodeUTF8([]byte(value.String)))
 		} else {
 			out.Set(key, nil)
 		}

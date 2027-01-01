@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/binderr"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
@@ -134,7 +135,7 @@ func (s Settings) LoopbackOnly() bool {
 // addresses, the machine's IPv4 addresses that are not loopback.
 func (s Settings) PanelURL(addresses []string) (string, error) {
 	if s.PublicURL != "" {
-		return decodeUTF8([]byte(s.PublicURL)), nil
+		return httpx.DecodeUTF8([]byte(s.PublicURL)), nil
 	}
 	host := s.PublicHost
 	if host == "" {
@@ -155,7 +156,7 @@ func (s Settings) PanelURL(addresses []string) (string, error) {
 		host = "[" + host + "]"
 	}
 	protocol := s.protocol()
-	url := protocol + "://" + decodeUTF8([]byte(host))
+	url := protocol + "://" + httpx.DecodeUTF8([]byte(host))
 	if (protocol == "https" && s.Port == 443) || (protocol == "http" && s.Port == 80) {
 		return url, nil
 	}
@@ -185,7 +186,7 @@ func addresses(ifaces []Interface) []string {
 func (s Settings) Announcement() ([]byte, error) {
 	publicKey := ""
 	if raw, err := os.ReadFile(s.PubKeyPath); err == nil {
-		publicKey = jsTrim(decodeUTF8(raw))
+		publicKey = jsTrim(httpx.DecodeUTF8(raw))
 	}
 	ifaces, err := s.interfaces()
 	if err != nil {
@@ -201,7 +202,7 @@ func (s Settings) Announcement() ([]byte, error) {
 		return nil, err
 	}
 	out := []byte(`{"type":"neodesk-announce","version":` + strconv.Itoa(protocolVersion) + `,"server":{"name":`)
-	out = appendJSONString(out, decodeUTF8([]byte(name)))
+	out = appendJSONString(out, httpx.DecodeUTF8([]byte(name)))
 	out = append(out, `,"version":`...)
 	out = appendJSONString(out, s.Version)
 	out = append(out, `,"port":`...)

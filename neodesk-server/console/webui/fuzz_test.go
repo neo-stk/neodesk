@@ -43,14 +43,13 @@ func FuzzHandlePath(f *testing.F) {
 
 	watched := &watchedFiles{}
 	var hosts []*Host
-	for _, base := range []string{"", "/app2"} {
+	for _, root := range []string{dir, copySite(f, "/app2")} {
 		for _, production := range []bool{true, false} {
-			hosts = append(hosts, newHost(Options{Dir: dir, Base: &base, Production: production, Session: sessionFromHeader}, dir, watched))
+			hosts = append(hosts, newHost(Options{Dir: root, Production: production, Session: sessionFromHeader}, root, watched))
 		}
 	}
 	watched.take()
 	methods := []string{"GET", "HEAD", "POST", "DELETE"}
-	inside := dir + string(filepath.Separator)
 
 	f.Fuzz(func(t *testing.T, target string, choice uint8) {
 		h := hosts[int(choice)%len(hosts)]
@@ -76,8 +75,8 @@ func FuzzHandlePath(f *testing.F) {
 			h.NotFound(rec, r)
 		}
 		for _, access := range watched.take() {
-			if access.name != dir && !strings.HasPrefix(access.name, inside) {
-				t.Fatalf("%s %q: %s of %s, outside the build in %s", method, target, access.op, access.name, dir)
+			if access.name != h.dir && !strings.HasPrefix(access.name, h.dir+string(filepath.Separator)) {
+				t.Fatalf("%s %q: %s of %s, outside the build in %s", method, target, access.op, access.name, h.dir)
 			}
 			if filepath.Clean(access.name) != access.name || strings.Contains(access.name, "\x00") {
 				t.Fatalf("%s %q: %s of the odd name %q", method, target, access.op, access.name)

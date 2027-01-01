@@ -45,7 +45,7 @@ func TestPeriodAppliesToEveryReportWithDatedRows(t *testing.T) {
 			}
 		}
 		now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
-		e := New(Options{DB: db, Now: func() time.Time { return now }, Location: time.UTC})
+		e := New(Options{DB: db, Now: func() time.Time { return now }})
 		from, to := jsbind.String("2026-11-01"), jsbind.String("2026-11-05")
 		for _, c := range []struct {
 			typ      string
@@ -108,7 +108,7 @@ func TestLastChecksUsesIndexAndBreaksTimestampTies(t *testing.T) {
 				t.Fatalf("%s: %v", q, err)
 			}
 		}
-		e := New(Options{DB: db, Now: func() time.Time { return time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC) }, Location: time.UTC})
+		e := New(Options{DB: db, Now: func() time.Time { return time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC) }})
 		f := Filters{from: "2026-11-01T00:00:00.000Z", to: "2026-11-05T23:59:59.999Z"}
 		if !db.IsPostgres() {
 			q, args, err := e.lastChecksQuery(f)

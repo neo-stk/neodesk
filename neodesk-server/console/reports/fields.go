@@ -2,12 +2,14 @@ package reports
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // MaxFieldColumns is the most field columns a report shows.
@@ -48,19 +50,10 @@ func (d *DeviceFields) active() bool {
 // by first when it is no picked column, then the picked ones.
 func (d *DeviceFields) keys() []string {
 	out := make([]string, 0, len(d.Columns)+1)
-	if d.GroupBy != "" && !contains(d.Columns, d.GroupBy) {
+	if d.GroupBy != "" && !slices.Contains(d.Columns, d.GroupBy) {
 		out = append(out, d.GroupBy)
 	}
 	return append(out, d.Columns...)
-}
-
-func contains(list []string, s string) bool {
-	for _, item := range list {
-		if item == s {
-			return true
-		}
-	}
-	return false
 }
 
 // describe is the list of the field columns for the answer: key, label
@@ -78,11 +71,6 @@ func (d *DeviceFields) describe() []any {
 	return out
 }
 
-// deviceCells reads the values of the fields for devices.
-func (d *DeviceFields) deviceCells(ctx context.Context, ids []string) (map[string]map[string]devicefields.Cell, error) {
-	return d.Service.Cells(ctx, d.Fields, ids)
-}
-
 // jsonValue is a field value as a report's JSON carries it.
 func jsonValue(c devicefields.Cell, found bool) any {
 	if !found {
@@ -90,11 +78,7 @@ func jsonValue(c devicefields.Cell, found bool) any {
 	}
 	switch v := c.Field.Value(c.Stored).(type) {
 	case []string:
-		list := make([]any, len(v))
-		for i, s := range v {
-			list[i] = s
-		}
-		return list
+		return anylist.Of(v)
 	default:
 		return v
 	}
@@ -154,7 +138,7 @@ type fieldRows struct {
 // field's value, keeping their order within a group. The rows given stay
 // as they are.
 func (d *DeviceFields) withFields(ctx context.Context, rows []*goapi.Object, ids []string) (fieldRows, error) {
-	cells, err := d.deviceCells(ctx, ids)
+	cells, err := d.Service.Cells(ctx, d.Fields, ids)
 	if err != nil {
 		return fieldRows{}, err
 	}
@@ -189,15 +173,6 @@ func (d *DeviceFields) withFields(ctx context.Context, rows []*goapi.Object, ids
 	return sorted, nil
 }
 
-// list is the rows as a report's list.
-func list(rows []*goapi.Object) []any {
-	out := make([]any, len(rows))
-	for i, row := range rows {
-		out[i] = row
-	}
-	return out
-}
-
 // deviceFieldsOf adds to the device report its device list with the field
 // columns, the columns' description and, when grouped, the groups: the
 // group field's text value (null for the devices without one) with how
@@ -214,8 +189,8 @@ func (e *Engine) deviceFieldsOf(ctx context.Context, d *DeviceFields, peers []pe
 		return nil, err
 	}
 	data.Set("device_fields", d.describe())
-	data.Set("devices", list(r.json))
-	text := map[string][]any{"devices": list(r.text)}
+	data.Set("devices", anylist.Of(r.json))
+	text := map[string][]any{"devices": anylist.Of(r.text)}
 	if d.GroupBy == "" {
 		return text, nil
 	}

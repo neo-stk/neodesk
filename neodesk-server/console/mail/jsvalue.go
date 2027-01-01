@@ -87,8 +87,6 @@ func (v value) member(name string) value {
 	return v.members[name]
 }
 
-func (v value) isUndefined() bool { return v.kind == kindUndefined }
-
 // truthy is !!v.
 func (v value) truthy() bool {
 	switch v.kind {

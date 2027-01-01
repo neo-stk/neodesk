@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // clock is a time that moves only when told to, also by the writer's
@@ -122,7 +123,7 @@ func tryOpen(dir string, o FileOptions, dirSync func(string) error) (*opened, er
 			if ot.dirSync != nil {
 				return ot.dirSync(d)
 			}
-			return syncDir(d)
+			return files.SyncDir(d)
 		}
 	})
 	if err != nil {
@@ -153,8 +154,8 @@ func read(t *testing.T, path string) string {
 
 func TestFileAppendsLinesAndSyncsThem(t *testing.T) {
 	w := openTest(t, FileOptions{})
-	if want := filepath.Join(w.dir, "wazuh", "neodesk.json"); w.Path() != want {
-		t.Fatalf("path %s, want %s", w.Path(), want)
+	if want := filepath.Join(w.dir, "wazuh", "neodesk.json"); w.path != want {
+		t.Fatalf("path %s, want %s", w.path, want)
 	}
 	for _, batch := range [][][]byte{lines(`{"a":1}`, `{"b":2}`), lines(`{"c":3}`)} {
 		n, err := w.Write(context.Background(), batch)
@@ -162,11 +163,11 @@ func TestFileAppendsLinesAndSyncsThem(t *testing.T) {
 			t.Fatalf("wrote %d: %v", n, err)
 		}
 		// what Write confirmed is synced
-		if fi, _ := os.Stat(w.Path()); w.last().synced != fi.Size() {
+		if fi, _ := os.Stat(w.path); w.last().synced != fi.Size() {
 			t.Fatalf("synced %d of %d bytes", w.last().synced, fi.Size())
 		}
 	}
-	if got := read(t, w.Path()); got != "{\"a\":1}\n{\"b\":2}\n{\"c\":3}\n" {
+	if got := read(t, w.path); got != "{\"a\":1}\n{\"b\":2}\n{\"c\":3}\n" {
 		t.Fatalf("file holds %q", got)
 	}
 }
@@ -186,8 +187,8 @@ func TestFileModes(t *testing.T) {
 	if _, err := w.Write(context.Background(), lines("{}")); err != nil {
 		t.Fatal(err)
 	}
-	fi, _ := os.Stat(w.Path())
-	di, _ := os.Stat(filepath.Dir(w.Path()))
+	fi, _ := os.Stat(w.path)
+	di, _ := os.Stat(filepath.Dir(w.path))
 	if fi.Mode().Perm() != 0o640 || di.Mode().Perm() != 0o750 {
 		t.Fatalf("file %v, folder %v", fi.Mode().Perm(), di.Mode().Perm())
 	}
@@ -199,15 +200,15 @@ func TestFileModes(t *testing.T) {
 	}
 	// a file and folder of ours someone opened up are closed again
 	_ = w.Close()
-	if err := os.Chmod(w.Path(), 0o666); err != nil {
+	if err := os.Chmod(w.path, 0o666); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(filepath.Dir(w.Path()), 0o777); err != nil {
+	if err := os.Chmod(filepath.Dir(w.path), 0o777); err != nil {
 		t.Fatal(err)
 	}
 	w2 := openIn(t, w.dir, FileOptions{})
-	fi, _ = os.Stat(w2.Path())
-	di, _ = os.Stat(filepath.Dir(w2.Path()))
+	fi, _ = os.Stat(w2.path)
+	di, _ = os.Stat(filepath.Dir(w2.path))
 	if fi.Mode().Perm() != 0o640 || di.Mode().Perm() != 0o750 {
 		t.Fatalf("after opening again: file %v, folder %v", fi.Mode().Perm(), di.Mode().Perm())
 	}
@@ -257,10 +258,10 @@ func TestFileRefusesLinks(t *testing.T) {
 
 	// a link that appears after the start is refused on the next write
 	w := openTest(t, FileOptions{})
-	if err := os.Remove(w.Path()); err != nil {
+	if err := os.Remove(w.path); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(victim, w.Path()); err != nil {
+	if err := os.Symlink(victim, w.path); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := w.Write(context.Background(), lines("{}")); n != 0 || err == nil || OutcomeOf(err) != Retry {
@@ -297,7 +298,7 @@ func TestFileRefusesWhatIsNotOneLine(t *testing.T) {
 		if n != 1 || !errors.As(err, &le) || le.Index != 1 || !errors.Is(err, ErrNotOneLine) || OutcomeOf(err) != Final {
 			t.Fatalf("%q: wrote %d: %v", bad, n, err)
 		}
-		if got := read(t, w.Path()); got != "{\"ok\":1}\n" {
+		if got := read(t, w.path); got != "{\"ok\":1}\n" {
 			t.Fatalf("%q: file holds %q", bad, got)
 		}
 	}
@@ -328,13 +329,13 @@ func TestFileRotates(t *testing.T) {
 	numbered(t, w, 0, 400, 7)
 	var all []string
 	for _, name := range []string{".3", ".2", ".1", ""} {
-		b := read(t, w.Path()+name)
+		b := read(t, w.path+name)
 		if len(b) > 1000 || !strings.HasSuffix(b, "\n") {
 			t.Fatalf("%s: %d bytes, ends %q", name, len(b), b[len(b)-3:])
 		}
 		all = append(all, strings.Split(strings.TrimSuffix(b, "\n"), "\n")...)
 	}
-	if _, err := os.Stat(w.Path() + ".4"); !os.IsNotExist(err) {
+	if _, err := os.Stat(w.path + ".4"); !os.IsNotExist(err) {
 		t.Fatalf(".4 exists: %v", err)
 	}
 	// the kept files hold the newest lines, in order, each once
@@ -357,14 +358,14 @@ func TestFileRotationAgeAndHardLimit(t *testing.T) {
 	o := FileOptions{MaxBytes: 1000, HardMaxBytes: 3000, Keep: 3, MinAge: time.Hour, Rate: 1e9, Burst: 1000}
 	w := openTest(t, o)
 	numbered(t, w, 0, 25, 5) // about 1250 bytes: the first rotation may happen at once
-	if _, err := os.Stat(w.Path() + ".1"); err != nil {
+	if _, err := os.Stat(w.path + ".1"); err != nil {
 		t.Fatalf("no first rotation: %v", err)
 	}
 	_ = w.Close()
 	// a restart doesn't make the file old enough
 	w = openIn(t, w.dir, o)
 	numbered(t, w, 25, 50, 5) // about 2500 bytes in the new file
-	if _, err := os.Stat(w.Path() + ".2"); !os.IsNotExist(err) {
+	if _, err := os.Stat(w.path + ".2"); !os.IsNotExist(err) {
 		t.Fatalf("rotated again within MinAge after a restart: %v", err)
 	}
 	var b [][]byte
@@ -375,14 +376,14 @@ func TestFileRotationAgeAndHardLimit(t *testing.T) {
 	if !errors.Is(err, ErrFull) || OutcomeOf(err) != Retry || n == 0 || n == len(b) {
 		t.Fatalf("at the hard limit: %d, %v", n, err)
 	}
-	if fi, _ := os.Stat(w.Path()); fi.Size() > 3000 {
+	if fi, _ := os.Stat(w.path); fi.Size() > 3000 {
 		t.Fatalf("file of %d bytes past the hard limit", fi.Size())
 	}
 	w.clock.add(time.Hour)
 	if m, err := w.Write(context.Background(), b[n:]); err != nil || m != len(b)-n {
 		t.Fatalf("after MinAge: %d, %v", m, err)
 	}
-	all := read(t, w.Path()+".2") + read(t, w.Path()+".1") + read(t, w.Path())
+	all := read(t, w.path+".2") + read(t, w.path+".1") + read(t, w.path)
 	for j := 0; j < 100; j++ {
 		if c := strings.Count(all, fmt.Sprintf(`{"n":%06d,`, j)); c != 1 {
 			t.Fatalf("line %d is there %d times", j, c)
@@ -416,7 +417,7 @@ func (s *fileSizes) check() {
 func TestFileFailures(t *testing.T) {
 	w := openTest(t, FileOptions{})
 	ctx := context.Background()
-	sizes := &fileSizes{t: t, path: w.Path()}
+	sizes := &fileSizes{t: t, path: w.path}
 	if _, err := w.Write(ctx, lines(`{"a":1}`)); err != nil {
 		t.Fatal(err)
 	}
@@ -433,7 +434,7 @@ func TestFileFailures(t *testing.T) {
 		t.Fatalf("again: %d, %v", n, err)
 	}
 	sizes.check()
-	if got := read(t, w.Path()); got != "{\"a\":1}\n{\"b\":2}\n{\"c\n{\"c\":3}\n" {
+	if got := read(t, w.path); got != "{\"a\":1}\n{\"b\":2}\n{\"c\n{\"c\":3}\n" {
 		t.Fatalf("file holds %q", got)
 	}
 
@@ -448,8 +449,8 @@ func TestFileFailures(t *testing.T) {
 	if n, err := w.Write(ctx, lines(`{"d":4}`, `{"e":5}`)); n != 2 || err != nil {
 		t.Fatalf("after the failed sync: %d, %v", n, err)
 	}
-	if strings.Count(read(t, w.Path()), `{"d":4}`) != 1 || w.last().syncs <= syncs {
-		t.Fatalf("file holds %q", read(t, w.Path()))
+	if strings.Count(read(t, w.path), `{"d":4}`) != 1 || w.last().syncs <= syncs {
+		t.Fatalf("file holds %q", read(t, w.path))
 	}
 	sizes.check()
 
@@ -457,14 +458,14 @@ func TestFileFailures(t *testing.T) {
 	w.last().failSync = syscall.EIO
 	_, _ = w.Write(ctx, lines(`{"f":6}`))
 	w.last().failSync = syscall.EIO
-	before := read(t, w.Path())
-	if n, err := w.Write(ctx, lines(`{"g":7}`)); n != 0 || err == nil || read(t, w.Path()) != before {
+	before := read(t, w.path)
+	if n, err := w.Write(ctx, lines(`{"g":7}`)); n != 0 || err == nil || read(t, w.path) != before {
 		t.Fatalf("wrote while a sync was due: %d, %v", n, err)
 	}
 	if n, err := w.Write(ctx, lines(`{"f":6}`, `{"g":7}`)); n != 2 || err != nil {
 		t.Fatal(n, err)
 	}
-	if got := read(t, w.Path()); strings.Count(got, `{"f":6}`) != 1 || strings.Count(got, `{"g":7}`) != 1 {
+	if got := read(t, w.path); strings.Count(got, `{"f":6}`) != 1 || strings.Count(got, `{"g":7}`) != 1 {
 		t.Fatalf("file holds %q", got)
 	}
 	sizes.check()
@@ -505,10 +506,10 @@ func TestFileFolderSync(t *testing.T) {
 	if n, err := w.Write(context.Background(), lines(`{"a":1}`)); n != 1 || err != nil {
 		t.Fatalf("after: %d, %v", n, err)
 	}
-	if strings.Count(read(t, w.Path()), `{"a":1}`) != 1 {
-		t.Fatalf("file holds %q", read(t, w.Path()))
+	if strings.Count(read(t, w.path), `{"a":1}`) != 1 {
+		t.Fatalf("file holds %q", read(t, w.path))
 	}
-	if len(synced) == 0 || synced[len(synced)-1] != filepath.Dir(w.Path()) {
+	if len(synced) == 0 || synced[len(synced)-1] != filepath.Dir(w.path) {
 		t.Fatalf("synced %v", synced)
 	}
 }
@@ -519,16 +520,16 @@ func TestFileDeletedOrReplaced(t *testing.T) {
 	if _, err := w.Write(ctx, lines(`{"a":1}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(w.Path()); err != nil {
+	if err := os.Remove(w.path); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := w.Write(ctx, lines(`{"b":2}`)); n != 1 || err != nil {
 		t.Fatalf("after deletion: %d, %v", n, err)
 	}
-	if got := read(t, w.Path()); got != "{\"b\":2}\n" {
+	if got := read(t, w.path); got != "{\"b\":2}\n" {
 		t.Fatalf("file holds %q", got)
 	}
-	if fi, _ := os.Stat(w.Path()); fi.Mode().Perm() != FileMode {
+	if fi, _ := os.Stat(w.path); fi.Mode().Perm() != FileMode {
 		t.Fatalf("new file has mode %v", fi.Mode().Perm())
 	}
 	// someone puts another file there, ending in half a line
@@ -536,17 +537,17 @@ func TestFileDeletedOrReplaced(t *testing.T) {
 	if err := os.WriteFile(other, []byte("{\"x\":0}\n{\"half"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Rename(other, w.Path()); err != nil {
+	if err := os.Rename(other, w.path); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := w.Write(ctx, lines(`{"c":3}`)); n != 1 || err != nil {
 		t.Fatalf("after replacement: %d, %v", n, err)
 	}
-	if got := read(t, w.Path()); got != "{\"x\":0}\n{\"half\n{\"c\":3}\n" {
+	if got := read(t, w.path); got != "{\"x\":0}\n{\"half\n{\"c\":3}\n" {
 		t.Fatalf("file holds %q", got)
 	}
 	// the folder is gone
-	if err := os.RemoveAll(filepath.Dir(w.Path())); err != nil {
+	if err := os.RemoveAll(filepath.Dir(w.path)); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := w.Write(ctx, lines(`{"d":4}`)); n != 1 || err != nil {
@@ -603,7 +604,7 @@ func TestFileOneWriterPerPath(t *testing.T) {
 		t.Fatal("a closed writer wrote")
 	}
 	// another process holding the file's lock
-	f, err := os.OpenFile(w.Path(), os.O_RDWR, 0)
+	f, err := os.OpenFile(w.path, os.O_RDWR, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -649,7 +650,7 @@ func TestFilePacing(t *testing.T) {
 	if n, err := w.Write(canceled, many(3)); n != 0 || !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled: %d, %v", n, err)
 	}
-	if strings.Count(read(t, w.Path()), "\n") != 17 {
+	if strings.Count(read(t, w.path), "\n") != 17 {
 		t.Fatal("wrong number of lines")
 	}
 }
@@ -674,7 +675,7 @@ func TestFileConcurrentWrites(t *testing.T) {
 		}(g)
 	}
 	wg.Wait()
-	matches, _ := filepath.Glob(w.Path() + "*")
+	matches, _ := filepath.Glob(w.path + "*")
 	total := 0
 	for _, m := range matches {
 		for _, l := range bytes.Split(bytes.TrimSuffix([]byte(read(t, m)), []byte("\n")), []byte("\n")) {

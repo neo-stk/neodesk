@@ -5,8 +5,10 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
@@ -70,11 +72,11 @@ func (s *Service) lanNotification(row *goapi.Object) (*goapi.Object, float64) {
 	if row.Get("id") == nil {
 		return nil, 0
 	}
-	deviceID := goapi.String(orValue(row.Get("device_id"), ""))
-	createdAt, ms := s.createdAt(orValue(row.Get("created_at"), row.Get("updated_at")))
+	deviceID := goapi.String(goapi.Or(row.Get("device_id"), ""))
+	createdAt, ms := s.createdAt(goapi.Or(row.Get("created_at"), row.Get("updated_at")))
 	return goapi.NewObject(
 		"id", "registration:lan:"+goapi.String(row.Get("id")),
-		"title", orValue(row.Get("hostname"), deviceID),
+		"title", goapi.Or(row.Get("hostname"), deviceID),
 		"message", message(deviceID, row.Get("platform"), row.Get("ip_address")),
 		"icon", "how_to_reg",
 		"link", "/registrations",
@@ -83,9 +85,9 @@ func (s *Service) lanNotification(row *goapi.Object) (*goapi.Object, float64) {
 		"kind", "registration",
 		"source", "lan",
 		"device_id", deviceID,
-		"hostname", goapi.String(orValue(row.Get("hostname"), "")),
-		"platform", goapi.String(orValue(row.Get("platform"), "")),
-		"ip", goapi.String(orValue(row.Get("ip_address"), "")),
+		"hostname", goapi.String(goapi.Or(row.Get("hostname"), "")),
+		"platform", goapi.String(goapi.Or(row.Get("platform"), "")),
+		"ip", goapi.String(goapi.Or(row.Get("ip_address"), "")),
 		"status", "pending",
 	), ms
 }
@@ -102,7 +104,7 @@ func (s *Service) enrollmentNotification(v any) (*goapi.Object, float64) {
 	createdAt, ms := s.createdAt(enrollment.Get("created_at"))
 	return goapi.NewObject(
 		"id", "registration:enrollment:"+deviceID,
-		"title", orValue(enrollment.Get("hostname"), deviceID),
+		"title", goapi.Or(enrollment.Get("hostname"), deviceID),
 		"message", message(deviceID, enrollment.Get("platform"), enrollment.Get("ip")),
 		"icon", "how_to_reg",
 		"link", "/registrations",
@@ -111,9 +113,9 @@ func (s *Service) enrollmentNotification(v any) (*goapi.Object, float64) {
 		"kind", "registration",
 		"source", "enrollment",
 		"device_id", deviceID,
-		"hostname", goapi.String(orValue(enrollment.Get("hostname"), "")),
-		"platform", goapi.String(orValue(enrollment.Get("platform"), "")),
-		"ip", goapi.String(orValue(enrollment.Get("ip"), "")),
+		"hostname", goapi.String(goapi.Or(enrollment.Get("hostname"), "")),
+		"platform", goapi.String(goapi.Or(enrollment.Get("platform"), "")),
+		"ip", goapi.String(goapi.Or(enrollment.Get("ip"), "")),
 		"status", "pending",
 	), ms
 }
@@ -126,7 +128,7 @@ func (s *Service) createdAt(value any) (string, float64) {
 	if !goapi.Truthy(value) || !ok {
 		ms = float64(s.now().UnixMilli())
 	}
-	return isoString(ms), ms
+	return httpx.ISOTime(time.UnixMilli(int64(ms))), ms
 }
 
 // message is [deviceId, platform, ip].filter(Boolean).join(' · ').

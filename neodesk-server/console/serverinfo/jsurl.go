@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // jsURL holds the parts of a URL as "new URL(text)" reports them in
@@ -369,8 +371,8 @@ func percentDecode(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
 	for i := 0; i < len(s); i++ {
-		if s[i] == '%' && i+2 < len(s) && isHexDigit(s[i+1]) && isHexDigit(s[i+2]) {
-			b.WriteByte(hexValue(s[i+1])<<4 | hexValue(s[i+2]))
+		if s[i] == '%' && i+2 < len(s) && httpx.IsHex(s[i+1]) && httpx.IsHex(s[i+2]) {
+			b.WriteByte(httpx.HexValue(s[i+1])<<4 | httpx.HexValue(s[i+2]))
 			i += 2
 			continue
 		}
@@ -445,10 +447,10 @@ func parseIPv4Number(s string) (uint64, bool) {
 	}
 	var n uint64
 	for i := 0; i < len(s); i++ {
-		if !isHexDigit(s[i]) {
+		if !httpx.IsHex(s[i]) {
 			return 0, false
 		}
-		digit := uint64(hexValue(s[i]))
+		digit := uint64(httpx.HexValue(s[i]))
 		if digit >= base {
 			return 0, false
 		}
@@ -482,8 +484,8 @@ func parseIPv6(s string) (address [8]uint16, ok bool) {
 			continue
 		}
 		value, length := uint16(0), 0
-		for length < 4 && i < len(s) && isHexDigit(s[i]) {
-			value = value<<4 | uint16(hexValue(s[i]))
+		for length < 4 && i < len(s) && httpx.IsHex(s[i]) {
+			value = value<<4 | uint16(httpx.HexValue(s[i]))
 			i++
 			length++
 		}
@@ -627,20 +629,6 @@ func isASCIIAlpha(c byte) bool {
 
 func isASCIIAlphanumeric(c byte) bool {
 	return isASCIIAlpha(c) || c >= '0' && c <= '9'
-}
-
-func isHexDigit(c byte) bool {
-	return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
-}
-
-func hexValue(c byte) byte {
-	switch {
-	case c >= 'a':
-		return c - 'a' + 10
-	case c >= 'A':
-		return c - 'A' + 10
-	}
-	return c - '0'
 }
 
 func isASCII(s string) bool {

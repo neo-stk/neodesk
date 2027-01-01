@@ -27,7 +27,7 @@ func TestAlertSweepsCoverTheReach(t *testing.T) {
 		withPageSize(t, 2)
 		af := newAlertFleet(t, db, ScopeServer, "")
 		af.exec(`UPDATE wazuh_connections SET request_budget = 4 WHERE id = ?`, af.c.ID)
-		if _, _, err := af.s.UpdateAlertImport(t.Context(), af.c.ID, AlertImportInput{ReachMinutes: ptr(2)}); err != nil {
+		if _, _, err := af.s.UpdateAlertImport(t.Context(), af.c.ID, AlertImportInput{ReachMinutes: new(2)}); err != nil {
 			t.Fatal(err)
 		}
 		af.switchOn(0)

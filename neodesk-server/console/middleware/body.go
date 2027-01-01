@@ -216,7 +216,7 @@ func parseJSONBody(r *http.Request, state *bodyState, limit int64) *BodyError {
 		return nil
 	}
 	name := "utf-8"
-	if param := strings.ToLower(latin1(mt.params["charset"])); param != "" {
+	if param := strings.ToLower(httpx.Latin1(mt.params["charset"])); param != "" {
 		name = param
 	}
 	if !strings.HasPrefix(name, "utf-") {
@@ -251,7 +251,7 @@ func parseFormBody(r *http.Request, state *bodyState, limit int64) *BodyError {
 		return nil
 	}
 	name := "utf-8"
-	if param := strings.ToLower(latin1(mt.params["charset"])); param != "" {
+	if param := strings.ToLower(httpx.Latin1(mt.params["charset"])); param != "" {
 		name = param
 	}
 	if name != "utf-8" {

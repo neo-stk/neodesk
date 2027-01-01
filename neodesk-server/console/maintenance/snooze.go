@@ -35,14 +35,10 @@ const MaxSnooze = 366 * 24 * time.Hour
 
 const snoozeColumns = `s.id, s.rule_id, s.device_id, s.until_ms, s.created_by, s.created_by_id, s.created_ms`
 
-func scanSnooze(row interface{ Scan(...any) error }, withName bool) (*Snooze, error) {
+func scanSnooze(row interface{ Scan(...any) error }) (*Snooze, error) {
 	var s Snooze
-	dest := []any{&s.ID, &s.RuleID, &s.DeviceID, &s.UntilMS, &s.CreatedBy, &s.CreatedByID, &s.CreatedMS}
 	var name *string
-	if withName {
-		dest = append(dest, &name)
-	}
-	if err := row.Scan(dest...); err != nil {
+	if err := row.Scan(&s.ID, &s.RuleID, &s.DeviceID, &s.UntilMS, &s.CreatedBy, &s.CreatedByID, &s.CreatedMS, &name); err != nil {
 		return nil, err
 	}
 	if name != nil {
@@ -64,7 +60,7 @@ func ActiveSnoozes(ctx context.Context, q store.Querier, now time.Time) ([]*Snoo
 	defer rows.Close()
 	out := []*Snooze{}
 	for rows.Next() {
-		s, err := scanSnooze(rows, true)
+		s, err := scanSnooze(rows)
 		if err != nil {
 			return nil, fmt.Errorf("read a paused rule: %w", err)
 		}
@@ -129,7 +125,7 @@ func (s *Service) resumeSnoozes(ctx context.Context, now time.Time) {
 	}
 	var due []*Snooze
 	for rows.Next() {
-		if sz, err := scanSnooze(rows, true); err == nil {
+		if sz, err := scanSnooze(rows); err == nil {
 			due = append(due, sz)
 		}
 	}

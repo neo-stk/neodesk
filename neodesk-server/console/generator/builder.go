@@ -23,6 +23,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
@@ -846,7 +847,7 @@ type progressWriter struct {
 
 func (p *progressWriter) Write(b []byte) (int, error) {
 	text := p.pending + decodeUTF8(b)
-	lines := splitLines(text)
+	lines := jsbind.Lines(text)
 	p.pending = lines[len(lines)-1]
 	for _, line := range lines[:len(lines)-1] {
 		reportProgress(line, p.report)

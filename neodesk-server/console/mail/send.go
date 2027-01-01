@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/message"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/smtpwire"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // Email is a mail for SendEmail: who gets it and what it says. The
@@ -96,10 +97,7 @@ func (s *Service) wordsIn(lang string) mailWords {
 		lang = b.DefaultLang
 	}
 	say := func(key string, pairs ...string) string {
-		vars := make([]any, len(pairs))
-		for i, p := range pairs {
-			vars[i] = p
-		}
+		vars := anylist.Of(pairs)
 		text := b.Translate(lang, key, i18n.V(vars...))
 		if text == key {
 			return ""
@@ -305,7 +303,7 @@ func splitRecipients(to []string, list bool) []string {
 func (s *Service) finish(ctx context.Context, t *transporter, to []string, list bool, built brandmail.Built, unreadable error) (bool, error) {
 	err := unreadable
 	if err == nil {
-		err = s.sendBuilt(ctx, t, to, list, built)
+		err = s.sendBuiltWith(ctx, t, to, list, built, nil)
 	}
 	if err != nil {
 		s.log.Error("Send failed: " + err.Error())
@@ -317,11 +315,6 @@ func (s *Service) finish(ctx context.Context, t *transporter, to []string, list 
 
 // errNotRendered refuses a mail that brandmail did not lay out.
 var errNotRendered = errors.New("the mail was not laid out by brandmail")
-
-// sendBuilt hands a rendered mail to the transport.
-func (s *Service) sendBuilt(ctx context.Context, t *transporter, to []string, list bool, built brandmail.Built) error {
-	return s.sendBuiltWith(ctx, t, to, list, built, nil)
-}
 
 // Attachment is a file a mail carries.
 type Attachment = message.Attachment
@@ -352,7 +345,7 @@ func (s *Service) SendWithFiles(ctx context.Context, to string, m brandmail.Mail
 	return nil
 }
 
-// sendBuiltWith is sendBuilt with files.
+// sendBuiltWith hands a rendered mail, with files if any, to the transport.
 func (s *Service) sendBuiltWith(ctx context.Context, t *transporter, to []string, list bool, built brandmail.Built, files []Attachment) error {
 	if !built.Rendered() {
 		return errNotRendered
@@ -429,21 +422,12 @@ func (s *Service) sender(t *transporter) (string, error) {
 // the transport with nodemailer's; the console's code sends with
 // SendEmail, and TestNothingSendsUnbranded keeps it that way.
 func (s *Service) SendUnbranded(ctx context.Context, m RawEmail) (bool, error) {
-	return s.deliverRaw(ctx, m, nil)
-}
-
-// deliverRaw sends a message as it is. unreadable is as for sendBranded.
-func (s *Service) deliverRaw(ctx context.Context, m RawEmail, unreadable error) (bool, error) {
 	t := s.transporterFor(ctx)
 	if t == nil {
 		s.log.Warn("Cannot send — no SMTP config")
 		return false, nil
 	}
-	err := unreadable
-	if err == nil {
-		err = s.sendRaw(ctx, t, m)
-	}
-	if err != nil {
+	if err := s.sendRaw(ctx, t, m); err != nil {
 		s.log.Error("Send failed: " + err.Error())
 		return false, nil
 	}
@@ -604,10 +588,6 @@ func publicHost(value string) string {
 	}
 	return value
 }
-
-// escapeHTML is the console's escapeHtml: &, <, > and the double quote.
-// The single quote stays.
-var escapeHTML = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;").Replace
 
 // Threaded is a mail that belongs to a conversation by mail: a ticket's
 // mails to the person who wrote in. The sender chooses its Message-ID, so

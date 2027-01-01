@@ -47,5 +47,5 @@ func (c *Client) clientAudit(ctx context.Context, name, path string, filters any
 		logging.Logf("goapi", "%s error: %s", name, e.Message)
 		return nil
 	}
-	return NewObject("data", or(rows, []any{}), "total", or(total, float64(0)))
+	return NewObject("data", Or(rows, []any{}), "total", Or(total, float64(0)))
 }

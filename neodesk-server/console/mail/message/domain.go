@@ -149,39 +149,8 @@ func fallbackToUnicode(t *unicodeTables, domain string) (string, error) {
 	})
 }
 
-func fallbackAdapt(delta, count int64, first bool) int64 {
-	if first {
-		delta /= punyDamp
-	} else {
-		delta >>= 1
-	}
-	delta += delta / count
-	k := int64(0)
-	for delta > (punyBase-punyTMin)*punyTMax>>1 {
-		delta /= punyBase - punyTMin
-		k += punyBase
-	}
-	return k + (punyBase-punyTMin+1)*delta/(delta+punySkew)
-}
-
-func fallbackThreshold(k, bias int64) int64 {
-	switch {
-	case k <= bias:
-		return punyTMin
-	case k >= bias+punyTMax:
-		return punyTMax
-	}
-	return k - bias
-}
-
 // fallbackEncode returns the Punycode form of a label.
 func fallbackEncode(label []rune) (string, error) {
-	digitChar := func(digit int64) byte {
-		if digit < 26 {
-			return byte(digit + 'a')
-		}
-		return byte(digit + 22)
-	}
 	var out []byte
 	for _, r := range label {
 		if r < 0x80 {
@@ -215,15 +184,15 @@ func fallbackEncode(label []rune) (string, error) {
 			if int64(r) == n {
 				q := delta
 				for k := int64(punyBase); ; k += punyBase {
-					threshold := fallbackThreshold(k, bias)
+					threshold := punyThreshold(k, bias)
 					if q < threshold {
 						break
 					}
-					out = append(out, digitChar(threshold+(q-threshold)%(punyBase-threshold)))
+					out = append(out, punyDigit(threshold+(q-threshold)%(punyBase-threshold)))
 					q = (q - threshold) / (punyBase - threshold)
 				}
-				out = append(out, digitChar(q))
-				bias = fallbackAdapt(delta, int64(handled+1), handled == basic)
+				out = append(out, punyDigit(q))
+				bias = punyAdapt(delta, int64(handled+1), handled == basic)
 				delta = 0
 				handled++
 			}
@@ -274,7 +243,7 @@ func fallbackDecode(input string) (string, error) {
 				return "", errPunycode
 			}
 			i += digit * w
-			threshold := fallbackThreshold(k, bias)
+			threshold := punyThreshold(k, bias)
 			if digit < threshold {
 				break
 			}
@@ -284,7 +253,7 @@ func fallbackDecode(input string) (string, error) {
 			w *= punyBase - threshold
 		}
 		count := int64(len(output)) + 1
-		bias = fallbackAdapt(i-oldI, count, oldI == 0)
+		bias = punyAdapt(i-oldI, count, oldI == 0)
 		if i/count > maxInt32-n {
 			return "", errPunycode
 		}

@@ -33,16 +33,13 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // Handlers serves the language routes.
 type Handlers struct {
 	// Bundle holds the loaded languages.
 	Bundle *Bundle
-
-	// Production is the console's production mode (NODE_ENV is
-	// "production"). The routes answer the same in both modes.
-	Production bool
 
 	// SecureCookie says whether the language cookie that Set sends in
 	// answer to r is Secure (the console's rule for its cookies,
@@ -78,22 +75,6 @@ type Handlers struct {
 	// OnChange hears that language code was uploaded or deleted, so the
 	// other instances of the installation read it again; nil for none.
 	OnChange func(code string)
-
-	// nodeCoverage counts on the translations page as the Node console
-	// did: a text the same as English counts as translated, and the
-	// answers leave out the untranslated texts. Only the tests that replay
-	// the recorded answers of the Node console set it.
-	nodeCoverage bool
-	// nodeDirection gives the translations page's list the direction the
-	// Node console gave it: only the file's "rtl", left to right without
-	// it. Only the tests set it, to replay the recorded answers.
-	nodeDirection bool
-	// nodeCoverageName names a language's coverage in the translations
-	// page's list "coverage" and the number of reference keys
-	// "refKeyCount", as the Node console did, instead of
-	// "coverage_percent" and "ref_key_count". Only the tests set it, to replay the recorded
-	// answers.
-	nodeCoverageName bool
 
 	stringsMu sync.Mutex
 	cache     map[string]*stringsEntry
@@ -146,9 +127,8 @@ func fail(w http.ResponseWriter, r *http.Request, status int, message string) {
 }
 
 // Language picks the language of r and, when ?lang= names a language,
-// adds the cookie that remembers it to the answer. The error is always
-// nil: every request gets a language.
-func (h *Handlers) Language(w http.ResponseWriter, r *http.Request) (string, error) {
+// adds the cookie that remembers it to the answer.
+func (h *Handlers) Language(w http.ResponseWriter, r *http.Request) string {
 	preferred := ""
 	if h.PreferredLanguage != nil {
 		preferred = h.PreferredLanguage(r)
@@ -157,18 +137,14 @@ func (h *Handlers) Language(w http.ResponseWriter, r *http.Request) (string, err
 	if sel.SetCookie != "" {
 		w.Header().Add("Set-Cookie", sel.SetCookie)
 	}
-	return sel.Lang, nil
+	return sel.Lang
 }
 
 // Languages answers GET /api/i18n/languages: the listed languages keyed by
 // code and as a list sorted by name.
 func (h *Handlers) Languages(w http.ResponseWriter, r *http.Request) {
-	sorted := h.Bundle.sortedList()
-	items := make([]any, len(sorted))
-	for i, e := range sorted {
-		items[i] = e
-	}
-	send(w, r, http.StatusOK, obj("success", true, "data", h.Bundle.Available(), "list", items))
+	sorted := h.Bundle.AvailableList()
+	send(w, r, http.StatusOK, obj("success", true, "data", h.Bundle.Available(), "list", anylist.Of(sorted)))
 }
 
 // Translations answers GET /api/i18n/translations/{code}: the texts of a
@@ -230,7 +206,7 @@ func (h *Handlers) Upload(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusBadRequest, "No file uploaded")
 		return
 	}
-	translations, err := parseJSON(decodeUTF8(form.data))
+	translations, err := parseJSON(httpx.DecodeUTF8(form.data))
 	if _, isObject := translations.(*Object); err != nil || !isObject {
 		fail(w, r, http.StatusBadRequest, "Invalid JSON file")
 		return
@@ -364,7 +340,7 @@ func (h *Handlers) StringsRevision(lang string) string {
 
 // StringsURL is the address the web app loads a language's strings from.
 func (h *Handlers) StringsURL(lang string) string {
-	return "/api/console/strings/" + encodeURIComponent(lang) + "?v=" + h.StringsRevision(lang)
+	return "/api/console/strings/" + httpx.EncodeURIComponent(lang) + "?v=" + h.StringsRevision(lang)
 }
 
 // Strings answers GET /api/console/strings/{code}: one language's texts

@@ -3,6 +3,8 @@ package chat
 import (
 	"strings"
 	"unicode/utf16"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // extname is the extension of a file name as the old console cut it:
@@ -106,13 +108,9 @@ func contentDisposition(name string) string {
 // hasHexEscape reports whether s has a % followed by two hex digits.
 func hasHexEscape(s string) bool {
 	for i := 0; i+2 < len(s); i++ {
-		if s[i] == '%' && isHex(s[i+1]) && isHex(s[i+2]) {
+		if s[i] == '%' && httpx.IsHex(s[i+1]) && httpx.IsHex(s[i+2]) {
 			return true
 		}
 	}
 	return false
-}
-
-func isHex(c byte) bool {
-	return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
 }

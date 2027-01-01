@@ -101,21 +101,6 @@ func appendQuoted(buf []byte, s string) []byte {
 	return append(buf, quoted...)
 }
 
-// Truthy is !!v.
-func Truthy(v any) bool {
-	switch t := v.(type) {
-	case nil:
-		return false
-	case bool:
-		return t
-	case float64:
-		return t != 0 && !math.IsNaN(t)
-	case string:
-		return t != ""
-	}
-	return true
-}
-
 // isObject is typeof v === 'object' && v !== null: arrays, objects,
 // dates and buffers.
 func isObject(v any) bool {
@@ -142,7 +127,7 @@ func prop(v any, key string) (any, bool) {
 
 // or is a || b, where an undefined a (found false) counts as false.
 func or(a any, found bool, b any) any {
-	if found && Truthy(a) {
+	if found && goapi.Truthy(a) {
 		return a
 	}
 	return b

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 func TestEventLoopbackStages(t *testing.T) {
@@ -42,10 +43,10 @@ func TestEventLoopbackStages(t *testing.T) {
 			if tc.name != "disabled" {
 				// Heartbeats bypass subscription filters and go to the
 				// intended target only.
-				setEvents(t, s, c.ID, EventInput{Enabled: ptr(true), Events: &[]integrations.Type{integrations.DeviceOnline}})
+				setEvents(t, s, c.ID, EventInput{Enabled: new(true), Events: &[]integrations.Type{integrations.DeviceOnline}})
 			}
 			if tc.name == "no indexer login" {
-				if _, _, err := s.Update(ctx, c.ID, Input{IndexerPassword: ptr("")}); err != nil {
+				if _, _, err := s.Update(ctx, c.ID, Input{IndexerPassword: new("")}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -104,7 +105,7 @@ func TestEventLoopbackStages(t *testing.T) {
 				defer close(stopped)
 				for ctx.Err() == nil {
 					q.Step(ctx, nil, nil)
-					waitForPoll(ctx, 10*time.Millisecond)
+					_ = wait.Sleep(ctx, 10*time.Millisecond)
 				}
 			}()
 			t.Cleanup(func() { stop(); <-stopped })

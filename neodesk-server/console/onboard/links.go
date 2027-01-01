@@ -111,11 +111,7 @@ func (c Console) Link(kind, code string) string {
 // neodesk://join/<host[:port]>/<code>, or support instead of join,
 // with ?http=1 for a console on plain HTTP.
 func (c Console) DeepLink(kind, code string) string {
-	verb := "join"
-	if kind == KindSupport {
-		verb = "support"
-	}
-	link := "neodesk://" + verb + "/" + c.hostPort() + "/" + Normalize(code)
+	link := "neodesk://" + kind + "/" + c.hostPort() + "/" + Normalize(code)
 	if !c.HTTPS {
 		link += "?http=1"
 	}

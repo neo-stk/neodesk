@@ -26,7 +26,7 @@ func fieldsSetup(t *testing.T, db *store.DB, s *Service) {
 	fs := devicefields.New(db)
 	s.o.Fields = func() *devicefields.Service { return fs }
 	field := func(org, key, typ string, restricted bool) *devicefields.Field {
-		f, err := fs.Create(ctx, devicefields.Input{OrgID: ptr(org), Key: ptr(key), Label: ptr(key), Type: ptr(typ), Restricted: ptr(restricted)})
+		f, err := fs.Create(ctx, devicefields.Input{OrgID: new(org), Key: new(key), Label: new(key), Type: new(typ), Restricted: new(restricted)})
 		if err != nil {
 			t.Fatalf("field %s: %v", key, err)
 		}
@@ -119,8 +119,8 @@ func TestWebhookPayloadCarriesTheDevicesFields(t *testing.T) {
 		fieldsSetup(t, db, s)
 		all, acme := newReceiver(t, 200), newReceiver(t, 200)
 		webhook(t, s, all.srv.URL, DeviceOffline)
-		if _, _, err := s.Create(ctx, Input{Kind: KindWebhook, Name: ptr("acme"), URL: ptr(acme.srv.URL), Events: &[]Type{DeviceOffline},
-			ScopeType: ptr(ScopeOrganization), ScopeID: ptr("acme")}, "a"); err != nil {
+		if _, _, err := s.Create(ctx, Input{Kind: KindWebhook, Name: new("acme"), URL: new(acme.srv.URL), Events: &[]Type{DeviceOffline},
+			ScopeType: new(ScopeOrganization), ScopeID: new("acme")}, "a"); err != nil {
 			t.Fatal(err)
 		}
 		for _, id := range []string{"A", "B", "N"} {

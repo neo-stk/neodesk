@@ -11,7 +11,6 @@
 package fakeagent
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -147,6 +146,3 @@ func (a *Agent) Close() {
 	<-a.done
 	a.c.Close(1000)
 }
-
-// JSON is a reply given as JSON text, kept in its key order.
-func JSON(text string) any { return json.RawMessage(text) }

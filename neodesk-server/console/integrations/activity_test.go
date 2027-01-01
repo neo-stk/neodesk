@@ -194,7 +194,7 @@ func TestFileNamesOnlyWhereTheTargetAsks(t *testing.T) {
 		if _, _, err := s.Update(ctx, tg.ID, Input{Settings: &bad}); err == nil {
 			t.Error("a text was taken for include_file_names")
 		}
-		ch, _, err := s.Create(ctx, Input{Kind: "ntfy", Name: ptr("Phone"), Events: &[]Type{SessionFileTransfer},
+		ch, _, err := s.Create(ctx, Input{Kind: "ntfy", Name: new("Phone"), Events: &[]Type{SessionFileTransfer},
 			Settings: &map[string]any{"topic": "t", IncludeFileNames: true}}, "admin")
 		if err == nil {
 			t.Errorf("a channel took include_file_names: %+v", ch)

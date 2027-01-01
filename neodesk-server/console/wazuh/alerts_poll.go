@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/devicenames"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -736,8 +737,6 @@ func (w *alertWalk) sweep(wazuhCtx, dbCtx context.Context) error {
 			return err
 		}
 		if done {
-			cur.LastSweepStartMS, cur.SweepStartMS, cur.Recheck = started, 0, AlertPos{}
-			cur.Sweeps++
 			w.res.Swept = true
 			return nil
 		}
@@ -872,7 +871,7 @@ func (w *alertWalk) storeOne(ctx context.Context, tx *store.Tx, doc AlertDoc, la
 		err := tx.QueryRow(ctx, `SELECT id FROM wazuh_alerts WHERE connection_id = ? AND feed = ? AND rule_id = ? AND agent_row = ?
 			AND device_id = ? AND live = ? AND last_ms >= ? AND first_ms <= ? AND first_ms >= ? AND last_ms <= ?
 			ORDER BY last_ms DESC, id DESC LIMIT 1`,
-			c.ID, w.feed, a.RuleID, link.row, link.device, boolInt(live), t-StormGap.Milliseconds(), t+StormGap.Milliseconds(),
+			c.ID, w.feed, a.RuleID, link.row, link.device, store.BoolInt(live), t-StormGap.Milliseconds(), t+StormGap.Milliseconds(),
 			t-StormSpan.Milliseconds(), t+StormSpan.Milliseconds()).Scan(&rowID)
 		if err != nil && !isNoRows(err) {
 			return err
@@ -900,9 +899,9 @@ func (w *alertWalk) storeOne(ctx context.Context, tx *store.Tx, doc AlertDoc, la
 			imported_ms, live, late, agent_id, agent_row, agent_name, device_id, org_id, org_scope, level, rule_id, description, rule_groups, mitre,
 			data, about_neodesk, own_event, hidden_count, raise_state) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			RETURNING id`,
-			c.ID, w.feed, a.Pos.Manager, a.Pos.ID, t, t, t, w.now.UnixMilli(), boolInt(live), boolInt(late), a.AgentID, link.row, a.AgentName,
-			link.device, nullable(org), boolInt(c.Scope == ScopeOrganization), a.Level, a.RuleID, a.Description, store.JoinList(a.Groups), store.JoinList(a.MITRE), a.Data,
-			boolInt(a.AboutNeoDesk), boolInt(a.OwnEvent), a.Hidden, raise).Scan(&rowID)
+			c.ID, w.feed, a.Pos.Manager, a.Pos.ID, t, t, t, w.now.UnixMilli(), store.BoolInt(live), store.BoolInt(late), a.AgentID, link.row, a.AgentName,
+			link.device, store.NullIfEmpty(org), store.BoolInt(c.Scope == ScopeOrganization), a.Level, a.RuleID, a.Description, store.JoinList(a.Groups), store.JoinList(a.MITRE), a.Data,
+			store.BoolInt(a.AboutNeoDesk), store.BoolInt(a.OwnEvent), a.Hidden, raise).Scan(&rowID)
 		if err != nil {
 			return err
 		}
@@ -1007,7 +1006,7 @@ func (s *Service) raisePending(ctx context.Context, c *Connection, feed int64) (
 				continue
 			}
 			out = append(out, ImportedAlert{RowID: a.ID, Feed: a.Feed, ConnectionID: c.ID, ConnectionName: c.Name, ServerConnection: c.Scope == ScopeServer, Manager: a.Manager, AlertID: a.AlertID,
-				TimeMS: a.TimeMS, AgentID: a.AgentID, AgentName: a.AgentName, DeviceID: a.DeviceID, DeviceName: s.deviceName(ctx, a.DeviceID), OrgID: org, Level: a.Level,
+				TimeMS: a.TimeMS, AgentID: a.AgentID, AgentName: a.AgentName, DeviceID: a.DeviceID, DeviceName: devicenames.Of(ctx, s.o.DB, []string{a.DeviceID})[a.DeviceID], OrgID: org, Level: a.Level,
 				RuleID: a.RuleID, Description: a.Description, Groups: a.Groups, MITRE: a.MITRE, AboutNeoDesk: a.AboutNeoDesk, Late: a.Late})
 			fit = append(fit, id)
 		}
@@ -1041,19 +1040,6 @@ func (s *Service) raisePending(ctx context.Context, c *Connection, feed int64) (
 		_ = count(ctx, s.o.DB, c.ID, "raised_count", int64(n))
 	}
 	return handed, raised, unfit, nil
-}
-
-// deviceName is a device's name as the device list shows it, "" for none
-// or a device that can't be read.
-func (s *Service) deviceName(ctx context.Context, id string) string {
-	if id == "" {
-		return ""
-	}
-	var name string
-	if err := s.o.DB.QueryRow(ctx, `SELECT COALESCE(NULLIF(display_name, ''), hostname, '') FROM peers WHERE id = ?`, id).Scan(&name); err != nil {
-		return ""
-	}
-	return name
 }
 
 // fitsNow checks a row against now: its device is still linked to the

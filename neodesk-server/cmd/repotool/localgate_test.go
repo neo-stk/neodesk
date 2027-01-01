@@ -140,7 +140,7 @@ func TestSkipsBlock(t *testing.T) {
 	}{
 		{skipped, "BLOCKED"},
 		{procResult{notFound: true}, "BLOCKED"},
-		{procResult{code: intPtr(2)}, "FAIL"},
+		{procResult{code: new(2)}, "FAIL"},
 		{procResult{}, "FAIL"},
 		{procResult{code: &zero, timedOut: true}, "FAIL"},
 		{procResult{code: &zero}, "PASS"},

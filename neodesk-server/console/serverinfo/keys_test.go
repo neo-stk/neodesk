@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
 type oracleConfig struct {
@@ -166,7 +168,7 @@ func relayPortArg(t *testing.T, raw json.RawMessage) string {
 		if p == 0 {
 			return ""
 		}
-		return numberString(p)
+		return jsbind.NumberString(p)
 	}
 	t.Fatalf("port %s has a type the script does not send", raw)
 	return ""

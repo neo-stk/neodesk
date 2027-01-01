@@ -7,6 +7,8 @@ import (
 	"net"
 	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The DNS messages of the mDNS announcement, written and read the way the
@@ -315,7 +317,7 @@ func (d *jsDecoder) name(off float64, mail bool) (string, float64, error) {
 			if total > 254 {
 				return "", 0, errDecode
 			}
-			label := decodeUTF8(d.b[int(off) : int(off)+l])
+			label := httpx.DecodeUTF8(d.b[int(off) : int(off)+l])
 			if mail {
 				label = strings.ReplaceAll(label, ".", `\.`)
 			}

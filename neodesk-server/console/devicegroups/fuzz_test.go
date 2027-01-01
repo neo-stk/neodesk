@@ -69,7 +69,7 @@ func FuzzAddressBook(f *testing.F) {
 		}
 		banned := map[string]bool{}
 		for _, d := range devices {
-			if device := asObject(d); device != nil && (truthy(device.Get("banned")) || truthy(device.Get("soft_deleted"))) {
+			if device := asObject(d); device != nil && (goapi.Truthy(device.Get("banned")) || goapi.Truthy(device.Get("soft_deleted"))) {
 				banned[idOf(device)] = true
 			}
 		}

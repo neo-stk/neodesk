@@ -83,24 +83,6 @@ func (r *Registry) Add(name string, run func(ctx context.Context)) {
 	}
 }
 
-// Every registers a job that calls fn each time interval has passed,
-// first after one interval. A call that is still running when the next
-// one is due delays it.
-func (r *Registry) Every(name string, interval time.Duration, fn func(ctx context.Context)) {
-	r.Add(name, func(ctx context.Context) {
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				fn(ctx)
-			}
-		}
-	})
-}
-
 // Names lists the registered jobs in the order they were added.
 func (r *Registry) Names() []string {
 	r.mu.Lock()

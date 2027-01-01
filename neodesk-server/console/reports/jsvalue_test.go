@@ -9,24 +9,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
-func TestMathRound(t *testing.T) {
-	for _, c := range []struct{ in, want float64 }{
-		{0.5, 1}, {1.5, 2}, {2.5, 3}, {-0.5, 0}, {-1.5, -1}, {-2.5, -2}, {0.49999999999999994, 0},
-		{1.4999999999999998, 1}, {4503599627370495.5, 4503599627370496}, {-0.4, 0}, {math.Inf(1), math.Inf(1)},
-	} {
-		got := jsRound(c.in)
-		if got != c.want {
-			t.Errorf("Math.round(%v) = %v, want %v", c.in, got, c.want)
-		}
-	}
-	if !math.Signbit(jsRound(-0.4)) || !math.Signbit(jsRound(math.Copysign(0, -1))) || math.Signbit(jsRound(0.4)) {
-		t.Error("Math.round keeps the sign of a zero")
-	}
-	if !math.IsNaN(jsRound(math.NaN())) {
-		t.Error("Math.round(NaN) is NaN")
-	}
-}
-
 // TestTallyCountsEveryName: a name every JavaScript object has counts
 // from 1 like any other, __proto__ too (BUGS.md RP3).
 func TestTallyCountsEveryName(t *testing.T) {

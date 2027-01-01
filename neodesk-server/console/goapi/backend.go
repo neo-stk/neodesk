@@ -195,8 +195,8 @@ func (b *Backend) ListDevices(ctx context.Context, filters DeviceFilters) ([]*Ob
 	ascending := filters.SortOrder == "asc"
 	order := NewCollator()
 	sort.SliceStable(peers, func(i, j int) bool {
-		a := String(or(peers[i].Get(column), ""))
-		z := String(or(peers[j].Get(column), ""))
+		a := String(Or(peers[i].Get(column), ""))
+		z := String(Or(peers[j].Get(column), ""))
 		if ascending {
 			return order.Compare(a, z) < 0
 		}
@@ -372,7 +372,7 @@ func (b *Backend) UpdateDevice(ctx context.Context, id string, data *Object) *Ob
 	if fields.Len() > 0 {
 		result := b.api.UpdatePeer(ctx, id, fields)
 		if !result.Bool("success") {
-			return NewObject("changes", float64(0), "error", or(result.Get("error"), "Failed to update peer"))
+			return NewObject("changes", float64(0), "error", Or(result.Get("error"), "Failed to update peer"))
 		}
 	}
 	if err := b.store.UpdateDevice(ctx, id, data); err != nil {

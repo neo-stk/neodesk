@@ -133,7 +133,7 @@ func PeopleByPhone(ctx context.Context, db *store.DB, e164 string) ([]Person, er
 // PeopleByText are the enabled accounts whose user name, name or e-mail
 // address holds q.
 func PeopleByText(ctx context.Context, db *store.DB, q string) ([]Person, error) {
-	like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(strings.ToLower(q)) + "%"
+	like := "%" + store.EscapeLike(strings.ToLower(q)) + "%"
 	holds := func(expr string) string {
 		return store.FoldCaseSQL(db.Dialect(), `COALESCE(`+expr+`, '')`) + ` LIKE ? ESCAPE '\'`
 	}

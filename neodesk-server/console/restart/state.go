@@ -287,14 +287,7 @@ func ConnectionModeRollback(info *serverinfo.Service) Rollback {
 	return func(ctx context.Context, descriptor *goapi.Object) error {
 		settings, isObject := descriptor.Get("settings").(*goapi.Object)
 		if !isObject {
-			if descriptor.Get("settings") == nil {
-				kind := "undefined"
-				if descriptor.Has("settings") {
-					kind = "null"
-				}
-				return typeError("Cannot read properties of " + kind + " (reading 'mode')")
-			}
-			settings = goapi.NewObject()
+			return errors.New("the descriptor holds no settings")
 		}
 		field := func(key string) any {
 			if !settings.Has(key) {

@@ -1,14 +1,12 @@
 package serverinfo
 
 import (
-	"crypto/rand"
-	"encoding/base64"
 	"fmt"
-	"io"
 	"regexp"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
@@ -54,28 +52,13 @@ type EnvFile struct {
 
 // Get returns the value of key and whether the file sets it.
 func (f *EnvFile) Get(key string) (string, bool) {
-	if f == nil {
-		return "", false
-	}
 	v, ok := f.values[key]
 	return v, ok
 }
 
 // Keys returns the keys in the order they first appear.
 func (f *EnvFile) Keys() []string {
-	if f == nil {
-		return nil
-	}
 	return append([]string(nil), f.keys...)
-}
-
-// splitEnvLines cuts text at "\n" and "\r\n".
-func splitEnvLines(content string) []string {
-	lines := strings.Split(content, "\n")
-	for i := 0; i < len(lines)-1; i++ {
-		lines[i] = strings.TrimSuffix(lines[i], "\r")
-	}
-	return lines
 }
 
 // ParseEnvLines reads env file text. A line without "=" or without a key
@@ -83,7 +66,7 @@ func splitEnvLines(content string) []string {
 // follows the first "=", read by EnvValue.
 func ParseEnvLines(content string) *EnvFile {
 	f := &EnvFile{values: map[string]string{}}
-	for _, raw := range splitEnvLines(content) {
+	for _, raw := range jsbind.Lines(content) {
 		trimmed := jsTrim(raw)
 		if trimmed == "" {
 			f.Entries = append(f.Entries, EnvLine{Type: EnvBlank, Raw: raw})
@@ -244,110 +227,6 @@ func substituteLine(line, placeholder, value string) string {
 	return strings.ReplaceAll(line, placeholder, value)
 }
 
-// EnvConfig holds the console settings BuildEnvSubstitutions falls back on
-// for keys the existing env file does not set. An empty field counts as
-// not set. Numbers are given as text ("21114").
-type EnvConfig struct {
-	RustdeskDir          string
-	KeysPath             string
-	GoAPIPort            string
-	APIPort              string
-	DBType               string
-	SSLCertPath          string
-	SSLKeyPath           string
-	RemoteTargetVaultKey string
-	PubKeyPath           string
-	APIKeyPath           string
-	DBPath               string
-	DatabaseURL          string
-	DataDir              string
-	SessionSecret        string
-}
-
-// EnvSubstitutionInput is what BuildEnvSubstitutions works from.
-type EnvSubstitutionInput struct {
-	// ExistingContent is the text of the env file in use. It is not read
-	// when EnvMap is set.
-	ExistingContent string
-	// EnvMap is the parsed env file in use, in place of ExistingContent.
-	EnvMap *EnvFile
-	// Config gives the values to use where the env file has none.
-	Config EnvConfig
-	// Random is the source of the 32 bytes for a new remote target vault
-	// key. It is read on every call, also when the key exists. Nil means
-	// crypto/rand.
-	Random io.Reader
-}
-
-// BuildEnvSubstitutions returns the values for the placeholders of the env
-// template: for each one the value of the existing env file, else the
-// console setting, else a default. The order is fixed, and
-// ApplySubstitutions follows it.
-func BuildEnvSubstitutions(in EnvSubstitutionInput) ([]Substitution, error) {
-	env := in.EnvMap
-	if env == nil {
-		env = ParseEnvLines(in.ExistingContent)
-	}
-	cfg := in.Config
-	pick := func(key string, fallbacks ...string) string {
-		if v, ok := env.Get(key); ok && v != "" {
-			return v
-		}
-		for _, fb := range fallbacks {
-			if fb != "" {
-				return fb
-			}
-		}
-		return ""
-	}
-	under := func(dir, name string) string {
-		if dir == "" {
-			return ""
-		}
-		return dir + "/" + name
-	}
-
-	rustdeskDir := pick("RUSTDESK_DIR", cfg.RustdeskDir, cfg.KeysPath)
-	goPort := pick("GO_API_PORT", cfg.GoAPIPort, "21114")
-	apiPort := pick("API_PORT", cfg.APIPort, "21121")
-	dbType := pick("DB_TYPE", cfg.DBType, "sqlite")
-	sslCert := pick("SSL_CERT_PATH", cfg.SSLCertPath, under(rustdeskDir, "ssl/neodesk.crt"))
-	sslKey := pick("SSL_KEY_PATH", cfg.SSLKeyPath, under(rustdeskDir, "ssl/neodesk.key"))
-
-	random := in.Random
-	if random == nil {
-		random = rand.Reader
-	}
-	fresh := make([]byte, 32)
-	if _, err := io.ReadFull(random, fresh); err != nil {
-		return nil, fmt.Errorf("make remote target vault key: %w", err)
-	}
-	vaultKey := pick("REMOTE_TARGET_VAULT_KEY", cfg.RemoteTargetVaultKey, base64.RawURLEncoding.EncodeToString(fresh))
-
-	goAPIBase := "http://localhost:" + goPort + "/api"
-
-	return []Substitution{
-		{"RUSTDESK_DIR", rustdeskDir},
-		{"PUB_KEY_PATH", pick("PUB_KEY_PATH", cfg.PubKeyPath, under(rustdeskDir, "id_ed25519.pub"))},
-		{"API_KEY_PATH", pick("API_KEY_PATH", cfg.APIKeyPath, under(rustdeskDir, ".api_key"))},
-		{"DB_TYPE", dbType},
-		{"DB_PATH", pick("DB_PATH", cfg.DBPath, under(rustdeskDir, "db_v2.sqlite3"))},
-		{"DATABASE_URL", pick("DATABASE_URL", cfg.DatabaseURL)},
-		{"DATA_DIR", pick("DATA_DIR", cfg.DataDir)},
-		{"GO_API_PORT", goPort},
-		{"HBBS_API_URL", pick("HBBS_API_URL", goAPIBase)},
-		{"NEODESK_API_URL", pick("NEODESK_API_URL", goAPIBase)},
-		{"API_PORT", apiPort},
-		{"DEFAULT_ADMIN_PASSWORD", pick("DEFAULT_ADMIN_PASSWORD")},
-		{"SESSION_SECRET", pick("SESSION_SECRET", cfg.SessionSecret)},
-		{"ORG_PEER_VAULT_KEY", pick("ORG_PEER_VAULT_KEY")},
-		{"REMOTE_TARGET_VAULT_KEY", vaultKey},
-		{"GUACD_ADDRESS", pick("GUACD_ADDRESS", "127.0.0.1:4822")},
-		{"SSL_CERT_PATH", sslCert},
-		{"SSL_KEY_PATH", sslKey},
-	}, nil
-}
-
 var unresolvedPlaceholder = regexp.MustCompile(`__[^_]+__`)
 
 // AssertResolvedSubstitutions returns an error for the first value that
@@ -479,7 +358,7 @@ func BuildFreshEnv(templateContent string) string {
 // trimmed. Comment lines and "export KEY=value" lines do not.
 func UpsertEnvKey(existingContent, key, value string) string {
 	written := EnvQuote(value)
-	lines := splitEnvLines(existingContent)
+	lines := jsbind.Lines(existingContent)
 	replaced := false
 	for i, line := range lines {
 		trimmed := jsTrim(line)

@@ -4,7 +4,6 @@ import (
 	"encoding/base64"
 	"html"
 	"strconv"
-	"sync"
 	"sync/atomic"
 )
 
@@ -51,18 +50,11 @@ func Shown() (shown, known bool) {
 	return (*f)(), true
 }
 
+// The badge as a data address, for light and for dark backgrounds.
 var (
-	dataOnce            sync.Once
-	lightData, darkData string
+	lightData = "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString(LightSVG)
+	darkData  = "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString(DarkSVG)
 )
-
-func dataURIs() (light, dark string) {
-	dataOnce.Do(func() {
-		lightData = "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString(LightSVG)
-		darkData = "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString(DarkSVG)
-	})
-	return lightData, darkData
-}
 
 func labelOr(label string) string {
 	if label == "" {
@@ -83,17 +75,16 @@ func HTML(shown bool, label string, scheme Scheme) string {
 	if !shown {
 		return ""
 	}
-	light, dark := dataURIs()
 	alt := html.EscapeString(labelOr(label))
 	size := ` width="` + strconv.Itoa(Width) + `" height="` + strconv.Itoa(Height) + `" style="display: block; width: ` + strconv.Itoa(Width) + `px; height: ` + strconv.Itoa(Height) + `px; border: 0;"`
 	var image string
 	switch scheme {
 	case Light:
-		image = `<img src="` + light + `" alt="` + alt + `"` + size + `>`
+		image = `<img src="` + lightData + `" alt="` + alt + `"` + size + `>`
 	case Dark:
-		image = `<img src="` + dark + `" alt="` + alt + `"` + size + `>`
+		image = `<img src="` + darkData + `" alt="` + alt + `"` + size + `>`
 	default:
-		image = `<picture><source srcset="` + dark + `" media="(prefers-color-scheme: dark)"><img src="` + light + `" alt="` + alt + `"` + size + `></picture>`
+		image = `<picture><source srcset="` + darkData + `" media="(prefers-color-scheme: dark)"><img src="` + lightData + `" alt="` + alt + `"` + size + `></picture>`
 	}
 	return `<footer class="nd-powered-by" style="margin: 0; padding: ` + strconv.Itoa(ClearSpace+6) + `px 0;"><a href="` + URL + `" target="_blank" rel="noopener noreferrer" style="display: inline-block; text-decoration: none;">` + image + `</a></footer>`
 }

@@ -26,21 +26,20 @@ func newOutQueue() *outQueue {
 	return q
 }
 
-// push adds a message, waiting while the queue is full; false once the
-// queue is closed.
-func (q *outQueue) push(p []byte) bool {
+// push adds a message, waiting while the queue is full; a closed queue drops
+// it.
+func (q *outQueue) push(p []byte) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	for len(q.items) > 0 && (len(q.items) >= writeQueue || q.bytes+len(p) > writeQueueBytes) && !q.closed {
 		q.cond.Wait()
 	}
 	if q.closed {
-		return false
+		return
 	}
 	q.items = append(q.items, p)
 	q.bytes += len(p)
 	q.cond.Broadcast()
-	return true
 }
 
 // pop takes the first message, waiting for one; false once the queue is

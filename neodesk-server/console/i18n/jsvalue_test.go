@@ -4,6 +4,8 @@ import (
 	"math"
 	"strings"
 	"testing"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // JSON.parse and JSON.stringify of Node 22, input by input: the value
@@ -105,8 +107,8 @@ func TestDecodeUTF8ReplacesBrokenSequences(t *testing.T) {
 		{[]byte{0xF0, 0x9F, 0x98, 0x80}, "\U0001F600"},
 	}
 	for _, c := range cases {
-		if got := decodeUTF8(c.in); got != c.want {
-			t.Errorf("decodeUTF8(% x) = %q, want %q", c.in, got, c.want)
+		if got := httpx.DecodeUTF8(c.in); got != c.want {
+			t.Errorf("httpx.DecodeUTF8(% x) = %q, want %q", c.in, got, c.want)
 		}
 	}
 }
@@ -125,9 +127,6 @@ func TestUTF16Helpers(t *testing.T) {
 	}
 	if got := stringify(lone, ""); got != `"\ud83dx"` {
 		t.Errorf("stringify of a lone surrogate = %s", got)
-	}
-	if got := sliceUnits(s, 2); got != fromUnits([]uint16{'a', 0xD83D}) {
-		t.Errorf("sliceUnits cuts inside the pair as JavaScript does, got %q", got)
 	}
 }
 

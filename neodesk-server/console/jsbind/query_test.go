@@ -53,7 +53,7 @@ func TestQueryAsTheOldParserReadIt(t *testing.T) {
 				t.Errorf("Query(%q) = %s, want the list %s", vec.Query, got.JSON(), vec.Value)
 			}
 		case "other":
-			if !got.IsComplex() {
+			if !got.complex {
 				t.Errorf("Query(%q) = %s, want a complex value", vec.Query, got.JSON())
 			}
 		default:
@@ -64,7 +64,7 @@ func TestQueryAsTheOldParserReadIt(t *testing.T) {
 
 func TestComplexQueryValueAsAParameter(t *testing.T) {
 	v := Query("name[a][b]=1", "name")
-	if !v.IsComplex() || !v.IsObject() || !v.Truthy() || v.IsArray() || v.IsString() {
+	if !v.complex || !v.IsObject() || !v.Truthy() || v.IsArray() || v.IsString() {
 		t.Fatalf("Query = %#v", v)
 	}
 	if _, err := Args(store.SQLite, 1, v); !errors.Is(err, ErrBindType) {
@@ -74,7 +74,7 @@ func TestComplexQueryValueAsAParameter(t *testing.T) {
 	if err != nil || len(args) != 1 || args[0] != "{}" {
 		t.Errorf("PostgreSQL: %v, %v", args, err)
 	}
-	if plain := Query("name=x", "name"); plain.IsComplex() {
+	if plain := Query("name=x", "name"); plain.complex {
 		t.Error("a plain value is complex")
 	}
 }
@@ -86,7 +86,7 @@ func FuzzQuery(f *testing.F) {
 	f.Fuzz(func(t *testing.T, query string) {
 		v := Query(query, "name")
 		switch {
-		case v.IsUndefined(), v.IsString(), v.IsComplex():
+		case v.IsUndefined(), v.IsString(), v.complex:
 		case v.IsArray():
 			if len(v.Items()) == 0 || len(v.Items()) > queryList {
 				t.Errorf("Query(%q) is a list of %d values", query, len(v.Items()))

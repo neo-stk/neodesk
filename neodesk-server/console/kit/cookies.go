@@ -1,9 +1,7 @@
 package kit
 
 import (
-	"encoding/json"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session/cookie"
@@ -11,37 +9,10 @@ import (
 
 // Cookie is req.cookies[name] for a cookie that holds text: the first
 // cookie of that name in the Cookie header, without quotes around the
-// value and with percent escapes decoded when they decode. A value
-// written as j:<JSON> counts when the JSON is a string. ok is false when
-// there is no such cookie or its value is not text.
+// value and with percent escapes decoded when they decode. ok is false when
+// there is no such cookie.
 func Cookie(r *http.Request, name string) (value string, ok bool) {
-	raw, found := cookie.Get(r, name)
-	if !found {
-		return "", false
-	}
-	if strings.HasPrefix(raw, "j:") {
-		var parsed any
-		if err := json.Unmarshal([]byte(raw[2:]), &parsed); err == nil && truthy(parsed) {
-			text, isText := parsed.(string)
-			return text, isText
-		}
-	}
-	return raw, true
-}
-
-// truthy is JavaScript's truth of a decoded JSON value.
-func truthy(v any) bool {
-	switch value := v.(type) {
-	case nil:
-		return false
-	case bool:
-		return value
-	case float64:
-		return value != 0 && value == value
-	case string:
-		return value != ""
-	}
-	return true
+	return cookie.Get(r, name)
 }
 
 // CookieOptions are the attributes of a cookie the console sets, with

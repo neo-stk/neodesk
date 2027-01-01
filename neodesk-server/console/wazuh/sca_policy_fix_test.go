@@ -192,7 +192,7 @@ func TestAPolicyEveryDeviceRefusesStopsTheRollout(t *testing.T) {
 		r, _ := b.s.Rollout(t.Context(), b.c.ID)
 		started := r.StartedAt
 		b.next()
-		if _, _, err := b.s.Update(t.Context(), b.c.ID, Input{SCAPolicy: ptr(true)}); err != nil {
+		if _, _, err := b.s.Update(t.Context(), b.c.ID, Input{SCAPolicy: new(true)}); err != nil {
 			t.Fatal(err)
 		}
 		if r, _ := b.s.Rollout(t.Context(), b.c.ID); r.StartedAt <= started {

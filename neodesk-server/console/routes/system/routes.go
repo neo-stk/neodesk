@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/servermgmt"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -149,7 +150,7 @@ func (h *handlers) run(ctx context.Context, command string, timeout time.Duratio
 	if err != nil {
 		return ""
 	}
-	return trim(decodeUTF8([]byte(out)))
+	return trim(httpx.DecodeUTF8([]byte(out)))
 }
 
 const megabyte = 1048576

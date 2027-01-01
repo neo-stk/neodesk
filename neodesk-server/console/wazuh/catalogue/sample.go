@@ -118,7 +118,7 @@ func Sample(r Row) []byte {
 		}
 		nd["signin"] = s
 	default:
-		eventSample(r, nd, ev, org, device, deviceLink, account)
+		eventSample(r, nd, ev, org, device, deviceLink)
 	}
 	b, err := json.Marshal(map[string]any{"integration": "neodesk", "neodesk": nd})
 	if err != nil {
@@ -145,7 +145,7 @@ func signInSample(action string) map[string]any {
 
 // eventSample fills the blocks an event type of the queue carries, as
 // integrations builds it (bridge.go and the emitters).
-func eventSample(r Row, nd, ev, org, device map[string]any, deviceLink string, account map[string]any) {
+func eventSample(r Row, nd, ev, org, device map[string]any, deviceLink string) {
 	switch r.Key {
 	case "alert.raised", "alert.acknowledged":
 		// The engine raises an alert with its rule, severity and message

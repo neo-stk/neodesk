@@ -150,10 +150,6 @@ func (rt *Router) declare(section access.RouteSection) *Router {
 	return &Router{table: rt.table, prefix: rt.prefix, section: &section}
 }
 
-// Prefix is the mount the router adds its routes below, "" for the table
-// itself.
-func (rt *Router) Prefix() string { return rt.prefix }
-
 // Handle adds a route. The middleware runs in the order given, before h.
 // method is "" for every method.
 func (rt *Router) Handle(method, pattern string, h http.Handler, mw ...Middleware) {
@@ -408,21 +404,6 @@ func RoutePath(r *http.Request) string {
 		return rest
 	}
 	return raw
-}
-
-// OnMount lets a route answer only when its group is mounted at prefix
-// and passes the request on otherwise. A group that is mounted twice uses
-// it for the routes that belong to one of the two addresses.
-func OnMount(prefix string) Middleware {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if MountPath(r) != prefix {
-				PassOn(w, r)
-				return
-			}
-			next.ServeHTTP(w, r)
-		})
-	}
 }
 
 // Digits lets a route answer only when the path parameter name is made of

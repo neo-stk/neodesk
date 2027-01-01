@@ -119,11 +119,11 @@ func TestRequestEndsWithItsCaller(t *testing.T) {
 	if err := <-done; err != context.Canceled {
 		t.Errorf("err %v", err)
 	}
-	if _, pending := svc.Counts(); pending != 1 {
+	if pending := pendingRequests(svc); pending != 1 {
 		t.Errorf("pending %d", pending)
 	}
 	time.Sleep(1200 * time.Millisecond)
-	if _, pending := svc.Counts(); pending != 0 {
+	if pending := pendingRequests(svc); pending != 0 {
 		t.Errorf("pending after the timeout %d", pending)
 	}
 }
@@ -220,7 +220,7 @@ func FuzzSignalMessage(f *testing.F) {
 	}
 	svc := New(Options{VerifyDevice: oracleVerify})
 	f.Fuzz(func(t *testing.T, data []byte, binary bool) {
-		svc.pending["r"] = &pendingRequest{done: make(chan requestResult, 1), timer: realClock{}.AfterFunc(time.Hour, func() {})}
+		svc.pending["r"] = &pendingRequest{done: make(chan requestResult, 1), timer: ws.RealClock{}.AfterFunc(time.Hour, func() {})}
 		reply := svc.signalMessage(binary, data)
 		if reply != "" && !strings.HasPrefix(reply, `{"type":"heartbeat_ack","at":`) {
 			t.Fatalf("%q answered %q", data, reply)
@@ -395,7 +395,7 @@ func TestRequestOfAClosedSocketSettlesAtOnce(t *testing.T) {
 		t.Fatalf("the second socket closed with %d", code)
 	}
 	settled(done, "replaced socket")
-	if _, pending := svc.Counts(); pending != 0 {
+	if pending := pendingRequests(svc); pending != 0 {
 		t.Errorf("%d requests still listed", pending)
 	}
 	first.Drop()
@@ -450,4 +450,10 @@ func TestAgentThatStopsAnsweringIsDropped(t *testing.T) {
 		t.Error("the agent is still online")
 	}
 	waitCount(t, svc, 0)
+}
+
+func pendingRequests(s *Service) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.pending)
 }

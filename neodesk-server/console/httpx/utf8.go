@@ -1,19 +1,18 @@
-package servermgmt
+package httpx
 
 import (
 	"strings"
 	"unicode/utf8"
 )
 
-// decodeUTF8 is Buffer.toString('utf8'): bytes that are no UTF-8 become
-// U+FFFD, one for each broken sequence as far as it went (the WHATWG
-// decoder), not one per byte.
-func decodeUTF8(b []byte) string {
+// DecodeUTF8 turns bytes into text: each broken sequence becomes one U+FFFD
+// as far as it went (the WHATWG decoder), and a byte order mark stays.
+func DecodeUTF8(b []byte) string {
 	if utf8.Valid(b) {
 		return string(b)
 	}
 	var out strings.Builder
-	out.Grow(len(b) + 8)
+	out.Grow(len(b))
 	needed, seen := 0, 0
 	var cp rune
 	lower, upper := byte(0x80), byte(0xBF)

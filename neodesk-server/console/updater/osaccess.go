@@ -37,8 +37,6 @@ type OSAccess struct {
 	Run  func(ctx context.Context, name string, args ...string) (string, error)
 	Root string
 	Now  func() time.Time
-	Loc  *time.Location
-	Wait func(time.Duration)
 }
 
 func (a OSAccess) now() time.Time {

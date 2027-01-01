@@ -2,9 +2,7 @@ package smtpwire
 
 import (
 	"context"
-	"crypto/sha256"
 	"crypto/x509"
-	"encoding/hex"
 	"encoding/json"
 	"net"
 	"os"
@@ -85,7 +83,6 @@ type scenario struct {
 	Client  []sinkEvent `json:"client"`
 	Outcome struct {
 		OK    bool           `json:"ok"`
-		Info  *recordedInfo  `json:"info"`
 		Error *recordedError `json:"error"`
 	} `json:"outcome"`
 }
@@ -124,22 +121,6 @@ type recordedError struct {
 	Recipient      string           `json:"recipient"`
 	Rejected       []string         `json:"rejected"`
 	RejectedErrors []*recordedError `json:"rejectedErrors"`
-}
-
-type recordedInfo struct {
-	Accepted []string `json:"accepted"`
-	Rejected []string `json:"rejected"`
-	Response string   `json:"response"`
-	Envelope struct {
-		From any      `json:"from"`
-		To   []string `json:"to"`
-	} `json:"envelope"`
-	MessageSize     int64            `json:"messageSize"`
-	Ehlo            []string         `json:"ehlo"`
-	EhloCount       int              `json:"ehloCount"`
-	EhloSHA256      string           `json:"ehloSha256"`
-	RejectedErrors  []*recordedError `json:"rejectedErrors"`
-	ServerMessageID string           `json:"serverMessageId"`
 }
 
 func asRecordedError(err *Error) *recordedError {
@@ -316,7 +297,6 @@ func replaySession(t *testing.T, sc *scenario, roots *x509.CertPool) {
 		sc = &fixed
 	}
 
-	var info *Info
 	var err error
 	if sc.Call == "verify" {
 		err = Verify(ctx, opts)
@@ -325,9 +305,9 @@ func replaySession(t *testing.T, sc *scenario, roots *x509.CertPool) {
 		if from, ok := sc.Envelope.From.(string); ok {
 			env.From = from
 		}
-		info, err = Send(ctx, opts, env, sc.Message.bytes())
+		err = Send(ctx, opts, env, sc.Message.bytes())
 	}
-	compareOutcome(t, sc, info, err)
+	compareOutcome(t, sc, err)
 
 	if s == nil || (sc.Cmp.Client != nil && !*sc.Cmp.Client) {
 		return
@@ -339,7 +319,7 @@ func replaySession(t *testing.T, sc *scenario, roots *x509.CertPool) {
 	}
 }
 
-func compareOutcome(t *testing.T, sc *scenario, info *Info, err error) {
+func compareOutcome(t *testing.T, sc *scenario, err error) {
 	t.Helper()
 	want := sc.Outcome
 	if want.Error != nil {
@@ -348,7 +328,7 @@ func compareOutcome(t *testing.T, sc *scenario, info *Info, err error) {
 			got = e
 		}
 		if got == nil {
-			t.Fatalf("got error %v (info %+v), want %+v", err, info, *want.Error)
+			t.Fatalf("got error %v, want %+v", err, *want.Error)
 		}
 		gotFields := asRecordedError(got)
 		wantFields := *want.Error
@@ -358,9 +338,6 @@ func compareOutcome(t *testing.T, sc *scenario, info *Info, err error) {
 		if !reflect.DeepEqual(*gotFields, wantFields) {
 			t.Errorf("error differs\n got: %s\nwant: %s", jsonText(gotFields), jsonText(wantFields))
 		}
-		if info != nil {
-			t.Errorf("a failed call returned info %+v", info)
-		}
 		if sc.Options.Pass != "" && strings.Contains(err.Error(), sc.Options.Pass) {
 			t.Errorf("the error text holds the password: %q", err.Error())
 		}
@@ -368,32 +345,6 @@ func compareOutcome(t *testing.T, sc *scenario, info *Info, err error) {
 	}
 	if err != nil {
 		t.Fatalf("got error %s, want success", jsonText(err))
-	}
-	if want.Info == nil {
-		return
-	}
-	if info == nil {
-		t.Fatalf("no info for a sent message")
-	}
-	got := recordedInfo{
-		Accepted: info.Accepted, Rejected: info.Rejected, Response: info.Response,
-		MessageSize: info.MessageSize, Ehlo: info.Ehlo, ServerMessageID: info.ServerMessageID,
-	}
-	got.Envelope.From = info.EnvelopeFrom
-	got.Envelope.To = info.EnvelopeTo
-	for _, rejected := range info.RejectedErrors {
-		got.RejectedErrors = append(got.RejectedErrors, asRecordedError(rejected))
-	}
-	wantInfo := *want.Info
-	if wantInfo.EhloCount > 0 {
-		sum := sha256.Sum256([]byte(strings.Join(got.Ehlo, "\n")))
-		got.EhloCount, got.EhloSHA256, got.Ehlo = len(got.Ehlo), hex.EncodeToString(sum[:]), nil
-	}
-	if sc.Cmp.Data != nil && !*sc.Cmp.Data {
-		got.MessageSize, wantInfo.MessageSize = 0, 0
-	}
-	if !reflect.DeepEqual(got, wantInfo) {
-		t.Errorf("info differs\n got: %s\nwant: %s", jsonText(got), jsonText(wantInfo))
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -98,7 +99,7 @@ func cleanAgent(a Agent) (row AgentRow, ok bool) {
 			row.HiddenCount++
 		}
 	}
-	keep(&row.Status, a.Status, agentStates[a.Status])
+	keep(&row.Status, a.Status, slices.Contains(AgentStates, a.Status))
 	keep(&row.Node, a.Node, wazuhName.MatchString(a.Node))
 	keep(&row.GroupConfig, a.GroupConfig, groupConfigValues[a.GroupConfig])
 	row.Groups = []string{}
@@ -370,9 +371,6 @@ func (s *Service) syncAgents(wazuhCtx, dbCtx context.Context, c *Connection, run
 	}
 	if err := s.writeAgents(dbCtx, c, run, seen, res.Complete, now, res); err != nil {
 		stop(err)
-		if res.Error == "" {
-			res.Error = err.Error()
-		}
 		return res
 	}
 	for id, a := range seen {
@@ -596,7 +594,7 @@ func (s *Service) writeAgentsIn(ctx context.Context, db *store.Tx, c *Connection
 			// Gone: its link ends with it
 			if _, err := db.Exec(ctx, `UPDATE wazuh_agents SET gone_ms = ?, missed = missed + 1, device_id = '', link_kind = '', linked_ms = 0,
 				linked_by = '', org_id = ?, rev = rev + 1 WHERE connection_id = ? AND agent_id = ? AND gone_ms = 0`,
-				now, nullable(rowOrg(c, nil, "")), c.ID, a.AgentID); err != nil {
+				now, store.NullIfEmpty(rowOrg(c, nil, "")), c.ID, a.AgentID); err != nil {
 				return err
 			}
 			if err := s.deleteAgentState(ctx, db, c.ID, a.AgentID, ""); err != nil {
@@ -804,18 +802,13 @@ func silentAgentsNote(silent []*AgentRow) string {
 
 // SyncState is what wazuh_syncs holds of one kind of sync.
 type SyncState struct {
-	LastRunMS  int64
-	LastOKMS   int64
-	DurationMS int64
-	Requests   int
-	Complete   bool
-	Hidden     int
-	Error      string
-	Running    bool
-	Capped     bool
+	LastRunMS int64
+	LastOKMS  int64
+	Requests  int
+	Complete  bool
+	Error     string
 	// Notes are what the last run named for people (SyncResult.Notes)
-	Notes       []string
-	DeviceCount int
+	Notes []string
 }
 
 func (s *Service) ensureSyncRow(ctx context.Context, connID, kind string) {
@@ -871,8 +864,8 @@ func (s *Service) storeSync(ctx context.Context, c *Connection, run *syncRun, ki
 	if ok {
 		okMS = "?"
 	}
-	args := []any{nullable(c.OrgID), started.UnixMilli(), res.DurationMS, res.Requests, boolInt(res.Complete), boolInt(res.Capped),
-		res.Hidden, res.Agents, boolInt(res.Error != ""), res.PageSize, clip(res.Error, 500), notesJSON(res.Notes)}
+	args := []any{store.NullIfEmpty(c.OrgID), started.UnixMilli(), res.DurationMS, res.Requests, store.BoolInt(res.Complete), store.BoolInt(res.Capped),
+		res.Hidden, res.Agents, store.BoolInt(res.Error != ""), res.PageSize, clip(res.Error, 500), notesJSON(res.Notes)}
 	if ok {
 		args = append([]any{s.o.Now().UnixMilli()}, args...)
 	}
@@ -890,24 +883,22 @@ func (s *Service) storeSync(ctx context.Context, c *Connection, run *syncRun, ki
 // zero state before the first.
 func (s *Service) SyncStateOf(ctx context.Context, connID, kind string) (SyncState, error) {
 	var st SyncState
-	var complete, capped int
-	var token, notes string
-	var until int64
-	err := s.o.DB.QueryRow(ctx, `SELECT last_run_ms, last_ok_ms, duration_ms, requests, complete, capped, hidden_count, device_count, error, notes,
-		claim_token, claim_until_ms FROM wazuh_syncs WHERE connection_id = ? AND kind = ?`, connID, kind).Scan(&st.LastRunMS, &st.LastOKMS,
-		&st.DurationMS, &st.Requests, &complete, &capped, &st.Hidden, &st.DeviceCount, &st.Error, &notes, &token, &until)
+	var complete int
+	var notes string
+	err := s.o.DB.QueryRow(ctx, `SELECT last_run_ms, last_ok_ms, requests, complete, error, notes
+		FROM wazuh_syncs WHERE connection_id = ? AND kind = ?`, connID, kind).Scan(&st.LastRunMS, &st.LastOKMS,
+		&st.Requests, &complete, &st.Error, &notes)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return st, nil
 		}
 		return st, err
 	}
-	st.Complete, st.Capped = complete != 0, capped != 0
+	st.Complete = complete != 0
 	st.Notes = []string{}
 	if notes != "" {
 		_ = json.Unmarshal([]byte(notes), &st.Notes)
 	}
-	st.Running = token != "" && until > s.o.Now().UnixMilli()
 	return st, nil
 }
 

@@ -143,11 +143,6 @@ func native(v any) any {
 	return nil
 }
 
-// args binds values as the driver of the database did.
-func args(q store.Querier, placeholders int, values ...jsbind.Value) ([]any, error) {
-	return jsbind.Args(q.Dialect(), placeholders, values...)
-}
-
 // Filters are the filters of List. A value that is not truthy for
 // JavaScript filters nothing.
 type Filters struct {
@@ -202,7 +197,7 @@ func (s *Service) listWhere(f Filters) (string, []any, error) {
 		values = append(values, like, like, like)
 		placeholders += 3
 	}
-	bound, err := args(s.db, placeholders, values...)
+	bound, err := jsbind.Args(s.db.Dialect(), placeholders, values...)
 	return where, bound, err
 }
 
@@ -210,7 +205,7 @@ func (s *Service) listWhere(f Filters) (string, []any, error) {
 // is none. id is the number the route made of the address
 // (parseInt(req.params.id, 10)).
 func (s *Service) ByID(ctx context.Context, id jsbind.Value) (*goapi.Object, error) {
-	bound, err := args(s.db, 1, id)
+	bound, err := jsbind.Args(s.db.Dialect(), 1, id)
 	if err != nil {
 		return nil, fmt.Errorf("load registration: %w", err)
 	}
@@ -303,14 +298,6 @@ func (s *Service) insert(ctx context.Context, tx *store.Tx, req Request, row **g
 	return err
 }
 
-// orNull is v || null for a text.
-func orNull(v string) any {
-	if v == "" {
-		return nil
-	}
-	return v
-}
-
 // Approve is approvePendingRegistration: the pending row with the id
 // becomes approved by approvedBy ("admin" when empty) with the server
 // configuration, and its device token becomes due (DeliverToken). It
@@ -328,7 +315,7 @@ func (s *Service) Approve(ctx context.Context, id jsbind.Value, approvedBy strin
 			updated_at = ` + now + `
 		WHERE id = ? AND status = 'pending'`
 	row, changed, err := s.change(ctx, update, id,
-		approvedBy, tokenDue, orNull(cfg.ConsoleURL), orNull(cfg.ServerAddress), orNull(cfg.ServerKey))
+		approvedBy, tokenDue, store.NullIfEmpty(cfg.ConsoleURL), store.NullIfEmpty(cfg.ServerAddress), store.NullIfEmpty(cfg.ServerKey))
 	if err != nil {
 		return nil, false, fmt.Errorf("approve registration: %w", err)
 	}
@@ -461,7 +448,7 @@ func (s *Service) Reject(ctx context.Context, id jsbind.Value, reason string) (*
 // change runs an UPDATE whose last placeholder is the id, and returns the
 // row after it and whether the UPDATE changed it, on both databases alike.
 func (s *Service) change(ctx context.Context, update string, id jsbind.Value, values ...any) (*goapi.Object, bool, error) {
-	bound, err := args(s.db, 1, id)
+	bound, err := jsbind.Args(s.db.Dialect(), 1, id)
 	if err != nil {
 		return nil, false, err
 	}
@@ -486,7 +473,7 @@ func (s *Service) change(ctx context.Context, update string, id jsbind.Value, va
 
 // Delete is deletePendingRegistration: it reports whether a row went.
 func (s *Service) Delete(ctx context.Context, id jsbind.Value) (bool, error) {
-	bound, err := args(s.db, 1, id)
+	bound, err := jsbind.Args(s.db.Dialect(), 1, id)
 	if err != nil {
 		return false, fmt.Errorf("delete registration: %w", err)
 	}
@@ -504,10 +491,7 @@ func (s *Service) Delete(ctx context.Context, id jsbind.Value) (bool, error) {
 // PendingCount is getPendingRegistrationCount: the number of pending rows.
 func (s *Service) PendingCount(ctx context.Context) (float64, error) {
 	var n int64
-	query := s.db.Pick(
-		"SELECT COUNT(*) AS count FROM pending_registrations WHERE status = 'pending'",
-		"SELECT COUNT(*)::INTEGER AS count FROM pending_registrations WHERE status = 'pending'")
-	if err := s.db.QueryRow(ctx, query).Scan(&n); err != nil {
+	if err := s.db.QueryRow(ctx, "SELECT COUNT(*) FROM pending_registrations WHERE status = 'pending'").Scan(&n); err != nil {
 		return 0, fmt.Errorf("count pending registrations: %w", err)
 	}
 	return float64(n), nil

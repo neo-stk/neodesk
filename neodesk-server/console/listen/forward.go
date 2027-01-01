@@ -69,7 +69,7 @@ func (f *apiForward) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	out := &http.Request{
 		Method:     r.Method,
-		URL:        &url.URL{Scheme: f.origin.Scheme, Host: f.origin.Host, Path: requestPath(r), RawQuery: forwardQuery(r)},
+		URL:        &url.URL{Scheme: f.origin.Scheme, Host: f.origin.Host, Path: httpx.RawPath(r), RawQuery: forwardQuery(r)},
 		Proto:      "HTTP/1.1",
 		ProtoMajor: 1,
 		ProtoMinor: 1,
@@ -165,12 +165,6 @@ func (f *apiForward) serveInProcess(w http.ResponseWriter, r, out *http.Request,
 }
 
 func (f *apiForward) close() { f.transport.CloseIdleConnections() }
-
-// requestPath is the path of the request as the client wrote it. On the
-// client API port it is always one of the listed paths.
-func requestPath(r *http.Request) string {
-	return httpx.RawPath(r)
-}
 
 // forwardQuery is the query of the request as Node passed it on: what
 // follows "?" up to a "#", with the characters a URL query may not carry

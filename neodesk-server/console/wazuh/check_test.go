@@ -54,7 +54,7 @@ func TestTheTestIsGreenWithTheRecordedAnswers(t *testing.T) {
 			t.Errorf("%s: %q, want %q", id, got, want)
 		}
 	}
-	roles := V4Roles()
+	roles := v4RolesFor("<suffix>", v4ReloadSince, "")
 	if want := 4 + len(roles.API.Permissions) + 1 + 4 + len(roles.Indexer.Indices); len(res.Stages) != want {
 		t.Errorf("%d stages, want %d", len(res.Stages), want)
 	}
@@ -246,7 +246,7 @@ func TestTheTestStopsAtTheAddressAndTheCertificate(t *testing.T) {
 	}
 	addr := l.Addr().String()
 	l.Close()
-	c, err := s.Create(t.Context(), Input{Name: ptr("Gone"), APIURL: ptr("https://" + addr), APIPassword: ptr("x")}, "test")
+	c, err := s.Create(t.Context(), Input{Name: new("Gone"), APIURL: new("https://" + addr), APIPassword: new("x")}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,8 +261,8 @@ func TestTheTestStopsAtTheAddressAndTheCertificate(t *testing.T) {
 	}
 
 	f := newFake(t)
-	c, err = s.Create(t.Context(), Input{Name: ptr("Other CA"), APIURL: ptr(f.srv.URL), APIPassword: ptr("x"),
-		CACerts: ptr(otherCA(t))}, "test")
+	c, err = s.Create(t.Context(), Input{Name: new("Other CA"), APIURL: new(f.srv.URL), APIPassword: new("x"),
+		CACerts: new(otherCA(t))}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -329,7 +329,7 @@ func TestATestKeepsNothingAfterAChange(t *testing.T) {
 	c := connect(t, s, f)
 	f.handle = func(w http.ResponseWriter, r *http.Request, _ []byte) bool {
 		if r.URL.Path == "/" {
-			if _, _, err := s.Update(context.Background(), c.ID, Input{Name: ptr("Renamed")}); err != nil {
+			if _, _, err := s.Update(context.Background(), c.ID, Input{Name: new("Renamed")}); err != nil {
 				t.Error(err)
 			}
 		}

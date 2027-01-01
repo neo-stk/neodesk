@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // LevelBands counts imported alerts by the band of their Wazuh level:
@@ -198,10 +200,7 @@ func (s *Service) countAlertLevels(ctx context.Context, devices []string, limite
 	}
 	for start := 0; start < len(devices); start += levelChunk {
 		part := devices[start:min(start+levelChunk, len(devices))]
-		args := make([]any, len(part))
-		for i, id := range part {
-			args[i] = id
-		}
+		args := anylist.Of(part)
 		if err := s.alertLevelsWhere(ctx, out, connCond+` AND a.device_id IN (?`+strings.Repeat(", ?", len(part)-1)+`)`, append(append([]any(nil), connArgs...), args...)...); err != nil {
 			return nil, err
 		}

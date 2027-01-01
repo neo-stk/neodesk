@@ -64,7 +64,7 @@ func dev(i int) string { return fmt.Sprintf("2%08d", i) }
 // on switches the rollout on with in's settings.
 func (b *rolloutBench) on(in RolloutInput) *Rollout {
 	b.t.Helper()
-	in.Enabled = ptr(true)
+	in.Enabled = new(true)
 	r, err := b.s.UpdateRollout(b.t.Context(), b.c.ID, in, "admin")
 	if err != nil {
 		b.t.Fatal(err)
@@ -167,7 +167,7 @@ func TestRolloutScopeListsTheReasonAndQueuesOnlyWhatIsInScope(t *testing.T) {
 		if _, err := b.s.RunRollout(ctx, b.c.ID); !errors.Is(err, ErrRolloutBusy) {
 			t.Fatalf("a rollout that is off ran: %v", err)
 		}
-		b.on(RolloutInput{Scope: ptr(RolloutScopeOrganization), ScopeOrgID: ptr("acme")})
+		b.on(RolloutInput{Scope: new(RolloutScopeOrganization), ScopeOrgID: new("acme")})
 		plan := b.run()
 		if got := queuedIDs(plan); !slices.Equal(got, []string{dev(1), dev(5)}) {
 			t.Fatalf("queued %v", got)
@@ -201,7 +201,7 @@ func TestRolloutScopeListsTheReasonAndQueuesOnlyWhatIsInScope(t *testing.T) {
 		}
 		b.exec(`INSERT INTO device_group_members (device_group_id, peer_id) VALUES (?, ?)`, gid, dev(5))
 		b.exec(`INSERT INTO device_group_members (device_group_id, peer_id) VALUES (?, ?)`, gid, "300000001")
-		if _, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{Scope: ptr(RolloutScopeGroup), ScopeGroupID: ptr(gid)}, "admin"); err != nil {
+		if _, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{Scope: new(RolloutScopeGroup), ScopeGroupID: new(gid)}, "admin"); err != nil {
 			t.Fatal(err)
 		}
 		b.run()
@@ -220,10 +220,10 @@ func TestRolloutScopeListsTheReasonAndQueuesOnlyWhatIsInScope(t *testing.T) {
 		// An organization's connection never touches another
 		// organization's device, whatever its rollout says
 		g, _ := b.connection(ScopeOrganization, "globex")
-		if _, err := b.s.UpdateRollout(ctx, g.ID, RolloutInput{Scope: ptr(RolloutScopeOrganization), ScopeOrgID: ptr("acme")}, "admin"); err == nil {
+		if _, err := b.s.UpdateRollout(ctx, g.ID, RolloutInput{Scope: new(RolloutScopeOrganization), ScopeOrgID: new("acme")}, "admin"); err == nil {
 			t.Error("an organization's connection took another organization")
 		}
-		if _, err := b.s.UpdateRollout(ctx, g.ID, RolloutInput{Enabled: ptr(true), Scope: ptr(RolloutScopeGroup), ScopeGroupID: ptr(gid)}, "admin"); err != nil {
+		if _, err := b.s.UpdateRollout(ctx, g.ID, RolloutInput{Enabled: new(true), Scope: new(RolloutScopeGroup), ScopeGroupID: new(gid)}, "admin"); err != nil {
 			t.Fatal(err)
 		}
 		b.fakes[g.ID] = b.f
@@ -520,14 +520,14 @@ func TestRolloutJudgesARepairOnlyAfterAChange(t *testing.T) {
 				b.installThenLose()
 				started := mustRollout(t, b).StartedAt
 				// A change that gives no device new work keeps the judgement
-				if _, err := b.s.UpdateRollout(t.Context(), b.c.ID, RolloutInput{ManagerPort: ptr(1515)}, "admin"); err != nil {
+				if _, err := b.s.UpdateRollout(t.Context(), b.c.ID, RolloutInput{ManagerPort: new(1515)}, "admin"); err != nil {
 					t.Fatal(err)
 				}
 				if got := mustRollout(t, b).StartedAt; got != started {
 					t.Fatalf("a port change restarted the judgement: %v → %v", started, got)
 				}
 				if change {
-					if _, err := b.s.UpdateRollout(t.Context(), b.c.ID, RolloutInput{OrgGroups: ptr(true)}, "admin"); err != nil {
+					if _, err := b.s.UpdateRollout(t.Context(), b.c.ID, RolloutInput{OrgGroups: new(true)}, "admin"); err != nil {
 						t.Fatal(err)
 					}
 					if got := mustRollout(t, b).StartedAt; got == started {
@@ -644,10 +644,10 @@ func TestRolloutRunsAsItsAccountAndStopsWhenItCantManageDevices(t *testing.T) {
 		// A second admin's change makes them the account; a save that
 		// changes nothing doesn't
 		b.exec(`INSERT INTO users (username, password_hash, role) VALUES ('second', 'x', 'admin')`)
-		if r, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{OrgGroups: ptr(true)}, "second"); err != nil || r.RunAs != "second" {
+		if r, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{OrgGroups: new(true)}, "second"); err != nil || r.RunAs != "second" {
 			t.Fatalf("changed: %+v %v", r, err)
 		}
-		if r, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{OrgGroups: ptr(true)}, "third"); err != nil || r.RunAs != "second" {
+		if r, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{OrgGroups: new(true)}, "third"); err != nil || r.RunAs != "second" {
 			t.Fatalf("unchanged: %+v %v", r, err)
 		}
 		// The account lost org.manage_devices: the run stops the rollout
@@ -698,7 +698,7 @@ func TestRolloutCountsEveryDeviceAndStoresWhyOnesWait(t *testing.T) {
 				plan.ActionCounts, plan.WaitCounts, plan.ReasonCounts)
 		}
 		// As changed: another organization's devices only
-		plan, err = b.s.RolloutDryRun(ctx, b.c.ID, RolloutInput{Scope: ptr(RolloutScopeOrganization), ScopeOrgID: ptr("globex")}, "admin")
+		plan, err = b.s.RolloutDryRun(ctx, b.c.ID, RolloutInput{Scope: new(RolloutScopeOrganization), ScopeOrgID: new("globex")}, "admin")
 		if err != nil || plan.ActionCounts["ensure"] != 0 || len(plan.Counts) != 0 {
 			t.Fatalf("as changed: %+v %v", plan, err)
 		}
@@ -759,7 +759,7 @@ func TestRolloutChangeKeepsAStopThatCameBetween(t *testing.T) {
 		if err := saveRollout(ctx, db, b.c, read); !errors.Is(err, errRolloutChanged) {
 			t.Fatalf("saved over the stop: %v", err)
 		}
-		r, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{OrgGroups: ptr(true)}, "admin")
+		r, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{OrgGroups: new(true)}, "admin")
 		if err != nil || r.State != RolloutStopped || r.Stop == nil || !r.OrgGroups {
 			t.Errorf("changed after the stop: %+v %v", r, err)
 		}
@@ -892,7 +892,7 @@ func TestRolloutDryRunQueuesNothing(t *testing.T) {
 	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
 		b := newRolloutBench(t, db, 3)
 		b.exec(`UPDATE peers SET status = 'OFFLINE' WHERE id = ?`, dev(3))
-		b.on(RolloutInput{OrgGroups: ptr(true)})
+		b.on(RolloutInput{OrgGroups: new(true)})
 		plan, err := b.s.RolloutDryRun(t.Context(), b.c.ID, RolloutInput{}, "admin")
 		if err != nil {
 			t.Fatal(err)
@@ -928,7 +928,7 @@ func TestRolloutEndsTheJobOfADeviceThatLeftTheScope(t *testing.T) {
 		if _, err := b.s.InstallAgent(ctx, InstallRequest{ConnectionID: b.c.ID, DeviceID: dev(3), Account: "someone"}); err != nil {
 			t.Fatal(err)
 		}
-		b.on(RolloutInput{Scope: ptr(RolloutScopeGroup), ScopeGroupID: ptr(gid)})
+		b.on(RolloutInput{Scope: new(RolloutScopeGroup), ScopeGroupID: new(gid)})
 		if plan := b.run(); !slices.Equal(queuedIDs(plan), []string{dev(1), dev(2)}) {
 			t.Fatalf("queued %v", queuedIDs(plan))
 		}
@@ -976,7 +976,7 @@ func TestRolloutSettingsVersionAndGroups(t *testing.T) {
 		b := newRolloutBench(t, db, 2)
 		ctx := t.Context()
 		b.exec(`UPDATE wazuh_connections SET version = '4.14.11' WHERE id = ?`, b.c.ID)
-		if _, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{Version: ptr("4.14.12")}, "admin"); err == nil {
+		if _, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{Version: new("4.14.12")}, "admin"); err == nil {
 			t.Error("a version above the manager's was taken")
 		}
 		if _, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{Groups: &[]string{"servers"}}, "admin"); !errors.Is(err, ErrGroupMissing) ||
@@ -984,7 +984,7 @@ func TestRolloutSettingsVersionAndGroups(t *testing.T) {
 			t.Errorf("a missing group: %v", err)
 		}
 		b.f.reg.known = []string{"servers"}
-		b.on(RolloutInput{Version: ptr("4.10.5"), Groups: &[]string{"servers"}, OrgGroups: ptr(true)})
+		b.on(RolloutInput{Version: new("4.10.5"), Groups: &[]string{"servers"}, OrgGroups: new(true)})
 		b.run()
 		if !slices.Equal(b.f.reg.made, []string{"neodesk-acme"}) {
 			t.Errorf("made %v", b.f.reg.made)
@@ -1005,10 +1005,10 @@ func TestRolloutSettingsVersionAndGroups(t *testing.T) {
 		if plan := b.run(); plan.Error != "agents_sync_off" || len(plan.Queue) != 0 {
 			t.Errorf("sync off: %+v", plan)
 		}
-		if _, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{Enabled: ptr(false)}, "admin"); err != nil {
+		if _, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{Enabled: new(false)}, "admin"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{Enabled: ptr(true)}, "admin"); !errors.Is(err, ErrRolloutSyncOff) {
+		if _, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{Enabled: new(true)}, "admin"); !errors.Is(err, ErrAgentsSyncOff) {
 			t.Errorf("switched on without the sync: %v", err)
 		}
 	})

@@ -22,9 +22,9 @@ func TestADeviceInSeveralOrganizationsReachesEachOnesTargets(t *testing.T) {
 		got := map[string]*receiver{}
 		for _, org := range []string{"", "org1", "org2", "org3"} {
 			got[org] = newReceiver(t, 200)
-			in := Input{Kind: KindWebhook, Name: ptr("Hook " + org), URL: ptr(got[org].srv.URL), Events: &[]Type{DeviceOffline, FleetRunFinished}}
+			in := Input{Kind: KindWebhook, Name: new("Hook " + org), URL: new(got[org].srv.URL), Events: &[]Type{DeviceOffline, FleetRunFinished}}
 			if org != "" {
-				in.ScopeType, in.ScopeID = ptr(ScopeOrganization), ptr(org)
+				in.ScopeType, in.ScopeID = new(ScopeOrganization), new(org)
 			}
 			if _, _, err := s.Create(ctx, in, "a"); err != nil {
 				t.Fatal(err)
@@ -64,8 +64,8 @@ func TestAnEventFromWazuhKeepsItsOneOrganization(t *testing.T) {
 		mustExec(t, db, `INSERT INTO org_devices (org_id, device_id) VALUES ('org2', 'D1'), ('org1', 'D1')`)
 		first, second := newReceiver(t, 200), newReceiver(t, 200)
 		for org, r := range map[string]*receiver{"org1": first, "org2": second} {
-			if _, _, err := s.Create(ctx, Input{Kind: KindWebhook, Name: ptr(org), URL: ptr(r.srv.URL), Events: &[]Type{AlertRaised},
-				ScopeType: ptr(ScopeOrganization), ScopeID: ptr(org)}, "a"); err != nil {
+			if _, _, err := s.Create(ctx, Input{Kind: KindWebhook, Name: new(org), URL: new(r.srv.URL), Events: &[]Type{AlertRaised},
+				ScopeType: new(ScopeOrganization), ScopeID: new(org)}, "a"); err != nil {
 				t.Fatal(err)
 			}
 		}

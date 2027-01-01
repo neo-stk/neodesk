@@ -1,6 +1,8 @@
 package addressparser
 
 import (
+	"slices"
+
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
@@ -537,7 +539,7 @@ func handleAddress(tokens *tokenList, from, to int) Address {
 	if len(name) == 0 {
 		name = result.address
 	}
-	if equal(address, name) {
+	if slices.Equal(address, name) {
 		if indexFrom(address, '@', 0) >= 0 {
 			name = nil
 		} else {

@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -197,11 +198,6 @@ var v4PolicyKeys = map[string]string{
 	"*:*":          "server",
 }
 
-// v4WideResources are the resources of the role from before NeoDesk
-// narrowed its file permissions: a role that still allows its actions
-// there lets NeoDesk read and delete every file of that kind.
-var v4WideResources = []string{"rule:file:*", "decoder:file:*", "list:file:*"}
-
 // v4IndexPatterns are what NeoDesk's indexer user reads.
 var v4IndexPatterns = []IndexPattern{
 	{Pattern: "wazuh-alerts-*", Purpose: "Alerts", Probe: "wazuh-alerts-4.x-neodesk-access-check", since: V(4, 0, 0)},
@@ -243,20 +239,14 @@ func ObjectName(suffix, key string) string {
 	return "neodesk-" + suffix + "-" + key
 }
 
-// V4Roles is what NeoDesk's users need on Wazuh 4.x, for the docs and the
-// roles route. The names are the setup's pattern; people who make the
-// users by hand may call them anything.
-func V4Roles() Roles { return v4Roles("<suffix>", v4ReloadSince) }
-
-// v4Roles is the role for a manager of version v (manager:restart only
-// from 4.13; an unknown version doesn't get it).
-func v4Roles(suffix string, v Version) Roles { return v4RolesFor(suffix, v, "") }
-
-// v4RolesFor is v4Roles narrowed to one agent group: an organization's
-// connection acts on the agents of its group only (RoleGroup). Wazuh
-// takes agent:group:<name> for every action on agents, and the group's
-// own id for the actions on groups. Registering an agent and making a
-// group can't be narrowed in Wazuh.
+// v4RolesFor is what NeoDesk's users need on a manager of version v
+// (manager:restart only from 4.13; an unknown version doesn't get it). The
+// names are the setup's pattern; people who make the users by hand may call
+// them anything. group "" is every agent; one group narrows the roles to
+// it: an organization's connection acts on the agents of its group only
+// (RoleGroup). Wazuh takes agent:group:<name> for every action on agents,
+// and the group's own id for the actions on groups. Registering an agent
+// and making a group can't be narrowed in Wazuh.
 func v4RolesFor(suffix string, v Version, group string) Roles {
 	perms := narrowPermissions(v4Permissions(v), group)
 	role := APIRole{Name: ObjectName(suffix, ""), Permissions: perms}
@@ -279,10 +269,10 @@ func v4RolesFor(suffix string, v Version, group string) Roles {
 			role.Policies = append(role.Policies, Policy{Name: ObjectName(suffix, key)})
 		}
 		pol := &role.Policies[i]
-		if !containsString(pol.Actions, p.Action) {
+		if !slices.Contains(pol.Actions, p.Action) {
 			pol.Actions = append(pol.Actions, p.Action)
 		}
-		if !containsString(pol.Resources, p.Resource) {
+		if !slices.Contains(pol.Resources, p.Resource) {
 			pol.Resources = append(pol.Resources, p.Resource)
 		}
 	}
@@ -1425,8 +1415,6 @@ func v4UpgradeState(status string) string {
 		return UpgradeUpdated
 	case "timeout":
 		return UpgradeTimedOut
-	case "legacy":
-		return UpgradeUnknown
 	}
 	if strings.HasPrefix(strings.ToLower(status), "legacy") {
 		return UpgradeUnknown
@@ -2088,7 +2076,7 @@ func (c *v4) knowsRole(ctx context.Context, role APIRole) error {
 	for _, p := range role.Permissions {
 		a, ok := actions[p.Action]
 		kind := p.Resource[:strings.LastIndexByte(p.Resource, ':')]
-		if !ok || !containsString(a.Resources, kind) {
+		if !ok || !slices.Contains(a.Resources, kind) {
 			unknown = append(unknown, p.String())
 		}
 	}
@@ -2096,15 +2084,6 @@ func (c *v4) knowsRole(ctx context.Context, role APIRole) error {
 		return &RequestError{Target: TargetAPI, Kind: KindInvalid, Status: http.StatusOK, Message: "this Wazuh does not know " + strings.Join(unknown, ", ")}
 	}
 	return nil
-}
-
-func containsString(list []string, v string) bool {
-	for _, x := range list {
-		if x == v {
-			return true
-		}
-	}
-	return false
 }
 
 // Teardown removes what Owned names. On the API it checks that each id

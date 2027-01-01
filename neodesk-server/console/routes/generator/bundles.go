@@ -3,6 +3,7 @@ package generator
 import (
 	"context"
 	"encoding/json"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
 	"net/http"
 	"strings"
@@ -702,10 +703,7 @@ func (h *handlers) preview(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "preview", err)
 		return
 	}
-	errs := make([]any, len(validation.Errors))
-	for i, e := range validation.Errors {
-		errs[i] = e
-	}
+	errs := anylist.Of(validation.Errors)
 	kit.JSON(w, r, http.StatusOK, gen.JSON{V: goapi.NewObject(
 		"success", true,
 		"data", goapi.NewObject("valid", validation.Valid, "errors", errs, "branding", gen.PublicBrandingView(validation.Normalized)),

@@ -4,6 +4,8 @@ import (
 	"math"
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // FuzzParseDate reads any text the API server or a database could give as
@@ -32,7 +34,7 @@ func FuzzParseDate(f *testing.F) {
 			if math.IsNaN(ms) || math.Abs(ms) > maxTime || ms != math.Trunc(ms) {
 				t.Fatalf("parseDate(%q) = %v", s, ms)
 			}
-			iso := isoString(ms)
+			iso := httpx.ISOTime(time.UnixMilli(int64(ms)))
 			back, ok := parseDate(iso, loc)
 			if !ok || back != ms {
 				t.Fatalf("parseDate(%q) = %v, its text %q reads as %v %v", s, ms, iso, back, ok)

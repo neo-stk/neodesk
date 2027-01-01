@@ -7,6 +7,7 @@ import (
 	"crypto/sha512"
 	"encoding/base64"
 	"encoding/hex"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 	"hash"
 	"io"
@@ -148,7 +149,7 @@ func (h *handlers) base64(w http.ResponseWriter, r *http.Request) {
 	decode, back := mode(r)
 	var result string
 	if decode {
-		result = decodeUTF8(decodeBase64(units(text)))
+		result = httpx.DecodeUTF8(decodeBase64(units(text)))
 	} else {
 		result = base64.StdEncoding.EncodeToString(utf8Bytes(text))
 	}
@@ -372,7 +373,7 @@ func (h *handlers) jwtDecode(w http.ResponseWriter, r *http.Request) {
 	}
 	var decoded [2]any
 	for i := range decoded {
-		value, err := parseJSON(decodeUTF8(decodeBase64(units(parts[i]))))
+		value, err := parseJSON(httpx.DecodeUTF8(decodeBase64(units(parts[i]))))
 		if err != nil {
 			refuse(err.Error())
 			return
@@ -402,38 +403,11 @@ func (h *handlers) jwtDecode(w http.ResponseWriter, r *http.Request) {
 			at := int64(math.Trunc(ms))
 			now := h.now().UnixMilli()
 			data.Expiry = &jwtExpiry{
-				Date:        isoString(at),
+				Date:        httpx.ISOTime(time.UnixMilli(at)),
 				Expired:     now > at,
 				SecondsLeft: int64(math.Floor(float64(at-now) / 1000)),
 			}
 		}
 	}
 	kit.JSON(w, r, http.StatusOK, jwtAnswer{Success: true, Data: data})
-}
-
-// isoString is Date.prototype.toISOString for a time in milliseconds
-// since 1970: years outside 0 to 9999 are written with a sign and six
-// digits.
-func isoString(ms int64) string {
-	t := time.UnixMilli(ms).UTC()
-	rest := t.Format("-01-02T15:04:05.000Z")
-	year := t.Year()
-	switch {
-	case year >= 0 && year <= 9999:
-		return pad(year, 4) + rest
-	case year < 0:
-		return "-" + pad(-year, 6) + rest
-	}
-	return "+" + pad(year, 6) + rest
-}
-
-func pad(n, width int) string {
-	text := ""
-	for ; n > 0 || text == ""; n /= 10 {
-		text = string(rune('0'+n%10)) + text
-	}
-	for len(text) < width {
-		text = "0" + text
-	}
-	return text
 }

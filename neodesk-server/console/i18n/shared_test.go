@@ -38,10 +38,10 @@ func TestBundlesShareTheTextsOfEqualFiles(t *testing.T) {
 	if res := first.Save("de", obj("greeting", "Guten Tag")); !res.Success {
 		t.Fatalf("Save: %+v", res)
 	}
-	if got := first.T("de", "greeting", nil); got != "Guten Tag" {
+	if got := first.Translate("de", "greeting", nil); got != "Guten Tag" {
 		t.Errorf("the saving bundle says %q", got)
 	}
-	if got := second.T("de", "greeting", nil); got != "Hallo" {
+	if got := second.Translate("de", "greeting", nil); got != "Hallo" {
 		t.Errorf("the other bundle says %q after a save it has not loaded", got)
 	}
 	if first.Translations("en") != second.Translations("en") {
@@ -69,7 +69,7 @@ func TestABrokenFileIsNotShared(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"greeting":"Hello"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := loaded(t, dir, "en"); b.T("en", "greeting", nil) != "Hello" {
+	if b, _ := loaded(t, dir, "en"); b.Translate("en", "greeting", nil) != "Hello" {
 		t.Error("the repaired file was not loaded")
 	}
 }

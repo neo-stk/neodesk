@@ -1,7 +1,6 @@
 package pack
 
 import (
-	"bytes"
 	"fmt"
 	"strings"
 
@@ -62,17 +61,7 @@ type ClockCase struct {
 // buildSequences makes the sequences of the active correlation rules,
 // each step with the full expectation of its rule.
 func buildSequences(rules []rule) ([]Sequence, error) {
-	byOffset := map[int]rule{}
-	for _, r := range rules {
-		byOffset[r.offset] = r
-	}
-	at := func(offset int) (rule, error) {
-		r, ok := byOffset[offset]
-		if !ok {
-			return rule{}, fmt.Errorf("sequences: no rule at offset %d", offset)
-		}
-		return r, nil
-	}
+	at := rulesByOffset(rules, "sequences")
 	var out []Sequence
 	for _, c := range catalogue.Correlations() {
 		if !c.Active() {
@@ -141,18 +130,4 @@ func buildSequences(rules []rule) ([]Sequence, error) {
 		}
 	}
 	return out, nil
-}
-
-// sequencesJSONL writes one sequence per line.
-func sequencesJSONL(sequences []Sequence) ([]byte, error) {
-	var b bytes.Buffer
-	for _, s := range sequences {
-		line, err := marshal(s)
-		if err != nil {
-			return nil, err
-		}
-		b.WriteString(line)
-		b.WriteByte('\n')
-	}
-	return b.Bytes(), nil
 }

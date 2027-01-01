@@ -45,11 +45,7 @@ func (s *Server) serveClientAPIPath(w http.ResponseWriter, r *http.Request) bool
 	if s.net.pathAPI == nil {
 		return false
 	}
-	target := r.RequestURI
-	if target == "" {
-		target = r.URL.RequestURI()
-	}
-	rest, ok := strings.CutPrefix(target, ClientAPIPath)
+	rest, ok := strings.CutPrefix(r.RequestURI, ClientAPIPath)
 	if !ok || !strings.HasPrefix(rest, "/") {
 		return false
 	}

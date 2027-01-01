@@ -125,8 +125,8 @@ func DialHandler(ctx context.Context, h http.Handler, target string, opts DialOp
 // Read returns the next message: whether it is binary, and its bytes. A
 // message over the limit is ErrTooBig and text that is not UTF-8
 // is ErrInvalidText; the socket is then closed (1009, 1007). Any other
-// error means the socket has ended (CloseStatus tells a close frame from
-// a broken connection).
+// error means the socket has ended (websocket.CloseStatus tells a close
+// frame from a broken connection).
 func (u *Upstream) Read() (binary bool, data []byte, err error) {
 	typ, r, err := u.c.Reader(u.ctx)
 	if err != nil {

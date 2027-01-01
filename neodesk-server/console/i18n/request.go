@@ -11,13 +11,14 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/session/cookie"
 )
 
 // CookieName is the cookie that remembers the console language.
 const CookieName = "neodesk_lang"
 
-// cookieMaxAge is one year in seconds.
-const cookieMaxAge = 365 * 24 * 60 * 60
+// cookieMaxAge is one year.
+const cookieMaxAge = 365 * 24 * time.Hour
 
 // ErrNotText is the failure for a value that JavaScript cannot turn into
 // text. Its text is the TypeError's message.
@@ -85,30 +86,7 @@ func (b *Bundle) BrowserLanguage(r *http.Request) string {
 // Express's attribute order: one year, path /, readable by scripts,
 // SameSite=Lax, and Secure when secure is set.
 func LangCookie(value string, secure bool, now time.Time) string {
-	out := CookieName + "=" + encodeURIComponent(value) +
-		"; Max-Age=" + strconv.Itoa(cookieMaxAge) +
-		"; Path=/; Expires=" + now.Add(cookieMaxAge*time.Second).UTC().Format(http.TimeFormat)
-	if secure {
-		out += "; Secure"
-	}
-	return out + "; SameSite=Lax"
-}
-
-// encodeURIComponent escapes every byte except A-Z a-z 0-9 - _ . ! ~ * ' ( ).
-func encodeURIComponent(s string) string {
-	const upper = "0123456789ABCDEF"
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.IndexByte("-_.!~*'()", c) >= 0 {
-			b.WriteByte(c)
-			continue
-		}
-		b.WriteByte('%')
-		b.WriteByte(upper[c>>4])
-		b.WriteByte(upper[c&0xF])
-	}
-	return b.String()
+	return cookie.Format(CookieName, value, cookie.Attributes{MaxAge: cookieMaxAge, Path: "/", Expires: now.Add(cookieMaxAge), Secure: secure, SameSite: "lax"})
 }
 
 // decodeURIComponent decodes %XX sequences that form valid UTF-8. ok is
@@ -186,7 +164,7 @@ const maxJSONCookie = 256
 // value. Only a string counts: for a cookie that is JSON of anything else
 // (j:["de"], j:5) it returns "", as for a cookie that is not there.
 func CookieLanguage(header string) string {
-	raw, ok := cookieValue(latin1(header), len(header), CookieName)
+	raw, ok := cookieValue(httpx.Latin1(header), len(header), CookieName)
 	if !ok {
 		return ""
 	}
@@ -292,7 +270,7 @@ func acceptedLanguage(has func(string) bool, header string) string {
 		return ""
 	}
 	var list []acceptEntry
-	for _, item := range strings.Split(latin1(header), ",") {
+	for _, item := range strings.Split(httpx.Latin1(header), ",") {
 		parts := strings.Split(jsTrim(item), ";")
 		raw := jsTrim(parts[0])
 		code, _, _ := strings.Cut(raw, "-")

@@ -461,10 +461,10 @@ func (g *gate) runProcess(command string, args []string, o runOptions) procResul
 	var exitErr *exec.ExitError
 	switch {
 	case err == nil:
-		r.code = intPtr(0)
+		r.code = new(0)
 	case errors.As(err, &exitErr):
 		if code := exitErr.ExitCode(); code >= 0 {
-			r.code = intPtr(code)
+			r.code = new(code)
 		} else if sig := exitSignal(exitErr); sig != "" {
 			r.signal = &sig
 		}
@@ -476,8 +476,6 @@ func (g *gate) runProcess(command string, args []string, o runOptions) procResul
 	}
 	return r
 }
-
-func intPtr(n int) *int { return &n }
 
 // killTree ends a command that ran out of time: on Windows with its
 // child processes (taskkill /t), elsewhere with SIGTERM.

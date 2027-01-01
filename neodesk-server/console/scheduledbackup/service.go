@@ -82,12 +82,6 @@ type Options struct {
 	AppDir string
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
-	// PID is the process id in the name of a file being written; 0 is
-	// os.Getpid().
-	PID int
-	// Windows reads a destination as Windows does, where the root of a
-	// network share (a UNC path) is a folder; the default is the system's.
-	Windows *bool
 	// Ticker gives the job its minute; nil is time.NewTicker.
 	Ticker func(d time.Duration) (<-chan time.Time, func())
 	// Location is the zone a time of day is read in; nil is the server's
@@ -113,13 +107,6 @@ func New(o Options) *Service {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	if o.PID == 0 {
-		o.PID = os.Getpid()
-	}
-	if o.Windows == nil {
-		w := runtime.GOOS == "windows"
-		o.Windows = &w
-	}
 	if o.Ticker == nil {
 		o.Ticker = func(d time.Duration) (<-chan time.Time, func()) {
 			t := time.NewTicker(d)
@@ -133,8 +120,6 @@ func New(o Options) *Service {
 func (s *Service) DefaultDestination() string {
 	return filepath.Join(s.o.DataDir, "scheduled-backups")
 }
-
-func (s *Service) iso(t time.Time) string { return httpx.ISOTime(t) }
 
 // ---- Values ----
 
@@ -368,7 +353,8 @@ func (s *Service) ValidateDestinationPath(p string) (string, error) {
 	}
 	resolved := filepath.Clean(input)
 	root := filepath.VolumeName(resolved) + string(filepath.Separator)
-	uncRoot := *s.o.Windows && strings.HasPrefix(resolved, `\\`)
+	// On Windows the root of a network share (a UNC path) is a folder
+	uncRoot := runtime.GOOS == "windows" && strings.HasPrefix(resolved, `\\`)
 	if resolved == root && !uncRoot {
 		return "", errors.New("The filesystem root cannot be used as a backup destination")
 	}
@@ -415,7 +401,7 @@ func (s *Service) SaveConfig(ctx context.Context, v any) (Config, error) {
 	// of another setting keeps tonight's backup where it was
 	c.ChangedAt = ""
 	if c.TimeOfDay != "" {
-		c.ChangedAt = s.iso(s.o.Now())
+		c.ChangedAt = httpx.ISOTime(s.o.Now())
 		if old, err := s.GetConfig(ctx); err == nil && old.ChangedAt != "" &&
 			old.Enabled == c.Enabled && old.IntervalHours == c.IntervalHours && old.TimeOfDay == c.TimeOfDay {
 			c.ChangedAt = old.ChangedAt
@@ -525,7 +511,7 @@ func (s *Service) CreateScheduledBackup(ctx context.Context) (*Result, error) {
 		return nil, ErrRunning
 	}
 	defer s.running.Store(false)
-	startedAt := s.iso(s.o.Now())
+	startedAt := httpx.ISOTime(s.o.Now())
 	stored, err := s.GetStatus(ctx)
 	if err != nil {
 		return nil, err
@@ -583,7 +569,7 @@ func (s *Service) write(ctx context.Context, status *branding.Object) (*Result, 
 		return nil, fmt.Errorf("Generated backup failed validation: %s", strings.Join(first.Errors, "; "))
 	}
 	finalPath := filepath.Join(destination, filename)
-	tempPath := fmt.Sprintf("%s.%d.%d.tmp", finalPath, s.o.PID, s.o.Now().UnixMilli())
+	tempPath := fmt.Sprintf("%s.%d.%d.tmp", finalPath, os.Getpid(), s.o.Now().UnixMilli())
 	// the temporary file holds what the archive holds: it goes on every
 	// failure
 	if err := os.WriteFile(tempPath, archive, 0o600); err != nil {
@@ -630,7 +616,7 @@ func (s *Service) write(ctx context.Context, status *branding.Object) (*Result, 
 	validation.Set("components", components)
 	validation.Set("size_bytes", float64(len(persisted)))
 	done := spread(status)
-	done.Set("last_success_at", s.iso(s.o.Now()))
+	done.Set("last_success_at", httpx.ISOTime(s.o.Now()))
 	done.Set("last_file", finalPath)
 	done.Set("last_sha256", digest)
 	done.Set("last_validation", validation)
@@ -885,7 +871,7 @@ func (s *Service) TestDestination(v any) (string, error) {
 	if err := os.MkdirAll(destination, 0o777); err != nil {
 		return "", backup.NodeFSError(err, "mkdir", destination)
 	}
-	probe := filepath.Join(destination, fmt.Sprintf(".neodesk-backup-probe-%d-%d", s.o.PID, s.o.Now().UnixMilli()))
+	probe := filepath.Join(destination, fmt.Sprintf(".neodesk-backup-probe-%d-%d", os.Getpid(), s.o.Now().UnixMilli()))
 	f, err := os.OpenFile(probe, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return "", backup.NodeFSError(err, "open", probe)

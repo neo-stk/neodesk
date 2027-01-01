@@ -105,7 +105,7 @@ func (s Source) Build(ctx context.Context, kind, lang string) (brandmail.Mail, e
 		all := securitymail.PreviewMails(t, code, user, s.Base, s.Now)
 		return all[map[string]int{"security-signin": 0, "security-password": 1, "security-two-factor": 2, "security-email": 3}[kind]], nil
 	case "security-alert-new-device", "security-alert-join-request", "security-alert-failed-signin":
-		all := securityalerts.PreviewMails(t, code, branding.Name(), s.Base, s.Now)
+		all := securityalerts.PreviewMails(t, code, branding.Name(), s.Base)
 		return all[map[string]int{"security-alert-new-device": 0, "security-alert-join-request": 1, "security-alert-failed-signin": 2}[kind]], nil
 	case "impersonation":
 		return impersonate.PreviewNotice(s.Bundle, code, s.Base, s.Now), nil

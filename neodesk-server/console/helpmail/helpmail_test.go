@@ -400,25 +400,3 @@ func waitFor(t *testing.T, cond func() bool) {
 		time.Sleep(5 * time.Millisecond)
 	}
 }
-
-// TestRunSkipsOtherEvents feeds the job a frame of another type, as the
-// websocket of the old service could deliver one: it is not handled.
-func TestRunSkipsOtherEvents(t *testing.T) {
-	db := storetest.Migrated(t)
-	rec := &recorder{alert: "ops@example.com"}
-	frames := make(chan *goapi.Object, 2)
-	frames <- goapi.NewObject("type", "peer_online", "data", goapi.NewObject("id", "1", "device_id", "dev"))
-	frames <- goapi.NewObject("type", "help_request", "data", goapi.NewObject("id", "2", "device_id", "dev"))
-	close(frames)
-	s := New(Options{
-		DB: db, Mail: rec, Logger: &lines{},
-		Events:         func(context.Context, string) (<-chan *goapi.Object, error) { return frames, nil },
-		FolderName:     func(context.Context, string) (string, error) { return "", nil },
-		OperatorEmails: func(context.Context, string) ([]devicegroups.OperatorEmail, error) { return nil, nil },
-	})
-	s.Run(context.Background())
-	got, _ := json.Marshal(rec.calls)
-	if strings.Count(string(got), `"has"`) != 1 || !strings.Contains(string(got), `"has","help_request","2"`) {
-		t.Errorf("calls %s", got)
-	}
-}

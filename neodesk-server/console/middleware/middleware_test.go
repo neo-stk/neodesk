@@ -949,20 +949,14 @@ func TestJSONObjectHelpers(t *testing.T) {
 	}
 	// Numbers keep every digit and their form
 	for key, want := range map[string]string{"id": "12345678901234567890", "fl": "1.0", "exp": "1E2", "negzero": "-0", "huge": "1e400"} {
-		if n, ok := obj.Number(key); !ok || n.String() != want {
-			t.Errorf("Number(%q) = %q, %v; want %q", key, n, ok, want)
-		}
 		if string(obj.Raw(key)) != want {
 			t.Errorf("Raw(%q) = %s, want %s", key, obj.Raw(key), want)
 		}
 	}
-	if _, ok := obj.Number("zs"); ok {
-		t.Error(`Number of the string "0" must not be a number`)
-	}
 	if obj.Raw("missing") != nil || string(obj.Raw("null")) != "null" || string(obj.Raw("obj")) != "{}" {
 		t.Errorf("Raw: missing %q, null %q, obj %q", obj.Raw("missing"), obj.Raw("null"), obj.Raw("obj"))
 	}
-	if n, _ := obj.Number("dup"); n != "2" {
+	if n := obj.Raw("dup"); string(n) != "2" {
 		t.Errorf("a name sent twice keeps the last value, got %s", n)
 	}
 	// Kinds
@@ -992,7 +986,7 @@ func TestJSONObjectHelpers(t *testing.T) {
 	if two, _ := items[1].Str(); two != "two" {
 		t.Errorf("nested.k[1] = %q", two)
 	}
-	if inner, ok := items[2].Object(); !ok || inner.Int("three", 0) != 3 {
+	if inner, ok := items[2].Object(); !ok || inner.IntBetween("three", 0, -maxSafeInteger, maxSafeInteger) != 3 {
 		t.Error("nested.k[2].three")
 	}
 	if _, ok := obj.Get("arr").Object(); ok {
@@ -1083,7 +1077,7 @@ func TestBodyScalars(t *testing.T) {
 		}
 	}
 	// bodyInt rejects arrays and objects and clamps
-	if obj.Int("num", 0) != 0 || obj.Int("len", 0) != 0 || obj.Int("n42", 0) != 42 {
+	if obj.IntBetween("num", 0, -maxSafeInteger, maxSafeInteger) != 0 || obj.IntBetween("len", 0, -maxSafeInteger, maxSafeInteger) != 0 || obj.IntBetween("n42", 0, -maxSafeInteger, maxSafeInteger) != 42 {
 		t.Error("Int of an array, an object, a string")
 	}
 	if got := obj.IntBetween("big", 0, -100, 100); got != 100 {
@@ -1097,7 +1091,7 @@ func TestBodyScalars(t *testing.T) {
 	}
 	for key, want := range map[string]int64{"float": 1, "neg": -1, "padded": 42, "text": 42, "blank": -7, "nan": -7, "huge": 9007199254740991,
 		"exp": 1, "inf": -7, "t": -7, "null": -7, "missing": -7, "length": 42, "frac": 0} {
-		if got := obj.Int(key, -7); got != want {
+		if got := obj.IntBetween(key, -7, -maxSafeInteger, maxSafeInteger); got != want {
 			t.Errorf("Int(%q) = %d, want %d", key, got, want)
 		}
 	}
@@ -1179,8 +1173,8 @@ func TestDecodeUTF8ReplacesLikeBrowsers(t *testing.T) {
 		"\xc3\xc3\xa9":               fffd + "\xc3\xa9",
 		"\x80":                       fffd,
 	} {
-		if got := decodeUTF8([]byte(in)); got != want {
-			t.Errorf("decodeUTF8(%q) = %q, want %q", in, got, want)
+		if got := httpx.DecodeUTF8([]byte(in)); got != want {
+			t.Errorf("httpx.DecodeUTF8(%q) = %q, want %q", in, got, want)
 		}
 	}
 }
@@ -1251,7 +1245,7 @@ func TestFormBodyAsObject(t *testing.T) {
 	if tags, ok := obj.Get("tags").Array(); !ok || len(tags) != 2 {
 		t.Errorf("a field sent twice is an array: %s", obj.Raw("tags"))
 	}
-	if obj.Int("n", 0) != 42 || !obj.Flag("on", false) || obj.Text("n", "") != "42" {
+	if obj.IntBetween("n", 0, -maxSafeInteger, maxSafeInteger) != 42 || !obj.Flag("on", false) || obj.Text("n", "") != "42" {
 		t.Error("form values are strings the scalar helpers read")
 	}
 	if got := strings.Join(obj.Keys(), ","); got != "1,2,username,tags,n,on" {
@@ -1304,7 +1298,7 @@ func TestParseUpload(t *testing.T) {
 		Filename: func(f *UploadedFile) (string, error) {
 			return "logo-" + strings.ToLower(filepath.Ext(f.OriginalName)), nil
 		}})
-	if err != nil || up.File == nil || up.File.Path != filepath.Join(dir, "logo-.png") || up.File.Filename != "logo-.png" || up.File.Destination != dir || up.File.Size != 7 || up.File.Buffer != nil {
+	if err != nil || up.File == nil || up.File.Path != filepath.Join(dir, "logo-.png") || up.File.Filename != "logo-.png" || up.File.Size != 7 || up.File.Buffer != nil {
 		t.Fatalf("disk upload: %v %+v", err, up.File)
 	}
 	if content, _ := os.ReadFile(up.File.Path); string(content) != "PNGDATA" {
@@ -1383,7 +1377,7 @@ func TestParseUpload(t *testing.T) {
 	// Not multipart: nothing is read, the fields are the parsed body
 	res := parse(t, jsonRequest(`{"a":1}`), 0)
 	up, err = ParseUpload(res.req, UploadOptions{Field: "file"})
-	if err != nil || up.File != nil || up.Fields.Int("a", 0) != 1 {
+	if err != nil || up.File != nil || up.Fields.IntBetween("a", 0, -maxSafeInteger, maxSafeInteger) != 1 {
 		t.Errorf("JSON request to an upload route: %v %+v", err, up)
 	}
 	for _, c := range []struct {
@@ -1501,98 +1495,6 @@ func TestUploadFileNameIsUTF8(t *testing.T) {
 	// The charset parameter of a part's type stays a Latin-1 text
 	if _, _, params, ok := partContentType("text/plain; charset=\"\xe9\""); !ok || params["charset"] != "é" {
 		t.Errorf("charset parameter: %q, %v", params["charset"], ok)
-	}
-}
-
-// tests/multerCleanup.test.js
-func TestUploadCleanupIsConfined(t *testing.T) {
-	// A temporary folder and a data folder that are not inside each other,
-	// wherever this test runs
-	base := t.TempDir()
-	tmpRoot, data := filepath.Join(base, "tmp"), filepath.Join(base, "data")
-	for _, dir := range []string{tmpRoot, data} {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, name := range []string{"TMPDIR", "TMP", "TEMP"} {
-		t.Setenv(name, tmpRoot)
-	}
-	if os.TempDir() != tmpRoot {
-		t.Fatalf("the temporary folder is %q, want %q", os.TempDir(), tmpRoot)
-	}
-	tmp := filepath.Join(os.TempDir(), "nd-upload-test-file")
-	if err := os.WriteFile(tmp, []byte("x"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	defer os.Remove(tmp)
-	// Allows files under the temporary folder
-	if got, ok := ConfinedUploadPath(tmp, ""); !ok || got != tmp {
-		t.Errorf("ConfinedUploadPath(%q) = %q, %v", tmp, got, ok)
-	}
-	if !RemoveUploadedFile(&UploadedFile{Path: tmp}, "") {
-		t.Error("the file in the temporary folder was not removed")
-	}
-	if _, err := os.Stat(tmp); !os.IsNotExist(err) {
-		t.Error("the file is still there")
-	}
-	// Rejects path traversal outside the roots
-	evil := filepath.Join(os.TempDir(), "..", "etc", "passwd")
-	if _, ok := ConfinedUploadPath(evil, ""); ok {
-		t.Errorf("%s is outside the temporary folder", evil)
-	}
-	// Rejects empty paths
-	if _, ok := ConfinedUploadPath("", ""); ok {
-		t.Error("the empty path")
-	}
-	if RemoveUploadedFile(nil, "") || RemoveUploadedFile(&UploadedFile{}, "") {
-		t.Error("nothing to remove")
-	}
-
-	// The data folder is the second root
-	inside := filepath.Join(data, "uploads", "logo-0123.png")
-	_ = os.MkdirAll(filepath.Dir(inside), 0o755)
-	_ = os.WriteFile(inside, []byte("x"), 0o600)
-	odd := filepath.Join(data, "uploads", "a b.png")
-	_ = os.WriteFile(odd, []byte("x"), 0o600)
-	other := filepath.Join(data, "..", "keep.txt")
-	_ = os.WriteFile(other, []byte("x"), 0o600)
-	defer os.Remove(other)
-	if got, ok := ConfinedUploadPath(inside, data); !ok || got != inside {
-		t.Errorf("a file below the data folder: %q %v", got, ok)
-	}
-	if _, ok := ConfinedUploadPath(inside, ""); ok {
-		t.Error("without the data folder as a root the file is outside")
-	}
-	if _, ok := ConfinedUploadPath(odd, data); ok {
-		t.Error("a name with a space is not a name the console gives")
-	}
-	if _, ok := ConfinedUploadPath(data, data); ok {
-		t.Error("the data folder itself")
-	}
-	if _, ok := ConfinedUploadPath(filepath.Join(data, "uploads", "..", "..", "keep.txt"), data); ok {
-		t.Error("a path that climbs out of the data folder")
-	}
-	if RemoveUploadedFile(&UploadedFile{Path: other}, data) {
-		t.Error("removed a file next to the data folder")
-	}
-	if _, ok := ConfinedUploadPath("/etc/passwd", data); ok {
-		t.Error("/etc/passwd")
-	}
-	if _, ok := ConfinedUploadPath(inside+"\x00", data); ok {
-		t.Error("a path with a NUL byte")
-	}
-	if RemoveUploadedFile(&UploadedFile{Path: "/etc/hostname"}, data) {
-		t.Error("removed a file outside the roots")
-	}
-	if !RemoveUploadedFile(&UploadedFile{Path: inside}, data) {
-		t.Error("a file below the data folder was not removed")
-	}
-	if RemoveUploadedFile(&UploadedFile{Path: inside}, data) {
-		t.Error("a file that is gone cannot be removed again")
-	}
-	if _, err := os.Stat(other); err != nil {
-		t.Error("an unrelated file disappeared")
 	}
 }
 

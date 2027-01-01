@@ -4,9 +4,6 @@
 // data loss prevention events and network checks are deleted, and every
 // few seconds devices whose last contact is too old are set offline in the
 // console's copy of the device list.
-//
-// Both jobs swallow every error, as the old console did: a failed run
-// leaves no log line and the next run comes at its time.
 package housekeeping
 
 import (
@@ -112,17 +109,8 @@ var integrationStatements = func() map[store.Dialect][]string {
 // after it are left for the next run.
 func Integration(ctx context.Context, db *store.DB) error {
 	for i, query := range integrationStatements[db.Dialect()] {
-		// Most hours a table has no row to delete, and a delete takes the
-		// console's one write connection on SQLite while it scans: a read
-		// connection looks first.
-		old, err := db.WorthWriting(ctx, "SELECT 1 FROM "+strings.TrimPrefix(query, "DELETE FROM ")+" LIMIT 1")
-		if err != nil {
+		if err := db.DeleteSome(ctx, strings.TrimPrefix(query, "DELETE FROM ")); err != nil {
 			return fmt.Errorf("integration housekeeping: %w", err)
-		}
-		if old {
-			if _, err := db.Exec(ctx, query); err != nil {
-				return fmt.Errorf("integration housekeeping: %w", err)
-			}
 		}
 		// the audit log after the client audit tables, by its own
 		// retention and keeping its hash chain checkable

@@ -97,7 +97,7 @@ func TestNodeVectors(t *testing.T) {
 		case "resolvePathWithinRoot":
 			got, err = ResolveWithinRoot(text(v.Args[0]), text(v.Args[1]))
 		case "resolvePathUnderRoot":
-			got, err = ResolveUnderRoot(text(v.Args[0]), text(v.Args[1]))
+			continue // no function of this package any more
 		case "isPathInsideRoot":
 			gotBool, isBool = IsInsideRoot(text(v.Args[0]), text(v.Args[1])), true
 		case "resolvePathWithinAnyRoot":
@@ -143,7 +143,7 @@ func TestNodeVectors(t *testing.T) {
 }
 
 func isOwn(err error) bool {
-	for _, own := range []error{ErrInvalidSegment, ErrOutside, ErrResolvesOutside, ErrOutsideRoots, ErrResolvesOutsideRoots, ErrPathRequired, ErrInvalidPath, ErrRelativeRequired, ErrInvalidRelative} {
+	for _, own := range []error{ErrInvalidSegment, ErrOutside, ErrResolvesOutside, ErrOutsideRoots, ErrResolvesOutsideRoots, ErrPathRequired, ErrInvalidPath} {
 		if errors.Is(err, own) {
 			return true
 		}
@@ -247,33 +247,6 @@ func TestResolveWithinAnyRoot(t *testing.T) {
 	}
 }
 
-func TestResolveUnderRoot(t *testing.T) {
-	dir := tree(t, smallTree)
-	root := filepath.Join(dir, "root")
-	got, err := ResolveUnderRoot(root, "sub/b/file.txt")
-	if err != nil || got != filepath.Join(root, "sub", "b", "file.txt") {
-		t.Errorf("a nested path: %q, %v", got, err)
-	}
-	got, err = ResolveUnderRoot(root, `sub\\inner.txt`)
-	if err != nil || got != filepath.Join(root, "sub", "inner.txt") {
-		t.Errorf("a path with backslashes: %q, %v", got, err)
-	}
-	for rel, want := range map[string]error{
-		"":                    ErrRelativeRequired,
-		"a\x00":               ErrInvalidRelative,
-		"/etc/passwd":         ErrInvalidRelative,
-		`\etc\passwd`:         ErrInvalidRelative,
-		"../etc/passwd":       ErrInvalidSegment,
-		"a/../../etc/passwd":  ErrInvalidSegment,
-		"sub/./inner.txt":     ErrInvalidSegment,
-		"link-out/secret.txt": ErrOutside,
-	} {
-		if got, err := ResolveUnderRoot(root, rel); !errors.Is(err, want) {
-			t.Errorf("ResolveUnderRoot(%q) = %q, %v; want %v", rel, got, err, want)
-		}
-	}
-}
-
 // What a Resolve function returns never lies outside the root, whatever
 // the name is made of.
 func FuzzResolve(f *testing.F) {
@@ -299,9 +272,6 @@ func FuzzResolve(f *testing.F) {
 			if filepath.Dir(got) != root {
 				t.Errorf("ResolveChild(%q) = %q, which is not directly below the root", name, got)
 			}
-		}
-		if got, err := ResolveUnderRoot(root, name); err == nil {
-			inside(t, "ResolveUnderRoot", name, got)
 		}
 		if got, err := ResolveWithinRoot(filepath.Join(root, name), root); err == nil {
 			inside(t, "ResolveWithinRoot", name, got)

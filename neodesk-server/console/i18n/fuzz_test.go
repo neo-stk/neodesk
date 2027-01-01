@@ -216,7 +216,7 @@ func FuzzCodeAndKey(f *testing.F) {
 				t.Fatalf("Translate(%q, %q) = %#v: read through an unsafe key", code, key, value)
 			}
 		}
-		_ = b.T(code, key, nil)
+		_ = b.Translate(code, key, nil)
 		_ = b.Validate(code).Object()
 		_ = stringify(b.Merged(code), "")
 		_ = b.Has(code)

@@ -322,7 +322,7 @@ func insertTarget(ctx context.Context, q store.Querier, t *Target) error {
 	_, err := q.Exec(ctx, `INSERT INTO integration_targets (`+targetColumns+`)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		t.ID, t.Kind, t.Name, t.URL, string(events), t.ScopeType, t.ScopeID, t.HeadersSealed, t.SecretSealed,
-		string(settings), t.SecretsSealed, boolInt(t.Enabled), t.DisabledReason, t.Failures, t.FailingSince,
+		string(settings), t.SecretsSealed, store.BoolInt(t.Enabled), t.DisabledReason, t.Failures, t.FailingSince,
 		t.LastSuccess, t.LastFailure, t.CreatedBy, t.Created, t.Updated)
 	return err
 }
@@ -334,7 +334,7 @@ func updateTarget(ctx context.Context, q store.Querier, t *Target) error {
 		scope_id = ?, headers_sealed = ?, secret_sealed = ?, settings = ?, secrets_sealed = ?, enabled = ?,
 		disabled_reason = ?, failures = ?, failing_since_ms = ?, updated_ms = ? WHERE id = ?`,
 		t.Name, t.URL, string(events), t.ScopeType, t.ScopeID, t.HeadersSealed, t.SecretSealed,
-		string(settings), t.SecretsSealed, boolInt(t.Enabled), t.DisabledReason, t.Failures, t.FailingSince,
+		string(settings), t.SecretsSealed, store.BoolInt(t.Enabled), t.DisabledReason, t.Failures, t.FailingSince,
 		t.Updated, t.ID)
 	if err != nil {
 		return err
@@ -343,13 +343,6 @@ func updateTarget(ctx context.Context, q store.Querier, t *Target) error {
 		return ErrNotFound
 	}
 	return nil
-}
-
-func boolInt(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // Delivery is one event for one target: the row of the delivery log.

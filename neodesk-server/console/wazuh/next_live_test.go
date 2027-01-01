@@ -351,9 +351,9 @@ func TestLiveWazuhNext(t *testing.T) {
 	}
 	s := New(Options{DB: db, Box: box, Guard: func() *integrations.Guard { return &integrations.Guard{} }, Now: time.Now})
 	c, err := s.Create(t.Context(), Input{
-		Name: ptr("Wazuh next"), APIURL: ptr(env["WAZUH_API_URL"]), IndexerURL: ptr(env["WAZUH_INDEXER_URL"]), CACerts: ptr(string(ca)),
-		APIUser: ptr(env["WAZUH_API_ADMIN_USER"]), APIPassword: ptr(env["WAZUH_API_ADMIN_PASSWORD"]),
-		IndexerUser: ptr(env["WAZUH_INDEXER_ADMIN_USER"]), IndexerPassword: ptr(env["WAZUH_INDEXER_ADMIN_PASSWORD"]),
+		Name: new("Wazuh next"), APIURL: new(env["WAZUH_API_URL"]), IndexerURL: new(env["WAZUH_INDEXER_URL"]), CACerts: new(string(ca)),
+		APIUser: new(env["WAZUH_API_ADMIN_USER"]), APIPassword: new(env["WAZUH_API_ADMIN_PASSWORD"]),
+		IndexerUser: new(env["WAZUH_INDEXER_ADMIN_USER"]), IndexerPassword: new(env["WAZUH_INDEXER_ADMIN_PASSWORD"]),
 	}, "test")
 	if err != nil {
 		t.Fatal(err)

@@ -235,17 +235,6 @@ func TestBuildForAnotherBase(t *testing.T) {
 	wantStatus(t, serve(h, "GET", "/CONSOLE/licenses.txt", nil), "the base in capitals", 200)
 }
 
-func TestBaseOption(t *testing.T) {
-	dir := copySite(t, "")
-	base := "/panel"
-	h := New(Options{Dir: dir, Production: true, Base: &base, Session: sessionFromHeader})
-	wantPage(t, serve(h, "GET", "/panel/devices", admin), "under the given base", 200)
-	wantDeclined(t, serve(h, "GET", "/devices", admin), "at the root")
-	root := ""
-	h = New(Options{Dir: copySite(t, "/app2"), Production: true, Base: &root, Session: sessionFromHeader})
-	wantPage(t, serve(h, "GET", "/devices", admin), "a build for /app2 forced to the root", 200)
-}
-
 func TestOldAppAddressesMoveToTheRoot(t *testing.T) {
 	h, _ := testHost(t, "")
 	for from, to := range map[string]string{
@@ -408,12 +397,12 @@ func TestMissingFilesAreLeftToTheServer(t *testing.T) {
 func TestWithoutRouteListEveryAddressIsAPage(t *testing.T) {
 	for name, routes := range map[string]*string{
 		"no file":       nil,
-		"not JSON":      ptr("{not json"),
-		"empty list":    ptr("[]"),
-		"not a list":    ptr(`{"pattern":"^\\/$"}`),
-		"look-ahead":    ptr(`[{"id":"/","pattern":"^\\/$"},{"id":"/x","pattern":"^\\/x(?=y)"}]`),
-		"bad pattern":   ptr(`[{"id":"/","pattern":"^\\/("}]`),
-		"backreference": ptr(`[{"id":"/","pattern":"^\\/(a)\\1$"}]`),
+		"not JSON":      new("{not json"),
+		"empty list":    new("[]"),
+		"not a list":    new(`{"pattern":"^\\/$"}`),
+		"look-ahead":    new(`[{"id":"/","pattern":"^\\/$"},{"id":"/x","pattern":"^\\/x(?=y)"}]`),
+		"bad pattern":   new(`[{"id":"/","pattern":"^\\/("}]`),
+		"backreference": new(`[{"id":"/","pattern":"^\\/(a)\\1$"}]`),
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := copySite(t, "")
@@ -436,8 +425,6 @@ func TestWithoutRouteListEveryAddressIsAPage(t *testing.T) {
 		})
 	}
 }
-
-func ptr(s string) *string { return &s }
 
 func TestAPIAndSocketsNeverGetThePage(t *testing.T) {
 	h, _ := testHost(t, "")

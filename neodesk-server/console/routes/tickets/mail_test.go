@@ -146,10 +146,9 @@ func newDesk(t *testing.T, db *store.DB, change ...func(*mailintake.Options)) *d
 	}
 	d.serve(&Mail{h: g.h})
 	d.queue.AddSink(d.intake.Sink())
-	text := func(s string) *string { return &s }
 	d.mailbox, err = d.intake.Create(ctx, mailintake.Input{
-		Name: text("Support"), Address: text(supportAddress), Host: text("imap.fernhill-it.example"),
-		Username: text("support"), Password: text("mailbox-password"), Priority: text("high"),
+		Name: new("Support"), Address: new(supportAddress), Host: new("imap.fernhill-it.example"),
+		Username: new("support"), Password: new("mailbox-password"), Priority: new("high"),
 	}, "e2e_admin")
 	if err != nil {
 		t.Fatal(err)

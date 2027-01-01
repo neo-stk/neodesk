@@ -66,6 +66,3 @@ func readable(path string) error {
 	}
 	return f.Close()
 }
-
-// syncDir does nothing: Windows has no flush of a folder.
-func syncDir(string) error { return nil }

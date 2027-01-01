@@ -59,8 +59,5 @@ var (
 // mail: one line, label being the words in the reader's language ("" for
 // English).
 func Text(label string) string {
-	if label == "" {
-		label = Label
-	}
-	return label + ", " + URL
+	return labelOr(label) + ", " + URL
 }

@@ -208,11 +208,7 @@ func newWorld(t *testing.T, db *store.DB, appVersion string, mockOn bool) *world
 		if w.deps.Early.Serve(rw, r) {
 			return
 		}
-		lang, err := w.deps.I18n.Language(rw, r)
-		if err != nil {
-			t.Fatalf("request language: %v", err)
-		}
-		kit.SetLanguage(r, lang)
+		kit.SetLanguage(r, w.deps.I18n.Language(rw, r))
 		if !w.deps.Router.Serve(rw, r) {
 			httpx.WriteBody(rw, r, http.StatusNotFound, "text/plain; charset=utf-8", []byte("no route"))
 		}

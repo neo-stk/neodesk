@@ -4,7 +4,6 @@ import (
 	"net"
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
 )
 
@@ -37,17 +36,13 @@ func (s *Server) serveClientSocket(w http.ResponseWriter, r *http.Request) bool 
 		len(r.Header.Values("Origin")) > 0 || len(r.Header.Values("Cookie")) > 0 {
 		return false
 	}
-	clientIP := s.apiClientIP
-	if clientIP == nil {
-		clientIP = httpx.SocketIP
-	}
 	inner := r.Clone(r.Context())
 	// The address is settled here, by the rule for trusted proxies
 	for _, header := range []string{"X-Forwarded-For", "X-Real-IP", "Forwarded"} {
 		inner.Header.Del(header)
 	}
 	if _, port, err := net.SplitHostPort(r.RemoteAddr); err == nil {
-		inner.RemoteAddr = net.JoinHostPort(clientIP(r), port)
+		inner.RemoteAddr = net.JoinHostPort(s.apiClientIP(r), port)
 	}
 	h.ServeHTTP(w, inner)
 	return true

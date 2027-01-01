@@ -315,7 +315,7 @@ func TestUpgradeChecksTheLinkAgainAndTheReportsAge(t *testing.T) {
 func TestRolloutStopsWhenUpgradesFailAfterAVersionChange(t *testing.T) {
 	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
 		b := newRolloutBench(t, db, 11)
-		b.on(RolloutInput{Version: ptr("4.14.10")})
+		b.on(RolloutInput{Version: new("4.14.10")})
 		b.installAll("4.14.10")
 		if plan := b.run(); plan.Counts[AgentConnected] != 11 {
 			t.Fatalf("installed: %v", plan.Counts)
@@ -327,7 +327,7 @@ func TestRolloutStopsWhenUpgradesFailAfterAVersionChange(t *testing.T) {
 		b.f.mu.Lock()
 		b.f.up.refuse = refuse
 		b.f.mu.Unlock()
-		if _, err := b.s.UpdateRollout(t.Context(), b.c.ID, RolloutInput{Version: ptr("")}, "admin"); err != nil {
+		if _, err := b.s.UpdateRollout(t.Context(), b.c.ID, RolloutInput{Version: new("")}, "admin"); err != nil {
 			t.Fatal(err)
 		}
 		failed := 0

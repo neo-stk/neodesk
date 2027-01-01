@@ -74,7 +74,7 @@ func TestDateFieldRuleGoesThroughMaintenanceWindows(t *testing.T) {
 	eachDateWorld(t, func(t *testing.T, w *dateWorld) {
 		gate := &dateGate{}
 		w.engine.opts.Gate = gate
-		until := w.field(devicefields.Input{Key: ptrTo("warranty_end"), Label: ptrTo("Warranty end"), Type: ptrTo("date")})
+		until := w.field(devicefields.Input{Key: new("warranty_end"), Label: new("Warranty end"), Type: new("date")})
 		w.device("A")
 		w.set(until, "A", "2026-12-20")
 		id := w.rule("warranty_end", 30, map[string]any{"notify_emails": "ops@example.com", "severity": "critical"})
@@ -126,7 +126,7 @@ func TestDateFieldRuleDropsAndQuietHours(t *testing.T) {
 	eachDateWorld(t, func(t *testing.T, w *dateWorld) {
 		gate := &dateGate{}
 		w.engine.opts.Gate = gate
-		until := w.field(devicefields.Input{Key: ptrTo("until"), Label: ptrTo("Until"), Type: ptrTo("date")})
+		until := w.field(devicefields.Input{Key: new("until"), Label: new("Until"), Type: new("date")})
 		w.device("A")
 		w.set(until, "A", "2026-12-10")
 		w.rule("until", 30, map[string]any{"notify_emails": "ops@example.com"})
@@ -168,7 +168,7 @@ func TestDateFieldJobSendsAHeldDateAfterTheWindow(t *testing.T) {
 		now := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
 		gate := &dateGate{holdUntil: now.Add(time.Hour)}
 		w.engine.opts.Gate = gate
-		until := w.field(devicefields.Input{Key: ptrTo("until"), Label: ptrTo("Until"), Type: ptrTo("date")})
+		until := w.field(devicefields.Input{Key: new("until"), Label: new("Until"), Type: new("date")})
 		w.device("A")
 		w.set(until, "A", "2026-12-02")
 		w.rule("until", 5, map[string]any{"notify_emails": "ops@example.com"})
@@ -199,7 +199,7 @@ func TestDateFieldJobSendsAHeldDateAfterTheWindow(t *testing.T) {
 func TestDateFieldCheckFailsWhenTheRulesCantBeRead(t *testing.T) {
 	eachDateWorld(t, func(t *testing.T, w *dateWorld) {
 		now := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
-		until := w.field(devicefields.Input{Key: ptrTo("until"), Label: ptrTo("Until"), Type: ptrTo("date")})
+		until := w.field(devicefields.Input{Key: new("until"), Label: new("Until"), Type: new("date")})
 		w.device("A")
 		w.set(until, "A", "2026-12-02")
 		w.rule("until", 5, nil)

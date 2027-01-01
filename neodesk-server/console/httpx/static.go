@@ -50,9 +50,8 @@ type StaticOptions struct {
 	// default "" looks only at the last part: a dot there is ignored, a
 	// dot folder further up is allowed.
 	Dotfiles string
-	// Index lists the files tried for a path that ends in a slash. The
-	// default is index.html. NoIndex turns the lookup off.
-	Index   []string
+	// NoIndex turns off the lookup of index.html for a path that ends in a
+	// slash.
 	NoIndex bool
 	// NoRedirect answers 404 for a folder without a trailing slash, in
 	// place of the 301 to the path with one.
@@ -106,11 +105,7 @@ func NewStatic(root string, opts StaticOptions) *Static {
 	if s.opts.FS == nil {
 		s.opts.FS = osStaticFS{}
 	}
-	switch {
-	case opts.NoIndex:
-	case opts.Index != nil:
-		s.index = opts.Index
-	default:
+	if !opts.NoIndex {
 		s.index = []string{"index.html"}
 	}
 	age := opts.MaxAge
@@ -446,7 +441,7 @@ func (q *staticRequest) redirect() {
 	}
 	loc := encodeURL(collapseLeadingSlashes(target+"/") + search + hash)
 	shown, _ := poweredby.Shown()
-	doc := htmlDocument("Redirecting", "Redirecting to "+escapeHTML(loc), shown)
+	doc := htmlDocument("Redirecting", "Redirecting to "+EscapeHTML(loc), shown)
 	h := q.w.Header()
 	h.Set("Content-Type", "text/html; charset=UTF-8")
 	h.Set("Content-Length", strconv.Itoa(len(doc)))
@@ -709,10 +704,7 @@ func parseHTTPDate(value string) (int64, bool) {
 	return 0, false
 }
 
-type byteRange struct {
-	start, end int64
-	index      int
-}
+type byteRange struct{ start, end int64 }
 
 const (
 	rangeOK = iota
@@ -730,12 +722,9 @@ func isBytesRange(header string) bool {
 // outside the file are dropped; when nothing is left the range is
 // unsatisfiable.
 func parseByteRanges(size int64, header string) ([]byteRange, int) {
-	eq := strings.IndexByte(header, '=')
-	if eq < 0 {
-		return nil, rangeMalformed
-	}
+	_, list, _ := strings.Cut(header, "=")
 	var ranges []byteRange
-	for i, part := range strings.Split(header[eq+1:], ",") {
+	for _, part := range strings.Split(list, ",") {
 		bounds := strings.Split(part, "-")
 		start, startOK := jsParseInt(bounds[0])
 		end, endOK := float64(0), false
@@ -758,7 +747,7 @@ func parseByteRanges(size int64, header string) ([]byteRange, int) {
 		if start > end || start < 0 {
 			continue
 		}
-		ranges = append(ranges, byteRange{start: int64(start), end: int64(end), index: i})
+		ranges = append(ranges, byteRange{start: int64(start), end: int64(end)})
 	}
 	if len(ranges) == 0 {
 		return nil, rangeUnsatisfiable
@@ -773,14 +762,9 @@ func parseByteRanges(size int64, header string) ([]byteRange, int) {
 			ranges[j] = next
 		case next.end > current.end:
 			current.end = next.end
-			if next.index < current.index {
-				current.index = next.index
-			}
 		}
 	}
-	ranges = ranges[:j+1]
-	sort.SliceStable(ranges, func(a, b int) bool { return ranges[a].index < ranges[b].index })
-	return ranges, rangeOK
+	return ranges[:j+1], rangeOK
 }
 
 // jsSpace is the white space parseInt skips, as far as headers carry it.
@@ -971,7 +955,8 @@ func htmlDocument(title, body string, poweredBy bool) string {
 
 var htmlEscaper = strings.NewReplacer(`"`, "&quot;", "&", "&amp;", "'", "&#39;", "<", "&lt;", ">", "&gt;")
 
-func escapeHTML(s string) string { return htmlEscaper.Replace(s) }
+// EscapeHTML escapes the five characters HTML reads as markup.
+func EscapeHTML(s string) string { return htmlEscaper.Replace(s) }
 
 // urlSafe is true for the bytes a Location header may carry as they are.
 func urlSafe(c byte) bool {

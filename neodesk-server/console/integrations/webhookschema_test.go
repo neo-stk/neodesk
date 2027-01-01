@@ -45,14 +45,14 @@ func webhookCases(t *testing.T, s *Service) map[Type][]Event {
 	for action, ty := range signInTypes {
 		if len(cases[ty]) == 0 {
 			cases[ty] = append(cases[ty], s.AuditEvent(ctx, auditlog.Stored{ID: 9, Seq: 9, Hash: "ab", PrevHash: "cd", Action: action,
-				Details: ptr("Username: j***e; method: totp"), IP: ptr("198.51.100.7"), CreatedAt: "2026-12-05T10:15:00.123000Z"}))
+				Details: new("Username: j***e; method: totp"), IP: new("198.51.100.7"), CreatedAt: "2026-12-05T10:15:00.123000Z"}))
 		}
 	}
 	user := int64(7)
 	cases[AuditEntry] = []Event{
 		s.AuditEvent(ctx, auditlog.Stored{ID: 1, Seq: 1, Hash: "ab", PrevHash: "", Action: "settings_update", CreatedAt: "2026-12-05T10:15:00.123000Z"}),
 		s.AuditEvent(ctx, auditlog.Stored{ID: 2, Seq: 2, Hash: "cd", PrevHash: "ab", Action: "user_disabled", UserID: &user, TargetUserID: &user,
-			Details: ptr("Disabled"), IP: ptr("198.51.100.7"), CreatedAt: "2026-12-05T10:15:00.123000Z"}),
+			Details: new("Disabled"), IP: new("198.51.100.7"), CreatedAt: "2026-12-05T10:15:00.123000Z"}),
 	}
 	for ty, evs := range map[Type][]Event{
 		SessionStarted: {s.sessionStartEvent(ctx, relayed), s.sessionStartEvent(ctx, web)},

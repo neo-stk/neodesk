@@ -70,15 +70,7 @@ func (r wazuhRaiser) WorkOf(ctx context.Context, connectionID string) (wazuh.Ale
 func (s *Server) openAlertTicket(ctx context.Context, t alerts.WazuhTicket, deviceID string, after func(tx *store.Tx, ticketID int64) error) (int64, error) {
 	door := tickets.NewAlertTickets(s.deps, chat.HubOf(s.deps).ToDevice)
 	return door.Open(ctx, tickets.AlertTicket{AlertID: t.AlertID, RuleID: t.RuleID, RuleName: t.RuleName, DeviceID: deviceID,
-		Title: t.Title, Description: wazuhTicketText(s.bundle(), t), Priority: t.Priority}, after)
-}
-
-// bundle is the server's language files, nil without them.
-func (s *Server) bundle() *i18n.Bundle {
-	if s.deps.I18n == nil {
-		return nil
-	}
-	return s.deps.I18n.Bundle
+		Title: t.Title, Description: wazuhTicketText(s.deps.Bundle(), t), Priority: t.Priority}, after)
 }
 
 // wazuhTicketText writes the text of a ticket a Wazuh alert opened. A
@@ -149,6 +141,11 @@ func (s *Server) serverAudit(ctx context.Context, action, details string) error 
 		return nil
 	}
 	return s.deps.Audit.Write(ctx, 0, action, details, "")
+}
+
+// noteAudit is serverAudit for entries whose failure changes nothing.
+func (s *Server) noteAudit(ctx context.Context, action, details string) {
+	_ = s.serverAudit(ctx, action, details)
 }
 
 // wazuhRolloutNotice raises the NeoDesk alert of a Wazuh agent rollout

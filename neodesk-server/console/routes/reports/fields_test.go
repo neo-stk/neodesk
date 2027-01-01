@@ -50,7 +50,6 @@ func fieldsWorld(t *testing.T, db *store.DB, smtp bool) (*routetest.World, *mail
 		}
 	}
 	svc := w.Server.Deps().DeviceFields
-	str := func(s string) *string { return &s }
 	yes := true
 	create := func(in devicefields.Input) *devicefields.Field {
 		t.Helper()
@@ -60,10 +59,10 @@ func fieldsWorld(t *testing.T, db *store.DB, smtp bool) (*routetest.World, *mail
 		}
 		return f
 	}
-	customer := create(devicefields.Input{Key: str("customer"), Label: str("Customer"), Type: str("text")})
-	price := create(devicefields.Input{Key: str("price"), Label: str("Contract price"), Type: str("number"), Restricted: &yes})
-	site := create(devicefields.Input{Key: str("acme_site"), Label: str("Acme site"), Type: str("text"), OrgID: str("acme")})
-	tags := create(devicefields.Input{Key: str("tags"), Label: str("Tags"), Type: str("choice"), Multiple: &yes,
+	customer := create(devicefields.Input{Key: new("customer"), Label: new("Customer"), Type: new("text")})
+	price := create(devicefields.Input{Key: new("price"), Label: new("Contract price"), Type: new("number"), Restricted: &yes})
+	site := create(devicefields.Input{Key: new("acme_site"), Label: new("Acme site"), Type: new("text"), OrgID: new("acme")})
+	tags := create(devicefields.Input{Key: new("tags"), Label: new("Tags"), Type: new("choice"), Multiple: &yes,
 		Choices: &[]devicefields.ChoiceInput{{Label: "Gold"}, {Label: "Silver"}}})
 	var sets []devicefields.Set
 	set := func(f *devicefields.Field, device string, v any) {

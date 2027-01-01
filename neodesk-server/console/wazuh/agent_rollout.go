@@ -16,6 +16,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	ctxwait "github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
@@ -823,7 +824,7 @@ func (s *Service) InstallAgent(ctx context.Context, req InstallRequest) (*AgentJ
 			return err
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO wazuh_enrolments (connection_id, device_id, org_id, ref, run_id, key_sealed, created_ms, expires_ms)
-			VALUES (?, ?, ?, ?, 0, ?, ?, ?)`, c.ID, d.ID, nullable(d.OrgID), ref, sealed, nowMS, nowMS+EnrolmentWait.Milliseconds())
+			VALUES (?, ?, ?, ?, 0, ?, ?, ?)`, c.ID, d.ID, store.NullIfEmpty(d.OrgID), ref, sealed, nowMS, nowMS+EnrolmentWait.Milliseconds())
 		return err
 	})
 	if err != nil {
@@ -898,13 +899,10 @@ func (s *Service) reserveJob(ctx context.Context, j *jobRow, now time.Time) erro
 				return ErrAgentJobBusy
 			}
 		}
-		if j.Action == "" {
-			j.Action = "ensure"
-		}
 		_, err = tx.Exec(ctx, `INSERT INTO wazuh_agent_jobs (connection_id, device_id, org_id, device_key, signing_fp, conn_gen, ref, state,
 			requested_by, requested_ms, updated_ms, action, wave, took_over) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			j.ConnectionID, j.DeviceID, nullable(j.OrgID), j.DeviceKey, j.SigningFP, j.ConnGen, j.Ref, j.State, j.RequestedBy, j.RequestedMS, j.UpdatedMS,
-			j.Action, j.Wave, boolInt(j.TookOver))
+			j.ConnectionID, j.DeviceID, store.NullIfEmpty(j.OrgID), j.DeviceKey, j.SigningFP, j.ConnGen, j.Ref, j.State, j.RequestedBy, j.RequestedMS, j.UpdatedMS,
+			j.Action, j.Wave, store.BoolInt(j.TookOver))
 		if err != nil && isUniqueViolation(err) {
 			return ErrAgentJobBusy
 		}
@@ -1024,7 +1022,7 @@ func (s *Service) registerFor(ctx context.Context, c *Connection, cl Client, d d
 		if try > 0 {
 			if s.readBackWait != nil {
 				s.readBackWait(wait)
-			} else if sleepCtx(ctx, wait) != nil {
+			} else if ctxwait.Sleep(ctx, wait) != nil {
 				break
 			}
 		}
@@ -1049,18 +1047,6 @@ func (s *Service) registerFor(ctx context.Context, c *Connection, cl Client, d d
 		return fresh(err)
 	}
 	return reg, s.noteRegistration(ctx, c, d, ref, reg, true, 0)
-}
-
-// sleepCtx waits d or until ctx ends.
-func sleepCtx(ctx context.Context, d time.Duration) error {
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-t.C:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
 }
 
 // ErrRegistrationPending is an install whose name Wazuh still has for
@@ -1224,7 +1210,7 @@ func (s *Service) noteRegistration(ctx context.Context, c *Connection, d device,
 			return err
 		}
 		res, err := tx.Exec(ctx, `UPDATE wazuh_agent_jobs SET state = ?, agent_id = ?, agent_name = ?, registered_ms = ?, manager = ?, fresh = ?, updated_ms = ?
-			WHERE connection_id = ? AND device_id = ? AND ref = ? AND state = ?`, jobRegistered, reg.ID, reg.Name, reg.RegisteredMS, c.ClusterName, boolInt(fresh), nowMS,
+			WHERE connection_id = ? AND device_id = ? AND ref = ? AND state = ?`, jobRegistered, reg.ID, reg.Name, reg.RegisteredMS, c.ClusterName, store.BoolInt(fresh), nowMS,
 			c.ID, d.ID, ref, jobReserved)
 		if err != nil {
 			return err
@@ -1237,8 +1223,8 @@ func (s *Service) noteRegistration(ctx context.Context, c *Connection, d device,
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO wazuh_registrations (connection_id, agent_id, registered_ms, agent_name, conn_gen, manager, device_id, device_key, org_id, key_fp, created_ms,
 			group_pending, asked_ms)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.ID, reg.ID, reg.RegisteredMS, reg.Name, c.InventoryGen, c.ClusterName, d.ID, d.Key, nullable(d.OrgID), fp, nowMS,
-			boolInt(asked != 0), asked)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.ID, reg.ID, reg.RegisteredMS, reg.Name, c.InventoryGen, c.ClusterName, d.ID, d.Key, store.NullIfEmpty(d.OrgID), fp, nowMS,
+			store.BoolInt(asked != 0), asked)
 		return err
 	})
 	if err != nil && fresh {
@@ -1282,8 +1268,8 @@ func noteRemoval(ctx context.Context, q store.Querier, r removal, reason string,
 		return nil
 	}
 	_, err := q.Exec(ctx, `INSERT INTO wazuh_removals (connection_id, agent_id, registered_ms, agent_name, conn_gen, manager, device_id, org_id, reason, manual, created_ms)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, r.conn, r.agent, r.at, r.name, r.gen, r.manager, r.device, nullable(r.org), reason,
-		boolInt(r.at == 0 || r.name == ""), nowMS)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, r.conn, r.agent, r.at, r.name, r.gen, r.manager, r.device, store.NullIfEmpty(r.org), reason,
+		store.BoolInt(r.at == 0 || r.name == ""), nowMS)
 	return err
 }
 
@@ -1453,21 +1439,8 @@ const openJobStates = `('` + jobReserved + `', '` + jobRegistered + `', '` + Age
 // admin) and the jobs fail with reason. It answers the ended jobs, for
 // the fleet's runs.
 func endJobsIn(ctx context.Context, q store.Querier, connID, reason string, nowMS int64) ([]*jobRow, error) {
-	rows, err := q.Query(ctx, `SELECT `+jobColumns+` FROM wazuh_agent_jobs WHERE connection_id = ? AND state IN `+openJobStates, connID)
+	ended, err := openJobs(ctx, q, connID)
 	if err != nil {
-		return nil, err
-	}
-	var ended []*jobRow
-	for rows.Next() {
-		j, err := scanJob(rows)
-		if err != nil {
-			rows.Close()
-			return nil, err
-		}
-		ended = append(ended, j)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	for _, j := range ended {

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
@@ -156,7 +157,7 @@ func StartupCheck(o StartupOptions) *Pending {
 	}
 	p := &Pending{commit: o.Commit, now: o.Now, logf: o.Logf}
 	for _, arg := range o.Args {
-		name, _, _ := cutFlag(arg)
+		name, _, _ := strings.Cut(arg, "=")
 		if notStarting[name] {
 			return p
 		}
@@ -266,16 +267,6 @@ func checkedDataDir(dir string) (string, bool) {
 		return "", false
 	}
 	return dir, true
-}
-
-// cutFlag splits "-name=value" into "-name" and "value".
-func cutFlag(arg string) (name, value string, hasValue bool) {
-	for i := 1; i < len(arg); i++ {
-		if arg[i] == '=' {
-			return arg[:i], arg[i+1:], true
-		}
-	}
-	return arg, "", false
 }
 
 // renameAsideByDefault is the swap of this platform.

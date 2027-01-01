@@ -156,31 +156,6 @@ type Envelope struct {
 	Size int64
 }
 
-// Info is the result of a message the server accepted.
-type Info struct {
-	// Accepted and Rejected are the recipients the server took and refused.
-	Accepted []string
-	Rejected []string
-	// RejectedErrors holds the reply for every refused recipient.
-	RejectedErrors []*Error
-	// Response is the server's reply to the message.
-	Response string
-	// EnvelopeFrom and EnvelopeTo are the addresses as they were sent.
-	EnvelopeFrom string
-	EnvelopeTo   []string
-	// Ehlo lists the lines of the EHLO reply after the first.
-	Ehlo []string
-	// MessageSize counts the bytes sent after DATA, the end line included.
-	MessageSize int64
-	// EnvelopeTime is the time from MAIL FROM to the reply to DATA,
-	// MessageTime the time from there to the final reply.
-	EnvelopeTime time.Duration
-	MessageTime  time.Duration
-	// ServerMessageID is the Message-ID a server assigned in its final
-	// reply (Outlook.com, Amazon SES), "" when it named none.
-	ServerMessageID string
-}
-
 // Error is a failed call. Error() is nodemailer's err.message.
 type Error struct {
 	// Message is the text an admin sees.
@@ -213,12 +188,12 @@ func (e *Error) Unwrap() error { return e.cause }
 // transmitted, the DATA encoding (line ends, dot-stuffing, end line) is
 // applied here. It returns an *Error when the server or the connection
 // fails, and the context's error when ctx ends first.
-func Send(ctx context.Context, opts Options, env Envelope, message []byte) (*Info, error) {
+func Send(ctx context.Context, opts Options, env Envelope, message []byte) error {
 	c := newClient(ctx, opts)
 	c.envelope = &env
 	c.message = message
 	c.run(c.sendMessage)
-	return c.info, c.err
+	return c.err
 }
 
 // Verify connects and logs in, then says QUIT. It reports success as soon as

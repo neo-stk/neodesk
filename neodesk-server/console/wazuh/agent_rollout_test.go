@@ -961,7 +961,7 @@ func TestARemovalNeedsNeoDesksOwnRegistration(t *testing.T) {
 		// nothing is deleted on the other manager, the admin's list has it
 		v = install("100000002")
 		fl.s.RunAnswered(ctx, "100000002", v.RunID, "cancelled", nil)
-		if _, _, err := fl.s.Update(ctx, c.ID, Input{AgentGroup: ptr("acme")}); err != nil {
+		if _, _, err := fl.s.Update(ctx, c.ID, Input{AgentGroup: new("acme")}); err != nil {
 			t.Fatal(err)
 		}
 		fl.s.processRemovals(ctx, c.ID)
@@ -1044,7 +1044,7 @@ func TestAnInstallEndsWithWhatEndsIt(t *testing.T) {
 		}
 
 		// A re-point ends the waiting installs in its own transaction
-		if _, _, err := fl.s.Update(ctx, c.ID, Input{AgentGroup: ptr("acme")}); err != nil {
+		if _, _, err := fl.s.Update(ctx, c.ID, Input{AgentGroup: new("acme")}); err != nil {
 			t.Fatal(err)
 		}
 		if st, code := state("100000002"); st != AgentFailed || code != "connection_changed" || fl.enrolmentCount(t) != 0 {

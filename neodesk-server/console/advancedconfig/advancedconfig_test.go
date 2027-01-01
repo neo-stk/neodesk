@@ -250,7 +250,7 @@ func TestDecodeUTF8(t *testing.T) {
 		"a\xc3":                    "a\uFFFD",
 		"\xe2\x82\xac\xe2\x82\xac": "€€",
 	} {
-		if got := DecodeUTF8([]byte(in)); got != want {
+		if got := httpx.DecodeUTF8([]byte(in)); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}
 	}
@@ -261,7 +261,7 @@ func FuzzDecodeUTF8(f *testing.F) {
 		f.Add([]byte(seed))
 	}
 	f.Fuzz(func(t *testing.T, in []byte) {
-		out := DecodeUTF8(in)
+		out := httpx.DecodeUTF8(in)
 		if !utf8.ValidString(out) {
 			t.Fatalf("%q gives invalid UTF-8 %q", in, out)
 		}
@@ -352,7 +352,7 @@ func FuzzWriteRead(f *testing.F) {
 			t.Fatalf("write: %+v %v", written, err)
 		}
 		read, err := s.ReadFile("go-blocklist")
-		if err != nil || string(read.Content) != DecodeUTF8([]byte(content)) {
+		if err != nil || string(read.Content) != httpx.DecodeUTF8([]byte(content)) {
 			t.Fatalf("read: %+v %v", read, err)
 		}
 		b, err := json.Marshal(read.Content)

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/rolegrant"
 	"io"
 	"io/fs"
@@ -679,9 +680,9 @@ func FuzzCommandOutput(f *testing.F) {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, raw string) {
-		text := trim(decodeUTF8([]byte(raw)))
+		text := trim(httpx.DecodeUTF8([]byte(raw)))
 		if !utf8.ValidString(text) {
-			t.Fatalf("decodeUTF8(%q) is not UTF-8", raw)
+			t.Fatalf("httpx.DecodeUTF8(%q) is not UTF-8", raw)
 		}
 		parseGetProcess(text)
 		if limit := logLimit(text); limit < 1 || limit > 200 || float64(len(lastLines(strings.Split(text, "\n"), limit))) > limit {

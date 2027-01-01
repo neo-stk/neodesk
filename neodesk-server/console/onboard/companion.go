@@ -55,9 +55,7 @@ func SaveCompanionOffer(ctx context.Context, db *store.DB, on bool) error {
 		value = "1"
 	}
 	err := db.InTx(ctx, func(tx *store.Tx) error {
-		now := store.NowSQL(tx.Dialect())
-		if _, err := tx.Exec(ctx, "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, "+now+") "+
-			"ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = "+now, CompanionOfferKey, value); err != nil {
+		if err := saveSetting(ctx, tx, CompanionOfferKey, value); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `DELETE FROM settings WHERE key = ?`, OldCompanionOfferKey)

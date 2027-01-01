@@ -34,7 +34,7 @@ func Redirect(w http.ResponseWriter, r *http.Request, status int, target string)
 		body = http.StatusText(status) + ". Redirecting to " + location
 	case "text/html":
 		h.Set("Content-Type", "text/html; charset=utf-8")
-		body = "<p>" + http.StatusText(status) + ". Redirecting to " + escapeHTML(location) + "</p>"
+		body = "<p>" + http.StatusText(status) + ". Redirecting to " + EscapeHTML(location) + "</p>"
 	}
 	h.Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(status)
@@ -101,11 +101,11 @@ func EncodeURL(s string) string {
 		case i+1 == len(s):
 			b.WriteString("%25")
 			i++
-		case !isHex(s[i+1]):
+		case !IsHex(s[i+1]):
 			b.WriteString("%25")
 			i++
 			i += encode(i)
-		case i+2 == len(s) || isHex(s[i+2]):
+		case i+2 == len(s) || IsHex(s[i+2]):
 			b.WriteByte('%')
 			i++
 		default:

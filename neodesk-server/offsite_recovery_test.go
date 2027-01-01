@@ -240,7 +240,7 @@ func seedRecoveryDrill(t *testing.T, path, root, endpoint string) []drillRecordi
 			if err := svc.SaveSettings(ctx, recordings.SettingsChange{Storage: &backend, S3: &cfg, S3Secret: &secret}); err != nil {
 				t.Fatal(err)
 			}
-			src = recordings.NewS3(cfg, nil)
+			src = recordings.NewS3(cfg)
 		}
 		id, err := svc.Begin(ctx, recordings.Start{DeviceID: drillDeviceID, OrgID: "drill", Kind: recordings.KindTerminal, Format: "cast", Source: "browser", Mime: "application/x-asciicast"})
 		if err != nil {

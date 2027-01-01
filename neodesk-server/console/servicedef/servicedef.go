@@ -15,7 +15,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/advancedconfig"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // Result is what a check did, as the console's answers show it:
@@ -155,7 +155,7 @@ func (s *Service) syncBillingEnv(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	vars := ParseEnvFileKeys(advancedconfig.DecodeUTF8(data), billingEnvKeys)
+	vars := ParseEnvFileKeys(httpx.DecodeUTF8(data), billingEnvKeys)
 	if len(vars) == 0 {
 		return false, nil
 	}

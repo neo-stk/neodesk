@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
@@ -324,7 +325,7 @@ func (m *MDNS) prepare() (*service, bool) {
 	}
 	// The host goes out as the first label of the machine's name with
 	// .local, the name mDNS resolves
-	label, _, _ := strings.Cut(strings.Trim(decodeUTF8([]byte(host)), "."), ".")
+	label, _, _ := strings.Cut(strings.Trim(httpx.DecodeUTF8([]byte(host)), "."), ".")
 	svc := newService(instanceName)
 	svc.host = label + tld
 	svc.port = uint16(port)

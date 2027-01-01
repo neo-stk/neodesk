@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
 
 type targetVectors struct {
@@ -165,7 +168,7 @@ func FuzzDecodeUTF8(f *testing.F) {
 		f.Add([]byte(s))
 	}
 	f.Fuzz(func(t *testing.T, b []byte) {
-		out := decodeUTF8(b)
+		out := httpx.DecodeUTF8(b)
 		if !utf8.ValidString(out) {
 			t.Fatalf("%q: not UTF-8: %q", b, out)
 		}
@@ -197,7 +200,7 @@ func FuzzSubprotocols(f *testing.F) {
 			}
 			seen[p] = true
 			for i := 0; i < len(p); i++ {
-				if !tokenChar(p[i]) {
+				if !middleware.IsTokenByte(p[i]) {
 					t.Fatalf("%q: %q holds %q", header, p, p[i])
 				}
 			}

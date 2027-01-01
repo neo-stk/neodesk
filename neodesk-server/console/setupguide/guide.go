@@ -38,12 +38,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/netip"
 	"strings"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/passkeys"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -93,7 +93,7 @@ type Service struct {
 	o Options
 }
 
-// New returns a Service. Functions left nil count as "not seen".
+// New returns a Service.
 func New(o Options) *Service {
 	if o.Now == nil {
 		o.Now = time.Now
@@ -176,7 +176,7 @@ func (s *Service) Begin(ctx context.Context) error {
 // unused reports whether nobody has used the install yet: no account has
 // signed in and the server has no device.
 func (s *Service) unused(ctx context.Context) (bool, error) {
-	signedIn, err := exists(ctx, s.o.DB, `SELECT 1 FROM users WHERE last_login IS NOT NULL AND CAST(last_login AS TEXT) <> '' LIMIT 1`)
+	signedIn, err := s.o.DB.Exists(ctx, `SELECT 1 FROM users WHERE last_login IS NOT NULL AND CAST(last_login AS TEXT) <> '' LIMIT 1`)
 	if err != nil {
 		return false, fmt.Errorf("look for a sign-in: %w", err)
 	}
@@ -225,7 +225,7 @@ func (s *Service) Status(ctx context.Context, v Viewer) (Status, error) {
 		}
 		add(StepTwoFactor, account.twoFactor)
 	}
-	add(StepAddress, reachableHost(s.address()))
+	add(StepAddress, reachableHost(s.o.Address()))
 	add(StepHTTPS, v.Secure || (s.o.ServesHTTPS != nil && s.o.ServesHTTPS()))
 	if can("enrollment.approve") {
 		add(StepComputer, s.devices(ctx) > 0)
@@ -254,17 +254,7 @@ func (s *Service) Status(ctx context.Context, v Viewer) (Status, error) {
 	return Status{Visible: found && state.Open, Steps: steps, Docker: s.o.Docker}, nil
 }
 
-func (s *Service) address() string {
-	if s.o.Address == nil {
-		return ""
-	}
-	return s.o.Address()
-}
-
 func (s *Service) devices(ctx context.Context) int {
-	if s.o.Devices == nil {
-		return 0
-	}
 	n, err := s.o.Devices(ctx)
 	if err != nil {
 		return 0
@@ -278,14 +268,7 @@ func (s *Service) devices(ctx context.Context) int {
 // nor a name only the local network knows (".local").
 func reachableHost(host string) bool {
 	h := strings.ToLower(strings.TrimSpace(host))
-	h = strings.TrimSuffix(strings.TrimPrefix(h, "["), "]")
-	if h == "" {
-		return false
-	}
-	if addr, err := netip.ParseAddr(h); err == nil {
-		return !addr.IsLoopback() && !addr.IsUnspecified()
-	}
-	return strings.Contains(h, ".") && !strings.HasSuffix(h, ".local")
+	return h != "" && !serverinfo.IsMachineLocalHost(h) && !strings.HasSuffix(h, ".local")
 }
 
 // seen reports whether something happened once: noted before, or found
@@ -309,7 +292,7 @@ func (s *Service) sessionSeen(ctx context.Context) (bool, error) {
 		if !s.o.DB.Shape().Table(table).Exists() {
 			continue
 		}
-		if found, err := exists(ctx, s.o.DB, `SELECT 1 FROM `+table+` LIMIT 1`); err != nil || found {
+		if found, err := s.o.DB.Exists(ctx, `SELECT 1 FROM `+table+` LIMIT 1`); err != nil || found {
 			return found, err
 		}
 	}
@@ -319,11 +302,11 @@ func (s *Service) sessionSeen(ctx context.Context) (bool, error) {
 // backupSeen looks for a download or creation in the audit log, or a
 // successful scheduled run recorded in the schedule's status.
 func (s *Service) backupSeen(ctx context.Context) (bool, error) {
-	found, err := exists(ctx, s.o.DB, `SELECT 1 FROM audit_log WHERE action IN ('backup_created', 'backup_downloaded') LIMIT 1`)
+	found, err := s.o.DB.Exists(ctx, `SELECT 1 FROM audit_log WHERE action IN ('backup_created', 'backup_downloaded') LIMIT 1`)
 	if err != nil || found {
 		return found, err
 	}
-	raw, ok, err := readText(ctx, s.o.DB, "scheduled_backup_status")
+	raw, ok, err := s.read(ctx, "scheduled_backup_status")
 	if err != nil || !ok {
 		return false, err
 	}
@@ -384,10 +367,6 @@ func (s *Service) user(ctx context.Context, id int64) (userState, bool, error) {
 	return state, true, nil
 }
 
-func (s *Service) read(ctx context.Context, key string) (string, bool, error) {
-	return readText(ctx, s.o.DB, key)
-}
-
 func (s *Service) write(ctx context.Context, key string, value any) error {
 	text, err := json.Marshal(value)
 	if err != nil {
@@ -402,9 +381,9 @@ func (s *Service) write(ctx context.Context, key string, value any) error {
 	return nil
 }
 
-func readText(ctx context.Context, db *store.DB, key string) (string, bool, error) {
+func (s *Service) read(ctx context.Context, key string) (string, bool, error) {
 	var value sql.NullString
-	err := db.QueryRow(ctx, `SELECT value FROM settings WHERE key = ?`, key).Scan(&value)
+	err := s.o.DB.QueryRow(ctx, `SELECT value FROM settings WHERE key = ?`, key).Scan(&value)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", false, nil
 	}
@@ -412,18 +391,6 @@ func readText(ctx context.Context, db *store.DB, key string) (string, bool, erro
 		return "", false, fmt.Errorf("read %s: %w", key, err)
 	}
 	return value.String, true, nil
-}
-
-func exists(ctx context.Context, db *store.DB, query string, args ...any) (bool, error) {
-	var one int
-	err := db.QueryRow(ctx, query, args...).Scan(&one)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return true, nil
 }
 
 type account struct {

@@ -8,9 +8,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
-// maxSafeInteger is JavaScript's Number.MAX_SAFE_INTEGER.
-const maxSafeInteger = 1<<53 - 1
-
 // jsNumber reads a JSON number the way JavaScript does: as a float64. A
 // literal too large for one is infinite.
 func jsNumber(literal string) float64 {

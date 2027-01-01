@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
@@ -400,7 +401,7 @@ func scanString(s string, i int) (int, bool) {
 					return 0, false
 				}
 				for _, h := range []byte(s[i+2 : i+6]) {
-					if !isHex(h) {
+					if !httpx.IsHex(h) {
 						return 0, false
 					}
 				}
@@ -413,10 +414,6 @@ func scanString(s string, i int) (int, bool) {
 		}
 	}
 	return 0, false
-}
-
-func isHex(c byte) bool {
-	return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
 }
 
 // scanNumber checks the number at s[i] and returns the index after it.

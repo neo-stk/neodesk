@@ -272,15 +272,10 @@ func (r ResolvedEndpoints) Endpoints() Endpoints {
 	return Endpoints{Host: r.Host, Relay: r.Relay, API: r.API}
 }
 
-// ReadPanelPublicHost returns PANEL_PUBLIC_HOST (ReadPanelPublicHostValue).
-func (s *Service) ReadPanelPublicHost() string {
-	return s.ReadPanelPublicHostValue()
-}
-
-// isMachineLocalHost reports whether a client elsewhere cannot reach host:
+// IsMachineLocalHost reports whether a client elsewhere cannot reach host:
 // a loopback address, 0.0.0.0 or ::, or a name without a dot (localhost,
 // a container's name). An IPv6 address may be in brackets.
-func isMachineLocalHost(host string) bool {
+func IsMachineLocalHost(host string) bool {
 	h := strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
 	if addr, err := netip.ParseAddr(h); err == nil {
 		return addr.IsLoopback() || addr.IsUnspecified()
@@ -304,7 +299,7 @@ func (s *Service) relayServersEntry() (entry, host string) {
 // clientFacingHost picks the host and names its source. idSource is where
 // the public server ID setting comes from. The host of RELAY_SERVERS and
 // the host of the console's own API address give way to the request's
-// host when no client elsewhere can reach them (isMachineLocalHost).
+// host when no client elsewhere can reach them (IsMachineLocalHost).
 func (s *Service) clientFacingHost(req *RequestHost, queryHost string, public PublicEndpoints, idSource, panelHost string) (host, source string) {
 	if public.PublicServerID != "" {
 		return public.PublicServerID, idSource
@@ -321,10 +316,10 @@ func (s *Service) clientFacingHost(req *RequestHost, queryHost string, public Pu
 	}
 	// The address devices already get their relay at, which the Docker
 	// installer found and printed as the ID server
-	if _, relayHost := s.relayServersEntry(); relayHost != "" && (req == nil || !isMachineLocalHost(relayHost)) {
+	if _, relayHost := s.relayServersEntry(); relayHost != "" && (req == nil || !IsMachineLocalHost(relayHost)) {
 		return relayHost, SourceRelayServers
 	}
-	if fromAPI := s.DefaultServerHost(); fromAPI != "" && (req == nil || !isMachineLocalHost(fromAPI)) {
+	if fromAPI := s.DefaultServerHost(); fromAPI != "" && (req == nil || !IsMachineLocalHost(fromAPI)) {
 		return fromAPI, SourceConfig
 	}
 	if req != nil {

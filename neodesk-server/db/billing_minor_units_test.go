@@ -291,9 +291,9 @@ func checkMinorUnits(t *testing.T, store Database) {
 		currency string
 	}{
 		"c-eur": {1999, nil, "EUR"},
-		"c-jpy": {1, ptrInt64(3), "JPY"},     // 0.5 and 2.5 yen
-		"c-bhd": {333, ptrInt64(13), "BHD"},  // 0.333 and 0.0125
-		"c-mix": {100, ptrInt64(101), "EUR"}, // 1.004 and 1.005 in the package's EUR
+		"c-jpy": {1, new(int64(3)), "JPY"},     // 0.5 and 2.5 yen
+		"c-bhd": {333, new(int64(13)), "BHD"},  // 0.333 and 0.0125
+		"c-mix": {100, new(int64(101)), "EUR"}, // 1.004 and 1.005 in the package's EUR
 	} {
 		c, err := store.GetBillingContract(id)
 		if err != nil || c == nil {
@@ -337,8 +337,6 @@ func checkMinorUnits(t *testing.T, store Database) {
 		}
 	}
 }
-
-func ptrInt64(v int64) *int64 { return &v }
 
 var billingTableNames = []string{"billing_packages", "billing_contracts", "billing_sessions", "billing_period_totals", "billing_currencies"}
 

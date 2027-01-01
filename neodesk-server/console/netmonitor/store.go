@@ -20,17 +20,13 @@ import (
 // is bound:
 //
 //   - SQLite (better-sqlite3): every number is bound as a float, so a
-//     number in a text column reads back as "42.0". A list stands for its
-//     elements, one parameter each. An object stands for named parameters,
-//     of which the statements here have none. A boolean cannot be bound.
+//     number in a text column reads back as "42.0".
 //   - PostgreSQL (node-postgres): every value is sent as text: a number
-//     and a boolean as String(v), a list as an array literal, an object as
-//     its JSON.
+//     and a boolean as String(v).
 type Param struct {
-	kind  paramKind
-	num   float64
-	text  string
-	items []Param
+	kind paramKind
+	num  float64
+	text string
 }
 
 type paramKind uint8
@@ -40,8 +36,6 @@ const (
 	paramNumber
 	paramText
 	paramBool
-	paramList
-	paramObject
 )
 
 // Null is null or undefined.
@@ -70,72 +64,18 @@ func Bool(b bool) Param {
 	return p
 }
 
-// List is an array.
-func List(items ...Param) Param { return Param{kind: paramList, items: items} }
-
-// Object is an object; json is what JSON.stringify gives for it.
-func Object(json string) Param { return Param{kind: paramObject, text: json} }
-
-// BindError is the error of the SQLite driver for values it cannot bind
-// to a statement. Message is the text the driver gave.
-type BindError struct {
-	Message string
-}
-
-func (e *BindError) Error() string { return e.Message }
-
-const (
-	bindWrongType = "SQLite3 can only bind numbers, strings, bigints, buffers, and null"
-	bindTooMany   = "Too many parameter values were provided"
-	bindTooFew    = "Too few parameter values were provided"
-	bindTwoNamed  = "You cannot specify named parameters in two different objects"
-)
-
-// sqliteArgs turns params into the arguments of a statement with count
-// placeholders, the way better-sqlite3 bound them.
-func sqliteArgs(count int, params []Param) ([]any, error) {
-	args := make([]any, 0, count)
-	bindOne := func(p Param) error {
-		var value any
+// sqliteArgs turns params into the arguments of a statement on SQLite.
+func sqliteArgs(params []Param) []any {
+	args := make([]any, len(params))
+	for i, p := range params {
 		switch p.kind {
-		case paramNull:
 		case paramNumber:
-			value = p.num
+			args[i] = p.num
 		case paramText:
-			value = p.text
-		default:
-			return &BindError{Message: bindWrongType}
-		}
-		if len(args) >= count {
-			return &BindError{Message: bindTooMany}
-		}
-		args = append(args, value)
-		return nil
-	}
-	named := false
-	for _, p := range params {
-		switch p.kind {
-		case paramList:
-			for _, item := range p.items {
-				if err := bindOne(item); err != nil {
-					return nil, err
-				}
-			}
-		case paramObject:
-			if named {
-				return nil, &BindError{Message: bindTwoNamed}
-			}
-			named = true
-		default:
-			if err := bindOne(p); err != nil {
-				return nil, err
-			}
+			args[i] = p.text
 		}
 	}
-	if len(args) < count {
-		return nil, &BindError{Message: bindTooFew}
-	}
-	return args, nil
+	return args
 }
 
 // postgresArgs turns params into the text node-postgres sent for them.
@@ -158,37 +98,16 @@ func (p Param) postgresText() string {
 			return "true"
 		}
 		return "false"
-	case paramList:
-		var b strings.Builder
-		b.WriteByte('{')
-		for i, item := range p.items {
-			if i > 0 {
-				b.WriteByte(',')
-			}
-			switch item.kind {
-			case paramNull:
-				b.WriteString("NULL")
-			case paramList:
-				b.WriteString(item.postgresText())
-			default:
-				b.WriteByte('"')
-				b.WriteString(strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(item.postgresText()))
-				b.WriteByte('"')
-			}
-		}
-		b.WriteByte('}')
-		return b.String()
 	}
 	return p.text
 }
 
-// args binds params for the database of q. count is the number of
-// placeholders in the statement.
-func bindArgs(q store.Querier, count int, params []Param) ([]any, error) {
+// bindArgs binds params for the database of q.
+func bindArgs(q store.Querier, params ...Param) []any {
 	if q.Dialect() == store.Postgres {
-		return postgresArgs(params), nil
+		return postgresArgs(params)
 	}
-	return sqliteArgs(count, params)
+	return sqliteArgs(params)
 }
 
 // sqliteErrorNames are the general descriptions SQLite's Go driver puts
@@ -209,10 +128,6 @@ var sqliteErrorCode = regexp.MustCompile(` \(\d+\)( \(SQLITE_BUSY\))?$`)
 // on PostgreSQL, SQLite's own message without what the Go driver adds
 // around it.
 func DriverMessage(err error) string {
-	var bind *BindError
-	if errors.As(err, &bind) {
-		return bind.Message
-	}
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
 		return pgErr.Message
@@ -324,10 +239,8 @@ type TargetFilter struct {
 func ListTargets(ctx context.Context, db store.Querier, filter TargetFilter) ([]Target, error) {
 	query := "SELECT " + targetColumns + " FROM network_targets WHERE 1=1"
 	var params []Param
-	count := 0
 	if filter.Enabled != nil {
 		query += " AND enabled = ?"
-		count++
 		if db.Dialect() == store.Postgres {
 			params = append(params, Bool(*filter.Enabled))
 		} else if *filter.Enabled {
@@ -338,13 +251,9 @@ func ListTargets(ctx context.Context, db store.Querier, filter TargetFilter) ([]
 	}
 	if filter.CheckType != nil {
 		query += " AND check_type = ?"
-		count++
 		params = append(params, *filter.CheckType)
 	}
-	args, err := bindArgs(db, count, params)
-	if err != nil {
-		return nil, err
-	}
+	args := bindArgs(db, params...)
 	targets, err := selectTargets(ctx, db, query+" ORDER BY name, id", args)
 	if err != nil {
 		return nil, fmt.Errorf("list network targets: %w", err)
@@ -355,10 +264,7 @@ func ListTargets(ctx context.Context, db store.Querier, filter TargetFilter) ([]
 // GetTarget is getNetworkTargetById(id): the target, nil when there is
 // none. id is what the caller has: the text of a path, or a number.
 func GetTarget(ctx context.Context, db store.Querier, id Param) (*Target, error) {
-	args, err := bindArgs(db, 1, []Param{id})
-	if err != nil {
-		return nil, err
-	}
+	args := bindArgs(db, id)
 	target, err := selectTarget(ctx, db, "SELECT "+targetColumns+" FROM network_targets WHERE id = ?", args)
 	if err != nil {
 		return nil, fmt.Errorf("load network target: %w", err)
@@ -388,10 +294,7 @@ func CreateTarget(ctx context.Context, db *store.DB, data NewTarget) (*Target, e
 		data.Name, data.Host, data.Port, data.URL, data.CheckType,
 		Num(data.TimeoutMs.Or(DefaultTimeoutMs)), Num(data.IntervalMs.Or(DefaultPollIntervalMs)), enabled,
 	}
-	args, err := bindArgs(db, 8, params)
-	if err != nil {
-		return nil, err
-	}
+	args := bindArgs(db, params...)
 	if db.IsPostgres() {
 		target, err := selectTarget(ctx, db, insert+" RETURNING "+targetColumns, args)
 		if err != nil {
@@ -456,10 +359,7 @@ func UpdateTarget(ctx context.Context, db *store.DB, id Param, data TargetChange
 	}
 	sets = append(sets, "updated_at = "+store.NowSQL(db.Dialect()))
 	params = append(params, id)
-	args, err := bindArgs(db, len(params), params)
-	if err != nil {
-		return nil, err
-	}
+	args := bindArgs(db, params...)
 	update := "UPDATE network_targets SET " + strings.Join(sets, ", ") + " WHERE id = ?"
 	if db.IsPostgres() {
 		target, err := selectTarget(ctx, db, update+" RETURNING "+targetColumns, args)
@@ -477,10 +377,7 @@ func UpdateTarget(ctx context.Context, db *store.DB, id Param, data TargetChange
 // DeleteTarget is deleteNetworkTarget(id). It reports whether a target
 // was deleted. The target's checks go with it.
 func DeleteTarget(ctx context.Context, db *store.DB, id Param) (bool, error) {
-	args, err := bindArgs(db, 1, []Param{id})
-	if err != nil {
-		return false, err
-	}
+	args := bindArgs(db, id)
 	res, err := db.Exec(ctx, "DELETE FROM network_targets WHERE id = ?", args...)
 	if err != nil {
 		return false, fmt.Errorf("delete network target: %w", err)
@@ -499,11 +396,8 @@ type NewCheck struct {
 
 // InsertCheck is insertNetworkCheck(data).
 func InsertCheck(ctx context.Context, db *store.DB, data NewCheck) error {
-	args, err := bindArgs(db, 5, []Param{data.TargetID, data.Status, data.RTT, data.StatusCode, data.ErrorMsg})
-	if err != nil {
-		return err
-	}
-	_, err = db.Exec(ctx, "INSERT INTO network_checks (target_id, status, rtt_ms, status_code, error_msg) VALUES (?, ?, ?, ?, ?)", args...)
+	args := bindArgs(db, data.TargetID, data.Status, data.RTT, data.StatusCode, data.ErrorMsg)
+	_, err := db.Exec(ctx, "INSERT INTO network_checks (target_id, status, rtt_ms, status_code, error_msg) VALUES (?, ?, ?, ?, ?)", args...)
 	if err != nil {
 		return fmt.Errorf("store network check: %w", err)
 	}
@@ -516,11 +410,8 @@ const MaxChecksPerTarget = 10000
 
 // PruneChecks removes the checks of a target before its newest keep ones.
 func PruneChecks(ctx context.Context, db *store.DB, targetID Param, keep int) error {
-	args, err := bindArgs(db, 3, []Param{targetID, targetID, Num(Number(keep - 1))})
-	if err != nil {
-		return err
-	}
-	_, err = db.Exec(ctx, "DELETE FROM network_checks WHERE target_id = ? AND id < (SELECT id FROM network_checks WHERE target_id = ? ORDER BY id DESC LIMIT 1 OFFSET ?)", args...)
+	args := bindArgs(db, targetID, targetID, Num(Number(keep-1)))
+	_, err := db.Exec(ctx, "DELETE FROM network_checks WHERE target_id = ? AND id < (SELECT id FROM network_checks WHERE target_id = ? ORDER BY id DESC LIMIT 1 OFFSET ?)", args...)
 	if err != nil {
 		return fmt.Errorf("prune network checks: %w", err)
 	}
@@ -551,10 +442,7 @@ func CheckHistory(ctx context.Context, db store.Querier, targetID Param, filter 
 		query += " LIMIT ?"
 		params = append(params, *filter.Limit)
 	}
-	args, err := bindArgs(db, len(params), params)
-	if err != nil {
-		return nil, err
-	}
+	args := bindArgs(db, params...)
 	rows, err := store.Select(ctx, db, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list network checks: %w", err)

@@ -197,8 +197,8 @@ func defaultTransport() http.RoundTripper {
 }
 
 // cacheTTL is Number(UPDATE_GITHUB_CACHE_MS) || 120000: a number of
-// milliseconds; 0, a negative number or text that is no number means the
-// default, and a negative number turns the cache off.
+// milliseconds; 0 or text that is no number means the default, and a
+// negative number turns the cache off.
 func cacheTTL(raw string) time.Duration {
 	ms, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
 	if err != nil || ms == 0 || raw == "" {
@@ -524,9 +524,6 @@ func (s *Service) LastResult(ctx context.Context) any {
 	}
 	return s.files.resultForDisplay(s.opts.Commit, remote)
 }
-
-// PublicKeysConfigured reports whether a manifest signature is checked.
-func (s *Service) PublicKeysConfigured() bool { return len(s.keys()) > 0 }
 
 // Appliance reports whether this install runs on the NeoDesk VM appliance.
 func (s *Service) Appliance() bool { return s.opts.Appliance }

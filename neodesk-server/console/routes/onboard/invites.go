@@ -379,15 +379,7 @@ func (h *handlers) revokeInvite(w http.ResponseWriter, r *http.Request) {
 
 // codeID is the form of a code's id: 16 lower-case hex digits.
 func codeID(id string) bool {
-	if len(id) != 16 {
-		return false
-	}
-	for _, c := range id {
-		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
-			return false
-		}
-	}
-	return true
+	return len(id) == 16 && strings.Trim(id, "0123456789abcdef") == ""
 }
 
 // mailRequest is the body of a mail of a code.

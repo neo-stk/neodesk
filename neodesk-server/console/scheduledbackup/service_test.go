@@ -104,7 +104,7 @@ func newTestService(t *testing.T) (*Service, *fakeBackups, *clock, string) {
 	clk := &clock{t: time.Date(2026, 11, 10, 10, 0, 0, 0, time.UTC)}
 	fb := &fakeBackups{now: clk.now}
 	data := t.TempDir()
-	s := New(Options{Store: db, Backups: fb, DataDir: data, AppDir: "/app/console", Now: clk.now, PID: 42})
+	s := New(Options{Store: db, Backups: fb, DataDir: data, AppDir: "/app/console", Now: clk.now})
 	return s, fb, clk, data
 }
 
@@ -461,7 +461,7 @@ func TestRunFlagClearsWhenTheStateFails(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		clk := &clock{t: time.Date(2026, 11, 10, 10, 0, 0, 0, time.UTC)}
-		s := New(Options{Store: db, Backups: &fakeBackups{now: clk.now}, DataDir: t.TempDir(), AppDir: "/app/console", Now: clk.now, PID: 42})
+		s := New(Options{Store: db, Backups: &fakeBackups{now: clk.now}, DataDir: t.TempDir(), AppDir: "/app/console", Now: clk.now})
 		if _, err := db.Exec(ctx, `ALTER TABLE settings RENAME TO settings_away`); err != nil {
 			t.Fatal(err)
 		}

@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // referenceProbe decides with encoding/json, which agrees with JSON.parse
 // on the grammar up to its nesting limit of 10,000.
 func referenceProbe(msg []byte) (answer, usable bool) {
-	text := []byte(decodeUTF8(msg))
+	text := []byte(httpx.DecodeUTF8(msg))
 	if bytes.Count(text, []byte("["))+bytes.Count(text, []byte("{")) >= 9000 {
 		return false, false
 	}

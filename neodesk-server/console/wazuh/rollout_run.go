@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // A rollout's run: the facts of every device it selects, a verdict per
@@ -86,7 +87,6 @@ type verdict struct {
 	Action string
 	Wait   string
 	Track  rolloutTrack
-	saved  *savedDevice
 	// retry: the device's last job failed in a way the stop counts
 	retry bool
 }
@@ -139,7 +139,7 @@ func queueFailureCounts(code string) bool { return failureCounts(code) && !notQu
 // rollout wants, now the run's time, since when the rollout runs
 // (switched on or resumed).
 func judgeDevice(f rolloutFacts, want Version, now, since int64) verdict {
-	v := verdict{DeviceID: f.ID, OrgID: f.OrgID, Track: f.Track, saved: f.Saved}
+	v := verdict{DeviceID: f.ID, OrgID: f.OrgID, Track: f.Track}
 	j, a := f.Job, f.Agent
 	// A device whose last job failed in a way the stop counts is retried:
 	// the retry never counts again
@@ -563,7 +563,7 @@ func (s *Service) planRollout(ctx context.Context, c *Connection, r *Rollout, dr
 	for _, v := range verdicts {
 		selected[v.DeviceID] = v
 	}
-	open, err := s.openJobs(ctx, c.ID)
+	open, err := openJobs(ctx, s.o.DB, c.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -891,8 +891,8 @@ func OrgGroupName(orgID string) string {
 }
 
 // openJobs are the connection's agent jobs that wait or run.
-func (s *Service) openJobs(ctx context.Context, connID string) ([]*jobRow, error) {
-	rows, err := s.o.DB.Query(ctx, `SELECT `+jobColumns+` FROM wazuh_agent_jobs WHERE connection_id = ? AND state IN `+openJobStates+`
+func openJobs(ctx context.Context, q store.Querier, connID string) ([]*jobRow, error) {
+	rows, err := q.Query(ctx, `SELECT `+jobColumns+` FROM wazuh_agent_jobs WHERE connection_id = ? AND state IN `+openJobStates+`
 		ORDER BY device_id`, connID)
 	if err != nil {
 		return nil, err
@@ -970,11 +970,7 @@ func (s *Service) rolloutFacts(ctx context.Context, c *Connection, r *Rollout, a
 	if err != nil {
 		return nil, err
 	}
-	orgIDs := make([][]string, len(facts))
-	for i := range facts {
-		orgIDs[i] = facts[i].Orgs
-	}
-	policies, policyKnown := s.policyNames(ctx, c, ids, orgIDs, osTexts, fleet)
+	policies, policyKnown := s.policyNames(ctx, c, ids, orgs, osTexts, fleet)
 	for i := range facts {
 		f, ff := &facts[i], fleet[facts[i].ID]
 		f.WantPolicy, f.PolicyKnown = policies[f.ID], policyKnown
@@ -1050,7 +1046,7 @@ func (s *Service) rolloutFacts(ctx context.Context, c *Connection, r *Rollout, a
 		f := &facts[i]
 		f.Job, f.Agent = jobs[f.ID], agents[f.ID]
 		if d, ok := saved[f.ID]; ok {
-			f.Saved, f.Track = d, d.Track
+			f.Track = d.Track
 		}
 		if f.Agent != nil {
 			f.Adopted = adoptions[fmt.Sprintf("%s|%d|%s|%s", f.Agent.AgentID, f.Agent.RegisteredMS, f.ID, f.Key)]
@@ -1093,10 +1089,7 @@ func (s *Service) savedDevices(ctx context.Context, connID string) (map[string]*
 func inSets(ids []string, f func(marks string, args []any) error) error {
 	for start := 0; start < len(ids); start += 500 {
 		set := ids[start:min(start+500, len(ids))]
-		args := make([]any, len(set))
-		for i, id := range set {
-			args[i] = id
-		}
+		args := anylist.Of(set)
 		if err := f(strings.TrimSuffix(strings.Repeat("?, ", len(set)), ", "), args); err != nil {
 			return err
 		}
@@ -1152,8 +1145,8 @@ func (s *Service) saveVerdicts(ctx context.Context, c *Connection, verdicts []ve
 			if ok && *old == row {
 				continue
 			}
-			args := []any{nullable(v.OrgID), v.State, v.Reason, v.AgentID, v.Version, v.Wait, v.Track.Attempts, v.Track.NextTryMS, v.Track.SeenMS,
-				v.Track.LastCode, v.Track.FirstMS, boolInt(v.Track.FirstFailed), v.Track.FirstCode, now, c.ID, v.DeviceID}
+			args := []any{store.NullIfEmpty(v.OrgID), v.State, v.Reason, v.AgentID, v.Version, v.Wait, v.Track.Attempts, v.Track.NextTryMS, v.Track.SeenMS,
+				v.Track.LastCode, v.Track.FirstMS, store.BoolInt(v.Track.FirstFailed), v.Track.FirstCode, now, c.ID, v.DeviceID}
 			query := `UPDATE wazuh_rollout_devices SET org_id = ?, state = ?, reason = ?, agent_id = ?, version = ?, wait = ?, attempts = ?,
 				next_try_ms = ?, seen_ms = ?, last_code = ?, first_ms = ?, first_failed = ?, first_code = ?, updated_ms = ?
 				WHERE connection_id = ? AND device_id = ?`

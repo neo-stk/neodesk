@@ -213,7 +213,7 @@ func varSets(t testing.TB) []Vars {
 			case "null":
 				value = nil
 			case "undef":
-				value = Undefined
+				value = undefined
 			case "n":
 				text := str(pair, "1", "v")
 				if text == "-0" {

@@ -51,9 +51,6 @@ type Box struct {
 // LoadBox reads the key from KeyFileName in dir, or makes the file with a
 // new random key when there is none.
 func LoadBox(dir string) (*Box, error) {
-	if dir == "" {
-		dir = "."
-	}
 	key, err := keyfile.Load(filepath.Join(dir, KeyFileName))
 	if err != nil {
 		return nil, fmt.Errorf("integrations: key file: %w", err)

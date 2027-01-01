@@ -386,7 +386,7 @@ func (h *handlers) importRow(r *http.Request, plan *importPlan, row importRow, r
 	// written in the language
 	extra := func(ctx context.Context, id int64) error {
 		_, err := h.d.Store.Exec(ctx, `UPDATE users SET first_name = ?, last_name = ?, preferred_language = ? WHERE id = ?`,
-			row.FirstName, row.LastName, nullIfEmpty(row.Language), id)
+			row.FirstName, row.LastName, store.NullIfEmpty(row.Language), id)
 		return err
 	}
 	created, err := h.createAccount(middleware.WithJSONBody(r, raw), plan.mode == importInvite, extra)
@@ -423,12 +423,4 @@ func (h *handlers) importRow(r *http.Request, plan *importPlan, row importRow, r
 		}
 	}
 	res.Warning = strings.Join(warnings, " ")
-}
-
-// nullIfEmpty is nil for "", else the text.
-func nullIfEmpty(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }

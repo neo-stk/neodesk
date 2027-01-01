@@ -56,7 +56,7 @@ var (
 // Node's rule (nodeRelayEndpoint) otherwise.
 func relayUM4(node string) string {
 	if m := nodeRelayOfURL.FindStringSubmatch(node); m != nil {
-		address, _, _ := strings.Cut(httpScheme.ReplaceAllString(m[1], ""), "/")
+		address, _, _ := strings.Cut(trimHTTPScheme(m[1]), "/")
 		if p := hostWithPort.FindStringSubmatch(address); p != nil && !isValidPort(p[2]) {
 			address = p[1]
 		}
@@ -96,7 +96,7 @@ func nodeRelayEndpoint(raw, relayPort string) string {
 	if strings.Count(raw, ":") > 1 {
 		return "[" + raw + "]:" + relayPort
 	}
-	host, _, _ := strings.Cut(httpScheme.ReplaceAllString(raw, ""), "/")
+	host, _, _ := strings.Cut(trimHTTPScheme(raw), "/")
 	return host + ":" + relayPort
 }
 

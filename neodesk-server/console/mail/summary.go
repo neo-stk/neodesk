@@ -8,7 +8,6 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alertreading"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
@@ -101,14 +100,9 @@ func (s *Service) SendAlertSummary(ctx context.Context, sum AlertSummary) (bool,
 	}
 	brand := s.Branding(ctx)
 	facts := AlertFacts{Server: brand.Name(), Base: s.GetPanelBaseURL(), Reader: brandmail.In(serverzone.Location())}
-	to, list, unreadable := recipients(jsbind.String(sum.NotifyEmails))
-	if unreadable != nil {
-		ok, _ := s.sendBranded(ctx, Email{To: to, ToList: list, Mail: alertSummaryMail(sum, s.words(), facts)}, unreadable)
-		return ok, nil
-	}
 	sent := false
 	var failed error
-	for _, addr := range splitRecipients(to, list) {
+	for _, addr := range splitRecipients([]string{sum.NotifyEmails}, false) {
 		reader := s.ReaderOf(ctx, addr)
 		f := facts
 		f.Reader = reader.Mail()
