@@ -4401,7 +4401,7 @@ func (s *Server) pendingRegisterUUIDIs(peerID string, uuid []byte) bool {
 }
 
 // pendingEnrollmentInfo mirrors the JSON schema used by the API package
-// (pendingDeviceInfo) so that entries created here are readable by the
+// (pendingEnrollmentMeta) so that entries created here are readable by the
 // enrollment approve/list handlers.
 type pendingEnrollmentInfo struct {
 	DeviceID  string `json:"device_id"`

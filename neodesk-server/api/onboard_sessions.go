@@ -38,18 +38,23 @@ func (s *Server) onboardSessionRoutes(mux *http.ServeMux) {
 // handleSupportSessionList answers every stored record.
 // GET /api/onboard/sessions
 func (s *Server) handleSupportSessionList(w http.ResponseWriter, _ *http.Request) {
-	rows, err := s.db.ListConfigByPrefix(supportSessionPrefix)
+	s.listStoredJSON(w, supportSessionPrefix, "sessions")
+}
+
+// listStoredJSON answers every stored JSON value under prefix as the list key.
+func (s *Server) listStoredJSON(w http.ResponseWriter, prefix, key string) {
+	rows, err := s.db.ListConfigByPrefix(prefix)
 	if err != nil {
 		onboardFail(w, http.StatusInternalServerError, "list_failed")
 		return
 	}
-	sessions := make([]json.RawMessage, 0, len(rows))
+	list := make([]json.RawMessage, 0, len(rows))
 	for _, row := range rows {
 		if json.Valid([]byte(row.Value)) {
-			sessions = append(sessions, json.RawMessage(row.Value))
+			list = append(list, json.RawMessage(row.Value))
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"success": true, "sessions": sessions})
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, key: list})
 }
 
 // quickSupportDevicePrefix is where a device's open quick support session

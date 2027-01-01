@@ -269,9 +269,6 @@ func rustDeskConfigOptions(storedName string) map[string]string {
 }
 
 func brandingRevisionMillis(cfg BrandingConfig) int64 {
-	if cfg.Revision == "" || cfg.Revision == "0" {
-		return 0
-	}
 	if ms, err := strconv.ParseInt(cfg.Revision, 10, 64); err == nil {
 		return ms
 	}
@@ -296,9 +293,6 @@ func validateAccentColor(color string) error {
 }
 
 func validateBrandingLogo(logo *BrandingLogo) error {
-	if logo == nil {
-		return nil
-	}
 	logo.Mime = strings.ToLower(strings.TrimSpace(logo.Mime))
 	logo.DataBase64 = strings.TrimSpace(logo.DataBase64)
 	logo.URL = strings.TrimSpace(logo.URL)
@@ -787,7 +781,7 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 				Error:             "identity_conflict",
 				Message:           "Device ID is already registered to a different machine",
 				SuggestedDeviceID: suggestAlternateDeviceID(req.DeviceID),
-				ServerTime:        timeNowUnixMilli(),
+				ServerTime:        time.Now().UnixMilli(),
 			}
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusConflict)
@@ -960,7 +954,7 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 				DeviceID:   req.DeviceID,
 				Error:      "enrollment_token_rejected",
 				Message:    "The enrollment token is invalid, expired, or already bound to another device",
-				ServerTime: timeNowUnixMilli(),
+				ServerTime: time.Now().UnixMilli(),
 			}
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusForbidden)
@@ -999,7 +993,7 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 				Error:             "identity_conflict",
 				Message:           "Device ID is already pending for a different machine",
 				SuggestedDeviceID: suggestAlternateDeviceID(req.DeviceID),
-				ServerTime:        timeNowUnixMilli(),
+				ServerTime:        time.Now().UnixMilli(),
 			}
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusConflict)
@@ -1009,7 +1003,7 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 		resp := EnrollmentResponse{
 			Status:       "pending",
 			DeviceID:     req.DeviceID,
-			ServerTime:   timeNowUnixMilli(),
+			ServerTime:   time.Now().UnixMilli(),
 			HeartbeatSec: 5, // Poll faster while pending
 			Message:      "Waiting for operator approval",
 		}
@@ -1334,7 +1328,7 @@ func (s *Server) handleDeviceRegisterStatus(w http.ResponseWriter, r *http.Reque
 			resp := EnrollmentResponse{
 				Status:     "rejected",
 				DeviceID:   deviceID,
-				ServerTime: timeNowUnixMilli(),
+				ServerTime: time.Now().UnixMilli(),
 				Message:    "Device enrollment is no longer active",
 			}
 			w.Header().Set("Content-Type", "application/json")
@@ -1378,7 +1372,7 @@ func (s *Server) handleDeviceRegisterStatus(w http.ResponseWriter, r *http.Reque
 		resp := EnrollmentResponse{
 			Status:       "pending",
 			DeviceID:     deviceID,
-			ServerTime:   timeNowUnixMilli(),
+			ServerTime:   time.Now().UnixMilli(),
 			HeartbeatSec: 5,
 			Message:      "Waiting for operator approval",
 		}
@@ -1549,12 +1543,6 @@ func enrollmentRejectAuditPeer(peerRow *db.Peer, rejectedRaw, decisionRaw string
 // handleListPendingDevices returns all pending enrollment requests.
 // GET /api/enrollment/pending
 func (s *Server) handleListPendingDevices(w http.ResponseWriter, r *http.Request) {
-	// Pending devices are stored as server_config entries: pending_device_<id> = JSON
-	// We scan all config keys with this prefix.
-	// Note: For production scale, a dedicated table would be better.
-	// Using server_config for now since it's available and simple.
-
-	// List all pending_ entries
 	pending := s.listPendingDevices()
 
 	w.Header().Set("Content-Type", "application/json")
@@ -2070,7 +2058,7 @@ func (s *Server) buildEnrollmentResponse(status, deviceID, syncMode, displayName
 	resp := EnrollmentResponse{
 		Status:       status,
 		DeviceID:     deviceID,
-		ServerTime:   timeNowUnixMilli(),
+		ServerTime:   time.Now().UnixMilli(),
 		SyncMode:     syncMode,
 		DisplayName:  displayName,
 		HeartbeatSec: 15,
@@ -2229,11 +2217,6 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 	return nil
 }
 
-// pendingDeviceInfo is also returned to the approval UI. It intentionally
-// mirrors pendingEnrollmentMeta so UUID, device type, tags, bundle ID, and
-// public-key binding survive the pending → approved transition.
-type pendingDeviceInfo = pendingEnrollmentMeta
-
 const deviceBundleIDPrefix = "device_bundle_id_"
 
 func normalizeEnrollmentBundleID(raw string) string {
@@ -2354,7 +2337,7 @@ func (s *Server) queuePendingDevice(req *EnrollmentRequest, clientIP string) err
 	} else if len(queued) >= s.maxWaitingDevices {
 		return errWaitingFull
 	}
-	info := pendingDeviceInfo{
+	info := pendingEnrollmentMeta{
 		DeviceID:   req.DeviceID,
 		UUID:       req.UUID,
 		Hostname:   req.Hostname,
@@ -2374,11 +2357,8 @@ func (s *Server) queuePendingDevice(req *EnrollmentRequest, clientIP string) err
 	return s.db.SetConfig(pendingDevicePrefix+req.DeviceID, string(data))
 }
 
-func (s *Server) listPendingDevices() []pendingDeviceInfo {
-	// This is a pragmatic approach using server_config.
-	// For a production system with thousands of pending devices,
-	// a dedicated table would be more efficient.
-	var result []pendingDeviceInfo
+func (s *Server) listPendingDevices() []pendingEnrollmentMeta {
+	var result []pendingEnrollmentMeta
 
 	configs, err := s.db.ListConfigByPrefix(pendingDevicePrefix)
 	if err != nil {
@@ -2387,7 +2367,7 @@ func (s *Server) listPendingDevices() []pendingDeviceInfo {
 	}
 
 	for _, cfg := range configs {
-		var info pendingDeviceInfo
+		var info pendingEnrollmentMeta
 		if json.Unmarshal([]byte(cfg.Value), &info) == nil {
 			id := info.DeviceID
 			if id == "" {
@@ -2402,10 +2382,6 @@ func (s *Server) listPendingDevices() []pendingDeviceInfo {
 		}
 	}
 	return result
-}
-
-func timeNowUnixMilli() int64 {
-	return time.Now().UnixMilli()
 }
 
 func timeNowISO() string {

@@ -16,10 +16,6 @@ import (
 
 const onboardJoinsPrefix = "onboard_joins_"
 
-// onboardJoinsMax is how many joined computers a note keeps, the most a
-// code can be used.
-const onboardJoinsMax = onboardMaxUses
-
 // onboardJoined is a computer that joined with an invite.
 type onboardJoined struct {
 	DeviceID string `json:"device_id"`
@@ -70,7 +66,7 @@ func (s *Server) noteOnboardJoin(record *pairingRecord, deviceID, refusal string
 		for _, joined := range j.Joined {
 			known = known || joined.DeviceID == deviceID
 		}
-		if !known && len(j.Joined) < onboardJoinsMax {
+		if !known && len(j.Joined) < onboardMaxUses {
 			j.Joined = append(j.Joined, onboardJoined{DeviceID: deviceID, JoinedAt: now})
 		}
 		if j.Refused != nil && j.Refused.DeviceID == deviceID {

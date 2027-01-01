@@ -64,7 +64,7 @@ func TestWaitingComputerIsAnnouncedOnce(t *testing.T) {
 		}
 		entries = written
 	}
-	stored := func() (info pendingDeviceInfo) {
+	stored := func() (info pendingEnrollmentMeta) {
 		raw, _ := database.GetConfig(pendingDevicePrefix + id)
 		_ = json.Unmarshal([]byte(raw), &info)
 		return info
