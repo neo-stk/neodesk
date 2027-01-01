@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"os"
 	"os/exec"
@@ -61,8 +62,9 @@ const (
 // Packages go to the runner with the least time so far, the longest
 // first. A package longer than --split-over seconds is cut into parts by
 // its top-level tests, and a test longer than that by its subtests (which
-// must then not need each other). The last part of each cut runs
-// everything the times do not name, so a new test always runs once.
+// must then not need each other). A test that is newer than the times counts
+// like the average one of its package (withNewTests). The last part of each
+// cut runs everything no other part names, so every test runs once.
 //
 // run starts one go test -json per package or part in --dir (default
 // neodesk-server), the longest first and one per CPU at a time, the
@@ -203,17 +205,24 @@ func namesPattern(names []string) string {
 	return "^(" + strings.Join(quoted, "|") + ")$"
 }
 
+// sumOf adds up times in the order of their names. Every shard makes the plan
+// for itself, and all must get the same one: in another order the sum can
+// differ in its last digit, which is enough to deal a part to another shard.
+func sumOf(times map[string]float64) float64 {
+	sum := 0.0
+	for _, n := range slices.Sorted(maps.Keys(times)) {
+		sum += times[n]
+	}
+	return sum
+}
+
 // cutNames cuts tests (or the subtests of test) that take seconds in all
 // into k parts: the longest first into the part with the least time so
 // far. The part with the least time is the rest part. A part's seconds
 // are the share of its names in seconds.
 func cutNames(pkg, test string, times map[string]float64, seconds float64, k int) []shardPart {
-	names := make([]string, 0, len(times))
-	total := 0.0
-	for n, s := range times {
-		names = append(names, n)
-		total += s
-	}
+	names := slices.Collect(maps.Keys(times))
+	total := sumOf(times)
 	sort.Slice(names, func(i, j int) bool {
 		a, b := times[names[i]], times[names[j]]
 		if a != b {
@@ -264,6 +273,39 @@ func cutNames(pkg, test string, times map[string]float64, seconds float64, k int
 	return parts
 }
 
+// withNewTests is times with the tests the source has now: one that the times
+// do not know counts like the average one of its package, one that is gone
+// counts nothing. So a package grows with its tests, and the new ones are
+// dealt out like the others. Packages without the times of their tests stay
+// as they are.
+func withNewTests(times map[string]*pkgTime, pkgs []testPackage) (map[string]*pkgTime, error) {
+	out := maps.Clone(times)
+	for _, pkg := range pkgs {
+		pt := times[pkg.name]
+		if pt == nil {
+			continue
+		}
+		known := sumOf(pt.Tests)
+		if known == 0 {
+			continue
+		}
+		names, err := pkg.tests()
+		if err != nil {
+			return nil, err
+		}
+		tests := map[string]float64{}
+		for _, n := range names {
+			s, ok := pt.Tests[n]
+			if !ok {
+				s = known / float64(len(pt.Tests))
+			}
+			tests[n] = s
+		}
+		out[pkg.name] = &pkgTime{Seconds: pt.Seconds * sumOf(tests) / known, Tests: tests, Subtests: pt.Subtests}
+	}
+	return out, nil
+}
+
 func partsFor(seconds, over float64, most int) int {
 	k := int(math.Ceil(seconds / over))
 	return max(1, min(k, most))
@@ -272,29 +314,26 @@ func partsFor(seconds, over float64, most int) int {
 // splitPackage cuts a package into parts of about splitOver seconds: its
 // long tests by their subtests, the rest of it by its top-level tests.
 func splitPackage(pkg string, pt *pkgTime, splitOver float64) []shardPart {
-	var long []string
-	longSeconds := 0.0
-	short := map[string]float64{}
+	long, short := map[string]float64{}, map[string]float64{}
 	for n, s := range pt.Tests {
 		if s > splitOver && len(pt.Subtests[n]) > 1 {
-			long = append(long, n)
-			longSeconds += s
+			long[n] = s
 		} else {
 			short[n] = s
 		}
 	}
-	sort.Strings(long)
+	longNames := slices.Sorted(maps.Keys(long))
 	var parts []shardPart
-	for _, n := range long {
+	for _, n := range longNames {
 		subs := pt.Subtests[n]
 		parts = append(parts, cutNames(pkg, n, subs, pt.Tests[n], partsFor(pt.Tests[n], splitOver, len(subs)))...)
 	}
-	remaining := math.Max(pt.Seconds-longSeconds, 0)
+	remaining := math.Max(pt.Seconds-sumOf(long), 0)
 	top := cutNames(pkg, "", short, remaining, partsFor(remaining, splitOver, len(short)))
 	// The long tests have parts of their own
 	for i := range top {
 		if top[i].rest && len(long) > 0 {
-			top[i].others = append(top[i].others, long...)
+			top[i].others = append(top[i].others, longNames...)
 			sort.Strings(top[i].others)
 		}
 	}
@@ -466,14 +505,23 @@ func testShardsPlanOrRun(root, action string, args []string, stdout, stderr io.W
 		return 1
 	}
 	if f.postgres || f.noPostgres {
-		onPostgres, err := postgresPackages(dir, pkgs)
+		onPostgres, err := postgresPackages(pkgs)
 		if err != nil {
 			fmt.Fprintf(stderr, "test-shards %s: %v\n", action, err)
 			return 1
 		}
-		pkgs = slices.DeleteFunc(pkgs, func(p string) bool { return slices.Contains(onPostgres, p) != f.postgres })
+		pkgs = slices.DeleteFunc(pkgs, func(p testPackage) bool { return slices.Contains(onPostgres, p.name) != f.postgres })
 	}
-	shards := planShards(times.Sets[f.set], pkgs, f.shards, f.splitOver)
+	now, err := withNewTests(times.Sets[f.set], pkgs)
+	if err != nil {
+		fmt.Fprintf(stderr, "test-shards %s: %v\n", action, err)
+		return 1
+	}
+	names := make([]string, len(pkgs))
+	for i, p := range pkgs {
+		names[i] = p.name
+	}
+	shards := planShards(now, names, f.shards, f.splitOver)
 	if action == "plan" {
 		for i, parts := range shards {
 			printShard(stdout, i+1, len(shards), parts)
@@ -500,10 +548,34 @@ func printShard(w io.Writer, shard, shards int, parts []shardPart) {
 	}
 }
 
+// testPackage is a package that has test files.
+type testPackage struct {
+	name  string
+	files []string
+}
+
+// reTest finds the top-level tests of a test file, and its fuzz tests, whose
+// saved inputs run with them. TestMain is neither.
+var reTest = regexp.MustCompile(`(?m)^func ((?:Test|Fuzz)\w*)\(\w+ \*testing\.[TF]\)`)
+
+func (p testPackage) tests() ([]string, error) {
+	var names []string
+	for _, file := range p.files {
+		text, err := os.ReadFile(file)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range reTest.FindAllSubmatch(text, -1) {
+			names = append(names, string(m[1]))
+		}
+	}
+	return names, nil
+}
+
 // packagesWithTests lists the packages of the module in dir that have test
 // files, as go list names them, with the module's path cut to ".".
-func packagesWithTests(dir string, goFlags []string) ([]string, error) {
-	args := []string{"list", "-f", "{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}"}
+func packagesWithTests(dir string, goFlags []string) ([]testPackage, error) {
+	args := []string{"list", "-f", "{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}\t{{.Dir}}\t{{join .TestGoFiles \",\"}},{{join .XTestGoFiles \",\"}}{{end}}"}
 	for i, a := range goFlags {
 		switch {
 		case strings.HasPrefix(a, "-tags="):
@@ -520,11 +592,19 @@ func packagesWithTests(dir string, goFlags []string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	var pkgs []string
+	var pkgs []testPackage
 	for _, line := range strings.Split(out, "\n") {
-		if line = strings.TrimSpace(line); line != "" {
-			pkgs = append(pkgs, shortPackage(line, strings.TrimSpace(module)))
+		fields := strings.Split(strings.TrimSpace(line), "\t")
+		if len(fields) != 3 {
+			continue
 		}
+		p := testPackage{name: shortPackage(fields[0], strings.TrimSpace(module))}
+		for _, name := range strings.Split(fields[2], ",") {
+			if name != "" {
+				p.files = append(p.files, filepath.Join(fields[1], name))
+			}
+		}
+		pkgs = append(pkgs, p)
 	}
 	return pkgs, nil
 }
@@ -536,41 +616,20 @@ func packagesWithTests(dir string, goFlags []string) ([]string, error) {
 // names of storetest open SQLite or take a database the test opened.
 var rePostgresTest = regexp.MustCompile(`\bstoretest\.(Postgres|PostgresEnv|Each|EachMigrated|EachOrigin)\b|NEODESK_TEST_POSTGRES_DSN`)
 
-// postgresPackages keeps the packages of pkgs that have a test file
+// postgresPackages names the packages of pkgs that have a test file
 // rePostgresTest matches.
-func postgresPackages(dir string, pkgs []string) ([]string, error) {
-	out, err := goOutput(dir, "list", "-e", "-f", "{{.ImportPath}}\t{{.Dir}}\t{{join .TestGoFiles \",\"}},{{join .XTestGoFiles \",\"}}", "./...")
-	if err != nil {
-		return nil, err
-	}
-	module, err := goOutput(dir, "list", "-m")
-	if err != nil {
-		return nil, err
-	}
-	uses := map[string]bool{}
-	for _, line := range strings.Split(out, "\n") {
-		fields := strings.Split(strings.TrimSpace(line), "\t")
-		if len(fields) != 3 {
-			continue
-		}
-		for _, name := range strings.Split(fields[2], ",") {
-			if name == "" {
-				continue
-			}
-			text, err := os.ReadFile(filepath.Join(fields[1], name))
+func postgresPackages(pkgs []testPackage) ([]string, error) {
+	var kept []string
+	for _, p := range pkgs {
+		for _, file := range p.files {
+			text, err := os.ReadFile(file)
 			if err != nil {
 				return nil, err
 			}
 			if rePostgresTest.Match(text) {
-				uses[shortPackage(fields[0], strings.TrimSpace(module))] = true
+				kept = append(kept, p.name)
 				break
 			}
-		}
-	}
-	var kept []string
-	for _, p := range pkgs {
-		if uses[p] {
-			kept = append(kept, p)
 		}
 	}
 	return kept, nil

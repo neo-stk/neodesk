@@ -18,12 +18,12 @@ import (
 // nothing was asked for (L480).
 func TestCachedLiveViewAsksForANewOne(t *testing.T) {
 	for _, tc := range []struct {
-		name     string
-		received string
-		queued   bool
+		name   string
+		age    time.Duration
+		queued bool
 	}{
-		{"old snapshot", "2026-11-23 21:07:24", true},
-		{"fresh snapshot", time.Now().UTC().Add(-10 * time.Second).Format("2006-01-02 15:04:05"), false},
+		{"old snapshot", 24 * time.Hour, true},
+		{"fresh snapshot", 10 * time.Second, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db := storetest.Migrated(t)
@@ -33,8 +33,10 @@ func TestCachedLiveViewAsksForANewOne(t *testing.T) {
 				case c.Method == "GET" && c.Target == "/api/peers/A1001":
 					return routetest.Reply{Status: 200, Body: `{"id":"A1001","hostname":"a","online":true}`}
 				case c.Method == "GET" && strings.HasPrefix(c.Target, "/api/peers/A1001/telemetry"):
+					// As old as that when the view asks: the set-up can take a while
+					received := time.Now().UTC().Add(-tc.age)
 					return routetest.Reply{Status: 200, Body: `{"snapshots":{"services":{"data":{"services":[{"name":"ALG"}]},` +
-						`"collected_at":"2026-11-23T21:07:22Z","received_at":"` + tc.received + `"}}}`}
+						`"collected_at":"` + received.Format(time.RFC3339) + `","received_at":"` + received.Format(time.DateTime) + `"}}}`}
 				case c.Method == "POST" && c.Target == "/api/peers/A1001/telemetry/command":
 					return routetest.Reply{Status: 200, Body: `{"status":"queued","id":7}`}
 				}

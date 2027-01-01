@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -203,6 +205,71 @@ func TestPlanCutsALongPackageAndRunsEveryTestOnce(t *testing.T) {
 	// Every measured test and a test the times do not know yet run once
 	for _, name := range append(sortedKeys(tests), "TestNew") {
 		runsOnce(t, shards, "./big", name)
+	}
+}
+
+// Tests that came after the times were measured: a package is cut by what it
+// takes with them, they are dealt out like the others, and one that is gone
+// takes no time.
+func TestPlanDealsOutTestsNewerThanTheTimes(t *testing.T) {
+	times := map[string]*pkgTime{
+		"./grown": timesOf(200, map[string]float64{"TestOld1": 50, "TestOld2": 50, "TestGone": 110}),
+		"./small": {Seconds: 30},
+	}
+	source := "package grown\n\nfunc TestMain(m *testing.M) {}\n\nfunc helper(t *testing.T) {}\n\nfunc FuzzOne(f *testing.F) {}\n"
+	names := []string{"FuzzOne", "TestOld1", "TestOld2"}
+	for i := range 9 {
+		names = append(names, fmt.Sprintf("TestNew%d", i))
+	}
+	for _, n := range names[1:] {
+		source += "\nfunc " + n + "(t *testing.T) {\n}\n"
+	}
+	file := filepath.Join(t.TempDir(), "grown_test.go")
+	if err := os.WriteFile(file, []byte(source), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	now, err := withNewTests(times, []testPackage{{name: "./grown", files: []string{file}}, {name: "./small"}, {name: "./new"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Two of 50 seconds and ten of the average 70. The package took 200
+	// seconds when its tests took 210
+	if got, want := now["./grown"].Seconds, 800.0*200/210; math.Abs(got-want) > 0.1 {
+		t.Errorf("./grown counts %.1f seconds, want %.1f", got, want)
+	}
+	if got := sortedKeys(now["./grown"].Tests); !slices.Equal(got, slices.Sorted(slices.Values(names))) {
+		t.Errorf("tests of ./grown: %v, want %v", got, names)
+	}
+	shards := planShards(now, []string{"./grown", "./small", "./new"}, 4, 250)
+	for i, s := range shards {
+		for _, p := range s {
+			if p.pkg == "./grown" && p.seconds > 250 {
+				t.Errorf("shard %d has %.0f seconds of ./grown, more than the 250 it was to be cut for", i+1, p.seconds)
+			}
+		}
+	}
+	for _, n := range append(names, "TestThePatternMissed") {
+		runsOnce(t, shards, "./grown", n)
+	}
+}
+
+// Every shard makes the plan for itself, so two that differ leave tests out
+// and run others twice. The times of this repository have many parts of
+// almost the same length, where the last digit of a sum decides.
+func TestEveryShardMakesTheSamePlan(t *testing.T) {
+	times, err := readTestTimes(filepath.Join("..", "..", "..", filepath.FromSlash(testTimesFile)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for set, byPackage := range times.Sets {
+		pkgs := slices.Sorted(maps.Keys(byPackage))
+		first := planShards(byPackage, pkgs, 12, 240)
+		for range 20 {
+			if !reflect.DeepEqual(planShards(byPackage, pkgs, 12, 240), first) {
+				t.Errorf("%s: two plans from the same times differ", set)
+				break
+			}
+		}
 	}
 }
 
@@ -452,7 +519,11 @@ func TestPostgresPackagesAreTheOnesWhoseTestsUsePostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, err := postgresPackages(dir, []string{"./each", "./env", "./only", "./origin", "./plain", "./postgres"})
+	all, err := packagesWithTests(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := postgresPackages(all)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -477,7 +548,7 @@ func TestPostgresPackagesHoldTheOnesThatOpenPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := postgresPackages(dir, all)
+	got, err := postgresPackages(all)
 	if err != nil {
 		t.Fatal(err)
 	}
