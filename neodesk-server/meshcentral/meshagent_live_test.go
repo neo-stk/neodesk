@@ -30,15 +30,21 @@ func TestMeshAgentLiveConnect(t *testing.T) {
 	// the certificate it saw is part of the sign-in
 	srv := httptest.NewTLSServer(plain.Config.Handler)
 	defer srv.Close()
-	if !gw.SetWebCert(srv.Certificate().Raw) {
+	certFile := filepath.Join(t.TempDir(), "web.der")
+	setWebCert := func(der []byte) {
+		t.Helper()
+		if err := os.WriteFile(certFile, der, 0600); err != nil {
+			t.Fatal(err)
+		}
+		gw.SetWebCertFile(certFile)
+	}
+	setWebCert(srv.Certificate().Raw)
+	if gw.webCertDigest() == "" {
 		t.Fatal("the gateway doesn't take the server's certificate")
 	}
 	queue := &recordedQueue{}
 	gw.SetEnrollmentQueue(queue)
-	meshID, err := NewMeshIDHex()
-	if err != nil {
-		t.Fatal(err)
-	}
+	meshID := NewMeshIDHex()
 	if err := gw.SaveGroups([]MeshGroup{{ID: "default", Name: "NeoDeskInterop", MeshID: meshID}}); err != nil {
 		t.Fatal(err)
 	}
@@ -46,6 +52,7 @@ func TestMeshAgentLiveConnect(t *testing.T) {
 	// The agent reads the settings file named after it, next to it
 	dir := t.TempDir()
 	agent := filepath.Join(dir, "meshagent")
+	var err error
 	if own := os.Getenv("MESHAGENT_BIN"); own != "" {
 		err = copyFile(own, agent)
 	} else {
@@ -306,7 +313,7 @@ func TestMeshAgentLiveConnect(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("the agent doesn't try the tunnel")
 	}
-	gw.SetWebCert(der)
+	setWebCert(der)
 	tunnel()
 	select {
 	case <-reached:
@@ -315,7 +322,7 @@ func TestMeshAgentLiveConnect(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("the agent doesn't try the tunnel with the renewed certificate")
 	}
-	gw.SetWebCert(srv.Certificate().Raw)
+	setWebCert(srv.Certificate().Raw)
 
 	// Without a named certificate a refused tunnel makes the agent sign in
 	// again, so that it sees the present one

@@ -13,7 +13,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	eventsModule "github.com/neodeskapp/neodesk/neodesk-server/events"
 	"github.com/neodeskapp/neodesk/neodesk-server/meshcentral"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 // TestControlSocketOnTheAPIPortAsksTheAPIsPermissions: on the API port
@@ -27,7 +26,7 @@ func TestControlSocketOnTheAPIPortAsksTheAPIsPermissions(t *testing.T) {
 	t.Chdir(t.TempDir())
 	jm := auth.NewJWTManager("control-port-secret-0123456789abcdef", time.Hour)
 	srv.SetJWTManager(jm)
-	gw, err := meshcentral.NewGateway(srv.cfg, database, peer.NewMap(), eventsModule.NewBus(), "test-jwt-secret-0123456789abcdef")
+	gw, err := meshcentral.NewGateway(srv.cfg, database, eventsModule.NewBus(), "test-jwt-secret-0123456789abcdef")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -34,28 +34,9 @@ const (
 	meshRightsAll       = 0xFFFFFFFF
 )
 
-func writeU16(v uint16) []byte {
-	b := make([]byte, 2)
-	binary.BigEndian.PutUint16(b, v)
-	return b
-}
-
 func readU16(data []byte, off int) uint16 {
 	if off+2 > len(data) {
 		return 0
 	}
 	return binary.BigEndian.Uint16(data[off:])
-}
-
-func readU32(data []byte, off int) uint32 {
-	if off+4 > len(data) {
-		return 0
-	}
-	return binary.BigEndian.Uint32(data[off:])
-}
-
-func writeU32(v uint32) []byte {
-	b := make([]byte, 4)
-	binary.BigEndian.PutUint32(b, v)
-	return b
 }

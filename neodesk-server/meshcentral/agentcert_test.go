@@ -7,7 +7,6 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 // The agent-server certificate of a bare MESH_AGENT_CERT_FILE (the default
@@ -23,7 +22,7 @@ func TestAgentCertNextToTheKeyFile(t *testing.T) {
 	if cfg.MeshAgentCertFile != "mesh_agent_server.pem" {
 		t.Fatalf("the default certificate file is %q", cfg.MeshAgentCertFile)
 	}
-	gw, err := NewGateway(cfg, nil, peer.NewMap(), events.NewBus(), "mesh-agent-cert-test-secret-32b")
+	gw, err := NewGateway(cfg, nil, events.NewBus(), "mesh-agent-cert-test-secret-32b")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +37,7 @@ func TestAgentCertNextToTheKeyFile(t *testing.T) {
 		t.Errorf("AgentCertInfo: %q, present %v; want %q", path, present, want)
 	}
 	// The next start loads the same certificate
-	again, err := NewGateway(cfg, nil, peer.NewMap(), events.NewBus(), "mesh-agent-cert-test-secret-32b")
+	again, err := NewGateway(cfg, nil, events.NewBus(), "mesh-agent-cert-test-secret-32b")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +48,7 @@ func TestAgentCertNextToTheKeyFile(t *testing.T) {
 	// A path with a folder is taken as it is
 	named := filepath.Join(t.TempDir(), "agent.pem")
 	cfg.MeshAgentCertFile = named
-	if _, err := NewGateway(cfg, nil, peer.NewMap(), events.NewBus(), "mesh-agent-cert-test-secret-32b"); err != nil {
+	if _, err := NewGateway(cfg, nil, events.NewBus(), "mesh-agent-cert-test-secret-32b"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(named); err != nil {

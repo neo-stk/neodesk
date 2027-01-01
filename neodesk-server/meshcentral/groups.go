@@ -1,6 +1,7 @@
 package meshcentral
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
@@ -26,16 +27,16 @@ func (gr MeshGroup) isMesh(raw []byte) bool {
 	if err != nil || len(id) == 0 || len(id) > len(raw) {
 		return false
 	}
-	return subtle.ConstantTimeCompare(raw[:len(id)], id) == 1 && isZero(raw[len(id):])
+	return subtle.ConstantTimeCompare(raw[:len(id)], id) == 1 && len(bytes.Trim(raw[len(id):], "\x00")) == 0
 }
 
 // storedMeshID is the mesh id an agent sent, as it is stored for its device.
 func storedMeshID(raw []byte) string {
 	raw = append(append([]byte(nil), raw...), make([]byte, max(0, 48-len(raw)))...)
-	if isZero(raw[16:32]) {
+	if len(bytes.Trim(raw[16:32], "\x00")) == 0 {
 		return fmt.Sprintf("%x", raw[0:16])
 	}
-	return base64MeshID(raw)
+	return base64NodeID(raw)
 }
 
 const (
@@ -44,12 +45,10 @@ const (
 )
 
 // NewMeshIDHex generates a stable 48-byte (96 hex) MeshID for a device group.
-func NewMeshIDHex() (string, error) {
+func NewMeshIDHex() string {
 	b := make([]byte, 48)
-	if _, err := rand.Read(b); err != nil {
-		return "", fmt.Errorf("mesh: generate mesh id: %w", err)
-	}
-	return strings.ToUpper(hex.EncodeToString(b)), nil
+	rand.Read(b)
+	return strings.ToUpper(hex.EncodeToString(b))
 }
 
 // NormalizeMeshIDHex strips an optional 0x prefix and uppercases hex digits.
@@ -72,14 +71,10 @@ func IsValidMeshIDHex(s string) bool {
 }
 
 // ensureGroupMeshIDs fills missing/invalid MeshID fields. Returns whether any group changed.
-func ensureGroupMeshIDs(groups []MeshGroup) ([]MeshGroup, bool, error) {
+func ensureGroupMeshIDs(groups []MeshGroup) ([]MeshGroup, bool) {
 	changed := false
 	if len(groups) == 0 {
-		id, err := NewMeshIDHex()
-		if err != nil {
-			return nil, false, err
-		}
-		return []MeshGroup{{ID: "default", Name: "Default Mesh", MeshID: id}}, true, nil
+		return []MeshGroup{{ID: "default", Name: "Default Mesh", MeshID: NewMeshIDHex()}}, true
 	}
 	out := make([]MeshGroup, len(groups))
 	for i, g := range groups {
@@ -98,12 +93,8 @@ func ensureGroupMeshIDs(groups []MeshGroup) ([]MeshGroup, bool, error) {
 			changed = true
 			continue
 		}
-		id, err := NewMeshIDHex()
-		if err != nil {
-			return nil, false, err
-		}
-		out[i].MeshID = id
+		out[i].MeshID = NewMeshIDHex()
 		changed = true
 	}
-	return out, changed, nil
+	return out, changed
 }

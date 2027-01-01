@@ -14,13 +14,22 @@ type TunnelOpts struct {
 	ask question
 }
 
+// relayTarget checks where a port relay goes: 127.0.0.1 without a host.
+func relayTarget(host string, port int) (string, error) {
+	if port <= 0 || port > 65535 {
+		return "", fmt.Errorf("invalid target port")
+	}
+	if host == "" {
+		return "127.0.0.1", nil
+	}
+	return host, nil
+}
+
 // CreateTcpRelayTunnel opens a TCP port relay through the MeshAgent (MeshCentral p=14).
 func (g *Gateway) CreateTcpRelayTunnel(peerID, userID, relayBase, targetHost string, targetPort int) (string, string, error) {
-	if targetHost == "" {
-		targetHost = "127.0.0.1"
-	}
-	if targetPort <= 0 || targetPort > 65535 {
-		return "", "", fmt.Errorf("invalid target port")
+	targetHost, err := relayTarget(targetHost, targetPort)
+	if err != nil {
+		return "", "", err
 	}
 	opts := &TunnelOpts{TCPAddr: targetHost, TCPPort: targetPort}
 	return g.createRelayTunnel(peerID, userID, relayBase, relayProtocolTCP, "tcp_relay", false, false, opts)
@@ -28,11 +37,9 @@ func (g *Gateway) CreateTcpRelayTunnel(peerID, userID, relayBase, targetHost str
 
 // CreateUdpRelayTunnel opens a UDP port relay through the MeshAgent.
 func (g *Gateway) CreateUdpRelayTunnel(peerID, userID, relayBase, targetHost string, targetPort int) (string, string, error) {
-	if targetHost == "" {
-		targetHost = "127.0.0.1"
-	}
-	if targetPort <= 0 || targetPort > 65535 {
-		return "", "", fmt.Errorf("invalid target port")
+	targetHost, err := relayTarget(targetHost, targetPort)
+	if err != nil {
+		return "", "", err
 	}
 	opts := &TunnelOpts{UDPAddr: targetHost, UDPPort: targetPort}
 	return g.createRelayTunnel(peerID, userID, relayBase, relayProtocolTCP, "udp_relay", false, false, opts)

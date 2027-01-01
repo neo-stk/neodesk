@@ -25,7 +25,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 func newTestGateway(t *testing.T) (*Gateway, *httptest.Server) {
@@ -44,7 +43,7 @@ func newTestGateway(t *testing.T) (*Gateway, *httptest.Server) {
 	cfg.MeshAgentCertFile = filepath.Join(dir, "mesh_agent.pem")
 	cfg.MeshAssetsDir = filepath.Join(dir, "assets-empty")
 
-	gw, err := NewGateway(cfg, database, peer.NewMap(), events.NewBus(), "mesh-interop-test-secret-32b")
+	gw, err := NewGateway(cfg, database, events.NewBus(), "mesh-interop-test-secret-32b")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,10 +197,7 @@ func TestAgentHandshakeInterop(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	meshHex, err := NewMeshIDHex()
-	if err != nil {
-		t.Fatal(err)
-	}
+	meshHex := NewMeshIDHex()
 	if err := gw.SaveGroups([]MeshGroup{{ID: "default", Name: "Default", MeshID: meshHex}}); err != nil {
 		t.Fatal(err)
 	}

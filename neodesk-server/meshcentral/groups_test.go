@@ -10,10 +10,7 @@ import (
 )
 
 func TestNewMeshIDHexLength(t *testing.T) {
-	id, err := NewMeshIDHex()
-	if err != nil {
-		t.Fatal(err)
-	}
+	id := NewMeshIDHex()
 	if len(id) != 96 {
 		t.Fatalf("mesh id len %d, want 96", len(id))
 	}

@@ -8,7 +8,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	eventsModule "github.com/neodeskapp/neodesk/neodesk-server/events"
 	"github.com/neodeskapp/neodesk/neodesk-server/meshcentral"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 // The default group can't be removed: the server made it again with a new
@@ -19,7 +18,7 @@ func TestMeshGroupsKeepTheDefaultAndRefuseBadIDs(t *testing.T) {
 	srv, database := newInternalServer(t, nil)
 	// The gateway writes its agent certificate into the working directory
 	t.Chdir(t.TempDir())
-	gw, err := meshcentral.NewGateway(srv.cfg, database, peer.NewMap(), eventsModule.NewBus(), "test-jwt-secret-0123456789abcdef")
+	gw, err := meshcentral.NewGateway(srv.cfg, database, eventsModule.NewBus(), "test-jwt-secret-0123456789abcdef")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +56,7 @@ func TestMeshGroupsKeepTheDefaultAndRefuseBadIDs(t *testing.T) {
 func TestMeshGroupsKeepAndLogWhatTheyAsk(t *testing.T) {
 	srv, database := newInternalServer(t, nil)
 	t.Chdir(t.TempDir())
-	gw, err := meshcentral.NewGateway(srv.cfg, database, peer.NewMap(), eventsModule.NewBus(), "test-jwt-secret-0123456789abcdef")
+	gw, err := meshcentral.NewGateway(srv.cfg, database, eventsModule.NewBus(), "test-jwt-secret-0123456789abcdef")
 	if err != nil {
 		t.Fatal(err)
 	}

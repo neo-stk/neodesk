@@ -69,39 +69,6 @@ func macFromMeshJSON(raw string) string {
 	if m := macAddrRe.FindString(raw); m != "" {
 		return normalizeMAC(m)
 	}
-	var obj map[string]interface{}
-	if err := json.Unmarshal([]byte(raw), &obj); err != nil {
-		return ""
-	}
-	return findMacValue(obj)
-}
-
-func findMacValue(v interface{}) string {
-	switch t := v.(type) {
-	case string:
-		if m := macAddrRe.FindString(t); m != "" {
-			return normalizeMAC(m)
-		}
-	case map[string]interface{}:
-		for _, key := range []string{"mac", "macs", "macaddress", "hwaddr"} {
-			if val, ok := t[key]; ok {
-				if mac := findMacValue(val); mac != "" {
-					return mac
-				}
-			}
-		}
-		for _, val := range t {
-			if mac := findMacValue(val); mac != "" {
-				return mac
-			}
-		}
-	case []interface{}:
-		for _, item := range t {
-			if mac := findMacValue(item); mac != "" {
-				return mac
-			}
-		}
-	}
 	return ""
 }
 

@@ -130,7 +130,7 @@ func New(t testing.TB) *Server {
 	}
 	srv.SetCDAPGateway(cdapGw)
 
-	meshGw, err := meshcentral.NewGateway(cfg, database, peers, bus, jwtSecret)
+	meshGw, err := meshcentral.NewGateway(cfg, database, bus, jwtSecret)
 	if err != nil {
 		t.Fatalf("mesh gateway: %v", err)
 	}

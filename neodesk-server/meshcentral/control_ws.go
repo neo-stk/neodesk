@@ -103,11 +103,8 @@ func (g *Gateway) handleControlWS(w http.ResponseWriter, r *http.Request) {
 				forced = true
 			}
 			actionType := 0
-			switch v := msg["actiontype"].(type) {
-			case float64:
+			if v, ok := msg["actiontype"].(float64); ok {
 				actionType = int(v)
-			case int:
-				actionType = v
 			}
 			if actionType == 0 {
 				if typ, ok := msg["type"].(string); ok {
@@ -192,9 +189,4 @@ func (g *Gateway) peerIDFromNode(nodeKey string) string {
 		}
 	}
 	return ""
-}
-
-// ControlAuthBridge builds x-meshauth header value from JWT.
-func ControlAuthBridge(jwt string, user *auth.Claims) string {
-	return jwt
 }

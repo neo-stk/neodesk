@@ -115,10 +115,7 @@ func meshAgents(t *testing.T, gw *Gateway) []*db.Peer {
 // message is not stored (BUGS RV156).
 func TestAgentNeedsTheMeshIDOfAGroup(t *testing.T) {
 	gw, srv := newTestGateway(t)
-	groupID, err := NewMeshIDHex()
-	if err != nil {
-		t.Fatal(err)
-	}
+	groupID := NewMeshIDHex()
 	if err := gw.SaveGroups([]MeshGroup{{ID: "default", Name: "Default", MeshID: groupID}}); err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +126,7 @@ func TestAgentNeedsTheMeshIDOfAGroup(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	other, _ := NewMeshIDHex()
+	other := NewMeshIDHex()
 	otherRaw, _ := hex.DecodeString(other)
 	if _, ok := agentHandshake(t, ctx, url, otherRaw, "office-pc"); ok {
 		t.Error("an agent with a mesh id of no group was confirmed")

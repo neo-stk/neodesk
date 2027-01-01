@@ -15,11 +15,8 @@ import (
 
 // RelayCookieData holds decrypted mesh relay authentication payload.
 type RelayCookieData struct {
-	UserID    string `json:"userid,omitempty"`
 	RUserID   string `json:"ruserid,omitempty"`
 	NodeID    string `json:"nodeid,omitempty"`
-	Rights    uint32 `json:"r,omitempty"`
-	GuestName string `json:"gn,omitempty"`
 	ExpireMin int    `json:"expire,omitempty"`
 	IssuedAt  int64  `json:"iat,omitempty"`
 	// Browser marks the console's side of the relay. The agent's cookie

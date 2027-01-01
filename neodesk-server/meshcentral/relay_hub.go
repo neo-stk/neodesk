@@ -123,9 +123,6 @@ func (h *relayHub) detach(peer *relayPeer) {
 }
 
 func (h *relayHub) startPipingLocked() {
-	if h.started {
-		return
-	}
 	h.started = true
 
 	meta := h.gateway.getRelayMeta(h.relayID)

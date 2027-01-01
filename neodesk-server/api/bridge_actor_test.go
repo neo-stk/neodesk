@@ -15,7 +15,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	eventsModule "github.com/neodeskapp/neodesk/neodesk-server/events"
 	"github.com/neodeskapp/neodesk/neodesk-server/meshcentral"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 // TestWhoMadeItIsThePersonTheConsoleActsFor: what the API server stores
@@ -96,7 +95,7 @@ func TestDeviceActionsNameThePersonTheConsoleActsFor(t *testing.T) {
 	dir := t.TempDir()
 	srv, database := newInternalServer(t, func(cfg *config.Config) { cfg.DBPath = filepath.Join(dir, "server.db") })
 	t.Chdir(t.TempDir()) // the gateway writes its agent certificate there
-	gw, err := meshcentral.NewGateway(srv.cfg, database, peer.NewMap(), eventsModule.NewBus(), "test-jwt-secret-0123456789abcdef")
+	gw, err := meshcentral.NewGateway(srv.cfg, database, eventsModule.NewBus(), "test-jwt-secret-0123456789abcdef")
 	if err != nil {
 		t.Fatal(err)
 	}
