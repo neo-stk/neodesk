@@ -5,7 +5,7 @@
  */
 
 import type { EffectiveScope, UserDetail, UserOrg } from '#lib/api/users.ts';
-import { PERMISSION_GROUPS, groupTitle, permLabel } from './permissions.ts';
+import { groupTitle, permissionGroups, permLabel } from './permissions.ts';
 import { providerOf } from './users.ts';
 import { formatNumber } from '#lib/i18n/format.ts';
 import { pluralKey } from '#lib/i18n/i18n.svelte.ts';
@@ -31,27 +31,13 @@ export interface SentenceGroup {
  * a group without one of the permissions is left out.
  */
 export function permissionSentences(perms: readonly string[], t: T): SentenceGroup[] {
-	const held = new Set(perms);
-	const listed = new Set<string>();
-	const out: SentenceGroup[] = [];
-	for (const c of PERMISSION_GROUPS) {
-		const mine = c.permissions.filter((p) => held.has(p));
-		mine.forEach((p) => listed.add(p));
-		if (mine.length)
-			out.push({
-				id: c.id,
-				label: groupTitle(c.id, t),
-				sentences: mine.map((p) => permissionSentence(p, t))
-			});
-	}
-	const rest = perms.filter((p) => !listed.has(p));
-	if (rest.length)
-		out.push({
-			id: 'other',
-			label: groupTitle('other', t),
-			sentences: rest.map((p) => permissionSentence(p, t))
-		});
-	return out;
+	// Without a permission permissionGroups gives every group
+	if (!perms.length) return [];
+	return permissionGroups(perms).map((g) => ({
+		id: g.id,
+		label: groupTitle(g.id, t),
+		sentences: g.permissions.map((p) => permissionSentence(p, t))
+	}));
 }
 
 /** How many devices the account reaches, and how it comes about, one sentence each */

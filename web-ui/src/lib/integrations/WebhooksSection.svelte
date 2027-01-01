@@ -23,9 +23,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
-	import Status from '#lib/ui/Status.svelte';
 	import Table from '#lib/ui/Table.svelte';
-	import Time from '#lib/ui/Time.svelte';
 	import SettingsGroup from '#lib/ui/settings/SettingsGroup.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import type { Column } from '#lib/ui/table.ts';
@@ -33,11 +31,11 @@
 	import { ICONS } from '#lib/util/icons.ts';
 	import DeliveriesSheet from './DeliveriesSheet.svelte';
 	import SecretShownDialog from './SecretShownDialog.svelte';
+	import { failureCell, stateCell, successCell } from './TargetCells.svelte';
 	import TestResultDialog from './TestResultDialog.svelte';
 	import WebhookSheet from './WebhookSheet.svelte';
 	import type { IntegrationTargets } from './targets.svelte.ts';
-	import { KIND_WEBHOOK, stateTone, targetState, urlHost } from './webhooks.ts';
-	import { stateHelp, stateLabel } from './words.ts';
+	import { KIND_WEBHOOK, urlHost } from './webhooks.ts';
 	import { errorText } from '#lib/util/error-text.ts';
 
 	let { targets }: { targets: IntegrationTargets } = $props();
@@ -148,22 +146,6 @@
 
 {#snippet eventsCell(x: Target)}<span title={x.events.join('\n')}>{eventCount(x.events.length)}</span
 	>{/snippet}
-
-{#snippet stateCell(x: Target)}{@const s = targetState(x)}<Status
-		tone={stateTone(s)}
-		label={stateLabel(s)}
-		title={stateHelp(s)}
-	/>{/snippet}
-
-{#snippet successCell(x: Target)}<Time
-		value={x.last_success_at}
-		empty={tf('webhooks.never', 'Never')}
-	/>{/snippet}
-
-{#snippet failureCell(x: Target)}<Time
-		value={x.last_failure_at}
-		empty={tf('webhooks.never', 'Never')}
-	/>{/snippet}
 
 {#snippet actionsCell(x: Target)}<MenuButton
 		kebab

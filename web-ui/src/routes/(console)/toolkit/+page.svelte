@@ -401,6 +401,47 @@
 	</Field>
 {/snippet}
 
+<!-- A text encoded and decoded: Base64 and URL -->
+{#snippet codec(
+	id: 'base64' | 'urlencode',
+	input: string,
+	state: Run<{ mode: tk.CodecMode; result: string }>,
+	go: (mode: tk.CodecMode) => void,
+	bindTo: { get: () => string; set: (v: string) => void }
+)}
+	<Tool
+		{id}
+		bind:open={opened[id]}
+		title={id === 'base64' ? t('toolkit.base64_title') : t('toolkit.url_title')}
+		desc={id === 'base64' ? t('toolkit.base64_desc') : t('toolkit.url_desc')}
+	>
+		<form onsubmit={submit(() => go('encode'))} novalidate>
+			<Field id="tk-{input}" label={t('toolkit.input_text')} error={errors[input]}>
+				{#snippet children(f)}<Textarea
+						{...f}
+						rows={3}
+						spellcheck="false"
+						bind:value={bindTo.get, bindTo.set}
+					/>{/snippet}
+			</Field>
+			<div class="tool-actions">
+				<Button flush type="submit" icon={ICONS.encode} busy={state.running}>{t('toolkit.encode')}</Button>
+				<Button icon={ICONS.decode} disabled={state.running} onclick={() => go('decode')}
+					>{t('toolkit.decode')}</Button
+				>
+				<span class="form-status" aria-live="polite">{state.running ? t('toolkit.running') : ''}</span>
+			</div>
+		</form>
+		{#snippet result()}
+			{@render failed(state)}
+			{#if state.data}<CodeBlock
+					title={state.data.mode === 'decode' ? t('toolkit.decoded') : t('toolkit.encoded')}
+					code={state.data.result}
+				/>{/if}
+		{/snippet}
+	</Tool>
+{/snippet}
+
 <div class="page page-wide toolkit-page">
 	<div class="page-head">
 		<h1>{t('nav.toolkit')}</h1>
@@ -907,76 +948,14 @@
 							{/snippet}
 						</Tool>
 					{:else if current === 'encoding'}
-						<Tool
-							id="base64"
-							bind:open={opened['base64']}
-							title={t('toolkit.base64_title')}
-							desc={t('toolkit.base64_desc')}
-						>
-							<form onsubmit={submit(() => doB64('encode'))} novalidate>
-								<Field id="tk-b64-input" label={t('toolkit.input_text')} error={errors['b64-input']}>
-									{#snippet children(f)}<Textarea
-											{...f}
-											rows={3}
-											spellcheck="false"
-											bind:value={b64Text}
-										/>{/snippet}
-								</Field>
-								<div class="tool-actions">
-									<Button flush type="submit" icon={ICONS.encode} busy={b64Run.running}
-										>{t('toolkit.encode')}</Button
-									>
-									<Button icon={ICONS.decode} disabled={b64Run.running} onclick={() => doB64('decode')}
-										>{t('toolkit.decode')}</Button
-									>
-									<span class="form-status" aria-live="polite"
-										>{b64Run.running ? t('toolkit.running') : ''}</span
-									>
-								</div>
-							</form>
-							{#snippet result()}
-								{@render failed(b64Run)}
-								{#if b64Run.data}<CodeBlock
-										title={b64Run.data.mode === 'decode' ? t('toolkit.decoded') : t('toolkit.encoded')}
-										code={b64Run.data.result}
-									/>{/if}
-							{/snippet}
-						</Tool>
-						<Tool
-							id="urlencode"
-							bind:open={opened['urlencode']}
-							title={t('toolkit.url_title')}
-							desc={t('toolkit.url_desc')}
-						>
-							<form onsubmit={submit(() => doUrl('encode'))} novalidate>
-								<Field id="tk-url-input" label={t('toolkit.input_text')} error={errors['url-input']}>
-									{#snippet children(f)}<Textarea
-											{...f}
-											rows={3}
-											spellcheck="false"
-											bind:value={urlText}
-										/>{/snippet}
-								</Field>
-								<div class="tool-actions">
-									<Button flush type="submit" icon={ICONS.encode} busy={urlRun.running}
-										>{t('toolkit.encode')}</Button
-									>
-									<Button icon={ICONS.decode} disabled={urlRun.running} onclick={() => doUrl('decode')}
-										>{t('toolkit.decode')}</Button
-									>
-									<span class="form-status" aria-live="polite"
-										>{urlRun.running ? t('toolkit.running') : ''}</span
-									>
-								</div>
-							</form>
-							{#snippet result()}
-								{@render failed(urlRun)}
-								{#if urlRun.data}<CodeBlock
-										title={urlRun.data.mode === 'decode' ? t('toolkit.decoded') : t('toolkit.encoded')}
-										code={urlRun.data.result}
-									/>{/if}
-							{/snippet}
-						</Tool>
+						{@render codec('base64', 'b64-input', b64Run, doB64, {
+							get: () => b64Text,
+							set: (v) => (b64Text = v)
+						})}
+						{@render codec('urlencode', 'url-input', urlRun, doUrl, {
+							get: () => urlText,
+							set: (v) => (urlText = v)
+						})}
 					{:else if current === 'system'}
 						<Tool
 							id="processes"

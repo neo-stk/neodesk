@@ -20,7 +20,7 @@ import {
 	formatNumber,
 	formatTime,
 	formatWeekday,
-	knownZone as zoneKnown,
+	knownZone,
 	readerTimeZone,
 	wallClockInstant,
 	wallClockText
@@ -179,27 +179,6 @@ export function canExtend(
 	return !(w.schedule === 'once' && w.ends_at === 0);
 }
 
-/* ── Time zones ── */
-
-/** A time zone name the browser knows; '' (the reader's own) counts as known */
-export function knownZone(zone: string): boolean {
-	return !zone || zoneKnown(zone);
-}
-
-/**
- * A date and time as a datetime-local field writes it ("2026-12-01T22:00")
- * read as wall-clock time in the zone ('' for the reader's); null when
- * the text is no such time.
- */
-export function zonedMs(local: string, zone: string): number | null {
-	return wallClockInstant(local, zone);
-}
-
-/** ms as the zone's wall clock, the way a datetime-local field takes it */
-export function zonedLocal(ms: number, zone: string): string {
-	return wallClockText(ms, zone);
-}
-
 /* ── The window sheet ── */
 
 /** now: starts now for `minutes`; once: from start to end; weekly and cron repeat */
@@ -246,8 +225,8 @@ export function windowValues(
 		note: w?.note ?? '',
 		kind,
 		minutes: 60,
-		start: zonedLocal(w?.schedule === 'once' && w.starts_at ? w.starts_at : nextHour, zone),
-		end: zonedLocal(w?.schedule === 'once' && w.ends_at ? w.ends_at : nextHour + 2 * hour, zone),
+		start: wallClockText(w?.schedule === 'once' && w.starts_at ? w.starts_at : nextHour, zone),
+		end: wallClockText(w?.schedule === 'once' && w.ends_at ? w.ends_at : nextHour + 2 * hour, zone),
 		days: w?.schedule === 'weekly' ? [...(w.days ?? [])] : ['sat'],
 		start_time: w?.schedule === 'weekly' && w.start_time ? w.start_time : '22:00',
 		duration_minutes: w && w.schedule !== 'once' && w.duration_minutes ? w.duration_minutes : 120,
@@ -294,7 +273,7 @@ export function windowBody(v: WindowValues, opts: { serverZone: string; keepTime
 	const grace = v.grace_minutes ?? DEFAULT_GRACE;
 	if (!whole(grace) || grace < 0 || grace > MAX_GRACE) return fail('grace_minutes', 'range');
 	const zone = v.time_zone.trim();
-	if (!knownZone(zone)) return fail('time_zone', 'invalid');
+	if (zone && !knownZone(zone)) return fail('time_zone', 'invalid');
 	const body: WindowBody = { name, note, scope: targets.join('\n'), grace_minutes: grace };
 	if (opts.keepTimes) return { ok: true, body };
 	body.time_zone = zone === opts.serverZone ? '' : zone;
@@ -306,9 +285,9 @@ export function windowBody(v: WindowValues, opts: { serverZone: string; keepTime
 			body.minutes = v.minutes;
 			break;
 		case 'once': {
-			const start = zonedMs(v.start, zoneOf);
+			const start = wallClockInstant(v.start, zoneOf);
 			if (start === null) return fail('start', 'required');
-			const end = zonedMs(v.end, zoneOf);
+			const end = wallClockInstant(v.end, zoneOf);
 			if (end === null) return fail('end', 'required');
 			if (end <= start) return fail('end', 'order');
 			if (end - start > MAX_ONCE_MS) return fail('end', 'range');
