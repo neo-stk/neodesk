@@ -500,9 +500,9 @@ jobs:
   # the nightly race tests. repotool test-shards deals the packages out by
   # them, the longest first to the shard with the least time so far, and
   # cuts a package longer than --split-over seconds into parts by its
-  # tests (a test that long by its subtests). Tests and packages the file
-  # does not know yet still run, in the last part of their package or as a
-  # package of ten seconds. The changes job says which shards run.
+  # tests (a test that long by its subtests). A test the file does not
+  # know yet counts like the average one of its package, a package like ten
+  # seconds. The changes job says which shards run.
   #
   # Each shard uploads the times it measured (test-times-*). To refresh
   # the file from a green nightly run and a green pull request run:
@@ -523,9 +523,10 @@ jobs:
     name: go test (${{ matrix.db }}${{ matrix.one_conn && ' with one connection' || '' }} ${{ matrix.shard }} of ${{ matrix.shards }})
     runs-on: ubuntu-latest
     # The race build of a full run takes about nine minutes when the
-    # day's test cache isn't there yet (a new go.sum, or evicted), and a
-    # warm race shard up to 25: 45 lets a cold full run finish.
-    timeout-minutes: ${{ needs.changes.outputs.full == 'true' && 45 || 30 }}
+    # day's test cache isn't there yet (a new go.sum, or evicted). The
+    # tests of a race shard take about 21 minutes, and some runners need
+    # half as long again: 55 lets a cold full run finish on those too.
+    timeout-minutes: ${{ needs.changes.outputs.full == 'true' && 55 || 30 }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.tests) }}
@@ -602,7 +603,7 @@ jobs:
           NEODESK_TEST_POSTGRES_ONE_CONN: ${{ matrix.one_conn }}
           # Go ends a hung test by then and prints its stack, before the
           # job's own limit ends the job without a word
-          TIME_LIMIT: ${{ needs.changes.outputs.full == 'true' && '34m' || '24m' }}
+          TIME_LIMIT: ${{ needs.changes.outputs.full == 'true' && '44m' || '24m' }}
         run: |
           args=(--set "$SET" --shards "$SHARDS" --shard "$SHARD" --split-over 240 --times-out "$RUNNER_TEMP/test-times.json")
           # --postgres: only the packages whose tests have a PostgreSQL
