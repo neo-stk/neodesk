@@ -6,7 +6,6 @@ import (
 	"io"
 	"net"
 	"sync"
-	"sync/atomic"
 	"time"
 )
 
@@ -61,11 +60,6 @@ type sniffConn struct {
 }
 
 func (c *sniffConn) Read(p []byte) (int, error) { return c.reader.Read(p) }
-
-// RelayFallbackConnections counts connections served by the relay fallback on
-// the API port. Non-zero means at least one client is using the compatibility
-// path, which is worth surfacing in diagnostics.
-var RelayFallbackConnections atomic.Int64
 
 func newProtocolSniffListener(inner net.Listener, relay relayHandlerFunc) net.Listener {
 	l := &protocolSniffListener{
@@ -148,12 +142,7 @@ func (l *protocolSniffListener) classify(conn net.Conn) {
 		}
 		return
 	}
-	if l.relay != nil {
-		RelayFallbackConnections.Add(1)
-		l.relay(replay)
-		return
-	}
-	conn.Close()
+	l.relay(replay)
 }
 
 // isHTTPFirstByte reports whether b can start either an HTTP request line or a

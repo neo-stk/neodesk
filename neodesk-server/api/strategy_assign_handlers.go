@@ -26,14 +26,12 @@ func strategyPayload(st *db.Strategy, summary *db.StrategyAssignmentSummary) map
 		"created_at":        st.CreatedAt,
 		"updated_at":        st.UpdatedAt,
 	}
-	if summary != nil {
-		out["peer_count"] = summary.PeerCount
-		out["user_count"] = summary.UserCount
-		out["device_group_count"] = summary.DeviceGroupCount
-		out["peers"] = summary.Peers
-		out["users"] = summary.Users
-		out["groups"] = summary.Groups
-	}
+	out["peer_count"] = summary.PeerCount
+	out["user_count"] = summary.UserCount
+	out["device_group_count"] = summary.DeviceGroupCount
+	out["peers"] = summary.Peers
+	out["users"] = summary.Users
+	out["groups"] = summary.Groups
 	return out
 }
 
@@ -81,17 +79,17 @@ func (s *Server) handleStrategiesAssign(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	peerKeys, err := resolveStrategyRefs(s.db.ResolvePeerAssignmentKey, body.Peers, "peer")
+	peerKeys, err := resolveStrategyRefs(s.db.ResolvePeerAssignmentKey, body.Peers)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	userKeys, err := resolveStrategyRefs(s.db.ResolveUserAssignmentKey, body.Users, "user")
+	userKeys, err := resolveStrategyRefs(s.db.ResolveUserAssignmentKey, body.Users)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	groupKeys, err := resolveStrategyRefs(s.db.ResolveDeviceGroupAssignmentKey, body.Groups, "device group")
+	groupKeys, err := resolveStrategyRefs(s.db.ResolveDeviceGroupAssignmentKey, body.Groups)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
@@ -108,7 +106,7 @@ func (s *Server) handleStrategiesAssign(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-func resolveStrategyRefs(resolver func(string) (string, error), refs []string, label string) ([]string, error) {
+func resolveStrategyRefs(resolver func(string) (string, error), refs []string) ([]string, error) {
 	if len(refs) == 0 {
 		return nil, nil
 	}

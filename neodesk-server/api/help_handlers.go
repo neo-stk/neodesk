@@ -1,16 +1,3 @@
-// Help request REST API handlers — operator-facing read & status updates.
-//
-// Help requests are raised by agent devices via CDAP (handleHelpRequest) and
-// persisted by the Go server. The Node.js panel reads them through these
-// endpoints; it never stores help-request state itself.
-//
-// Endpoints:
-//   GET  /api/help/requests                  — list (filter by status, device)
-//   POST /api/help/requests                  — create, for the console's device route
-//   GET  /api/help/requests/{id}             — single request
-//   POST /api/help/requests/{id}/acknowledge — operator picks it up
-//   POST /api/help/requests/{id}/resolve     — operator closes it
-
 package api
 
 import (
