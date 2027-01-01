@@ -290,9 +290,7 @@ func (s *Server) startEventRun(wf *db.FleetWorkflow, g *wfGraph, n *wfNode, ev W
 		run.Status = "problems"
 		log.Printf("[fleet] workflow %d started by an alert: %s", wf.ID, strings.Join(problems, "; "))
 	}
-	if ids == nil {
-		ids = []int64{}
-	}
+	ids = nonNil(ids)
 	taskIDs, _ := json.Marshal(ids)
 	run.Output, run.TaskIDs = output, string(taskIDs)
 	if err := fleet.FinishFleetEventRun(run); err != nil {

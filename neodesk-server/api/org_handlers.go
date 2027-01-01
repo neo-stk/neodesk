@@ -190,9 +190,7 @@ func (s *Server) handleListOrgs(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
 		return
 	}
-	if orgs == nil {
-		orgs = []*db.Organization{}
-	}
+	orgs = nonNil(orgs)
 
 	// Data scoping: users below the super admin roles only see orgs they
 	// belong to; a caller with an org scope belongs to that org.
@@ -394,9 +392,7 @@ func (s *Server) handleListOrgUsers(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
 		return
 	}
-	if users == nil {
-		users = []*db.OrgUser{}
-	}
+	users = nonNil(users)
 
 	// A member sees only itself here, whatever its organization role
 	callerRole := getRoleFromCtx(r)
@@ -563,9 +559,7 @@ func (s *Server) handleListOrgDevices(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
 		return
 	}
-	if devices == nil {
-		devices = []*db.OrgDevice{}
-	}
+	devices = nonNil(devices)
 	writeJSON(w, http.StatusOK, map[string]interface{}{"devices": devices})
 }
 
@@ -657,9 +651,7 @@ func (s *Server) handleListOrgInvitations(w http.ResponseWriter, r *http.Request
 		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
 		return
 	}
-	if invs == nil {
-		invs = []*db.OrgInvitation{}
-	}
+	invs = nonNil(invs)
 	// The stored hash is no business of anyone's
 	for _, inv := range invs {
 		inv.Token = ""
@@ -680,9 +672,7 @@ func (s *Server) handleListOrgSettings(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
 		return
 	}
-	if settings == nil {
-		settings = []*db.OrgSetting{}
-	}
+	settings = nonNil(settings)
 	writeJSON(w, http.StatusOK, map[string]interface{}{"settings": settings})
 }
 
@@ -1377,9 +1367,7 @@ func (s *Server) handleListAvailableUsers(w http.ResponseWriter, r *http.Request
 		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
 		return
 	}
-	if users == nil {
-		users = []*db.User{}
-	}
+	users = nonNil(users)
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{"users": users})
 }
@@ -1401,9 +1389,7 @@ func (s *Server) handleListUserOrganizations(w http.ResponseWriter, r *http.Requ
 		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
 		return
 	}
-	if orgs == nil {
-		orgs = []*db.Organization{}
-	}
+	orgs = nonNil(orgs)
 
 	type userOrgView struct {
 		ID        string     `json:"id"`

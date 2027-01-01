@@ -55,9 +55,7 @@ func (s *Server) handleListHelpRequests(w http.ResponseWriter, r *http.Request) 
 	}
 	reqs = slices.DeleteFunc(reqs, func(req *db.HelpRequest) bool { return !reaches(req) })
 	reqs = reqs[:min(len(reqs), limit)]
-	if reqs == nil {
-		reqs = []*db.HelpRequest{}
-	}
+	reqs = nonNil(reqs)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{"requests": reqs})

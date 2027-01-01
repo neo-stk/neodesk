@@ -95,15 +95,9 @@ func (s *Server) handleClientAuditSummary(w http.ResponseWriter, r *http.Request
 	conns, _ := s.db.ListAuditConnections(f)
 	files, _ := s.db.ListAuditFiles(f)
 	alarms, _ := s.db.ListAuditAlarms(f)
-	if conns == nil {
-		conns = []*db.AuditConnection{}
-	}
-	if files == nil {
-		files = []*db.AuditFile{}
-	}
-	if alarms == nil {
-		alarms = []*db.AuditAlarm{}
-	}
+	conns = nonNil(conns)
+	files = nonNil(files)
+	alarms = nonNil(alarms)
 	numberRows(view, len(conns), conns, func(a *db.AuditConnection, id int64) { a.ID = id })
 	numberRows(view, len(files), files, func(a *db.AuditFile, id int64) { a.ID = id })
 	numberRows(view, len(alarms), alarms, func(a *db.AuditAlarm, id int64) { a.ID = id })

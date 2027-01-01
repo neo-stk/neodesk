@@ -47,9 +47,7 @@ func (s *Server) handleUserGroupsGet(w http.ResponseWriter, r *http.Request) {
 		writeInternalError(w, err, "ListUserGroups")
 		return
 	}
-	if rows == nil {
-		rows = []*db.UserGroup{}
-	}
+	rows = nonNil(rows)
 	writeJSON(w, http.StatusOK, map[string]any{"data": rows, "total": len(rows)})
 }
 

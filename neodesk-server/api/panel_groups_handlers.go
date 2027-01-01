@@ -453,9 +453,7 @@ func (s *Server) handlePanelDeviceGroupPeersPut(w http.ResponseWriter, r *http.R
 		writeInternalError(w, err, "ListDeviceGroupPeerIDs")
 		return
 	}
-	if peers == nil {
-		peers = []string{}
-	}
+	peers = nonNil(peers)
 	writeJSON(w, http.StatusOK, map[string]any{"guid": guid, "peers": peers, "total": len(peers)})
 }
 
@@ -604,9 +602,7 @@ func (s *Server) handlePanelFoldersList(w http.ResponseWriter, r *http.Request) 
 		writeInternalError(w, err, "ListPanelFolders")
 		return
 	}
-	if folders == nil {
-		folders = []*db.Folder{}
-	}
+	folders = nonNil(folders)
 	assignments, err := store.ListPanelDeviceFolderAssignments()
 	if err != nil {
 		writeInternalError(w, err, "ListPanelDeviceFolderAssignments")
@@ -760,9 +756,7 @@ func (s *Server) handlePanelUserGrantsGet(w http.ResponseWriter, r *http.Request
 		writeInternalError(w, err, "ListPanelUserPeerGrants")
 		return
 	}
-	if grants == nil {
-		grants = []string{}
-	}
+	grants = nonNil(grants)
 	writeJSON(w, http.StatusOK, map[string]any{"user_id": id, "peers": grants, "total": len(grants)})
 }
 
@@ -803,9 +797,7 @@ func (s *Server) handlePanelUserGrantsPut(w http.ResponseWriter, r *http.Request
 		writeInternalError(w, err, "ListPanelUserPeerGrants")
 		return
 	}
-	if grants == nil {
-		grants = []string{}
-	}
+	grants = nonNil(grants)
 	writeJSON(w, http.StatusOK, map[string]any{"user_id": id, "peers": grants, "total": len(grants)})
 }
 

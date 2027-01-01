@@ -1195,9 +1195,7 @@ func (s *Server) handleExecuteFleetWorkflow(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	output, ids, problems := s.runWorkflow(r, actor, wf, g, "", body.DryRun, nil)
-	if ids == nil {
-		ids = []int64{}
-	}
+	ids = nonNil(ids)
 	status := "ok"
 	if len(problems) > 0 {
 		status = "problems"
@@ -1291,9 +1289,7 @@ func (s *Server) runScheduledWorkflows(now time.Time) {
 				status = "problems"
 				log.Printf("[fleet] scheduled workflow %d: %s", wf.ID, strings.Join(problems, "; "))
 			}
-			if ids == nil {
-				ids = []int64{}
-			}
+			ids = nonNil(ids)
 			taskIDs, _ := json.Marshal(ids)
 			run.Status, run.Output, run.TaskIDs = status, output, string(taskIDs)
 			if err := s.db.Fleet().FinishFleetEventRun(run); err != nil {

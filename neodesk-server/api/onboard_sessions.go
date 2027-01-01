@@ -98,10 +98,7 @@ func (s *Server) noteQuickSupportDevice(id string, rec supportSessionFields) err
 	}
 	ids := s.idsSince(rec.DeviceID)
 	if rec.open() {
-		grants := rec.Grants
-		if grants == nil {
-			grants = []string{}
-		}
+		grants := nonNil(rec.Grants)
 		deviceID := rec.DeviceID
 		if renamed, err := s.db.IsRenamedPeerID(deviceID); err != nil {
 			return err

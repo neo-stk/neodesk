@@ -831,9 +831,10 @@ func (s *Server) handleCreateFleetTask(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func nonNil(list []string) []string {
+// nonNil is list, empty instead of nil, so JSON has [] and not null.
+func nonNil[T any](list []T) []T {
 	if list == nil {
-		return []string{}
+		return []T{}
 	}
 	return list
 }
@@ -1406,9 +1407,7 @@ func (s *Server) handleFleetAgentSoftware(w http.ResponseWriter, r *http.Request
 		badFleetRequest(w, "The request needs device_id and software")
 		return
 	}
-	if body.Software == nil {
-		body.Software = []fleetSoftware{}
-	}
+	body.Software = nonNil(body.Software)
 	software, _ := json.Marshal(body.Software)
 	if err := s.db.Fleet().SaveFleetSoftware(body.DeviceID, string(software)); err != nil {
 		writeInternalError(w, err, "fleet software")

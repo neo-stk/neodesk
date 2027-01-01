@@ -275,7 +275,7 @@ func (s *Server) handleAuditConnGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	numberRows(view, total-offset, rows, func(a *db.AuditConnection, id int64) { a.ID = id })
-	writeJSON(w, http.StatusOK, map[string]any{"data": emptyIfNilConn(rows), "total": total})
+	writeJSON(w, http.StatusOK, map[string]any{"data": nonNil(rows), "total": total})
 }
 
 // ── Audit: File Transfers ─────────────────────────────────────────────
@@ -365,7 +365,7 @@ func (s *Server) handleAuditFileGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	numberRows(view, total-offset, rows, func(a *db.AuditFile, id int64) { a.ID = id })
-	writeJSON(w, http.StatusOK, map[string]any{"data": emptyIfNilFile(rows), "total": total})
+	writeJSON(w, http.StatusOK, map[string]any{"data": nonNil(rows), "total": total})
 }
 
 // ── Audit: Security Alarms ────────────────────────────────────────────
@@ -590,7 +590,7 @@ func (s *Server) handleAuditAlarmGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	numberRows(view, total-offset, rows, func(a *db.AuditAlarm, id int64) { a.ID = id })
-	writeJSON(w, http.StatusOK, map[string]any{"data": emptyIfNilAlarm(rows), "total": total})
+	writeJSON(w, http.StatusOK, map[string]any{"data": nonNil(rows), "total": total})
 }
 
 // ── Server / Peer Keys ────────────────────────────────────────────────
@@ -636,29 +636,6 @@ func (s *Server) handlePeerKey(w http.ResponseWriter, r *http.Request) {
 		resp["pk"] = base64.StdEncoding.EncodeToString(peer.PK)
 	}
 	writeJSON(w, http.StatusOK, resp)
-}
-
-// ── Helpers for empty-slice JSON ([] instead of null) ─────────────────
-
-func emptyIfNilConn(v []*db.AuditConnection) []*db.AuditConnection {
-	if v == nil {
-		return []*db.AuditConnection{}
-	}
-	return v
-}
-
-func emptyIfNilFile(v []*db.AuditFile) []*db.AuditFile {
-	if v == nil {
-		return []*db.AuditFile{}
-	}
-	return v
-}
-
-func emptyIfNilAlarm(v []*db.AuditAlarm) []*db.AuditAlarm {
-	if v == nil {
-		return []*db.AuditAlarm{}
-	}
-	return v
 }
 
 // intOf is a JSON number that is a whole number as an int, 0 for anything

@@ -1141,12 +1141,8 @@ func (s *Server) fleetComplianceAnswer(deviceID string, commandID int64, status 
 		if err := json.Unmarshal(raw, &result); err != nil {
 			record.Status = "error"
 		} else {
-			if result.Software == nil {
-				result.Software = []fleetSoftware{}
-			}
-			if result.Checks == nil {
-				result.Checks = []fleetCheck{}
-			}
+			result.Software = nonNil(result.Software)
+			result.Checks = nonNil(result.Checks)
 			record.Score, record.Issues = fleetComplianceScore(result.Checks)
 			checks, _ := json.Marshal(result.Checks)
 			software, _ := json.Marshal(result.Software)

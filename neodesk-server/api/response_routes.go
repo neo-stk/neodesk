@@ -358,9 +358,7 @@ func (s *Server) handleGetPeerResponse(w http.ResponseWriter, r *http.Request) {
 		allow, allowVersion = []allowEntry{}, ""
 	}
 	protected := s.protectedReasons(r.Context(), peer)
-	if protected == nil {
-		protected = []string{}
-	}
+	protected = nonNil(protected)
 	writeJSON(w, http.StatusOK, map[string]any{"device_id": id, "capabilities": s.responseCapabilities(id),
 		"state": state, "allow": allow, "allow_version": allowVersion, "protected": protected, "actions": list,
 		"rollback_minutes": int(ResponseRollbackWindow / time.Minute)})

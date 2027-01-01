@@ -2521,9 +2521,7 @@ func (s *Server) handlePeerConnectionSessions(w http.ResponseWriter, r *http.Req
 		writeInternalError(w, err, "ListPeerConnectionSessions")
 		return
 	}
-	if sessions == nil {
-		sessions = []*db.PeerConnectionSession{}
-	}
+	sessions = nonNil(sessions)
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"peer_id":  id,

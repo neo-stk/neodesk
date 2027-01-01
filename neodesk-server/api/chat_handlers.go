@@ -60,9 +60,7 @@ func (s *Server) handleChatHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if msgs == nil {
-		msgs = []*db.ChatMessage{}
-	}
+	msgs = nonNil(msgs)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
@@ -381,9 +379,7 @@ func (s *Server) handleChatContacts(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if contacts == nil {
-		contacts = []contact{}
-	}
+	contacts = nonNil(contacts)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
@@ -470,9 +466,7 @@ func (s *Server) handleChatListGroups(w http.ResponseWriter, r *http.Request) {
 		groups = own
 	}
 
-	if groups == nil {
-		groups = []*db.ChatGroup{}
-	}
+	groups = nonNil(groups)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
