@@ -133,7 +133,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "error": "Invalid backup archive: Not a valid gzip/tar archive: invalid block type",
+     "error": "Invalid backup archive: Not a valid gzip/tar archive: the file is damaged",
      "success": false
     }
    }

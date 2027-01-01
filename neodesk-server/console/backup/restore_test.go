@@ -727,6 +727,34 @@ func TestGunzipLimit(t *testing.T) {
 	}
 }
 
+// A file that can't be unpacked says what is wrong with it.
+func TestGunzipSaysWhatIsWrong(t *testing.T) {
+	whole := gzipBytes(t, bytes.Repeat([]byte("a backup "), 500))
+	changed := func(at int) []byte {
+		data := slices.Clone(whole)
+		data[at] ^= 0xFF
+		return data
+	}
+	for what, c := range map[string]struct {
+		data []byte
+		want string
+	}{
+		"half a file":                 {whole[:len(whole)/2], "the file ends too early, it may not have been copied whole"},
+		"half a header":               {whole[:5], "the file ends too early, it may not have been copied whole"},
+		"nothing":                     {nil, "the file ends too early, it may not have been copied whole"},
+		"another file":                {[]byte("PK\x03\x04 is a zip file"), "this is no gzip file"},
+		"another way of packing":      {changed(2), "this is no gzip file"},
+		"something else behind it":    {append(slices.Clone(whole), "some text behind it"...), "the file is damaged"},
+		"broken data":                 {append(slices.Clone(whole[:10]), bytes.Repeat([]byte{0xFF}, 50)...), "the file is damaged"},
+		"a checksum that doesn't fit": {changed(len(whole) - 6), "the file is damaged"},
+		"a length that doesn't fit":   {changed(len(whole) - 2), "the file is damaged"},
+	} {
+		if _, err := gunzip(c.data, 1<<20); err == nil || err.Error() != c.want {
+			t.Errorf("%s: %v, want %s", what, err, c.want)
+		}
+	}
+}
+
 // What is beyond the limit is never unpacked: a small file can hold more
 // than the server has memory.
 func TestGunzipStopsAtTheLimit(t *testing.T) {

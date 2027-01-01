@@ -2,6 +2,7 @@ package backup
 
 import (
 	"bytes"
+	"compress/flate"
 	"compress/gzip"
 	"errors"
 	"fmt"
@@ -29,16 +30,26 @@ func gunzip(data []byte, limit int64) ([]byte, error) {
 		if rest := data[len(data)-in.Len():]; len(rest) == 0 || rest[0] == 0 {
 			return out.Bytes(), nil
 		}
-		if err := zr.Reset(in); err != nil {
+		if err := zr.Reset(in); errors.Is(err, gzip.ErrHeader) {
+			return nil, errDamaged
+		} else if err != nil {
 			return nil, gunzipFailure(err)
 		}
 	}
 }
 
-// gunzipFailure says of a file that ends early that it does.
+var errDamaged = errors.New("the file is damaged")
+
+// gunzipFailure says what is wrong with a file that can't be unpacked.
 func gunzipFailure(err error) error {
-	if errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF) {
+	var damaged flate.CorruptInputError
+	switch {
+	case errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF):
 		return errors.New("the file ends too early, it may not have been copied whole")
+	case errors.Is(err, gzip.ErrHeader):
+		return errors.New("this is no gzip file")
+	case errors.Is(err, gzip.ErrChecksum) || errors.As(err, &damaged):
+		return errDamaged
 	}
 	return err
 }
