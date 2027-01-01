@@ -182,7 +182,7 @@ func TestInvalidTargetIDIsRefusedBeforeAudit(t *testing.T) {
 	if rr := resp.GetRelayResponse(); rr == nil || rr.RefuseReason == "" {
 		t.Fatalf("RequestRelay for an invalid id: got %+v, want a refusal", resp)
 	}
-	if n := logger.Total(); n != 0 {
+	if n := logger.Logged(); n != 0 {
 		t.Fatalf("%d audit events for requests naming an invalid id", n)
 	}
 }

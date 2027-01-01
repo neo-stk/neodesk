@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
@@ -20,7 +21,7 @@ type retentionAnswer struct {
 }
 
 func retentionOf(days int) retentionAnswer {
-	return retentionAnswer{Days: days, DefaultDays: auditlog.DefaultRetentionDays, MaxDays: auditlog.MaxRetentionDays}
+	return retentionAnswer{Days: days, DefaultDays: audit.RetentionDays, MaxDays: audit.MaxRetentionDays}
 }
 
 // getAuditRetention answers GET /api/settings/audit/retention: the days
@@ -36,7 +37,7 @@ func (g *general) getAuditRetention(w http.ResponseWriter, r *http.Request) {
 func (g *general) setAuditRetention(w http.ResponseWriter, r *http.Request) {
 	given := jsreq.Prop(jsreq.Body(r), "days")
 	n, ok := wholeNumber(given)
-	if given == nil || !ok || n < 0 || n > auditlog.MaxRetentionDays {
+	if given == nil || !ok || n < 0 || n > audit.MaxRetentionDays {
 		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.enter_days_whole_number_from_0", nil), "invalid_days")
 		return
 	}

@@ -47,8 +47,8 @@ func TestEventsOutliveTheLogger(t *testing.T) {
 	restarted := NewLogger("")
 	restarted.UseStore(database)
 	defer restarted.Close()
-	if got := restarted.Total(); got != 3 {
-		t.Fatalf("after a restart: %d events, want 3", got)
+	if _, got, err := restarted.Page("", 0, 0); err != nil || got != 3 {
+		t.Fatalf("after a restart: %d events, want 3 (%v)", got, err)
 	}
 	recent := restarted.Recent(10)
 	if len(recent) != 3 || recent[0].Target != "bob" || recent[1].Actor != "alice" || recent[2].Action != ActionAuthLoginFailed {

@@ -21,7 +21,7 @@ var (
 		ActionPeerRegistrationRejected, ActionConnectionDenied, ActionConnectionAllowed,
 		ActionTelemetryCommandQueued, ActionFleetScanRequested,
 		ActionOrgPeerCredentialSet, ActionOrgPeerCredentialClear, ActionOrgPeerCredentialFetch,
-		ActionGuestSessionOpened, ActionGuestSessionClosed, ActionUSBStoragePluggedIn, ActionDiscDriveUsed,
+		ActionGuestSessionOpened, ActionGuestSessionClosed,
 		ActionAuditRecordsMissing, ActionServerAllowed, ActionServerWithdrawn, ActionHelpRequestCreated, ActionChatMessage,
 		"device_key_replaced", "device_service_key_approved", "device_service_key_refused", "device_service_key_withdrawn",
 		"device_enrolled", "device_pending", "device_approved", "device_rejected", "enrollment_rejection_cleared",

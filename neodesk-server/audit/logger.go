@@ -6,7 +6,6 @@ package audit
 
 import (
 	"encoding/json"
-	"fmt"
 	"log"
 	"os"
 	"strconv"
@@ -50,11 +49,7 @@ const (
 	ActionBlocklistAdd           Action = "blocklist_add"
 	ActionBlocklistRemove        Action = "blocklist_remove"
 	ActionConfigChanged          Action = "config_changed"
-	ActionAdminLogin             Action = "admin_login"
 	ActionServerStart            Action = "server_start"
-	ActionServerStop             Action = "server_stop"
-	ActionBlocklistReload        Action = "blocklist_reload"
-	ActionStatusTransition       Action = "status_transition"
 	ActionAuthLogin              Action = "auth_login"
 	ActionAuthLoginFailed        Action = "auth_login_failed"
 	ActionUserCreated            Action = "user_created"
@@ -81,7 +76,6 @@ const (
 	ActionFleetWorkflowRun     Action = "fleet_workflow_run"
 	// Help requests and chat (raised by agent devices via CDAP).
 	ActionHelpRequestCreated Action = "help_request_created"
-	ActionHelpRequestUpdated Action = "help_request_updated"
 	ActionChatMessage        Action = "chat_message"
 	// Org peer credential vault — never include password material in Details.
 	ActionOrgPeerCredentialSet   Action = "org_peer_credential_set"
@@ -122,9 +116,11 @@ type Logger struct {
 	cursor  int // next write position
 	total   int64
 	// logged counts every event Log took since start, for the metrics
-	logged   atomic.Int64
-	file     *os.File
-	filePath string
+	logged atomic.Int64
+	file   *os.File
+	// fileFailed is set once a write to the file failed: the log names the
+	// first failure only
+	fileFailed bool
 
 	// missing is held from looking for an entry to its making
 	// (LogMissingRecord)
@@ -150,9 +146,8 @@ const ViaConsole = "console"
 // If filePath is non-empty, events are also appended to that file as JSON lines.
 func NewLogger(filePath string) *Logger {
 	l := &Logger{
-		events:   make([]Event, defaultMaxEvents),
-		maxSize:  defaultMaxEvents,
-		filePath: filePath,
+		events:  make([]Event, defaultMaxEvents),
+		maxSize: defaultMaxEvents,
 	}
 
 	if filePath != "" {
@@ -196,7 +191,10 @@ func (l *Logger) Log(action Action, actor, target string, details map[string]str
 	if l.file != nil {
 		data, err := json.Marshal(event)
 		if err == nil {
-			l.file.Write(append(data, '\n'))
+			if _, err := l.file.Write(append(data, '\n')); err != nil && !l.fileFailed {
+				l.fileFailed = true
+				log.Printf("[audit] Failed to write to the audit log file, events are missing in it: %v", err)
+			}
 		}
 	}
 	l.mu.Unlock()
@@ -305,16 +303,6 @@ func redactDetailsForLog(details map[string]string) map[string]string {
 	return out
 }
 
-func clampRecentLimit(n int) int {
-	if n <= 0 {
-		return 0
-	}
-	if n > maxRecentLimit {
-		return maxRecentLimit
-	}
-	return n
-}
-
 // Page returns the events newest first, those of action when it is not
 // "", skipping offset and at most limit (up to 500), and how many there
 // are of them: the stored ones with a store, else the ones in memory (all
@@ -326,10 +314,8 @@ func (l *Logger) Page(action Action, limit, offset int) ([]Event, int64, error) 
 // PageFor is Page with only the events view reads, in the list and in the
 // count.
 func (l *Logger) PageFor(view *db.AuditView, action Action, limit, offset int) ([]Event, int64, error) {
-	limit = clampRecentLimit(limit)
-	if offset < 0 {
-		offset = 0
-	}
+	limit = min(max(limit, 0), maxRecentLimit)
+	offset = max(offset, 0)
 	if store := l.storeOf(); store != nil {
 		return storedPage(store, view, action, limit, offset)
 	}
@@ -339,10 +325,7 @@ func (l *Logger) PageFor(view *db.AuditView, action Action, limit, offset int) (
 	if view == nil && action == "" && limit == 0 {
 		return nil, l.total, nil
 	}
-	count := int(l.total)
-	if count > l.maxSize {
-		count = l.maxSize
-	}
+	count := min(int(l.total), l.maxSize)
 	var events []Event
 	matching := int64(0)
 	for i := 0; i < count; i++ {
@@ -383,16 +366,6 @@ func (l *Logger) RecentByAction(action Action, n int) []Event {
 	return events
 }
 
-// Total returns the number of events: the stored ones with a store, else
-// the ones logged since start.
-func (l *Logger) Total() int64 {
-	_, total, err := l.Page("", 0, 0)
-	if err != nil {
-		log.Printf("[audit] counting the server events: %v", err)
-	}
-	return total
-}
-
 // Logged returns the number of events logged since start, whether they
 // were stored or not. It only grows, unlike Total, which the retention
 // lowers.
@@ -408,9 +381,4 @@ func (l *Logger) Close() error {
 		return l.file.Close()
 	}
 	return nil
-}
-
-// String returns a human-readable summary.
-func (l *Logger) String() string {
-	return fmt.Sprintf("AuditLogger(total=%d, file=%s)", l.Total(), l.filePath)
 }
