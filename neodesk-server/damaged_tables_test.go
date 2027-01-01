@@ -52,7 +52,7 @@ func TestTheServerStartsWithDamagedTables(t *testing.T) {
 		t.Fatalf("damaged only %d tables", len(damaged))
 	}
 
-	log := runUntilConsole(t, dir)
+	log, _ := runUntilConsole(t, dir)
 	for _, table := range []string{"saved_reports", "studio_flows", "tickets", "remote_commands", "wazuh_link_suggestions", "user_preferences"} {
 		if n := strings.Count(log, "the database table "+table+" is damaged"); n != 1 {
 			t.Errorf("the log names %s %d times, want once", table, n)
@@ -112,7 +112,8 @@ func TestTheStartRepairsADamagedDatabase(t *testing.T) {
 		t.Errorf("--rows-before says %q while tables are damaged, want 0", got)
 	}
 	before := time.Now().Unix()
-	if log := runUntilConsole(t, dir); strings.Contains(log, "is damaged") || !strings.Contains(log, "Database repaired") {
+	log, earlier := runUntilConsole(t, dir)
+	if log = earlier + log; strings.Contains(log, "is damaged") || !strings.Contains(log, "Database repaired") {
 		t.Errorf("the log after the repair of %d tables:\n%s", len(tables), log)
 	}
 	if at, err := strconv.ParseInt(rowsBefore(), 10, 64); err != nil || at < before || at > time.Now().Unix() {
@@ -189,16 +190,19 @@ func damageTables(t *testing.T, path string, which func(table string) bool) []st
 
 // runUntilConsole starts the server in dir, waits until its console listens,
 // ends it and returns its log. When another program took one of the free
-// ports meanwhile, it tries others.
-func runUntilConsole(t *testing.T, dir string) string {
+// ports meanwhile, it tries others; earlier is the log of those starts, which
+// have done what a server does only once, such as a repair.
+func runUntilConsole(t *testing.T, dir string) (log, earlier string) {
 	t.Helper()
 	for range 3 {
-		if log, ok := tryUntilConsole(t, dir); ok {
-			return log
+		log, ok := tryUntilConsole(t, dir)
+		if ok {
+			return log, earlier
 		}
+		earlier += log
 	}
 	t.Fatal("no free ports")
-	return ""
+	return "", ""
 }
 
 // tryUntilConsole is one start of runUntilConsole; false says that a port was
@@ -239,14 +243,14 @@ func tryUntilConsole(t *testing.T, dir string) (string, bool) {
 			cancel()
 			<-ended
 			if strings.Contains(log, "address already in use") {
-				return "", false
+				return log, false
 			}
 			t.Fatalf("the console did not start:\n%s", tail(log))
 		}
 		select {
 		case err := <-ended:
-			if strings.Contains(read(), "address already in use") {
-				return "", false
+			if log := read(); strings.Contains(log, "address already in use") {
+				return log, false
 			}
 			t.Fatalf("the server ended (%v):\n%s", err, tail(read()))
 		case <-time.After(50 * time.Millisecond):

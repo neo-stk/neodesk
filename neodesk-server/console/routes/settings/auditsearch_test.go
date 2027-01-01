@@ -245,7 +245,7 @@ func TestAuditKindsTakeTheActionsTheServerWrites(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, m := range regexp.MustCompile(`\baudit\(r, "([a-z_]+)"`).FindAllStringSubmatch(string(src), -1) {
+		for _, m := range regexp.MustCompile(`\b(?:audit\(r|Note\(r, h\.log), "([a-z_]+)"`).FindAllStringSubmatch(string(src), -1) {
 			people = append(people, m[1])
 		}
 	}

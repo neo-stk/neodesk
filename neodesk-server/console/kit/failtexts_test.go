@@ -12,17 +12,19 @@ import (
 
 // The route groups answer errors in the request language (#386): no
 // kit.Fail or kit.FailCode gets an English sentence, and every key the
-// console's Go code names in kit.T is in the language files, in German
-// with a text of its own.
+// console's Go code names in kit.T, kit.FailKey and kit.FailKeyed is in the
+// language files, in German with a text of its own.
 
 var (
 	// literalFail is a kit.Fail or kit.FailCode whose message is a string
 	// with a space in it, a sentence; one-word codes like "not_found" are
 	// codes clients read.
 	literalFail = regexp.MustCompile(`kit\.Fail(?:Code)?\(w, r, [^,]+, (?:fmt\.Sprintf\()?"[^"]* [^"]*"`)
-	// tKey is the key of a kit.T call, not one the code completes
-	// ("settings.signin.check_"+name).
-	tKey = regexp.MustCompile(`kit\.T\(r, "([a-z_]+(?:\.[a-z0-9_]+)+)"\s*[,)]`)
+	// tKey is the key of a kit.T or kit.FailKey call, not one the code
+	// completes ("settings.signin.check_"+name).
+	tKey = regexp.MustCompile(`kit\.(?:T\(r|FailKey\(w, r, [^,]+), "([a-z_]+(?:\.[a-z0-9_]+)+)"\s*[,)]`)
+	// keyed are the two halves of a kit.FailKeyed call's key.
+	keyed = regexp.MustCompile(`kit\.FailKeyed\(w, r, [^,]+, "([a-z0-9_.]+\.)", "([a-z0-9_]+)"\)`)
 )
 
 func goSources(t *testing.T, dir string) map[string]string {
@@ -90,8 +92,8 @@ func TestRouteErrorKeysAreInTheLanguageFiles(t *testing.T) {
 	en, de := langTexts(t, "en"), langTexts(t, "de")
 	keys := 0
 	for path, code := range goSources(t, filepath.Join("..", "routes")) {
-		for _, m := range tKey.FindAllStringSubmatch(code, -1) {
-			key := m[1]
+		for _, m := range append(tKey.FindAllStringSubmatch(code, -1), keyed.FindAllStringSubmatch(code, -1)...) {
+			key := strings.Join(m[1:], "")
 			keys++
 			if _, ok := en[key]; !ok {
 				t.Errorf("%s: kit.T key %s is not in en.json", path, key)
@@ -102,7 +104,7 @@ func TestRouteErrorKeysAreInTheLanguageFiles(t *testing.T) {
 			}
 		}
 	}
-	if keys < 200 {
-		t.Errorf("only %d kit.T keys found", keys)
+	if keys < 500 {
+		t.Errorf("only %d keys found", keys)
 	}
 }
