@@ -17,13 +17,8 @@
 // it said (lib/goApiProxy.js). PathOf builds the path of such a call from
 // the route's parameters, and RequestBody is req.body for the call.
 //
-// # What a route reads from the query
+// # What a route makes of a text
 //
-// Query is req.query[name] as Express built it with the qs package: text,
-// a list or an object, depending on how often the name comes and whether
-// it carries brackets. QueryValue.Text is String(value) and
-// QueryValue.Truthy is the test of "if (req.query.name)".
-//
-// ParseInt, Slice and FormEncode are the JavaScript functions the routes
-// used on such values: parseInt, String.prototype.slice and URLSearchParams.
+// ParseInt and Slice are the JavaScript functions the routes used on a
+// value of the query: parseInt and String.prototype.slice.
 package goapipath

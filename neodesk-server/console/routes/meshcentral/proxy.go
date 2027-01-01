@@ -9,9 +9,11 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/onboard"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 )
 
 // apiFailure is the answer when the API server gave none to pass on.
@@ -156,9 +158,8 @@ func (h *handlers) saveGroups(w http.ResponseWriter, r *http.Request) {
 // Whatever type the API server names, the file goes out as
 // application/octet-stream under the name meshagents.msh.
 func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
-	q := requestQuery(r)
-	q.set("mesh_server", h.agentServer(r))
-	search, bad := q.only("name", "mesh_id", "mesh_server")
+	query := qs.Of(r).With("mesh_server", jsjson.OfText(h.agentServer(r)))
+	search, bad := only(query, "name", "mesh_id", "mesh_server")
 	if bad != "" {
 		badParameter(w, r, bad)
 		return

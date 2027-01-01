@@ -10,50 +10,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
-// FuzzQueryOf feeds raw query strings to the parser. Whatever comes in,
-// it must not panic, and what it returns must hold together: a missing
-// name is not truthy, text that exists is what Text returns, and the only
-// error is the one for an object that cannot become text.
-func FuzzQueryOf(f *testing.F) {
-	for _, seed := range []string{
-		"", "a=1", "a=1&a=2", "a[]=1", "a[0]=1&a[x]=2", "a[toString]=1", "a%5B%5D=1", "a=%zz&a=%C3%A9", "[a][b][c][d][e][f][g]=1",
-		"a[1000]=1&a=2&a[x]=3", "a=1&a[1000]=2", "a[[]]=1", "a[b=1", "a]=1", "=&=&", "a[__proto__]=1", strings.Repeat("a=1&", 1002),
-		strings.Repeat("a[]=1&", 600) + "a[5]=x&a[y]=z&a=q", "a[999]=1&a[998][x]=2&a=3",
-	} {
-		f.Add(seed, "a")
-	}
-	f.Fuzz(func(t *testing.T, raw, name string) {
-		if len(raw) > 1<<16 {
-			return
-		}
-		value := QueryOf(raw, name)
-		text, err := value.Text()
-		if err != nil && err != ErrNotPrimitive {
-			t.Fatalf("unexpected error %v", err)
-		}
-		if !value.Exists() {
-			if value.Truthy() || text != "undefined" || err != nil {
-				t.Fatalf("a missing name: truthy=%v text=%q err=%v", value.Truthy(), text, err)
-			}
-			return
-		}
-		if err == nil && !utf8.ValidString(text) {
-			t.Fatalf("text %q is not UTF-8", text)
-		}
-		if value.node.kind == queryString && value.Truthy() != (text != "") {
-			t.Fatalf("text %q, truthy %v", text, value.Truthy())
-		}
-		if value.node.kind != queryString && !value.Truthy() {
-			t.Fatal("a list or an object is not truthy")
-		}
-		// The same query read twice gives the same value
-		again, againErr := QueryOf(raw, name).Text()
-		if again != text || againErr != err {
-			t.Fatalf("second read differs: %q, %v", again, againErr)
-		}
-	})
-}
-
 // FuzzSafeSegment checks what the path check promises about every value
 // it lets through: one segment, nothing that could leave it.
 func FuzzSafeSegment(f *testing.F) {

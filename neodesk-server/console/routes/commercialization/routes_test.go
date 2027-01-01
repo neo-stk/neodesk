@@ -2,10 +2,8 @@ package commercialization_test
 
 import (
 	"encoding/json"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/noderoles"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,10 +11,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/noderoles"
+
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath/proxytest"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/commercialization"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
 )
 
 // The vectors are what routes/commercialization.routes.js of the Node
@@ -181,7 +182,7 @@ func withoutBrackets(raw string) string {
 			plain = append(plain, part)
 		}
 	}
-	text, _ := reqquery.Of(&http.Request{URL: &url.URL{RawQuery: strings.Join(plain, "&")}}).Search()
+	text, _ := qs.Encode(qs.Parse(httpx.Latin1(strings.Join(plain, "&"))))
 	if text == "" {
 		return ""
 	}

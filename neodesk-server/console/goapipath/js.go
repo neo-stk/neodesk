@@ -72,36 +72,3 @@ func Slice(text string, n int) string {
 	}
 	return string(utf16.Decode(units[:n]))
 }
-
-// FormEncode is new URLSearchParams with one set(key, value) per pair,
-// then toString(): key=value joined by "&", with a space as "+", letters,
-// digits and * - . _ as they are, and every other byte as %XX.
-func FormEncode(pairs ...string) string {
-	var b strings.Builder
-	for i := 0; i+1 < len(pairs); i += 2 {
-		if i > 0 {
-			b.WriteByte('&')
-		}
-		formEscape(&b, pairs[i])
-		b.WriteByte('=')
-		formEscape(&b, pairs[i+1])
-	}
-	return b.String()
-}
-
-func formEscape(b *strings.Builder, s string) {
-	const upperhex = "0123456789ABCDEF"
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		switch {
-		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == '*', c == '-', c == '.', c == '_':
-			b.WriteByte(c)
-		case c == ' ':
-			b.WriteByte('+')
-		default:
-			b.WriteByte('%')
-			b.WriteByte(upperhex[c>>4])
-			b.WriteByte(upperhex[c&15])
-		}
-	}
-}

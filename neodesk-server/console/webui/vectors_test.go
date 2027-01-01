@@ -25,10 +25,6 @@ type helperVectors struct {
 		Offers []string `json:"offers"`
 		Pick   string   `json:"pick"`
 	} `json:"accepts"`
-	ReturnParam []struct {
-		Query string  `json:"query"`
-		Value *string `json:"value"`
-	} `json:"returnParam"`
 	EncodeURL []struct{ In, Out string } `json:"encodeUrl"`
 	Decode    []struct {
 		In        string  `json:"in"`
@@ -118,27 +114,6 @@ func TestAcceptsMatchesNode(t *testing.T) {
 		if picked[kind] < 50 {
 			t.Errorf("only %d vectors pick %q", picked[kind], kind)
 		}
-	}
-}
-
-func TestQueryStringMatchesNode(t *testing.T) {
-	vectors := loadHelperVectors(t).ReturnParam
-	atLeast(t, len(vectors), 1500)
-	strings := 0
-	for _, v := range vectors {
-		got, ok := queryString(v.Query, "return")
-		switch {
-		case v.Value == nil && ok:
-			t.Errorf("?%s: return = %q, Node has no plain string", clip(v.Query), got)
-		case v.Value != nil && (!ok || got != *v.Value):
-			t.Errorf("?%s: return = %q (%v), Node has %q", clip(v.Query), got, ok, *v.Value)
-		}
-		if v.Value != nil {
-			strings++
-		}
-	}
-	if strings < 100 || len(vectors)-strings < 200 {
-		t.Errorf("%d vectors with a string and %d without: both kinds must be well covered", strings, len(vectors)-strings)
 	}
 }
 

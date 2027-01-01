@@ -20,9 +20,10 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/guestaccess"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
 )
 
 // deviceScope is the set of devices an account may reach
@@ -344,12 +345,11 @@ func (h *handlers) failed(w http.ResponseWriter, r *http.Request, err error) {
 	goapipath.WriteJSON(w, r, status, data)
 }
 
-// search is the request's query written out again
-// (new URLSearchParams(req.query)), with a "?" in front when it is not
+// search is a query written out again, with a "?" in front when it is not
 // empty.
-func search(q *reqquery.Query) (string, error) {
-	text, ok := q.Search()
-	if !ok {
+func search(query jsjson.Value) (string, error) {
+	text, err := qs.Encode(query)
+	if err != nil {
 		return "", guestaccess.ErrNotText
 	}
 	if text == "" {
@@ -363,7 +363,7 @@ func search(q *reqquery.Query) (string, error) {
 // the API server (token, peer_id).
 func (h *handlers) validate(w http.ResponseWriter, r *http.Request) {
 	goapipath.ProxyToGo(h.api, w, r, http.MethodGet, func() (string, error) {
-		query, err := search(reqquery.Of(r))
+		query, err := search(qs.Of(r))
 		return "/guest/access-links/validate" + query, err
 	})
 }
@@ -428,7 +428,7 @@ func (h *handlers) desktop(w http.ResponseWriter, r *http.Request) {
 		kit.FailText(w, r, http.StatusUnauthorized, "guest token required")
 		return
 	}
-	query := reqquery.Of(r)
+	query := qs.Of(r)
 	path := "/mesh/devices/" + goapi.EncodeURIComponent(peerID) + "/desktop"
 
 	grant, err := h.guests.AttachGrant(r.Context(), r, peerID)
@@ -441,10 +441,9 @@ func (h *handlers) desktop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	goapipath.ProxyToGo(h.api, w, r, http.MethodPost, func() (string, error) {
-		query.Delete("t")
-		query.Set("guest", guest)
+		query := query.Without("t").With("guest", jsjson.OfText(guest))
 		if grant.ViewOnly() {
-			query.Set("view_only", "1")
+			query = query.With("view_only", jsjson.OfText("1"))
 		}
 		text, err := search(query)
 		return path + text, err

@@ -10,7 +10,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/i18n"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 )
 
 // pageInfo is what the remote client's pages without a session may show:
@@ -88,10 +88,7 @@ func (h *handlers) loginInfo(w http.ResponseWriter, r *http.Request) {
 	user := kit.User(r)
 	signedIn := kit.UserID(r) != 0 && (user == nil || user.Role != "pro") && kit.HasPermission(r, "device.connect")
 	w.Header().Set("Cache-Control", "no-store")
-	requested := ""
-	if text, ok := reqquery.Of(r).Get("return").IsText(); ok {
-		requested = text
-	}
+	requested, _, _ := qs.Text(qs.Of(r), "return")
 	target, ok := access.NormalizeViewerReturnURL(requested)
 	if !ok {
 		target = "/remote"

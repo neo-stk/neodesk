@@ -2,11 +2,11 @@ package kit
 
 import (
 	"net/http"
-	"net/url"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/webui"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
@@ -110,7 +110,8 @@ func (d *Deps) RequireAnyPermissionOrAdmin(permissions ...string) Middleware {
 func (d *Deps) RequireViewerAuth(permission string) Middleware {
 	return func(next http.Handler) http.Handler {
 		return &permissionGuard{need: permission, Handler: d.guard(next, func(r *http.Request) access.Decision {
-			return Access(r).RequireViewerAuth(permission, httpx.OriginalURL(r), singleQueryValue(r.URL.RawQuery, "return"))
+			wanted, _, _ := qs.Text(qs.Of(r), "return")
+			return Access(r).RequireViewerAuth(permission, httpx.OriginalURL(r), wanted)
 		})}
 	}
 }
@@ -188,40 +189,4 @@ func (d *Deps) Refuse(w http.ResponseWriter, r *http.Request, decision access.De
 // Redirect answers 302 the way res.redirect(target) did (httpx.Redirect).
 func Redirect(w http.ResponseWriter, r *http.Request, target string) {
 	httpx.Redirect(w, r, http.StatusFound, target)
-}
-
-// singleQueryValue is req.query[name] when the query gives name once as
-// plain text, and "" when it is missing, repeated or written with
-// brackets (name[]=, name[x]=), which the old console read as a list or
-// an object.
-func singleQueryValue(rawQuery, name string) string {
-	value, seen := "", 0
-	for _, pair := range strings.Split(rawQuery, "&") {
-		if pair == "" {
-			continue
-		}
-		rawKey, rawValue, _ := strings.Cut(pair, "=")
-		key := queryDecode(rawKey)
-		switch {
-		case key == name:
-			seen++
-			value = queryDecode(rawValue)
-		case strings.HasPrefix(key, name+"["):
-			return ""
-		}
-	}
-	if seen != 1 {
-		return ""
-	}
-	return value
-}
-
-// queryDecode decodes one key or value of a query string: "+" is a space,
-// and a text whose escapes do not decode stays as it is.
-func queryDecode(s string) string {
-	s = strings.ReplaceAll(s, "+", " ")
-	if decoded, err := url.PathUnescape(s); err == nil {
-		return decoded
-	}
-	return s
 }

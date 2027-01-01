@@ -20,8 +20,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
 )
@@ -195,11 +195,11 @@ func (h *handlers) start(w http.ResponseWriter, r *http.Request) {
 // list answers GET /transfers with every transfer the account may see,
 // newest first, or with those of ?device_id=, ?status= and ?direction=.
 func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
-	query := reqquery.Of(r)
+	query := qs.Of(r)
 	transfers := h.transfers.ListTransfers(filetransfer.Filter{
-		DeviceID:  query.Get("device_id").JSON(),
-		Status:    query.Get("status").JSON(),
-		Direction: query.Get("direction").JSON(),
+		DeviceID:  goapi.FromJS(query.Get("device_id")),
+		Status:    goapi.FromJS(query.Get("status")),
+		Direction: goapi.FromJS(query.Get("direction")),
 	})
 	if user := kit.User(r); !seesEveryDevice(user) {
 		visible := map[any]bool{}

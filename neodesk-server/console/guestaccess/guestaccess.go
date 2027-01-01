@@ -25,8 +25,8 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session/cookie"
 )
 
@@ -83,10 +83,8 @@ func (s *Service) CookieName() string {
 // the white space around it, "" when the query has neither. The error is
 // ErrNotText.
 func (s *Service) TokenFromQuery(r *http.Request) (string, error) {
-	value := goapipath.Query(r, "guest")
-	if !value.Truthy() {
-		value = goapipath.Query(r, "t")
-	}
+	query := qs.Of(r)
+	value := query.Get("guest").Or(query.Get("t"))
 	if !value.Truthy() {
 		return "", nil
 	}

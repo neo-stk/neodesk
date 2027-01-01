@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/passwordlinks"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/emailchange"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -312,7 +313,7 @@ type operatorData struct {
 // brokered it is the signed-in account itself.
 func (h *handlers) operatorInfo(w http.ResponseWriter, r *http.Request) {
 	sessionID := ""
-	if value := goapipath.Query(r, "session_id"); value.Truthy() {
+	if value := qs.Of(r).Get("session_id"); value.Truthy() {
 		text, err := value.Text()
 		if err != nil {
 			fail(w, r, http.StatusInternalServerError, err.Error())

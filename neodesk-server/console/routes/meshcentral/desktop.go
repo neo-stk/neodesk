@@ -3,11 +3,12 @@ package meshcentral
 import (
 	"net/http"
 	"slices"
-	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 )
 
 // desktop answers POST /api/mesh/devices/{id}/desktop, which opens a
@@ -34,8 +35,8 @@ func (h *handlers) desktop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	query := requestQuery(r)
-	guest, guestIsText := trimmedText(goapi.Or(query.get("guest"), query.get("t")))
+	query := qs.Of(r)
+	guest, guestIsText := trimmedText(query.Get("guest").Or(query.Get("t")))
 	if !guestIsText {
 		kit.JSON(w, r, http.StatusBadRequest, apiFailure{Error: "Invalid guest token"})
 		return
@@ -44,7 +45,7 @@ func (h *handlers) desktop(w http.ResponseWriter, r *http.Request) {
 		h.desktopForSession.ServeHTTP(w, r)
 		return
 	}
-	if _, bad := query.only(linkParameters...); bad != "" {
+	if _, bad := only(query, linkParameters...); bad != "" {
 		badParameter(w, r, bad)
 		return
 	}
@@ -60,12 +61,11 @@ func (h *handlers) desktop(w http.ResponseWriter, r *http.Request) {
 		kit.JSON(w, r, http.StatusForbidden, apiFailure{Error: badGuest})
 		return
 	}
-	query.delete("t")
-	query.set("guest", guest)
+	query = query.With("guest", jsjson.OfText(guest))
 	if goapi.Truthy(goapi.Dig(grant, "view_only")) {
-		query.set("view_only", "1")
+		query = query.With("view_only", jsjson.OfText("1"))
 	}
-	search, _ := query.only(linkParameters...)
+	search, _ := only(query, linkParameters...)
 	h.pass(w, r, http.MethodPost, withSearch(devicePath(id, "desktop"), search))
 }
 
@@ -81,15 +81,15 @@ var sessionParameters = []string{"record", "relay_base"}
 // desktopTunnel opens the tunnel for a signed-in account, view only when
 // the account may not use remote control.
 func (h *handlers) desktopTunnel(w http.ResponseWriter, r *http.Request) {
-	query := requestQuery(r)
-	search, bad := query.only(sessionParameters...)
+	query := qs.Of(r)
+	search, bad := only(query, sessionParameters...)
 	if bad != "" {
 		badParameter(w, r, bad)
 		return
 	}
 	if slices.Contains(h.featuresOff(r), "remote_control") {
-		query.set("view_only", "1")
-		search, _ = query.only(append(sessionParameters, "view_only")...)
+		query = query.With("view_only", jsjson.OfText("1"))
+		search, _ = only(query, append(sessionParameters, "view_only")...)
 	}
 	h.pass(w, r, http.MethodPost, withSearch(devicePath(r.PathValue("id"), "desktop"), search))
 }
@@ -97,10 +97,10 @@ func (h *handlers) desktopTunnel(w http.ResponseWriter, r *http.Request) {
 // trimmedText is the value as text without the white space around it,
 // and "" for a missing or empty value. ok is false when the value
 // cannot be turned into text.
-func trimmedText(v any) (text string, ok bool) {
-	if !truthy(v) {
+func trimmedText(v jsjson.Value) (text string, ok bool) {
+	if !v.Truthy() {
 		return "", true
 	}
-	text, ok = toText(v)
-	return strings.TrimFunc(text, httpx.IsJSSpace), ok
+	text, err := v.Text()
+	return httpx.TrimJS(text), err == nil
 }

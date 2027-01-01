@@ -5,7 +5,8 @@ import (
 	"regexp"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 )
 
 // The dev mock of the viewer stands in for the remote client in the
@@ -32,7 +33,7 @@ func (h *handlers) mockFor(r *http.Request, deviceID string) (settings any, bad 
 	if !h.src.mockOn {
 		return nil, ""
 	}
-	q := reqquery.Of(r)
+	q := qs.Of(r)
 	mock, ok := queryText(q, "mock", "")
 	if !ok {
 		return nil, "mock"
@@ -57,12 +58,10 @@ type mockSettings struct {
 	Scenario string `json:"scenario"`
 }
 
-// queryText is String(req.query[name] || fallback). ok is false where
-// JavaScript throws: a value that is an object with a member toString.
-func queryText(q *reqquery.Query, name, fallback string) (string, bool) {
-	value := q.Get(name)
-	if !value.Truthy() {
-		return fallback, true
-	}
-	return value.Text()
+// queryText is a parameter as text, the fallback for a missing and an empty
+// one. ok is false for a value without a text, an object with a member named
+// toString.
+func queryText(query jsjson.Value, name, fallback string) (text string, ok bool) {
+	text, err := query.Get(name).Or(jsjson.OfText(fallback)).Text()
+	return text, err == nil
 }

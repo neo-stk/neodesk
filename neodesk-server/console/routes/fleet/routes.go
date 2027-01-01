@@ -11,7 +11,9 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
 )
 
@@ -187,25 +189,24 @@ func (h *handlers) list(path string, filters ...filter) http.HandlerFunc {
 // false. A filter sent under its name from before 4.0.0 (orgId) is
 // refused with 400 and the new name.
 func listTarget(w http.ResponseWriter, r *http.Request, path string, filters ...filter) (target string, ok bool) {
+	query := qs.Of(r)
 	if refused := renamed.Refusal(renamed.FleetList, func(name string) bool {
-		return filterNamed(filters, renamedTo(name)) && goapipath.Query(r, name).Truthy()
+		return filterNamed(filters, renamedTo(name)) && query.Get(name).Truthy()
 	}); refused != "" {
 		kit.Fail(w, r, http.StatusBadRequest, refused)
 		return "", false
 	}
-	var pairs []string
+	sent := jsjson.OfMembers(nil, nil)
 	for _, f := range filters {
-		value := goapipath.Query(r, f.param)
-		if !value.Truthy() {
+		text, _, err := qs.Text(query, f.param)
+		if err == nil && text == "" {
 			continue
 		}
-		text, ok := value.OneText()
-		if !ok {
+		if err != nil {
 			kit.JSON(w, r, http.StatusBadRequest, goapipath.ErrorBody{Error: "Invalid " + f.param})
 			return "", false
 		}
 		if f.id {
-			var err error
 			if text, err = goapipath.AssertSafeAPIID(text, f.param); err != nil {
 				kit.JSON(w, r, http.StatusBadRequest, goapipath.ErrorBody{Error: err.Error()})
 				return "", false
@@ -213,11 +214,11 @@ func listTarget(w http.ResponseWriter, r *http.Request, path string, filters ...
 		} else {
 			text = goapipath.Slice(text, maxFilterLength)
 		}
-		pairs = append(pairs, f.key, text)
+		sent = sent.With(f.key, jsjson.OfText(text))
 	}
 	target = path
-	if query := goapipath.FormEncode(pairs...); query != "" {
-		target += "?" + query
+	if search, _ := qs.Encode(sent); search != "" {
+		target += "?" + search
 	}
 	return target, true
 }
