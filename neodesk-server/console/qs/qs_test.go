@@ -117,6 +117,21 @@ func TestText(t *testing.T) {
 	}
 }
 
+// parseWithin parses a query and fails when that allocates more than limit
+// bytes.
+func parseWithin(t *testing.T, raw string, limit uint64) jsjson.Value {
+	t.Helper()
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	query := Parse(raw)
+	runtime.ReadMemStats(&after)
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > limit {
+		t.Errorf("a query of %d bytes allocated %d KB, more than %d KB", len(raw), allocated>>10, limit>>10)
+	}
+	return query
+}
+
 // TestListIndexCostsOneEntry: an index in a key costs one entry, not a
 // place for every index below it. 1000 keys of five [999] groups, 32 KB,
 // took about 170 MB when lists grew to their index (BUGS RV99).
@@ -125,17 +140,24 @@ func TestListIndexCostsOneEntry(t *testing.T) {
 	for i := range keys {
 		keys[i] = "k" + strconv.Itoa(i) + "[999][999][999][999][999]=x"
 	}
-	raw := strings.Join(keys, "&")
-	var before, after runtime.MemStats
-	runtime.GC()
-	runtime.ReadMemStats(&before)
-	query := Parse(raw)
-	runtime.ReadMemStats(&after)
-	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 20<<20 {
-		t.Errorf("a query of %d bytes allocated %d MB", len(raw), allocated>>20)
-	}
+	query := parseWithin(t, strings.Join(keys, "&"), 20<<20)
 	if got := encode(t, query.Get("k7")); len(query.Keys()) != 1000 || got != `[[[[["x"]]]]]` {
 		t.Errorf("%d keys, k7 is %s", len(query.Keys()), got)
+	}
+}
+
+// TestARepeatedParameterCostsOneEntry: a repeated parameter adds to its list
+// and doesn't copy it. 1000 times "a", 2 KB, took 44 MB when it did.
+func TestARepeatedParameterCostsOneEntry(t *testing.T) {
+	for _, name := range []string{"a", "a[]", "a[x]", "a[b][c][]"} {
+		query := parseWithin(t, strings.Repeat(name+"&", 999)+name, 2<<20)
+		list := query.Get("a")
+		for list.Kind() == jsjson.Object {
+			list = list.Get(list.Keys()[0])
+		}
+		if got := len(list.Items()); got != 1000 {
+			t.Errorf("%s has %d values", name, got)
+		}
 	}
 }
 

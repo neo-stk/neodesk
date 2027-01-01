@@ -290,19 +290,26 @@ func markConflict(n *node, max float64) *node {
 func concat(parts ...any) *node {
 	out := listOf()
 	for _, p := range parts {
-		if n, ok := p.(*node); ok && n.list {
-			for i, v := range n.at {
-				out.at[out.length+i] = v
-			}
-			out.length += n.length
-		} else {
-			out.push(p)
-		}
+		out.add(p)
 	}
 	return out
 }
 
-// combine puts a second value under a key that already has one.
+// add puts a value at the end of a list, and of a list its elements.
+func (n *node) add(v any) {
+	more, ok := v.(*node)
+	if !ok || !more.list {
+		n.push(v)
+		return
+	}
+	for i, item := range more.at {
+		n.at[n.length+i] = item
+	}
+	n.length += more.length
+}
+
+// combine puts a second value under a key that already has one. The list
+// that a holds belongs to that key alone, so it grows in place.
 func combine(a, b any) any {
 	if n, ok := a.(*node); ok && n.overflow {
 		values := []any{b}
@@ -320,7 +327,11 @@ func combine(a, b any) any {
 		n.max = index
 		return n
 	}
-	result := concat(a, b)
+	result, ok := a.(*node)
+	if !ok || !result.list {
+		result = listOf(a)
+	}
+	result.add(b)
 	if result.length > arrayLimit {
 		return markOverflow(toObjectNode(result), float64(result.length-1))
 	}
