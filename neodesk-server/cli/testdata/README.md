@@ -13,7 +13,6 @@ with the row id (for example `checkRunDifferences` in `check_test.go`).
 | `substfiles.json.gz` | what `write-installer-env-subst.js` wrote | `envmerge_test.go` |
 | `resetpassword.json.gz` | runs of `web-nodejs/scripts/reset-password.js` on SQLite and PostgreSQL | `resetpassword_test.go` |
 | `managementcli.json.gz` | `web-nodejs/scripts/management-cli.js` with `check` and `set` | `config_test.go` |
-| `protocolcheck.json.gz` | `scripts/installer-protocol-check.js`: how it read its arguments, and whole runs against test servers | `check_test.go` |
 
 ## The certificates
 
