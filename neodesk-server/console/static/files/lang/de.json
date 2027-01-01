@@ -6644,7 +6644,20 @@
     "terminal_connected": "Verbunden.",
     "terminal_sheet_desc": "Eine Shell auf dem Gerät über seinen MeshAgent. Escape geht an die Shell, Shift+Escape schließt das Terminal.",
     "terminal_title": "Remote-Terminal",
-    "terminal_title_named": "Remote-Terminal auf {id}"
+    "terminal_title_named": "Remote-Terminal auf {id}",
+    "ask_title": "Person am Computer fragen",
+    "ask_hint": "Nur ein Ja innerhalb von 30 Sekunden öffnet die Sitzung. Ist dort niemand angemeldet, öffnet sie sich nicht.",
+    "ask_guest": "Jemand mit einem Gastlink",
+    "ask_desktop_question": "{name} möchte sich mit dem Bildschirm dieses Computers verbinden. Erlauben?",
+    "ask_terminal_question": "{name} möchte eine Kommandozeile auf diesem Computer öffnen. Erlauben?",
+    "ask_files_question": "{name} möchte die Dateien auf diesem Computer öffnen. Erlauben?",
+    "ask_port_question": "{name} möchte sich über diesen Computer mit {target} verbinden. Erlauben?",
+    "ask_waiting": "Warte auf die Antwort der Person am Computer.",
+    "ask_refused": "Die Person am Computer hat abgelehnt.",
+    "ask_timeout": "Am Computer hat niemand rechtzeitig geantwortet.",
+    "ask_nobody": "Am Computer ist niemand angemeldet, der es erlauben könnte.",
+    "ask_failed": "Der Computer konnte die Frage nicht anzeigen.",
+    "ask_cannot": "Der Agent auf diesem Computer kann die Person dort nicht fragen. Starte den Agent neu oder schalte die Frage in seiner Mesh-Gruppe aus."
   },
   "meta": {
     "direction": "ltr",
@@ -10236,9 +10249,6 @@
       "mesh_group_remove_msg": "\"{name}\" entfernen? Neue .msh-Dateien können diese Gruppe dann nicht mehr verwenden.",
       "mesh_group_remove_title": "Mesh-Gruppe entfernen?",
       "mesh_group_removed": "Mesh-Gruppe entfernt.",
-      "mesh_group_rename": "Umbenennen",
-      "mesh_group_rename_title": "Mesh-Gruppe umbenennen",
-      "mesh_group_renamed": "Mesh-Gruppe umbenannt.",
       "mesh_groups_empty": "Noch keine Mesh-Gruppen. Füge eine hinzu, um eine .msh-Datei dafür zu erhalten.",
       "mesh_groups_note": "Jede Gruppe hat ihre eigene .msh-Datei. Geräte, die mit der Datei einer Gruppe installiert werden, gehören zu dieser Gruppe.",
       "mesh_install_step1": "Lade unten die .msh-Datei herunter.",
@@ -10273,7 +10283,10 @@
       "tickets_for_all": "Tickets ohne Gerät sind für alle",
       "tickets_for_all_help": "An: Konten mit begrenzten Geräten sehen jedes Ticket, das kein Gerät nennt, etwa die aus Mails. Aus: nur die, die ihnen zugewiesen sind oder die sie selbst eröffnet haben.",
       "scope_restricted_warning": "Personen ohne Zugriff auf einen Ordner, eine Gruppe oder ein Gerät sehen eine leere Geräteliste.",
-      "server_version": "Serverversion"
+      "server_version": "Serverversion",
+      "mesh_group_edit_title": "Mesh-Gruppe bearbeiten",
+      "mesh_group_saved": "Mesh-Gruppe gespeichert.",
+      "mesh_group_needs_name": "Gib einen Anzeigenamen ein."
     },
     "inactive_days": "Tage ohne Anmeldung",
     "inactive_days_hint": "Von {min} bis {max} Tagen.",

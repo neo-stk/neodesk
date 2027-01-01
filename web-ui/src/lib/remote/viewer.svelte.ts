@@ -28,6 +28,7 @@ import {
 import { getDevice, getDeviceReach, unblockDevice } from '#lib/api/devices.ts';
 import { link } from '#lib/nav.ts';
 import { supportCaller, takeDevicePassword, type DeviceSupport } from '#lib/api/onboard.ts';
+import { askText, type AskEnd, type AskState } from './client/mesh-ask.ts';
 import { callerFailure, describeFailure, isReason, type FailAction, type Reason } from './failures.ts';
 import { answerConnectPassword } from '#lib/api/connectAnswer.ts';
 import {
@@ -1079,6 +1080,17 @@ export class Viewer {
 		on('recording_failed', () => {
 			this.recordingStopped();
 		});
+		// A MeshAgent computer whose mesh group asks the person there first
+		on('ask', (state: AskState | AskEnd) => {
+			if (state === 'waiting') this.awaitConsent(s, c, '');
+			else if (state === 'allowed') this.clearConsent(s);
+			else {
+				s.endInfo = { reason: `ask: ${state}`, meta: null, at: Date.now(), step: s.stepId };
+				this.endUnusedRecording(s);
+				this.clearConsent(s);
+				this.showResult(s, { kind: `ask_${state}`, text: askText(state), tryText: '' });
+			}
+		});
 		on('cdap_fallback_available', () => {
 			s.cdapFallback = true;
 		});
@@ -1535,16 +1547,20 @@ export class Viewer {
 			: tf('remote_viewer.wait_someone', 'Waiting for someone at {name} to accept on their screen.', {
 					name: s.label
 				});
-		s.waitHint = person
-			? tf(
-					'remote_viewer.wait_person_hint',
-					'{person} sees a window that asks to let you connect, with Allow and Decline.',
-					{ person }
-				)
-			: tf(
-					'remote_viewer.wait_someone_hint',
-					'The person there sees a window that asks to let you connect, with Allow and Decline.'
-				);
+		// A MeshAgent's question looks different on every system
+		s.waitHint =
+			this.transport === 'mesh'
+				? ''
+				: person
+					? tf(
+							'remote_viewer.wait_person_hint',
+							'{person} sees a window that asks to let you connect, with Allow and Decline.',
+							{ person }
+						)
+					: tf(
+							'remote_viewer.wait_someone_hint',
+							'The person there sees a window that asks to let you connect, with Allow and Decline.'
+						);
 		if (s.consentTimer) clearTimeout(s.consentTimer);
 		s.consentTimer = setTimeout(() => {
 			s.consentTimer = null;

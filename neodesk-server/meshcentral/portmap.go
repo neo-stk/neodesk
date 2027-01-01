@@ -8,6 +8,10 @@ type TunnelOpts struct {
 	TCPPort int
 	UDPAddr string
 	UDPPort int
+	// Guest says that somebody with a guest link opens the tunnel, no account.
+	Guest bool
+	// ask is the question before it, set by createRelayTunnel.
+	ask question
 }
 
 // CreateTcpRelayTunnel opens a TCP port relay through the MeshAgent (MeshCentral p=14).

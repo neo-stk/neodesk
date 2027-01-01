@@ -286,7 +286,7 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		'mesh-groups-form',
 		'mesh.groups_title',
 		'',
-		['settings.general.mesh_groups_note'],
+		['settings.general.mesh_groups_note', 'mesh.ask_title'],
 		'server.config'
 	],
 	[

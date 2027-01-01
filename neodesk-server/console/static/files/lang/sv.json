@@ -6650,7 +6650,20 @@
     "terminal_connected": "Ansluten.",
     "terminal_sheet_desc": "Ett skal på enheten via dess MeshAgent. Escape går till skalet, Skift+Escape stänger terminalen.",
     "terminal_title": "Fjärrterminal",
-    "terminal_title_named": "Fjärrterminal på {id}"
+    "terminal_title_named": "Fjärrterminal på {id}",
+    "ask_title": "Fråga personen vid datorn",
+    "ask_hint": "Bara ett ja inom 30 sekunder öppnar sessionen. Är ingen inloggad där öppnas den inte.",
+    "ask_guest": "Någon med en gästlänk",
+    "ask_desktop_question": "{name} vill ansluta till skärmen på den här datorn. Tillåt?",
+    "ask_terminal_question": "{name} vill öppna en kommandorad på den här datorn. Tillåt?",
+    "ask_files_question": "{name} vill öppna filerna på den här datorn. Tillåt?",
+    "ask_port_question": "{name} vill ansluta till {target} via den här datorn. Tillåt?",
+    "ask_waiting": "Väntar på svar från personen vid datorn.",
+    "ask_refused": "Personen vid datorn nekade.",
+    "ask_timeout": "Ingen vid datorn svarade i tid.",
+    "ask_nobody": "Ingen är inloggad på datorn som kan tillåta det.",
+    "ask_failed": "Datorn kunde inte visa frågan.",
+    "ask_cannot": "Agenten på den här datorn kan inte fråga personen där. Starta om agenten eller stäng av frågan för dess mesh-grupp."
   },
   "meta": {
     "direction": "ltr",
@@ -10242,9 +10255,6 @@
       "mesh_group_remove_msg": "Ta bort \"{name}\"? Nya .msh-filer kan inte längre använda gruppen.",
       "mesh_group_remove_title": "Ta bort mesh-gruppen?",
       "mesh_group_removed": "Mesh-gruppen har tagits bort.",
-      "mesh_group_rename": "Byt namn",
-      "mesh_group_rename_title": "Byt namn på mesh-grupp",
-      "mesh_group_renamed": "Mesh-gruppen har bytt namn.",
       "mesh_groups_empty": "Inga mesh-grupper än. Lägg till en för att få en .msh-fil för den.",
       "mesh_groups_note": "Varje grupp har en egen .msh-fil. Enheter som installeras med en grupps fil går med i den gruppen.",
       "mesh_install_step1": "Ladda ned .msh-filen nedan.",
@@ -10279,7 +10289,10 @@
       "tickets_for_all": "Ärenden utan enhet är för alla",
       "tickets_for_all_help": "På: konton som är begränsade till vissa enheter ser alla ärenden som inte anger någon enhet, till exempel de från mejl. Av: de ser bara ärenden som är tilldelade dem eller som de själva har öppnat.",
       "scope_restricted_warning": "Personer utan åtkomst till någon mapp, grupp eller enhet ser en tom enhetslista.",
-      "server_version": "Serverversion"
+      "server_version": "Serverversion",
+      "mesh_group_edit_title": "Redigera mesh-grupp",
+      "mesh_group_saved": "Mesh-gruppen har sparats.",
+      "mesh_group_needs_name": "Ange ett visningsnamn."
     },
     "inactive_days": "Dagar utan inloggning",
     "inactive_days_hint": "Från {min} till {max} dagar.",

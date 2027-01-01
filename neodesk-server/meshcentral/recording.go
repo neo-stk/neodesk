@@ -22,6 +22,8 @@ type relayMeta struct {
 	Protocol    int
 	Record      bool
 	ViewOnly    bool
+	// ask holds the relay back until the person at the computer said yes.
+	ask askGate
 }
 
 // setRelayMeta keeps or (nil) forgets a relay this instance set up. In a

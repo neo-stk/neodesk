@@ -6650,7 +6650,20 @@
     "terminal_connected": "Forbundet.",
     "terminal_sheet_desc": "En shell på enheden via dens MeshAgent. Escape går til shellen, Shift+Escape lukker terminalen.",
     "terminal_title": "Fjernterminal",
-    "terminal_title_named": "Fjernterminal på {id}"
+    "terminal_title_named": "Fjernterminal på {id}",
+    "ask_title": "Spørg personen ved computeren",
+    "ask_hint": "Kun et ja inden for 30 sekunder åbner sessionen. Er ingen logget ind der, åbner den ikke.",
+    "ask_guest": "En person med et gæstelink",
+    "ask_desktop_question": "{name} vil oprette forbindelse til skærmen på denne computer. Tillad?",
+    "ask_terminal_question": "{name} vil åbne en kommandolinje på denne computer. Tillad?",
+    "ask_files_question": "{name} vil åbne filerne på denne computer. Tillad?",
+    "ask_port_question": "{name} vil oprette forbindelse til {target} gennem denne computer. Tillad?",
+    "ask_waiting": "Venter på svar fra personen ved computeren.",
+    "ask_refused": "Personen ved computeren afviste.",
+    "ask_timeout": "Ingen ved computeren svarede i tide.",
+    "ask_nobody": "Der er ingen logget ind på computeren, som kunne tillade det.",
+    "ask_failed": "Computeren kunne ikke vise spørgsmålet.",
+    "ask_cannot": "Agenten på denne computer kan ikke spørge personen der. Genstart agenten, eller slå spørgsmålet fra for dens mesh-gruppe."
   },
   "meta": {
     "direction": "ltr",
@@ -10242,9 +10255,6 @@
       "mesh_group_remove_msg": "Fjern \"{name}\"? Nye .msh-filer kan ikke længere bruge denne gruppe.",
       "mesh_group_remove_title": "Fjern mesh-gruppe?",
       "mesh_group_removed": "Mesh-gruppen er fjernet.",
-      "mesh_group_rename": "Omdøb",
-      "mesh_group_rename_title": "Omdøb mesh-gruppe",
-      "mesh_group_renamed": "Mesh-gruppen er omdøbt.",
       "mesh_groups_empty": "Ingen mesh-grupper endnu. Tilføj en for at få en .msh-fil til den.",
       "mesh_groups_note": "Hver gruppe har sin egen .msh-fil. Enheder installeret med en gruppes fil kommer med i den gruppe.",
       "mesh_install_step1": "Hent .msh-filen nedenfor.",
@@ -10279,7 +10289,10 @@
       "tickets_for_all": "Sager uden enhed er for alle",
       "tickets_for_all_help": "Til: konti, der er begrænset til nogle enheder, ser alle sager, der ikke nævner en enhed, f.eks. dem fra mails. Fra: de ser kun dem, der er tildelt dem, eller som de selv har åbnet.",
       "scope_restricted_warning": "Personer uden adgang til nogen mappe, gruppe eller enhed ser en tom enhedsliste.",
-      "server_version": "Serverversion"
+      "server_version": "Serverversion",
+      "mesh_group_edit_title": "Rediger mesh-gruppe",
+      "mesh_group_saved": "Mesh-gruppen er gemt.",
+      "mesh_group_needs_name": "Angiv et visningsnavn."
     },
     "inactive_days": "Dage uden login",
     "inactive_days_hint": "Fra {min} til {max} dage.",

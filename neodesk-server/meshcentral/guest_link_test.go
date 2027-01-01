@@ -26,11 +26,13 @@ type guestWorld struct {
 	srv      *api.Server
 	database db.Database
 	url      string
+	// sent is what the server told the agent
+	sent <-chan string
 }
 
 func newGuestWorld(t *testing.T) *guestWorld {
 	t.Helper()
-	gw, cfg, database, url := meshcentral.GatewayWithAgent(t, meshPeer, 50*time.Millisecond)
+	gw, cfg, database, url, sent := meshcentral.GatewayWithAgent(t, meshPeer, 50*time.Millisecond)
 	if err := database.CreateUser(&db.User{Username: "anna", PasswordHash: "x", Role: auth.RoleOperator}); err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +41,7 @@ func newGuestWorld(t *testing.T) *guestWorld {
 	}
 	srv := api.New(cfg, database, peer.NewMap(), nil, "test")
 	srv.SetMeshGateway(gw)
-	return &guestWorld{t: t, srv: srv, database: database, url: url}
+	return &guestWorld{t: t, srv: srv, database: database, url: url, sent: sent}
 }
 
 func (w *guestWorld) call(method, path, body string) (int, map[string]any) {
@@ -113,5 +115,46 @@ func TestAShareLinkIsAGuestLink(t *testing.T) {
 	}
 	if status, answer := w.call(http.MethodPost, desktop, `{}`); status != http.StatusForbidden {
 		t.Errorf("another desktop: %d %v, want 403", status, answer)
+	}
+}
+
+// The question to the person at the computer names the account the server
+// knows, whatever the request says, and no account for a guest link.
+func TestTheQuestionNamesWhoOpensTheSession(t *testing.T) {
+	w := newGuestWorld(t)
+	if status, answer := w.call(http.MethodPost, "/api/mesh/groups", `{"groups":[{"id":"default","name":"Default","ask_desktop":true,"ask_terminal":true}]}`); status != http.StatusOK {
+		t.Fatalf("groups: %d %v", status, answer)
+	}
+	if status, answer := w.call(http.MethodPost, "/api/mesh/devices/"+meshPeer+"/group", `{"group_id":"default"}`); status != http.StatusOK {
+		t.Fatalf("group: %d %v", status, answer)
+	}
+	_, link := w.call(http.MethodPost, "/api/mesh/devices/"+meshPeer+"/share", `{"ttl_minutes":30,"view_only":true}`)
+	for _, c := range []struct{ path, who string }{
+		{"/desktop?username=boss&realname=boss", "anna"},
+		{"/terminal?username=boss", "anna"},
+		{"/desktop?guest=" + link["token"].(string), "Somebody with a guest link"},
+	} {
+		status, answer := w.call(http.MethodPost, "/api/mesh/devices/"+meshPeer+c.path, `{"username":"boss","realname":"boss"}`)
+		if status != http.StatusOK || answer["asks_person"] != true {
+			t.Fatalf("%s: %d %v", c.path, status, answer)
+		}
+		var msg struct {
+			Username string `json:"username"`
+			Realname string `json:"realname"`
+			Options  struct {
+				Text string `json:"consentMsg"`
+			} `json:"soptions"`
+		}
+		select {
+		case raw := <-w.sent:
+			if err := json.Unmarshal([]byte(raw), &msg); err != nil {
+				t.Fatal(err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s: the agent got no tunnel", c.path)
+		}
+		if msg.Username != c.who || msg.Realname != c.who || !strings.HasPrefix(msg.Options.Text, c.who+" wants to ") {
+			t.Errorf("%s asks with %+v, want the name %q", c.path, msg, c.who)
+		}
 	}
 }

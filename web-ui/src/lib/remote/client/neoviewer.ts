@@ -4,6 +4,7 @@
  * Copyright (c) BetterDesk contributors
  */
 
+import { askState } from './mesh-ask.ts';
 import { pageControlFocused } from './page-focus.ts';
 
 const CMD_TILE = 3;
@@ -39,6 +40,8 @@ function saysRecordingFailed(text: string): boolean {
 }
 
 export interface NeoViewerOptions {
+	/** The person at the computer is asked first: the picture starts after their yes */
+	asksPerson?: boolean;
 	/** Send no keyboard or mouse input */
 	viewOnly?: boolean;
 	/** How the picture fills the canvas: fit, fill, 1:1 or stretch */
@@ -168,6 +171,10 @@ export class NeoViewer {
 					this._onRelayReady();
 				} else if (saysRecordingFailed(ev.data)) {
 					this._emit('recording_failed');
+				} else {
+					const ask = askState(ev.data);
+					if (ask) this._emit('ask', ask);
+					if (ask === 'allowed') this._start();
 				}
 				return;
 			}
@@ -181,6 +188,11 @@ export class NeoViewer {
 		if (this._ws && this._ws.readyState === 1) {
 			this._ws.send('2');
 		}
+		if (!this.opts.asksPerson) this._start();
+	}
+
+	_start(): void {
+		if (this._state === 3) return;
 		this._state = 3;
 		this._emit('state', 'streaming');
 		this._emit('ready');

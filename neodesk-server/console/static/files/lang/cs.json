@@ -6673,7 +6673,20 @@
     "terminal_connected": "Připojeno.",
     "terminal_sheet_desc": "Příkazový řádek na zařízení přes jeho MeshAgent. Escape jde do shellu, Shift+Escape terminál zavře.",
     "terminal_title": "Vzdálený terminál",
-    "terminal_title_named": "Vzdálený terminál na {id}"
+    "terminal_title_named": "Vzdálený terminál na {id}",
+    "ask_title": "Zeptat se osoby u počítače",
+    "ask_hint": "Relaci otevře jen souhlas do 30 sekund. Pokud tam není nikdo přihlášený, neotevře se.",
+    "ask_guest": "Někdo s odkazem pro hosty",
+    "ask_desktop_question": "{name} se chce připojit k obrazovce tohoto počítače. Povolit?",
+    "ask_terminal_question": "{name} chce na tomto počítači otevřít příkazový řádek. Povolit?",
+    "ask_files_question": "{name} chce otevřít soubory na tomto počítači. Povolit?",
+    "ask_port_question": "{name} se chce přes tento počítač připojit k {target}. Povolit?",
+    "ask_waiting": "Čeká se na odpověď osoby u počítače.",
+    "ask_refused": "Osoba u počítače odmítla.",
+    "ask_timeout": "U počítače nikdo včas neodpověděl.",
+    "ask_nobody": "U počítače není přihlášený nikdo, kdo by to mohl povolit.",
+    "ask_failed": "Počítač nemohl otázku zobrazit.",
+    "ask_cannot": "Agent na tomto počítači se tam osoby nemůže zeptat. Restartujte agenta, nebo otázku v jeho skupině mesh vypněte."
   },
   "meta": {
     "direction": "ltr",
@@ -10277,9 +10290,6 @@
       "mesh_group_remove_msg": "Odebrat \"{name}\"? Nové soubory .msh už tuto skupinu nebudou moci použít.",
       "mesh_group_remove_title": "Odebrat skupinu mesh?",
       "mesh_group_removed": "Skupina mesh odebrána.",
-      "mesh_group_rename": "Přejmenovat",
-      "mesh_group_rename_title": "Přejmenovat skupinu mesh",
-      "mesh_group_renamed": "Skupina mesh přejmenována.",
       "mesh_groups_empty": "Zatím žádné skupiny mesh. Přidejte skupinu a získáte pro ni soubor .msh.",
       "mesh_groups_note": "Každá skupina má vlastní soubor .msh. Zařízení nainstalovaná se souborem skupiny se připojí k této skupině.",
       "mesh_install_step1": "Níže stáhněte soubor .msh.",
@@ -10314,7 +10324,10 @@
       "tickets_for_all": "Tikety bez zařízení jsou pro všechny",
       "tickets_for_all_help": "Zapnuto: účty omezené na některá zařízení vidí každý tiket, který neuvádí zařízení, třeba ty z e-mailů. Vypnuto: vidí jen ty, které jsou jim přiřazené nebo které samy otevřely.",
       "scope_restricted_warning": "Lidé bez přístupu ke složce, skupině nebo zařízení uvidí prázdný seznam zařízení.",
-      "server_version": "Verze serveru"
+      "server_version": "Verze serveru",
+      "mesh_group_edit_title": "Upravit skupinu mesh",
+      "mesh_group_saved": "Skupina mesh uložena.",
+      "mesh_group_needs_name": "Zadejte zobrazovaný název."
     },
     "inactive_days": "Dny bez přihlášení",
     "inactive_days_hint": "Od {min} do {max} dní.",

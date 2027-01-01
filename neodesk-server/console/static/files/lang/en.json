@@ -6644,7 +6644,20 @@
         "terminal_connected": "Connected.",
         "terminal_sheet_desc": "A shell on the device through its MeshAgent. Escape goes to the shell, Shift+Escape closes the terminal.",
         "terminal_title": "Remote terminal",
-        "terminal_title_named": "Remote terminal on {id}"
+        "terminal_title_named": "Remote terminal on {id}",
+        "ask_title": "Ask the person at the computer",
+        "ask_hint": "Only a yes within 30 seconds opens the session. If nobody is signed in there, it doesn't open.",
+        "ask_guest": "Somebody with a guest link",
+        "ask_desktop_question": "{name} wants to connect to the screen of this computer. Allow it?",
+        "ask_terminal_question": "{name} wants to open a command line on this computer. Allow it?",
+        "ask_files_question": "{name} wants to open the files on this computer. Allow it?",
+        "ask_port_question": "{name} wants to connect to {target} through this computer. Allow it?",
+        "ask_waiting": "Waiting for the person at the computer to answer.",
+        "ask_refused": "The person at the computer refused.",
+        "ask_timeout": "Nobody at the computer answered in time.",
+        "ask_nobody": "Nobody is signed in at the computer who could allow it.",
+        "ask_failed": "The computer couldn't show the question.",
+        "ask_cannot": "The agent on this computer can't ask the person there. Restart the agent, or turn the question off for its mesh group."
     },
     "meta": {
         "direction": "ltr",
@@ -10236,9 +10249,6 @@
             "mesh_group_remove_msg": "Remove \"{name}\"? New .msh files can no longer use this group.",
             "mesh_group_remove_title": "Remove mesh group?",
             "mesh_group_removed": "Mesh group removed.",
-            "mesh_group_rename": "Rename",
-            "mesh_group_rename_title": "Rename mesh group",
-            "mesh_group_renamed": "Mesh group renamed.",
             "mesh_groups_empty": "No mesh groups yet. Add one to get a .msh file for it.",
             "mesh_groups_note": "Each group has its own .msh file. Devices installed with a group's file join that group.",
             "mesh_install_step1": "Download the .msh file below.",
@@ -10273,7 +10283,10 @@
             "tickets_for_all": "Tickets without a device are for everyone",
             "tickets_for_all_help": "On: accounts limited to some devices see every ticket that names no device, such as the ones from mails. Off: they see only the ones assigned to them or opened by them.",
             "scope_restricted_warning": "People who have no access to any folder, group or device will see an empty device list.",
-            "server_version": "Server version"
+            "server_version": "Server version",
+            "mesh_group_edit_title": "Edit mesh group",
+            "mesh_group_saved": "Mesh group saved.",
+            "mesh_group_needs_name": "Enter a display name."
         },
         "inactive_days": "Days without a sign-in",
         "inactive_days_hint": "From {min} to {max} days.",

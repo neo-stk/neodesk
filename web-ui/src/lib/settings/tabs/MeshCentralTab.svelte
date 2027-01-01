@@ -2,7 +2,7 @@
   Settings › MeshCentral (server.config): whether MeshAgent devices can
   connect, the mesh groups with their .msh files, the name in the .msh
   file with the install steps, and the recorded sessions. Nothing here
-  goes into a save bar: adding, renaming and removing a group are actions
+  goes into a save bar: adding, editing and removing a group are actions
   that save at once (PATTERN.md rule 1), and the name in the .msh file
   only goes into the downloaded file.
 
@@ -28,6 +28,7 @@
 	import Empty from '#lib/ui/Empty.svelte';
 	import Facts from '#lib/ui/Facts.svelte';
 	import Field from '#lib/ui/Field.svelte';
+	import FormSection from '#lib/ui/FormSection.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
@@ -38,11 +39,12 @@
 	import States from '#lib/ui/States.svelte';
 	import Status from '#lib/ui/Status.svelte';
 	import Steps from '#lib/ui/Steps.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
 	import Table from '#lib/ui/Table.svelte';
 	import Time from '#lib/ui/Time.svelte';
 	import ValueCopy from '#lib/ui/ValueCopy.svelte';
 	import ValueField from '#lib/ui/ValueField.svelte';
-	import { confirm, prompt } from '#lib/ui/dialogs.svelte.ts';
+	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import SettingRow from '#lib/ui/settings/SettingRow.svelte';
@@ -104,71 +106,67 @@
 		groups.find((g) => g.id === installId) ?? groups.find((g) => g.id === 'default') ?? groups[0]
 	);
 
-	// Add a group: a dialog with name and ID; saved right away
-	let adding = $state(false);
-	let addName = $state('');
-	let addId = $state('');
-	let addStatus = $state<Line>({ message: '', tone: 'neutral' });
-	let addBusy = $state(false);
-	let addNameEl = $state<HTMLInputElement | null>(null);
-	let addIdEl = $state<HTMLInputElement | null>(null);
+	// Add or edit a group: one dialog, saved right away
+	const NEW_GROUP: MeshGroup = {
+		id: '',
+		name: '',
+		mesh_id: '',
+		ask_desktop: false,
+		ask_terminal: false,
+		ask_files: false
+	};
+	let form = $state<MeshGroup>({ ...NEW_GROUP });
+	let formOpen = $state(false);
+	let isNew = $state(false);
+	let formStatus = $state<Line>({ message: '', tone: 'neutral' });
+	let formBusy = $state(false);
+	let nameEl = $state<HTMLInputElement | null>(null);
+	let idEl = $state<HTMLInputElement | null>(null);
 
-	function openAdd() {
-		addName = '';
-		addId = '';
-		addStatus = { message: '', tone: 'neutral' };
-		adding = true;
+	function openForm(g?: MeshGroup) {
+		isNew = !g;
+		form = { ...(g ?? NEW_GROUP) };
+		formOpen = true;
+		formStatus = { message: '', tone: 'neutral' };
 	}
 
-	async function submitAdd(e?: SubmitEvent) {
-		e?.preventDefault();
-		if (addBusy) return;
-		const name = addName.trim();
-		const id = addId.trim();
-		if (!id || !name) {
-			addStatus = { message: t('settings.general.mesh_group_needs_both'), tone: 'error' };
-			(name ? addIdEl : addNameEl)?.focus();
+	/** What keeps the form from being saved, and its field */
+	function formProblem(g: MeshGroup): [string, HTMLInputElement | null] | null {
+		if (!g.id || !g.name)
+			return [
+				t(isNew ? 'settings.general.mesh_group_needs_both' : 'settings.general.mesh_group_needs_name'),
+				g.name ? idEl : nameEl
+			];
+		if (!isNew) return null;
+		if (!meshGroupIdValid(g.id)) return [t('settings.general.mesh_group_id_invalid'), idEl];
+		if (groups.some((x) => x.id === g.id)) return [t('settings.general.mesh_group_exists'), idEl];
+		return null;
+	}
+
+	async function submitForm(e: SubmitEvent) {
+		e.preventDefault();
+		if (formBusy) return;
+		const g = { ...form, name: form.name.trim(), id: form.id.trim() };
+		const problem = formProblem(g);
+		if (problem) {
+			formStatus = { message: problem[0], tone: 'error' };
+			problem[1]?.focus();
 			return;
 		}
-		if (!meshGroupIdValid(id)) {
-			addStatus = { message: t('settings.general.mesh_group_id_invalid'), tone: 'error' };
-			addIdEl?.focus();
-			return;
-		}
-		if (groups.some((g) => g.id === id)) {
-			addStatus = { message: t('settings.general.mesh_group_exists'), tone: 'error' };
-			addIdEl?.focus();
-			return;
-		}
-		addBusy = true;
-		addStatus = { message: t('branding.status_saving'), tone: 'neutral' };
+		formBusy = true;
+		formStatus = { message: t('branding.status_saving'), tone: 'neutral' };
 		try {
-			await storeGroups([...groups, { id, name, mesh_id: '' }], t('settings.general.mesh_group_added'));
-			adding = false;
+			if (isNew) await storeGroups([...groups, g], t('settings.general.mesh_group_added'));
+			else
+				await storeGroups(
+					groups.map((x) => (x.id === g.id ? g : x)),
+					t('settings.general.mesh_group_saved')
+				);
+			formOpen = false;
 		} catch (err) {
-			addStatus = { message: saveFailed(err), tone: 'error' };
+			formStatus = { message: saveFailed(err), tone: 'error' };
 		} finally {
-			addBusy = false;
-		}
-	}
-
-	async function renameGroup(g: MeshGroup) {
-		const name = await prompt({
-			title: t('settings.general.mesh_group_rename_title'),
-			label: t('mesh.group_name_placeholder'),
-			value: g.name,
-			hint: t('settings.general.mesh_group_name_hint'),
-			confirmLabel: t('settings.general.mesh_group_rename')
-		});
-		const next = name?.trim();
-		if (!next || next === g.name) return;
-		try {
-			await storeGroups(
-				groups.map((x) => (x.id === g.id ? { ...x, name: next } : x)),
-				t('settings.general.mesh_group_renamed')
-			);
-		} catch (err) {
-			groupsStatus = { message: saveFailed(err), tone: 'error' };
+			formBusy = false;
 		}
 	}
 
@@ -229,9 +227,7 @@
 		<MenuItem icon="download" href={meshDownloadHref(g.name, g.mesh_id)} download
 			>{t('settings.general.mesh_group_download')}</MenuItem
 		>
-		<MenuItem icon="rename" onselect={() => void renameGroup(g)}
-			>{t('settings.general.mesh_group_rename')}</MenuItem
-		>
+		<MenuItem icon="edit" onselect={() => openForm(g)}>{t('actions.edit')}</MenuItem>
 		<!-- The default group stays: .msh files handed out name it (BUGS L384) -->
 		{#if g.id !== 'default'}
 			<MenuDivider />
@@ -322,7 +318,9 @@
 			)}
 		>
 			{#snippet actions()}
-				<Button size="sm" icon="add" id="mesh-group-add" onclick={openAdd}>{t('mesh.group_add')}</Button>
+				<Button size="sm" icon="add" id="mesh-group-add" onclick={() => openForm()}
+					>{t('mesh.group_add')}</Button
+				>
 			{/snippet}
 			<div class="group-body">
 				{#if groupsError}
@@ -423,42 +421,57 @@
 	{/if}
 </SettingsBody>
 
-{#if adding}
-	<Dialog title={t('settings.general.mesh_group_add_title')} onclose={() => (adding = false)}>
-		<form id="mesh-group-add-form" class="dialog-form" onsubmit={submitAdd} novalidate>
+{#if formOpen}
+	<Dialog
+		title={t(isNew ? 'settings.general.mesh_group_add_title' : 'settings.general.mesh_group_edit_title')}
+		onclose={() => (formOpen = false)}
+	>
+		<form id="mesh-group-form" onsubmit={submitForm} novalidate>
 			<Field
 				id="mesh-group-name"
 				label={t('mesh.group_name_placeholder')}
 				hint={t('settings.general.mesh_group_name_hint')}
 			>
 				{#snippet children(f)}
-					<Input {...f} bind:value={addName} bind:element={addNameEl} maxlength={80} autocomplete="off" />
+					<Input {...f} bind:value={form.name} bind:element={nameEl} maxlength={80} autocomplete="off" />
 				{/snippet}
 			</Field>
-			<Field
-				id="mesh-group-id"
-				label={t('mesh.group_id_placeholder')}
-				hint={t('settings.general.mesh_group_id_hint')}
-				width="medium"
-			>
-				{#snippet children(f)}
-					<Input
-						{...f}
-						class="mono"
-						bind:value={addId}
-						bind:element={addIdEl}
-						maxlength={64}
-						autocomplete="off"
-						spellcheck={false}
-					/>
-				{/snippet}
-			</Field>
-			<FormStatus message={addStatus.message} tone={addStatus.tone} />
+			{#if isNew}
+				<Field
+					id="mesh-group-id"
+					label={t('mesh.group_id_placeholder')}
+					hint={t('settings.general.mesh_group_id_hint')}
+					width="medium"
+				>
+					{#snippet children(f)}
+						<Input
+							{...f}
+							class="mono"
+							bind:value={form.id}
+							bind:element={idEl}
+							maxlength={64}
+							autocomplete="off"
+							spellcheck={false}
+						/>
+					{/snippet}
+				</Field>
+			{/if}
+			<FormSection title={t('mesh.ask_title')} id="mesh-group-ask">
+				<p class="ask-hint">{t('mesh.ask_hint')}</p>
+				<Switch label={t('devices.filter_type_desktop')} bind:checked={form.ask_desktop} />
+				<Switch label={t('mesh.terminal')} bind:checked={form.ask_terminal} />
+				<Switch label={t('remote_viewer.files')} bind:checked={form.ask_files} />
+			</FormSection>
+			<FormStatus message={formStatus.message} tone={formStatus.tone} />
 		</form>
 		{#snippet footer()}
-			<Button onclick={() => (adding = false)}>{t('actions.cancel')}</Button>
-			<Button type="submit" form="mesh-group-add-form" variant="primary" icon="add" busy={addBusy}
-				>{t('mesh.group_add')}</Button
+			<Button onclick={() => (formOpen = false)}>{t('actions.cancel')}</Button>
+			<Button
+				type="submit"
+				form="mesh-group-form"
+				variant="primary"
+				icon={isNew ? 'add' : undefined}
+				busy={formBusy}>{isNew ? t('mesh.group_add') : t('actions.save')}</Button
 			>
 		{/snippet}
 	</Dialog>
@@ -504,8 +517,8 @@
 		width: 50%;
 		max-width: 0;
 	}
-	.dialog-form {
-		display: flex;
-		flex-direction: column;
+	.ask-hint {
+		margin: 0;
+		color: var(--text-muted);
 	}
 </style>

@@ -6650,7 +6650,20 @@
     "terminal_connected": "Bağlandı.",
     "terminal_sheet_desc": "Cihazda MeshAgent üzerinden bir kabuk. Escape kabuğa gider, Shift+Escape terminali kapatır.",
     "terminal_title": "Uzak terminal",
-    "terminal_title_named": "{id} üzerinde uzak terminal"
+    "terminal_title_named": "{id} üzerinde uzak terminal",
+    "ask_title": "Bilgisayar başındaki kişiye sorulsun",
+    "ask_hint": "Oturum yalnızca 30 saniye içinde izin verilirse açılır. Orada kimse oturum açmamışsa açılmaz.",
+    "ask_guest": "Misafir bağlantısı olan biri",
+    "ask_desktop_question": "{name} bu bilgisayarın ekranına bağlanmak istiyor. İzin verilsin mi?",
+    "ask_terminal_question": "{name} bu bilgisayarda komut satırı açmak istiyor. İzin verilsin mi?",
+    "ask_files_question": "{name} bu bilgisayardaki dosyaları açmak istiyor. İzin verilsin mi?",
+    "ask_port_question": "{name} bu bilgisayar üzerinden {target} adresine bağlanmak istiyor. İzin verilsin mi?",
+    "ask_waiting": "Bilgisayar başındaki kişinin yanıtı bekleniyor.",
+    "ask_refused": "Bilgisayar başındaki kişi reddetti.",
+    "ask_timeout": "Bilgisayar başında kimse zamanında yanıt vermedi.",
+    "ask_nobody": "Bilgisayarda izin verebilecek oturum açmış kimse yok.",
+    "ask_failed": "Bilgisayar soruyu gösteremedi.",
+    "ask_cannot": "Bu bilgisayardaki ajan oradaki kişiye soramıyor. Ajanı yeniden başlatın ya da mesh grubu için soruyu kapatın."
   },
   "meta": {
     "direction": "ltr",
@@ -10242,9 +10255,6 @@
       "mesh_group_remove_msg": "\"{name}\" kaldırılsın mı? Yeni .msh dosyaları artık bu grubu kullanamaz.",
       "mesh_group_remove_title": "Mesh grubu kaldırılsın mı?",
       "mesh_group_removed": "Mesh grubu kaldırıldı.",
-      "mesh_group_rename": "Yeniden adlandır",
-      "mesh_group_rename_title": "Mesh grubunu yeniden adlandır",
-      "mesh_group_renamed": "Mesh grubu yeniden adlandırıldı.",
       "mesh_groups_empty": "Henüz mesh grubu yok. .msh dosyası almak için bir grup ekleyin.",
       "mesh_groups_note": "Her grubun kendi .msh dosyası vardır. Bir grubun dosyasıyla kurulan cihazlar o gruba katılır.",
       "mesh_install_step1": "Aşağıdaki .msh dosyasını indirin.",
@@ -10279,7 +10289,10 @@
       "tickets_for_all": "Cihazsız talepler herkes içindir",
       "tickets_for_all_help": "Açık: bazı cihazlarla sınırlı hesaplar, e-postayla gelenler gibi cihaz belirtmeyen her talebi görür. Kapalı: yalnızca kendilerine atanan veya kendilerinin açtığı talepleri görürler.",
       "scope_restricted_warning": "Hiçbir klasöre, gruba veya cihaza erişimi olmayanlar boş bir cihaz listesi görür.",
-      "server_version": "Sunucu sürümü"
+      "server_version": "Sunucu sürümü",
+      "mesh_group_edit_title": "Mesh grubunu düzenleyin",
+      "mesh_group_saved": "Mesh grubu kaydedildi.",
+      "mesh_group_needs_name": "Görünen bir ad girin."
     },
     "inactive_days": "Oturum açılmayan gün sayısı",
     "inactive_days_hint": "{min} ile {max} gün arası.",

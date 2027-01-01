@@ -2,6 +2,7 @@ package meshcentral
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
 	"strings"
@@ -13,6 +14,26 @@ type MeshGroup struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	MeshID string `json:"mesh_id,omitempty"`
+	Asks
+}
+
+// isMesh reports whether raw, the 48 bytes of mesh id an agent sends, is the
+// group's: its bytes, then zeros.
+func (gr MeshGroup) isMesh(raw []byte) bool {
+	id, err := hex.DecodeString(NormalizeMeshIDHex(gr.MeshID))
+	if err != nil || len(id) == 0 || len(id) > len(raw) {
+		return false
+	}
+	return subtle.ConstantTimeCompare(raw[:len(id)], id) == 1 && isZero(raw[len(id):])
+}
+
+// storedMeshID is the mesh id an agent sent, as it is stored for its device.
+func storedMeshID(raw []byte) string {
+	raw = append(append([]byte(nil), raw...), make([]byte, max(0, 48-len(raw)))...)
+	if isZero(raw[16:32]) {
+		return fmt.Sprintf("%x", raw[0:16])
+	}
+	return base64MeshID(raw)
 }
 
 const (

@@ -10,12 +10,13 @@
  *
  * The two terminals of the console:
  *   IoT device     socketConnect(`/api/cdap/devices/${id}/terminal`, cdapAdapter())
- *   MeshAgent      socketConnect(() => meshTerminalUrl(id), meshAdapter())
+ *   MeshAgent      meshTerminal(() => id)
  */
 
 import * as v from 'valibot';
 import { request } from '#lib/api/client.ts';
 import { tf } from '#lib/i18n/i18n.svelte.ts';
+import { askState, asksPerson, askText, saysCannotAsk } from '../client/mesh-ask.ts';
 
 export type TerminalState = 'loading' | 'connecting' | 'open' | 'closed' | 'error';
 
@@ -187,18 +188,22 @@ const MESH_PROTOCOL_TERMINAL = '1';
  * A MeshAgent shell through the MeshCentral relay. The relay says "c" (or
  * "cr") when the agent is there; the browser answers with the protocol
  * number. Terminal bytes are binary both ways; control messages are JSON
- * with the ctrlChannel marker.
+ * with the ctrlChannel marker. asks: the person at the computer is asked
+ * first, and the shell opens after their yes.
  */
-export function meshAdapter(): SocketAdapter {
+export function meshAdapter(asks = false): SocketAdapter {
 	let ready = false;
+	let waiting = asks;
 	const size = (session: TerminalSession) =>
 		JSON.stringify({ ctrlChannel: MESH_CTRL, type: 'termsize', cols: session.cols, rows: session.rows });
 	return {
 		binaryType: 'arraybuffer',
 		open() {
 			ready = false;
+			waiting = asks;
 		},
-		message(data, { session, send }) {
+		message(data, { session, send, end }) {
+			const connected = () => session.status('open', tf('mesh.terminal_connected', 'Connected.'));
 			if (typeof data === 'string') {
 				if (data === 'c' || data === 'cr') {
 					if (ready) return;
@@ -206,9 +211,16 @@ export function meshAdapter(): SocketAdapter {
 					send(MESH_PROTOCOL_TERMINAL);
 					session.clear();
 					send(size(session));
-					session.status('open', tf('mesh.terminal_connected', 'Connected.'));
+					if (waiting) session.status('connecting', askText('waiting'));
+					else connected();
 					return;
 				}
+				const ask = askState(data);
+				if (ask === 'allowed') {
+					waiting = false;
+					connected();
+				} else if (ask && ask !== 'waiting') end('error', askText(ask));
+				if (ask) return;
 				const msg = parseJson(data);
 				if (msg && msg.ctrlChannel === MESH_CTRL && msg.type === 'console' && msg.msg) {
 					session.writeln(YELLOW(str(msg.msg)));
@@ -220,7 +232,8 @@ export function meshAdapter(): SocketAdapter {
 			} else if (ArrayBuffer.isView(data))
 				session.write(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
 		},
-		input: (data) => new TextEncoder().encode(data),
+		// Keys typed while the person is asked must not wait for the shell
+		input: (data) => (waiting ? null : new TextEncoder().encode(data)),
 		resize: (_cols, _rows, { session }) => (ready ? size(session) : null)
 	};
 }
@@ -230,16 +243,18 @@ const MeshTunnel = v.looseObject({
 	data: v.optional(v.looseObject({ browser_url: v.optional(v.string()) }))
 });
 
-/** Opens a relay tunnel for a MeshAgent's terminal and returns its URL */
-export async function meshTerminalUrl(deviceId: string): Promise<string> {
-	const data = v.parse(
-		MeshTunnel,
-		await request(`/api/mesh/devices/${encodeURIComponent(deviceId)}/terminal`, {
-			method: 'POST',
-			query: { relay_base: location.origin + '/' }
-		})
-	);
-	const url = data.browser_url || data.data?.browser_url;
-	if (!url) throw new Error(tf('cdap.terminal_error', 'Terminal connection failed'));
-	return url.startsWith('http') ? url : location.origin + url;
+/** A MeshAgent device's terminal through a relay tunnel */
+export function meshTerminal(deviceId: () => string): TerminalConnect {
+	return async (session) => {
+		const data = v.parse(
+			MeshTunnel,
+			await request(`/api/mesh/devices/${encodeURIComponent(deviceId())}/terminal`, {
+				method: 'POST',
+				query: { relay_base: location.origin + '/' }
+			}).catch(saysCannotAsk)
+		);
+		const url = data.browser_url || data.data?.browser_url;
+		if (!url) throw new Error(tf('cdap.terminal_error', 'Terminal connection failed'));
+		return socketConnect(url, meshAdapter(asksPerson(data)))(session);
+	};
 }

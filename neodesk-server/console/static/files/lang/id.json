@@ -6650,7 +6650,20 @@
     "terminal_connected": "Terhubung.",
     "terminal_sheet_desc": "Shell di perangkat melalui MeshAgent-nya. Escape masuk ke shell, Shift+Escape menutup terminal.",
     "terminal_title": "Terminal jarak jauh",
-    "terminal_title_named": "Terminal jarak jauh di {id}"
+    "terminal_title_named": "Terminal jarak jauh di {id}",
+    "ask_title": "Tanya orang di depan komputer",
+    "ask_hint": "Sesi hanya terbuka jika diizinkan dalam 30 detik. Jika tidak ada yang masuk di sana, sesi tidak terbuka.",
+    "ask_guest": "Seseorang dengan tautan tamu",
+    "ask_desktop_question": "{name} ingin terhubung ke layar komputer ini. Izinkan?",
+    "ask_terminal_question": "{name} ingin membuka baris perintah di komputer ini. Izinkan?",
+    "ask_files_question": "{name} ingin membuka file di komputer ini. Izinkan?",
+    "ask_port_question": "{name} ingin terhubung ke {target} melalui komputer ini. Izinkan?",
+    "ask_waiting": "Menunggu jawaban orang di depan komputer.",
+    "ask_refused": "Orang di depan komputer menolak.",
+    "ask_timeout": "Tidak ada yang menjawab di komputer tepat waktu.",
+    "ask_nobody": "Tidak ada yang masuk di komputer yang bisa mengizinkannya.",
+    "ask_failed": "Komputer tidak dapat menampilkan pertanyaan.",
+    "ask_cannot": "Agen di komputer ini tidak dapat bertanya kepada orang di sana. Mulai ulang agen, atau matikan pertanyaan untuk grup mesh-nya."
   },
   "meta": {
     "direction": "ltr",
@@ -10242,9 +10255,6 @@
       "mesh_group_remove_msg": "Hapus \"{name}\"? File .msh baru tidak dapat lagi memakai grup ini.",
       "mesh_group_remove_title": "Hapus grup mesh?",
       "mesh_group_removed": "Grup mesh dihapus.",
-      "mesh_group_rename": "Ganti nama",
-      "mesh_group_rename_title": "Ganti nama grup mesh",
-      "mesh_group_renamed": "Grup mesh diganti namanya.",
       "mesh_groups_empty": "Belum ada grup mesh. Tambahkan satu untuk mendapatkan file .msh-nya.",
       "mesh_groups_note": "Setiap grup punya file .msh sendiri. Perangkat yang dipasang dengan file suatu grup akan masuk ke grup itu.",
       "mesh_install_step1": "Unduh file .msh di bawah.",
@@ -10279,7 +10289,10 @@
       "tickets_for_all": "Tiket tanpa perangkat untuk semua orang",
       "tickets_for_all_help": "Aktif: akun yang dibatasi pada beberapa perangkat melihat setiap tiket yang tidak menyebut perangkat, misalnya dari email. Nonaktif: mereka hanya melihat yang ditugaskan kepada mereka atau yang mereka buka.",
       "scope_restricted_warning": "Orang tanpa akses ke folder, grup, atau perangkat mana pun akan melihat daftar perangkat kosong.",
-      "server_version": "Versi server"
+      "server_version": "Versi server",
+      "mesh_group_edit_title": "Edit grup mesh",
+      "mesh_group_saved": "Grup mesh disimpan.",
+      "mesh_group_needs_name": "Masukkan nama tampilan."
     },
     "inactive_days": "Hari tanpa masuk",
     "inactive_days_hint": "Dari {min} sampai {max} hari.",

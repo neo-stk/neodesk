@@ -6650,7 +6650,20 @@
     "terminal_connected": "Yhdistetty.",
     "terminal_sheet_desc": "Komentotulkki laitteella sen MeshAgentin kautta. Escape menee komentotulkille, Vaihto+Escape sulkee päätteen.",
     "terminal_title": "Etäterminaali",
-    "terminal_title_named": "Etäpääte: {id}"
+    "terminal_title_named": "Etäpääte: {id}",
+    "ask_title": "Kysy tietokoneen käyttäjältä",
+    "ask_hint": "Vain 30 sekunnin kuluessa annettu lupa avaa istunnon. Jos kukaan ei ole kirjautuneena, se ei avaudu.",
+    "ask_guest": "Joku, jolla on vieraslinkki",
+    "ask_desktop_question": "{name} haluaa muodostaa yhteyden tämän tietokoneen näyttöön. Sallitaanko?",
+    "ask_terminal_question": "{name} haluaa avata komentorivin tällä tietokoneella. Sallitaanko?",
+    "ask_files_question": "{name} haluaa avata tämän tietokoneen tiedostot. Sallitaanko?",
+    "ask_port_question": "{name} haluaa muodostaa tämän tietokoneen kautta yhteyden kohteeseen {target}. Sallitaanko?",
+    "ask_waiting": "Odotetaan tietokoneen käyttäjän vastausta.",
+    "ask_refused": "Tietokoneen käyttäjä kieltäytyi.",
+    "ask_timeout": "Kukaan tietokoneella ei vastannut ajoissa.",
+    "ask_nobody": "Tietokoneelle ei ole kirjautunut ketään, joka voisi antaa luvan.",
+    "ask_failed": "Tietokone ei voinut näyttää kysymystä.",
+    "ask_cannot": "Tämän tietokoneen agentti ei voi kysyä käyttäjältä. Käynnistä agentti uudelleen tai poista kysymys käytöstä sen mesh-ryhmästä."
   },
   "meta": {
     "direction": "ltr",
@@ -10242,9 +10255,6 @@
       "mesh_group_remove_msg": "Poistetaanko \"{name}\"? Uudet .msh-tiedostot eivät voi enää käyttää tätä ryhmää.",
       "mesh_group_remove_title": "Poistetaanko mesh-ryhmä?",
       "mesh_group_removed": "Mesh-ryhmä poistettiin.",
-      "mesh_group_rename": "Nimeä uudelleen",
-      "mesh_group_rename_title": "Nimeä mesh-ryhmä uudelleen",
-      "mesh_group_renamed": "Mesh-ryhmä nimettiin uudelleen.",
       "mesh_groups_empty": "Ei vielä mesh-ryhmiä. Lisää ryhmä saadaksesi sille .msh-tiedoston.",
       "mesh_groups_note": "Jokaisella ryhmällä on oma .msh-tiedosto. Ryhmän tiedostolla asennetut laitteet liittyvät siihen ryhmään.",
       "mesh_install_step1": "Lataa .msh-tiedosto alta.",
@@ -10279,7 +10289,10 @@
       "tickets_for_all": "Tiketit ilman laitetta ovat kaikille",
       "tickets_for_all_help": "Päällä: tilit, jotka on rajattu tiettyihin laitteisiin, näkevät jokaisen tiketin, jossa ei mainita laitetta, kuten sähköposteista avatut. Pois: ne näkevät vain itselleen osoitetut tai itse avaamansa.",
       "scope_restricted_warning": "Henkilöt, joilla ei ole pääsyä mihinkään kansioon, ryhmään tai laitteeseen, näkevät tyhjän laiteluettelon.",
-      "server_version": "Palvelimen versio"
+      "server_version": "Palvelimen versio",
+      "mesh_group_edit_title": "Muokkaa mesh-ryhmää",
+      "mesh_group_saved": "Mesh-ryhmä tallennettu.",
+      "mesh_group_needs_name": "Anna näyttönimi."
     },
     "inactive_days": "Päiviä ilman kirjautumista",
     "inactive_days_hint": "{min}–{max} päivää.",

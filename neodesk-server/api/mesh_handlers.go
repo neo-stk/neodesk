@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"regexp"
@@ -62,7 +63,14 @@ func (s *Server) handleMeshGroupsSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Groups []meshcentral.MeshGroup `json:"groups"`
+		Groups []struct {
+			meshcentral.MeshGroup
+			// A group saved without one of these keeps what it has, so an
+			// older script doesn't turn the question off
+			AskDesktop  *bool `json:"ask_desktop"`
+			AskTerminal *bool `json:"ask_terminal"`
+			AskFiles    *bool `json:"ask_files"`
+		} `json:"groups"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
@@ -84,11 +92,51 @@ func (s *Server) handleMeshGroupsSave(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "The default group can't be removed"})
 		return
 	}
-	if err := s.meshGw.SaveGroups(body.Groups); err != nil {
+	before, err := s.meshGw.ListGroups()
+	if err != nil {
+		log.Printf("[mesh] %v", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
+	asked := map[string]meshcentral.Asks{}
+	for _, g := range before {
+		asked[g.ID] = g.Asks
+	}
+	groups := make([]meshcentral.MeshGroup, len(body.Groups))
+	for i, g := range body.Groups {
+		groups[i] = g.MeshGroup
+		groups[i].Asks = asked[g.ID]
+		for _, one := range []struct {
+			sent *bool
+			to   *bool
+		}{{g.AskDesktop, &groups[i].Asks.Desktop}, {g.AskTerminal, &groups[i].Asks.Terminal}, {g.AskFiles, &groups[i].Asks.Files}} {
+			if one.sent != nil {
+				*one.to = *one.sent
+			}
+		}
+	}
+	if err := s.meshGw.SaveGroups(groups); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	for _, g := range groups {
+		s.auditAsks(r, audit.ActionConfigChanged, "mesh_group:"+g.ID, "mesh_ask_changed", asked[g.ID], g.Asks)
+		delete(asked, g.ID)
+	}
+	for id, was := range asked {
+		s.auditAsks(r, audit.ActionConfigChanged, "mesh_group:"+id, "mesh_ask_changed", was, meshcentral.Asks{})
+	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// auditAsks notes a change of what the person at a computer is asked for.
+func (s *Server) auditAsks(r *http.Request, action audit.Action, target, event string, before, after meshcentral.Asks) {
+	if s.auditLog == nil || before == after {
+		return
+	}
+	s.auditLog.Log(action, usernameFromRequest(r), target, map[string]string{
+		"event": event, "asked_before": before.Names(), "asked_after": after.Names(),
+	})
 }
 
 // meshGroupIDPattern is a group ID: a short name without spaces.
@@ -170,13 +218,24 @@ func (s *Server) handleMeshDesktopTunnel(w http.ResponseWriter, r *http.Request)
 		relayBase += "/"
 	}
 	relayID, browserURL, err := s.meshGw.CreateDesktopTunnel(r.Context(), peerID, username, relayBase, record, viewOnly, holds)
+	s.answerTunnel(w, relayID, browserURL, err)
+}
+
+// answerTunnel answers the routes that open a tunnel: its address, and whether
+// the person at the computer is asked before anything comes through it.
+func (s *Server) answerTunnel(w http.ResponseWriter, relayID, browserURL string, err error) {
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		body := map[string]string{"error": err.Error()}
+		if errors.Is(err, meshcentral.ErrCannotAsk) {
+			body["code"] = "agent_cannot_ask"
+		}
+		writeJSON(w, http.StatusBadRequest, body)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{
+	writeJSON(w, http.StatusOK, map[string]any{
 		"relay_id":    relayID,
 		"browser_url": browserURL,
+		"asks_person": s.meshGw.RelayAsks(relayID),
 	})
 }
 
@@ -230,14 +289,7 @@ func (s *Server) handleMeshTerminalTunnel(w http.ResponseWriter, r *http.Request
 		relayBase += "/"
 	}
 	relayID, browserURL, err := s.meshGw.CreateTerminalTunnel(peerID, username, relayBase)
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]string{
-		"relay_id":    relayID,
-		"browser_url": browserURL,
-	})
+	s.answerTunnel(w, relayID, browserURL, err)
 }
 
 func (s *Server) handleMeshFilesTunnel(w http.ResponseWriter, r *http.Request) {
@@ -255,14 +307,7 @@ func (s *Server) handleMeshFilesTunnel(w http.ResponseWriter, r *http.Request) {
 		relayBase += "/"
 	}
 	relayID, browserURL, err := s.meshGw.CreateFilesTunnel(peerID, username, relayBase)
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]string{
-		"relay_id":    relayID,
-		"browser_url": browserURL,
-	})
+	s.answerTunnel(w, relayID, browserURL, err)
 }
 
 func (s *Server) handleMeshTcpRelay(w http.ResponseWriter, r *http.Request) {
@@ -288,14 +333,7 @@ func (s *Server) handleMeshTcpRelay(w http.ResponseWriter, r *http.Request) {
 		relayBase += "/"
 	}
 	relayID, browserURL, err := s.meshGw.CreateTcpRelayTunnel(peerID, username, relayBase, body.Host, body.Port)
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]string{
-		"relay_id":    relayID,
-		"browser_url": browserURL,
-	})
+	s.answerTunnel(w, relayID, browserURL, err)
 }
 
 func (s *Server) handleMeshUdpRelay(w http.ResponseWriter, r *http.Request) {
@@ -321,14 +359,7 @@ func (s *Server) handleMeshUdpRelay(w http.ResponseWriter, r *http.Request) {
 		relayBase += "/"
 	}
 	relayID, browserURL, err := s.meshGw.CreateUdpRelayTunnel(peerID, username, relayBase, body.Host, body.Port)
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]string{
-		"relay_id":    relayID,
-		"browser_url": browserURL,
-	})
+	s.answerTunnel(w, relayID, browserURL, err)
 }
 
 func (s *Server) handleMeshPower(w http.ResponseWriter, r *http.Request) {
@@ -566,9 +597,16 @@ func (s *Server) handleMeshDeviceGroup(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
 		return
 	}
-	if err := s.meshGw.AssignDeviceGroup(peerID, body.GroupID); err != nil {
+	before, err := s.meshGw.DeviceAsks(peerID)
+	if err == nil {
+		err = s.meshGw.AssignDeviceGroup(peerID, body.GroupID)
+	}
+	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
+	}
+	if after, err := s.meshGw.DeviceAsks(peerID); err == nil {
+		s.auditAsks(r, audit.ActionPeerUpdated, peerID, "mesh_group_moved", before, after)
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "group_id": body.GroupID})
 }

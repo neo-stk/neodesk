@@ -6644,7 +6644,20 @@
     "terminal_connected": "接続しました。",
     "terminal_sheet_desc": "MeshAgent 経由のデバイス上のシェルです。Escape はシェルに送られ、Shift+Escape でターミナルを閉じます。",
     "terminal_title": "リモートターミナル",
-    "terminal_title_named": "{id} のリモートターミナル"
+    "terminal_title_named": "{id} のリモートターミナル",
+    "ask_title": "コンピューターの前にいる人に確認する",
+    "ask_hint": "30 秒以内に許可された場合だけセッションが開きます。サインインしている人がいなければ開きません。",
+    "ask_guest": "ゲストリンクを持つ人",
+    "ask_desktop_question": "{name} がこのコンピューターの画面に接続しようとしています。許可しますか？",
+    "ask_terminal_question": "{name} がこのコンピューターでコマンドラインを開こうとしています。許可しますか？",
+    "ask_files_question": "{name} がこのコンピューターのファイルを開こうとしています。許可しますか？",
+    "ask_port_question": "{name} がこのコンピューターを経由して {target} に接続しようとしています。許可しますか？",
+    "ask_waiting": "コンピューターの前にいる人の返事を待っています。",
+    "ask_refused": "コンピューターの前にいる人が拒否しました。",
+    "ask_timeout": "コンピューターの前の誰も時間内に答えませんでした。",
+    "ask_nobody": "許可できる人がコンピューターにサインインしていません。",
+    "ask_failed": "コンピューターが確認を表示できませんでした。",
+    "ask_cannot": "このコンピューターのエージェントは、そこにいる人に確認できません。エージェントを再起動するか、mesh グループの確認をオフにしてください。"
   },
   "meta": {
     "direction": "ltr",
@@ -10236,9 +10249,6 @@
       "mesh_group_remove_msg": "\"{name}\" を削除しますか? 新しい .msh ファイルではこのグループを使えなくなります。",
       "mesh_group_remove_title": "mesh グループを削除しますか?",
       "mesh_group_removed": "mesh グループを削除しました。",
-      "mesh_group_rename": "名前を変更",
-      "mesh_group_rename_title": "mesh グループの名前を変更",
-      "mesh_group_renamed": "mesh グループの名前を変更しました。",
       "mesh_groups_empty": "mesh グループはまだありません。追加するとその .msh ファイルを取得できます。",
       "mesh_groups_note": "グループごとに .msh ファイルがあります。グループのファイルでインストールしたデバイスはそのグループに入ります。",
       "mesh_install_step1": "下の .msh ファイルをダウンロードします。",
@@ -10273,7 +10283,10 @@
       "tickets_for_all": "デバイスのないチケットは全員に表示",
       "tickets_for_all_help": "オン: 一部のデバイスに限定されたアカウントも、メールから作成されたものなど、デバイスのないチケットをすべて表示できます。オフ: 自分に割り当てられたものか自分が作成したものだけを表示します。",
       "scope_restricted_warning": "フォルダー・グループ・デバイスのいずれにもアクセス権がない人には、空のデバイス一覧が表示されます。",
-      "server_version": "サーバーのバージョン"
+      "server_version": "サーバーのバージョン",
+      "mesh_group_edit_title": "mesh グループを編集",
+      "mesh_group_saved": "mesh グループを保存しました。",
+      "mesh_group_needs_name": "表示名を入力してください。"
     },
     "inactive_days": "サインインのない日数",
     "inactive_days_hint": "{min} から {max} 日まで。",

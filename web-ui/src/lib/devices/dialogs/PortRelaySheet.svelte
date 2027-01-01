@@ -5,8 +5,9 @@
   Closing the sheet ends the connection.
 -->
 <script lang="ts">
-	import { meshRelayUrl } from '#lib/api/mesh.ts';
+	import { meshRelay } from '#lib/api/mesh.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
+	import { askState, askText } from '#lib/remote/client/mesh-ask.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FormSection from '#lib/ui/FormSection.svelte';
@@ -68,24 +69,38 @@
 		const connecting = t('mesh.port_connecting');
 		say(connecting);
 		try {
-			const url = await meshRelayUrl(device.id, udp, host.trim() || '127.0.0.1', n);
+			const { url, asks } = await meshRelay(device.id, udp, host.trim() || '127.0.0.1', n);
 			if (mine !== attempt) return;
 			const s = new WebSocket(url);
 			s.binaryType = 'arraybuffer';
 			ws = s;
 			log(connecting);
+			let started = false;
+			const connected = () => {
+				ready = true;
+				const msg = tf('mesh.port_connected', 'Relay ready');
+				log(msg);
+				say(msg, 'ok');
+			};
 			s.onmessage = (ev: MessageEvent) => {
 				if (typeof ev.data === 'string') {
 					if (ev.data === 'c' || ev.data === 'cr') {
-						if (!ready) {
-							ready = true;
-							s.send('14');
-							const msg = tf('mesh.port_connected', 'Relay ready');
-							log(msg);
-							say(msg, 'ok');
-						}
+						if (started) return;
+						started = true;
+						s.send('14');
+						if (asks) say(askText('waiting'));
+						else connected();
 						return;
 					}
+					const ask = askState(ev.data);
+					if (ask === 'allowed') connected();
+					else if (ask && ask !== 'waiting') {
+						const msg = askText(ask);
+						log(msg, true);
+						say(msg, 'error');
+						disconnect();
+					}
+					if (ask) return;
 					log('[text] ' + ev.data);
 					return;
 				}

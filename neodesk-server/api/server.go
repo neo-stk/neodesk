@@ -531,6 +531,14 @@ func (s *Server) SetMeshGateway(gw *meshcentral.Gateway) {
 	}
 }
 
+// SetMeshAskLanguage gives the MeshCentral gateway the language of the question
+// to the person at a computer.
+func (s *Server) SetMeshAskLanguage(language func() string) {
+	if s.meshGw != nil {
+		s.meshGw.SetAskLanguage(language)
+	}
+}
+
 // InitLDAP initializes the LDAP provider from the database configuration,
 // or gives the running one the settings another instance changed. While
 // they can't be read, a new provider is off and a running one keeps what it

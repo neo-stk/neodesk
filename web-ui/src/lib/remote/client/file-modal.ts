@@ -648,9 +648,11 @@ export class FileTransferModal {
 			this._renderRemoteLoading(t('remote.file_loading', 'Loading…'));
 			this._setDropzoneEnabled(false);
 		});
-		on('file_connecting', () => {
+		on('file_connecting', (data?: { text?: string }) => {
 			if (!this._remoteEntries.length) {
-				this._renderRemoteLoading(t('remote.file_connecting', 'Connecting file transfer session…'));
+				this._renderRemoteLoading(
+					data?.text || t('remote.file_connecting', 'Connecting file transfer session…')
+				);
 			}
 			this._setDropzoneEnabled(false);
 		});

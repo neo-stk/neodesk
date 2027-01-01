@@ -6644,7 +6644,20 @@
     "terminal_connected": "已連線。",
     "terminal_sheet_desc": "透過裝置的 MeshAgent 開啟的 Shell。Escape 會送到 Shell，Shift+Escape 關閉終端機。",
     "terminal_title": "遠端終端機",
-    "terminal_title_named": "{id} 上的遠端終端機"
+    "terminal_title_named": "{id} 上的遠端終端機",
+    "ask_title": "詢問電腦前的人",
+    "ask_hint": "只有在 30 秒內獲得允許，工作階段才會開啟。如果那裡沒有人登入，就不會開啟。",
+    "ask_guest": "持有訪客連結的人",
+    "ask_desktop_question": "{name} 想連線到這台電腦的畫面。允許嗎？",
+    "ask_terminal_question": "{name} 想在這台電腦上開啟命令列。允許嗎？",
+    "ask_files_question": "{name} 想開啟這台電腦上的檔案。允許嗎？",
+    "ask_port_question": "{name} 想透過這台電腦連線到 {target}。允許嗎？",
+    "ask_waiting": "正在等待電腦前的人回答。",
+    "ask_refused": "電腦前的人拒絕了。",
+    "ask_timeout": "電腦前沒有人及時回答。",
+    "ask_nobody": "電腦上沒有人登入，因此沒有人可以允許。",
+    "ask_failed": "電腦無法顯示詢問。",
+    "ask_cannot": "這台電腦上的代理程式無法詢問那裡的人。請重新啟動代理程式，或為其 mesh 群組關閉詢問。"
   },
   "meta": {
     "author": "UNITRONIX (recreated under AGPL-3.0)",
@@ -10240,9 +10253,6 @@
       "mesh_group_remove_msg": "要移除「{name}」嗎？新的 .msh 檔案將無法再使用此群組。",
       "mesh_group_remove_title": "要移除 mesh 群組嗎？",
       "mesh_group_removed": "已移除 mesh 群組。",
-      "mesh_group_rename": "重新命名",
-      "mesh_group_rename_title": "重新命名 mesh 群組",
-      "mesh_group_renamed": "已重新命名 mesh 群組。",
       "mesh_groups_empty": "尚無 mesh 群組。新增一個即可取得其 .msh 檔案。",
       "mesh_groups_note": "每個群組都有自己的 .msh 檔案。用某群組檔案安裝的裝置會加入該群組。",
       "mesh_install_step1": "下載下方的 .msh 檔案。",
@@ -10277,7 +10287,10 @@
       "tickets_for_all": "沒有裝置的工單所有人可見",
       "tickets_for_all_help": "開啟：僅限部分裝置的帳戶可以看到所有未指明裝置的工單，例如來自郵件的工單。關閉：只能看到指派給自己或由自己建立的工單。",
       "scope_restricted_warning": "沒有任何資料夾、群組或裝置存取權的人會看到空白的裝置清單。",
-      "server_version": "伺服器版本"
+      "server_version": "伺服器版本",
+      "mesh_group_edit_title": "編輯 mesh 群組",
+      "mesh_group_saved": "已儲存 mesh 群組。",
+      "mesh_group_needs_name": "請輸入顯示名稱。"
     },
     "inactive_days": "未登入天數",
     "inactive_days_hint": "{min} 到 {max} 天。",

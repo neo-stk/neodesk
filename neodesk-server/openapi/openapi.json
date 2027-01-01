@@ -129599,6 +129599,18 @@
      "mesh_id": {
       "type": "string",
       "description": "The MeshCentral group ID, 96 hexadecimal characters; made by the server when missing"
+     },
+     "ask_desktop": {
+      "type": "boolean",
+      "description": "Ask the person at the computer before a desktop session. Left out when saving, the group keeps what it has; off in a new group"
+     },
+     "ask_terminal": {
+      "type": "boolean",
+      "description": "Ask the person at the computer before a terminal session. Left out when saving, the group keeps what it has; off in a new group"
+     },
+     "ask_files": {
+      "type": "boolean",
+      "description": "Ask the person at the computer before a files session. Left out when saving, the group keeps what it has; off in a new group"
      }
     },
     "required": [
@@ -129649,6 +129661,10 @@
      "browser_url": {
       "type": "string",
       "description": "The relay address the browser connects to"
+     },
+     "asks_person": {
+      "type": "boolean",
+      "description": "The person at the computer is asked first. Nothing of the computer comes through the relay until they allow it; a message {\"ctrlChannel\": \"102938\", \"type\": \"ask\", \"state\": ...} says what came of it: waiting, allowed, refused, timeout, nobody or failed"
      }
     },
     "description": "A relay the mesh agent of the device was asked to open."
@@ -131747,6 +131763,10 @@
      "error": {
       "type": "string",
       "description": "What went wrong, in English"
+     },
+     "code": {
+      "type": "string",
+      "description": "agent_cannot_ask when a mesh session needs a question to the person at the computer and the agent there can't ask it; left out otherwise"
      }
     },
     "required": [

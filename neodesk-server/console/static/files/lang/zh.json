@@ -6644,7 +6644,20 @@
     "terminal_connected": "已连接。",
     "terminal_sheet_desc": "通过设备的 MeshAgent 打开的 Shell。Escape 会发送到 Shell，Shift+Escape 关闭终端。",
     "terminal_title": "远程终端",
-    "terminal_title_named": "{id} 上的远程终端"
+    "terminal_title_named": "{id} 上的远程终端",
+    "ask_title": "询问电脑前的人",
+    "ask_hint": "只有在 30 秒内得到允许，会话才会打开。如果那里没有人登录，会话不会打开。",
+    "ask_guest": "持有访客链接的人",
+    "ask_desktop_question": "{name} 想连接到这台电脑的屏幕。允许吗？",
+    "ask_terminal_question": "{name} 想在这台电脑上打开命令行。允许吗？",
+    "ask_files_question": "{name} 想打开这台电脑上的文件。允许吗？",
+    "ask_port_question": "{name} 想通过这台电脑连接到 {target}。允许吗？",
+    "ask_waiting": "正在等待电脑前的人回答。",
+    "ask_refused": "电脑前的人拒绝了。",
+    "ask_timeout": "电脑前没有人及时回答。",
+    "ask_nobody": "电脑上没有人登录，因此没有人可以允许。",
+    "ask_failed": "电脑无法显示询问。",
+    "ask_cannot": "这台电脑上的代理无法询问那里的人。请重启代理，或为其 mesh 组关闭询问。"
   },
   "meta": {
     "direction": "ltr",
@@ -10236,9 +10249,6 @@
       "mesh_group_remove_msg": "要移除“{name}”吗？新的 .msh 文件将无法再使用此组。",
       "mesh_group_remove_title": "要移除 mesh 组吗？",
       "mesh_group_removed": "已移除 mesh 组。",
-      "mesh_group_rename": "重命名",
-      "mesh_group_rename_title": "重命名 mesh 组",
-      "mesh_group_renamed": "已重命名 mesh 组。",
       "mesh_groups_empty": "尚无 mesh 组。添加一个即可获取其 .msh 文件。",
       "mesh_groups_note": "每个组都有自己的 .msh 文件。用某组文件安装的设备会加入该组。",
       "mesh_install_step1": "下载下方的 .msh 文件。",
@@ -10273,7 +10283,10 @@
       "tickets_for_all": "没有设备的工单对所有人可见",
       "tickets_for_all_help": "开启：仅限部分设备的账户可以看到所有未指明设备的工单，例如来自邮件的工单。关闭：只能看到分配给自己或由自己创建的工单。",
       "scope_restricted_warning": "没有任何文件夹、组或设备访问权限的人会看到空的设备列表。",
-      "server_version": "服务器版本"
+      "server_version": "服务器版本",
+      "mesh_group_edit_title": "编辑 mesh 组",
+      "mesh_group_saved": "已保存 mesh 组。",
+      "mesh_group_needs_name": "请输入显示名称。"
     },
     "inactive_days": "未登录天数",
     "inactive_days_hint": "{min} 到 {max} 天。",

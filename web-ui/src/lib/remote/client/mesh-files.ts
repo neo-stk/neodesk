@@ -5,6 +5,7 @@ import { asRecord } from './cdap-filetransfer.ts';
 import { fieldOf } from './fields.ts';
 import { RDFileTransfer } from './filetransfer.ts';
 import { foldersFirst } from './local-files.ts';
+import { askState, asksPerson, askText, cannotAsk } from './mesh-ask.ts';
 import { page } from './page.ts';
 
 const CTRL = '102938';
@@ -50,6 +51,8 @@ export type MeshTransfer = MeshDownload | MeshUpload;
 /** The events the transfer emits through its session, and their data */
 export interface MeshFileEvents {
 	file_browsing: { path: string };
+	/** text: what it waits for */
+	file_connecting: { text: string };
 	file_browse_timeout: { path: string };
 	file_connect_error: { error: unknown };
 	file_dir: { path: string; entries: MeshFileEntry[] };
@@ -225,12 +228,20 @@ export class MeshFileTransfer {
 			);
 			if (!resp.ok) {
 				const err: unknown = await resp.json().catch(() => ({}));
+				if (cannotAsk(err)) throw new Error(askText('cannot'));
 				throw new Error(String(fieldOf(err, 'error') || 'Mesh files tunnel failed'));
 			}
 			const data: unknown = await resp.json();
 			const url = fieldOf(data, 'browser_url') || fieldOf(fieldOf(data, 'data'), 'browser_url');
 			if (!url || typeof url !== 'string') throw new Error('No mesh relay URL');
 			const wsUrl = url.indexOf('http') === 0 ? url.replace(/^http/, 'ws') : window.location.origin + url;
+
+			const asks = asksPerson(data);
+			if (asks) {
+				// The person gets their time; a browse that waits for them has not timed out
+				if (this._browseTimeout) clearTimeout(this._browseTimeout);
+				this._emit('file_connecting', { text: askText('waiting') });
+			}
 
 			return new Promise<void>((resolve, reject) => {
 				const ws = new WebSocket(wsUrl);
@@ -242,36 +253,48 @@ export class MeshFileTransfer {
 					reject(new Error('Mesh files relay error'));
 				};
 				ws.onclose = () => {
+					reject(new Error('Mesh files relay closed'));
 					if (this._ws !== ws) return;
 					this._relayReady = false;
 					this._ws = null;
 					// The rest of the running transfer never comes
 					if (this._active != null) this._failTransfer(this._active);
 				};
+				let started = false;
+				const ready = () => {
+					this._relayReady = true;
+					resolve();
+				};
 				ws.onmessage = (ev: MessageEvent<unknown>) => {
 					if (typeof ev.data === 'string') {
 						if (ev.data === 'c' || ev.data === 'cr') {
-							if (!this._relayReady) {
-								this._relayReady = true;
-								ws.send(PROTOCOL);
-								resolve();
-							}
+							if (started) return;
+							started = true;
+							ws.send(PROTOCOL);
+							if (!asks) ready();
+							return;
 						}
+						const ask = askState(ev.data);
+						if (ask === 'allowed') ready();
+						else if (ask && ask !== 'waiting') reject(new Error(askText(ask)));
 						return;
 					}
 					if (ev.data instanceof ArrayBuffer || ArrayBuffer.isView(ev.data)) this._onBinary(ev.data);
 				};
 
-				setTimeout(() => {
-					if (!this._relayReady) {
-						reject(new Error('Mesh files relay timeout'));
-						try {
-							ws.close();
-						} catch {
-							/* ignore */
+				setTimeout(
+					() => {
+						if (!this._relayReady) {
+							reject(new Error('Mesh files relay timeout'));
+							try {
+								ws.close();
+							} catch {
+								/* ignore */
+							}
 						}
-					}
-				}, 30000);
+					},
+					asks ? 60000 : 30000
+				);
 			});
 		})().finally(() => {
 			this._connecting = null;
@@ -410,16 +433,20 @@ export class MeshFileTransfer {
 		const dir = path != null ? path : '';
 		this._emit('file_browsing', { path: dir });
 		this._browseTimedOut = false;
-		if (this._browseTimeout) clearTimeout(this._browseTimeout);
-		this._browseTimeout = setTimeout(() => {
-			if (!this._browseTimedOut) {
-				this._browseTimedOut = true;
-				this._emit('file_browse_timeout', { path: dir });
-			}
-		}, 8000);
+		const limit = () => {
+			if (this._browseTimeout) clearTimeout(this._browseTimeout);
+			this._browseTimeout = setTimeout(() => {
+				if (!this._browseTimedOut) {
+					this._browseTimedOut = true;
+					this._emit('file_browse_timeout', { path: dir });
+				}
+			}, 8000);
+		};
+		limit();
 
 		this._ensureConnected()
 			.then(() => {
+				limit();
 				const reqid = this._nextReqId++;
 				this._sendJson({ action: 'ls', path: dir, reqid: reqid });
 			})

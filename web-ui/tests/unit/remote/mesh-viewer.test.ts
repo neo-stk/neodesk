@@ -286,12 +286,12 @@ class FakeSocket {
 }
 
 describe('remote viewer with a mesh session', () => {
-	function meshViewer() {
+	function meshViewer(answer: object = {}) {
 		FakeSocket.made = [];
 		vi.stubGlobal('WebSocket', FakeSocket);
 		vi.stubGlobal(
 			'fetch',
-			vi.fn(async () => ({ ok: true, json: async () => ({ browser_url: '/ws/mesh/relay' }) }))
+			vi.fn(async () => ({ ok: true, json: async () => ({ browser_url: '/ws/mesh/relay', ...answer }) }))
 		);
 		const d = {
 			success: true,
@@ -327,6 +327,29 @@ describe('remote viewer with a mesh session', () => {
 		expect(desktopOf(s)._statsTimer).not.toBeNull();
 		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', keyCode: 65 }));
 		expect(FakeSocket.made[0]!.keyPackets()).toHaveLength(1);
+	});
+
+	test.each([
+		['allowed', 'streaming'],
+		['refused', 'failed'],
+		['timeout', 'failed'],
+		['nobody', 'failed']
+	])('a session that asks the person first: %s', async (state, view) => {
+		const { open } = meshViewer({ asks_person: true });
+		const s = open('mesh01');
+		await vi.waitFor(() => expect(FakeSocket.made).toHaveLength(1));
+		const socket = FakeSocket.made[0]!;
+		const say = (x: string) =>
+			socket.receive(JSON.stringify({ ctrlChannel: '102938', type: 'ask', state: x }));
+		socket.receive('c');
+		say('waiting');
+		expect(s.view).toBe('connecting');
+		expect(s.awaitingConsent).toBe(true);
+		say(state);
+		if (view === 'failed') socket.onclose?.();
+		expect(s.view).toBe(view);
+		expect(s.awaitingConsent).toBe(false);
+		if (view === 'failed') expect(s.statusText).toBe(`mesh.ask_${state}`);
 	});
 
 	test('a session the server stops recording says so and goes on', async () => {
@@ -478,7 +501,7 @@ describe('remote viewer with a mesh session', () => {
 		const ms = new g.MeshSession(document.createElement('canvas'), { deviceId: 'mesh01' });
 		const connecting = ms.connect();
 		ms.disconnect();
-		answer({ ok: true, json: async () => ({ browser_url: '/ws/mesh/relay' }) });
+		answer({ ok: true, json: async () => ({ browser_url: '/ws/mesh/relay', ...answer }) });
 		await connecting;
 		expect(FakeSocket.made).toHaveLength(0);
 	});

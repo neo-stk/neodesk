@@ -6644,7 +6644,20 @@
     "terminal_connected": "연결되었습니다.",
     "terminal_sheet_desc": "MeshAgent를 통한 장치의 셸입니다. Escape는 셸로 전달되고 Shift+Escape는 터미널을 닫습니다.",
     "terminal_title": "원격 터미널",
-    "terminal_title_named": "{id}의 원격 터미널"
+    "terminal_title_named": "{id}의 원격 터미널",
+    "ask_title": "컴퓨터 앞의 사람에게 묻기",
+    "ask_hint": "30초 안에 허용해야만 세션이 열립니다. 로그인한 사람이 없으면 열리지 않습니다.",
+    "ask_guest": "게스트 링크를 가진 사람",
+    "ask_desktop_question": "{name} 님이 이 컴퓨터의 화면에 연결하려고 합니다. 허용할까요?",
+    "ask_terminal_question": "{name} 님이 이 컴퓨터에서 명령줄을 열려고 합니다. 허용할까요?",
+    "ask_files_question": "{name} 님이 이 컴퓨터의 파일을 열려고 합니다. 허용할까요?",
+    "ask_port_question": "{name} 님이 이 컴퓨터를 거쳐 {target}에 연결하려고 합니다. 허용할까요?",
+    "ask_waiting": "컴퓨터 앞의 사람이 답하기를 기다리는 중입니다.",
+    "ask_refused": "컴퓨터 앞의 사람이 거부했습니다.",
+    "ask_timeout": "컴퓨터 앞에서 아무도 제때 답하지 않았습니다.",
+    "ask_nobody": "허용해 줄 사람이 컴퓨터에 로그인해 있지 않습니다.",
+    "ask_failed": "컴퓨터가 질문을 표시하지 못했습니다.",
+    "ask_cannot": "이 컴퓨터의 에이전트는 그곳의 사람에게 물을 수 없습니다. 에이전트를 다시 시작하거나 해당 mesh 그룹에서 질문을 끄세요."
   },
   "meta": {
     "direction": "ltr",
@@ -10236,9 +10249,6 @@
       "mesh_group_remove_msg": "\"{name}\"을(를) 제거할까요? 새 .msh 파일은 더 이상 이 그룹을 사용할 수 없습니다.",
       "mesh_group_remove_title": "mesh 그룹을 제거할까요?",
       "mesh_group_removed": "mesh 그룹을 제거했습니다.",
-      "mesh_group_rename": "이름 바꾸기",
-      "mesh_group_rename_title": "mesh 그룹 이름 바꾸기",
-      "mesh_group_renamed": "mesh 그룹 이름을 바꿨습니다.",
       "mesh_groups_empty": "아직 mesh 그룹이 없습니다. 그룹을 추가하면 .msh 파일을 받을 수 있습니다.",
       "mesh_groups_note": "그룹마다 고유한 .msh 파일이 있습니다. 그룹의 파일로 설치한 장치는 그 그룹에 들어갑니다.",
       "mesh_install_step1": "아래에서 .msh 파일을 다운로드합니다.",
@@ -10273,7 +10283,10 @@
       "tickets_for_all": "장치가 없는 티켓은 모두에게 표시",
       "tickets_for_all_help": "켜짐: 일부 장치로 제한된 계정도 메일로 만들어진 티켓처럼 장치가 없는 모든 티켓을 봅니다. 꺼짐: 자신에게 배정되었거나 직접 만든 티켓만 봅니다.",
       "scope_restricted_warning": "폴더, 그룹, 장치 어디에도 접근 권한이 없는 사람에게는 빈 장치 목록이 보입니다.",
-      "server_version": "서버 버전"
+      "server_version": "서버 버전",
+      "mesh_group_edit_title": "mesh 그룹 편집",
+      "mesh_group_saved": "mesh 그룹을 저장했습니다.",
+      "mesh_group_needs_name": "표시 이름을 입력하세요."
     },
     "inactive_days": "로그인하지 않은 일수",
     "inactive_days_hint": "{min}일에서 {max}일까지.",

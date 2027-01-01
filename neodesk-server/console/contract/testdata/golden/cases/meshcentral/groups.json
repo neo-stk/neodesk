@@ -121,6 +121,9 @@
     "json": {
      "groups": [
       {
+       "ask_desktop": false,
+       "ask_files": false,
+       "ask_terminal": false,
        "id": "default",
        "mesh_id": "<volatile>",
        "name": "Default Mesh"
