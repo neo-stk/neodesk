@@ -16,6 +16,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/central"
 	"github.com/neodeskapp/neodesk/neodesk-server/sites"
 )
@@ -157,7 +158,7 @@ func (s *Service) DeviceSite(deviceID, ip string) *SiteRef {
 	if s == nil || deviceID == "" {
 		return nil
 	}
-	site := s.Sites().DeviceSite(deviceID, sites.ParseIP(ip))
+	site := s.Sites().DeviceSite(deviceID, clientaddr.ParseIP(ip))
 	if site == nil {
 		return nil
 	}

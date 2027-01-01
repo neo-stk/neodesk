@@ -4,6 +4,8 @@ import (
 	"net"
 	"net/url"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 )
 
 // ProtectedAddresses are the hosts and addresses Wazuh's active response
@@ -42,7 +44,7 @@ func (s *Server) ProtectedAddresses(deviceID string) map[string]string {
 		}
 	}
 	if peer, err := s.db.GetPeer(deviceID); err == nil && peer != nil {
-		if ip := peerAddress(peer.IP); ip != nil {
+		if ip := clientaddr.ParseIP(peer.IP); ip != nil {
 			add(ip.String(), "device_address")
 		}
 	}

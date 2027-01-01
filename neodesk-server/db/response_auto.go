@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 )
 
 // The outcomes of an automatic response (ResponseAutoEntry.Outcome).
@@ -212,11 +214,7 @@ func (r *responseStore) RecentAddressUse(ip string, since time.Time) (devices, c
 		return 0, 0, nil
 	}
 	same := func(v string) bool {
-		v = strings.TrimSpace(v)
-		if host, _, err := net.SplitHostPort(v); err == nil {
-			v = host
-		}
-		got := net.ParseIP(strings.Trim(v, "[]"))
+		got := clientaddr.ParseIP(v)
 		return got != nil && got.Equal(want)
 	}
 	text := want.String()

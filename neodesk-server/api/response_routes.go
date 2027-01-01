@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 )
 
 // The routes of the response actions (docs/device-response.md). A block
@@ -67,7 +68,7 @@ func (s *Server) responseGuard() ResponseGuard {
 // "wazuh_manager" when it is a connected Wazuh manager's host.
 func (s *Server) protectedReasons(ctx context.Context, peer *db.Peer) []string {
 	var reasons []string
-	ip := peerAddress(peer.IP)
+	ip := clientaddr.ParseIP(peer.IP)
 	if host, err := os.Hostname(); err == nil && sameHostName(host, peer.Hostname) {
 		reasons = append(reasons, "neodesk_server")
 	} else if ip != nil && (ip.IsLoopback() || localAddress(ip)) {
@@ -101,15 +102,6 @@ func (s *Server) protectedReasons(ctx context.Context, peer *db.Peer) []string {
 	}
 	slices.Sort(reasons)
 	return reasons
-}
-
-// peerAddress is the address of a device's last contact, without a port.
-func peerAddress(v string) net.IP {
-	v = strings.TrimSpace(v)
-	if host, _, err := net.SplitHostPort(v); err == nil {
-		v = host
-	}
-	return net.ParseIP(strings.Trim(v, "[]"))
 }
 
 // localAddress reports whether ip is an address of this host.
