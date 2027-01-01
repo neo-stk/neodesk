@@ -35,6 +35,7 @@ import (
 	"net/mail"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -176,9 +177,7 @@ func (s *Server) handleCreateOrg(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(org)
+	writeJSON(w, http.StatusCreated, org)
 }
 
 // GET /api/org
@@ -198,29 +197,21 @@ func (s *Server) handleListOrgs(w http.ResponseWriter, r *http.Request) {
 	// Data scoping: users below the super admin roles only see orgs they
 	// belong to; a caller with an org scope belongs to that org.
 	if !auth.IsSuperAdminRole(userRole) {
-		var filtered []*db.Organization
+		filtered := []*db.Organization{}
 		for _, org := range orgs {
 			if s.inOrg(r, org.ID) {
 				filtered = append(filtered, org)
 			}
 		}
-		if filtered == nil {
-			filtered = []*db.Organization{}
-		}
 		orgs = filtered
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"organizations": orgs})
+	writeJSON(w, http.StatusOK, map[string]interface{}{"organizations": orgs})
 }
 
 // GET /api/org/{id}
 func (s *Server) handleGetOrg(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if id == "" {
-		http.Error(w, `{"error":"id required"}`, http.StatusBadRequest)
-		return
-	}
 
 	org, err := s.db.GetOrganization(id)
 	if err != nil {
@@ -233,17 +224,12 @@ func (s *Server) handleGetOrg(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(org)
+	writeJSON(w, http.StatusOK, org)
 }
 
 // PUT /api/org/{id}
 func (s *Server) handleUpdateOrg(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if id == "" {
-		http.Error(w, `{"error":"id required"}`, http.StatusBadRequest)
-		return
-	}
 
 	org, err := s.db.GetOrganization(id)
 	if err != nil || org == nil {
@@ -276,7 +262,7 @@ func (s *Server) handleUpdateOrg(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": problem})
 			return
 		}
-		body.LogoURL = &logo
+		org.LogoURL = logo
 	}
 	if body.Slug != nil {
 		slug := strings.TrimSpace(strings.ToLower(*body.Slug))
@@ -294,9 +280,6 @@ func (s *Server) handleUpdateOrg(w http.ResponseWriter, r *http.Request) {
 		}
 		org.Slug = slug
 	}
-	if body.LogoURL != nil {
-		org.LogoURL = *body.LogoURL
-	}
 	if body.Settings != nil {
 		org.Settings = *body.Settings
 	}
@@ -307,17 +290,12 @@ func (s *Server) handleUpdateOrg(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(org)
+	writeJSON(w, http.StatusOK, org)
 }
 
 // DELETE /api/org/{id}
 func (s *Server) handleDeleteOrg(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if id == "" {
-		http.Error(w, `{"error":"id required"}`, http.StatusBadRequest)
-		return
-	}
 
 	if !s.orgFound(w, id) {
 		return
@@ -338,10 +316,6 @@ func (s *Server) handleDeleteOrg(w http.ResponseWriter, r *http.Request) {
 // POST /api/org/{id}/users
 func (s *Server) handleCreateOrgUser(w http.ResponseWriter, r *http.Request) {
 	orgID := r.PathValue("id")
-	if orgID == "" {
-		http.Error(w, `{"error":"org_id required"}`, http.StatusBadRequest)
-		return
-	}
 
 	// Verify org exists
 	org, _ := s.db.GetOrganization(orgID)
@@ -408,9 +382,7 @@ func (s *Server) handleCreateOrgUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(user)
+	writeJSON(w, http.StatusCreated, user)
 }
 
 // GET /api/org/{id}/users
@@ -441,8 +413,7 @@ func (s *Server) handleListOrgUsers(w http.ResponseWriter, r *http.Request) {
 		users = filtered
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"users": users})
+	writeJSON(w, http.StatusOK, map[string]interface{}{"users": users})
 }
 
 // orgUserOfPath is the user of the path's organization that the path
@@ -450,10 +421,6 @@ func (s *Server) handleListOrgUsers(w http.ResponseWriter, r *http.Request) {
 // user.
 func (s *Server) orgUserOfPath(w http.ResponseWriter, r *http.Request) *db.OrgUser {
 	uid := r.PathValue("uid")
-	if uid == "" {
-		http.Error(w, `{"error":"user id required"}`, http.StatusBadRequest)
-		return nil
-	}
 	user, err := s.db.GetOrgUser(uid)
 	if err != nil {
 		log.Printf("[org] GetOrgUser error: %v", err)
@@ -511,8 +478,7 @@ func (s *Server) handleUpdateOrgUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(user)
+	writeJSON(w, http.StatusOK, user)
 }
 
 // DELETE /api/org/{id}/users/{uid}
@@ -585,9 +551,7 @@ func (s *Server) handleAssignOrgDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(d)
+	writeJSON(w, http.StatusCreated, d)
 }
 
 // GET /api/org/{id}/devices
@@ -602,18 +566,13 @@ func (s *Server) handleListOrgDevices(w http.ResponseWriter, r *http.Request) {
 	if devices == nil {
 		devices = []*db.OrgDevice{}
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"devices": devices})
+	writeJSON(w, http.StatusOK, map[string]interface{}{"devices": devices})
 }
 
 // DELETE /api/org/{id}/devices/{did}
 func (s *Server) handleUnassignOrgDevice(w http.ResponseWriter, r *http.Request) {
 	orgID := r.PathValue("id")
 	deviceID := r.PathValue("did")
-	if deviceID == "" {
-		http.Error(w, `{"error":"device_id required"}`, http.StatusBadRequest)
-		return
-	}
 	if !s.mayPlaceDevice(w, r, deviceID) {
 		return
 	}
@@ -686,9 +645,7 @@ func (s *Server) handleCreateOrgInvitation(w http.ResponseWriter, r *http.Reques
 	}
 	inv.Token = token
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(inv)
+	writeJSON(w, http.StatusCreated, inv)
 }
 
 // GET /api/org/{id}/invitations
@@ -707,8 +664,7 @@ func (s *Server) handleListOrgInvitations(w http.ResponseWriter, r *http.Request
 	for _, inv := range invs {
 		inv.Token = ""
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"invitations": invs})
+	writeJSON(w, http.StatusOK, map[string]interface{}{"invitations": invs})
 }
 
 // ---------------------------------------------------------------------------
@@ -727,8 +683,7 @@ func (s *Server) handleListOrgSettings(w http.ResponseWriter, r *http.Request) {
 	if settings == nil {
 		settings = []*db.OrgSetting{}
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"settings": settings})
+	writeJSON(w, http.StatusOK, map[string]interface{}{"settings": settings})
 }
 
 // retiredOrgSettings are the connection settings an organization once
@@ -775,8 +730,7 @@ func (s *Server) handleSetOrgSetting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
 // GET /api/org/{id}/address-book
@@ -789,8 +743,7 @@ func (s *Server) handleGetOrgAddressBook(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	enabled := s.orgSharedAddressBookEnabled(orgID)
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"data":    data,
 		"enabled": enabled,
 	})
@@ -836,8 +789,7 @@ func (s *Server) handleSetOrgAddressBook(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
 // ---------------------------------------------------------------------------
@@ -935,8 +887,7 @@ func (s *Server) handleOrgLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"token":  token,
 		"user":   user,
 		"org_id": orgID,
@@ -950,16 +901,6 @@ func (s *Server) handleOrgLogin(w http.ResponseWriter, r *http.Request) {
 
 // policyCategories are the valid policy category names
 var policyCategories = []string{"connection", "features", "security", "network", "update"}
-
-// isPolicyCategory checks if category is valid
-func isPolicyCategory(category string) bool {
-	for _, c := range policyCategories {
-		if c == category {
-			return true
-		}
-	}
-	return false
-}
 
 // GET /api/org/{id}/policy
 func (s *Server) handleGetOrgPolicy(w http.ResponseWriter, r *http.Request) {
@@ -982,8 +923,7 @@ func (s *Server) handleGetOrgPolicy(w http.ResponseWriter, r *http.Request) {
 		result[category] = parsed
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(result)
+	writeJSON(w, http.StatusOK, result)
 }
 
 // orgFound answers 404 for an organization that does not exist and 500 when
@@ -1007,7 +947,7 @@ func (s *Server) handleSetOrgPolicy(w http.ResponseWriter, r *http.Request) {
 	orgID := r.PathValue("id")
 	category := r.PathValue("category")
 
-	if !isPolicyCategory(category) {
+	if !slices.Contains(policyCategories, category) {
 		http.Error(w, `{"error":"invalid policy category"}`, http.StatusBadRequest)
 		return
 	}
@@ -1049,8 +989,7 @@ func (s *Server) handleSetOrgPolicy(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"status":   "ok",
 		"category": category,
 	})
@@ -1083,8 +1022,7 @@ func (s *Server) handleGetEffectivePolicy(w http.ResponseWriter, r *http.Request
 		"policies":  orgPolicies,
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(result)
+	writeJSON(w, http.StatusOK, result)
 }
 
 // GET /api/org/{id}/policy/audit
@@ -1110,8 +1048,7 @@ func (s *Server) handleGetPolicyAudit(w http.ResponseWriter, r *http.Request) {
 		filtered = filtered[:100]
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"entries": filtered})
+	writeJSON(w, http.StatusOK, map[string]interface{}{"entries": filtered})
 }
 
 // GET /api/peers/{id}/policy — effective org policy for a device (agent-facing).
@@ -1123,10 +1060,6 @@ func (s *Server) handleGetPolicyAudit(w http.ResponseWriter, r *http.Request) {
 // any of them may read it.
 func (s *Server) handleGetPeerPolicy(w http.ResponseWriter, r *http.Request) {
 	deviceID := r.PathValue("id")
-	if deviceID == "" {
-		http.Error(w, `{"error":"device id required"}`, http.StatusBadRequest)
-		return
-	}
 
 	orgIDs, err := s.db.DeviceOrgIDs(deviceID)
 	if err != nil {
@@ -1174,8 +1107,7 @@ func (s *Server) handleGetPeerPolicy(w http.ResponseWriter, r *http.Request) {
 		log.Printf("[org] policies of device %s: %v", deviceID, unread)
 		answer["policies_incomplete"] = true
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(answer)
+	writeJSON(w, http.StatusOK, answer)
 }
 
 // errPolicyUnread marks the error of a stored policy that can't be read now,
@@ -1279,10 +1211,6 @@ func withDeviceDefaults(policies map[string]interface{}) {
 // Links an existing server-level user to an organization.
 func (s *Server) handleLinkUserToOrg(w http.ResponseWriter, r *http.Request) {
 	orgID := r.PathValue("id")
-	if orgID == "" {
-		http.Error(w, `{"error":"org_id required"}`, http.StatusBadRequest)
-		return
-	}
 
 	// Verify org exists
 	org, _ := s.db.GetOrganization(orgID)
@@ -1334,9 +1262,7 @@ func (s *Server) handleLinkUserToOrg(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(orgUser)
+	writeJSON(w, http.StatusCreated, orgUser)
 }
 
 // DELETE /api/org/{id}/members/{userId}
@@ -1344,11 +1270,6 @@ func (s *Server) handleLinkUserToOrg(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleUnlinkUserFromOrg(w http.ResponseWriter, r *http.Request) {
 	orgID := r.PathValue("id")
 	userIDStr := r.PathValue("userId")
-
-	if orgID == "" || userIDStr == "" {
-		http.Error(w, `{"error":"org_id and user_id required"}`, http.StatusBadRequest)
-		return
-	}
 
 	var userID int64
 	if _, err := fmt.Sscanf(userIDStr, "%d", &userID); err != nil || userID <= 0 {
@@ -1449,10 +1370,6 @@ func (s *Server) handleSetOrgMemberRole(w http.ResponseWriter, r *http.Request) 
 // Returns server-level users not yet linked to this organization.
 func (s *Server) handleListAvailableUsers(w http.ResponseWriter, r *http.Request) {
 	orgID := r.PathValue("id")
-	if orgID == "" {
-		http.Error(w, `{"error":"org_id required"}`, http.StatusBadRequest)
-		return
-	}
 
 	users, err := s.db.ListUsersNotInOrg(orgID)
 	if err != nil {
@@ -1464,18 +1381,13 @@ func (s *Server) handleListAvailableUsers(w http.ResponseWriter, r *http.Request
 		users = []*db.User{}
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"users": users})
+	writeJSON(w, http.StatusOK, map[string]interface{}{"users": users})
 }
 
 // GET /api/users/{id}/organizations
 // Returns all organizations a server user is linked to.
 func (s *Server) handleListUserOrganizations(w http.ResponseWriter, r *http.Request) {
 	userIDStr := r.PathValue("id")
-	if userIDStr == "" {
-		http.Error(w, `{"error":"user_id required"}`, http.StatusBadRequest)
-		return
-	}
 
 	var userID int64
 	if _, err := fmt.Sscanf(userIDStr, "%d", &userID); err != nil || userID <= 0 {
@@ -1523,18 +1435,13 @@ func (s *Server) handleListUserOrganizations(w http.ResponseWriter, r *http.Requ
 		views = append(views, view)
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"organizations": views})
+	writeJSON(w, http.StatusOK, map[string]interface{}{"organizations": views})
 }
 
 // POST /api/users/{id}/organizations
 // Links a server user to an organization (alternative endpoint).
 func (s *Server) handleAssignUserToOrg(w http.ResponseWriter, r *http.Request) {
 	userIDStr := r.PathValue("id")
-	if userIDStr == "" {
-		http.Error(w, `{"error":"user_id required"}`, http.StatusBadRequest)
-		return
-	}
 
 	var userID int64
 	if _, err := fmt.Sscanf(userIDStr, "%d", &userID); err != nil || userID <= 0 {
@@ -1598,9 +1505,7 @@ func (s *Server) handleAssignUserToOrg(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(orgUser)
+	writeJSON(w, http.StatusCreated, orgUser)
 }
 
 // mayPlaceDevice holds putting a device into an organization, or taking it
