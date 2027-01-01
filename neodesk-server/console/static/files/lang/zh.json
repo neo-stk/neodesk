@@ -6646,7 +6646,7 @@
     "terminal_title": "远程终端",
     "terminal_title_named": "{id} 上的远程终端",
     "ask_title": "询问电脑前的人",
-    "ask_hint": "只有在 30 秒内得到允许，会话才会打开。如果那里没有人登录，会话不会打开。",
+    "ask_hint": "每次会话之前都会询问：桌面、终端、文件和端口中继。只有在 30 秒内得到允许才会打开，因此那里没有人登录时什么都不会打开。",
     "ask_guest": "持有访客链接的人",
     "ask_desktop_question": "{name} 想连接到这台电脑的屏幕。允许吗？",
     "ask_terminal_question": "{name} 想在这台电脑上打开命令行。允许吗？",
@@ -6657,7 +6657,7 @@
     "ask_timeout": "电脑前没有人及时回答。",
     "ask_nobody": "电脑上没有人登录，因此没有人可以允许。",
     "ask_failed": "电脑无法显示询问。",
-    "ask_cannot": "这台电脑上的代理无法询问那里的人。请重启代理，或为其 mesh 组关闭询问。"
+    "ask_cannot": "这台电脑上的 MeshAgent 没有运行 NeoDesk 的部分，因此无法询问那里的人。请重启 MeshAgent。如果没有用，请用其 mesh 组的 .msh 文件重新安装。"
   },
   "meta": {
     "direction": "ltr",

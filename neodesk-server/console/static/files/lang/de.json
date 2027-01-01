@@ -6646,7 +6646,7 @@
     "terminal_title": "Remote-Terminal",
     "terminal_title_named": "Remote-Terminal auf {id}",
     "ask_title": "Person am Computer fragen",
-    "ask_hint": "Nur ein Ja innerhalb von 30 Sekunden öffnet die Sitzung. Ist dort niemand angemeldet, öffnet sie sich nicht.",
+    "ask_hint": "Vor jeder Sitzung: Desktop, Terminal, Dateien und Port-Relays. Nur ein Ja innerhalb von 30 Sekunden öffnet sie, also öffnet sich nichts, solange dort niemand angemeldet ist.",
     "ask_guest": "Jemand mit einem Gastlink",
     "ask_desktop_question": "{name} möchte sich mit dem Bildschirm dieses Computers verbinden. Erlauben?",
     "ask_terminal_question": "{name} möchte eine Kommandozeile auf diesem Computer öffnen. Erlauben?",
@@ -6657,7 +6657,7 @@
     "ask_timeout": "Am Computer hat niemand rechtzeitig geantwortet.",
     "ask_nobody": "Am Computer ist niemand angemeldet, der es erlauben könnte.",
     "ask_failed": "Der Computer konnte die Frage nicht anzeigen.",
-    "ask_cannot": "Der Agent auf diesem Computer kann die Person dort nicht fragen. Starte den Agent neu oder schalte die Frage in seiner Mesh-Gruppe aus."
+    "ask_cannot": "Der MeshAgent auf diesem Computer führt den Teil von NeoDesk nicht aus und kann die Person dort deshalb nicht fragen. Starte den MeshAgent neu. Hilft das nicht, installiere ihn mit der .msh-Datei seiner Mesh-Gruppe noch einmal."
   },
   "meta": {
     "direction": "ltr",

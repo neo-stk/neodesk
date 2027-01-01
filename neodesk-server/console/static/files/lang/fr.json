@@ -6646,7 +6646,7 @@
     "terminal_title": "Terminal distant",
     "terminal_title_named": "Terminal distant sur {id}",
     "ask_title": "Demander à la personne devant l'ordinateur",
-    "ask_hint": "Seul un oui dans les 30 secondes ouvre la session. Si personne n'y est connecté, elle ne s'ouvre pas.",
+    "ask_hint": "Avant chaque session : bureau, terminal, fichiers et relais de ports. Seul un oui dans les 30 secondes l'ouvre ; rien ne s'ouvre donc tant que personne n'y est connecté.",
     "ask_guest": "Une personne avec un lien invité",
     "ask_desktop_question": "{name} veut se connecter à l'écran de cet ordinateur. Autoriser ?",
     "ask_terminal_question": "{name} veut ouvrir une ligne de commande sur cet ordinateur. Autoriser ?",
@@ -6657,7 +6657,7 @@
     "ask_timeout": "Personne n'a répondu à temps devant l'ordinateur.",
     "ask_nobody": "Personne n'est connecté sur l'ordinateur pour l'autoriser.",
     "ask_failed": "L'ordinateur n'a pas pu afficher la question.",
-    "ask_cannot": "L'agent de cet ordinateur ne peut pas interroger la personne sur place. Redémarrez l'agent ou désactivez la question pour son groupe mesh."
+    "ask_cannot": "Sur cet ordinateur, MeshAgent n'exécute pas la partie de NeoDesk et ne peut donc pas interroger la personne sur place. Redémarrez MeshAgent. Si cela ne suffit pas, réinstallez-le avec le fichier .msh de son groupe mesh."
   },
   "meta": {
     "author": "UNITRONIX (recreated under AGPL-3.0)",

@@ -6646,7 +6646,7 @@
     "terminal_title": "Terminal remoto",
     "terminal_title_named": "Terminal remoto em {id}",
     "ask_title": "Perguntar à pessoa no computador",
-    "ask_hint": "Só um sim em 30 segundos abre a sessão. Se ninguém tiver sessão iniciada, ela não abre.",
+    "ask_hint": "Antes de cada sessão: ambiente de trabalho, terminal, ficheiros e relays de portas. Só um sim em 30 segundos a abre, por isso nada abre enquanto ninguém tiver sessão iniciada.",
     "ask_guest": "Alguém com um link de convidado",
     "ask_desktop_question": "{name} quer ligar-se ao ecrã deste computador. Permitir?",
     "ask_terminal_question": "{name} quer abrir uma linha de comandos neste computador. Permitir?",
@@ -6657,7 +6657,7 @@
     "ask_timeout": "Ninguém no computador respondeu a tempo.",
     "ask_nobody": "Não há ninguém com sessão iniciada no computador que o possa permitir.",
     "ask_failed": "O computador não conseguiu mostrar a pergunta.",
-    "ask_cannot": "O agente neste computador não consegue perguntar à pessoa que lá está. Reinicie o agente ou desligue a pergunta no seu grupo mesh."
+    "ask_cannot": "O MeshAgent neste computador não executa a parte do NeoDesk, por isso não consegue perguntar à pessoa que lá está. Reinicie o MeshAgent. Se não ajudar, instale-o de novo com o ficheiro .msh do seu grupo mesh."
   },
   "meta": {
     "direction": "ltr",

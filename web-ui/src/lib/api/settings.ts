@@ -259,19 +259,15 @@ const MeshGroupRow = v.looseObject({
 	id: Text,
 	name: Text,
 	mesh_id: Text,
-	ask_desktop: v.optional(v.boolean(), false),
-	ask_terminal: v.optional(v.boolean(), false),
-	ask_files: v.optional(v.boolean(), false)
+	ask_person: v.optional(v.boolean(), false)
 });
 export interface MeshGroup {
 	id: string;
 	name: string;
 	/** Made by the server; empty until the group is saved */
 	mesh_id: string;
-	/** The person at the computer is asked before a session of this kind */
-	ask_desktop: boolean;
-	ask_terminal: boolean;
-	ask_files: boolean;
+	/** The person at the computer is asked before every session */
+	ask_person: boolean;
 }
 
 export async function getMeshGroups(signal?: AbortSignal): Promise<MeshGroup[]> {
@@ -284,9 +280,7 @@ export async function getMeshGroups(signal?: AbortSignal): Promise<MeshGroup[]> 
 		id: g.id ?? '',
 		name: g.name ?? '',
 		mesh_id: g.mesh_id ?? '',
-		ask_desktop: g.ask_desktop,
-		ask_terminal: g.ask_terminal,
-		ask_files: g.ask_files
+		ask_person: g.ask_person
 	}));
 }
 

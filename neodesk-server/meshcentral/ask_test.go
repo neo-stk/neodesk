@@ -18,11 +18,11 @@ func agentCore(gw *Gateway, peerID string, info map[string]any) {
 	v.(*AgentConn).handleCoreInfo(info)
 }
 
-// askWorld is a relay world whose agent is in a group that asks.
-func askWorld(t *testing.T, asks Asks) *relayWorld {
+// askWorld is a relay world whose agent is in a group that asks, or doesn't.
+func askWorld(t *testing.T, asks bool) *relayWorld {
 	t.Helper()
 	w := newRelayWorld(t, 5*time.Second)
-	if err := w.gw.SaveGroups([]MeshGroup{{ID: "default", Name: "Default", Asks: asks}}); err != nil {
+	if err := w.gw.SaveGroups([]MeshGroup{{ID: "default", Name: "Default", AskPerson: asks}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := w.gw.AssignDeviceGroup("Mpeer0001", "default"); err != nil {
@@ -83,42 +83,35 @@ func TestAMovedDeviceStaysInItsGroup(t *testing.T) {
 	}
 }
 
-// Each switch asks for its own kind of session, a port tunnel for any of them.
+// A group's switch asks before every kind of session, and off before none.
 func TestWhichSessionsAsk(t *testing.T) {
-	kinds := map[string]int{"desktop": relayProtocolKVM, "terminal": relayProtocolTerminal, "files": relayProtocolFiles, "tcp": relayProtocolTCP, "udp": relayProtocolTCP}
-	for name, c := range map[string]struct {
-		asks Asks
-		want string
-	}{
-		"nothing":  {Asks{}, ""},
-		"desktop":  {Asks{Desktop: true}, "desktop tcp udp"},
-		"terminal": {Asks{Terminal: true}, "terminal tcp udp"},
-		"files":    {Asks{Files: true}, "files tcp udp"},
-	} {
-		w := askWorld(t, c.asks)
-		for kind, protocol := range kinds {
-			opts := &TunnelOpts{}
-			switch kind {
-			case "tcp":
-				opts.TCPAddr, opts.TCPPort = "127.0.0.1", 3389
-			case "udp":
-				opts.UDPAddr, opts.UDPPort = "127.0.0.1", 161
-			}
-			id, _, err := w.gw.createRelayTunnel("Mpeer0001", "anna", "/", protocol, kind, false, false, opts)
+	for _, on := range []bool{true, false} {
+		w := askWorld(t, on)
+		for kind, c := range map[string]struct {
+			protocol int
+			opts     TunnelOpts
+		}{
+			"desktop":  {relayProtocolKVM, TunnelOpts{}},
+			"terminal": {relayProtocolTerminal, TunnelOpts{}},
+			"files":    {relayProtocolFiles, TunnelOpts{}},
+			"tcp":      {relayProtocolTCP, TunnelOpts{TCPAddr: "127.0.0.1", TCPPort: 3389}},
+			"udp":      {relayProtocolTCP, TunnelOpts{UDPAddr: "127.0.0.1", UDPPort: 161}},
+		} {
+			id, _, err := w.gw.createRelayTunnel("Mpeer0001", "anna", "/", c.protocol, kind, false, false, &c.opts)
 			if err != nil {
-				t.Fatalf("%s, %s: %v", name, kind, err)
+				t.Fatalf("%s: %v", kind, err)
 			}
-			if got, want := w.gw.RelayAsks(id), strings.Contains(c.want, kind); got != want {
-				t.Errorf("with %s on, a %s session asks: %v, want %v", name, kind, got, want)
+			if got := w.gw.RelayAsks(id); got != on {
+				t.Errorf("with the switch at %v, a %s session asks: %v", on, kind, got)
 			}
 		}
 	}
 }
 
 // An agent without our current core would open the session when it can't show
-// the question, so it gets none while a switch is on.
+// the question, so it gets none while its group asks.
 func TestAnAgentThatCannotAskGetsNoSession(t *testing.T) {
-	w := askWorld(t, Asks{Terminal: true})
+	w := askWorld(t, true)
 	open := func(protocol int) error {
 		_, _, err := w.gw.createRelayTunnel("Mpeer0001", "anna", "/", protocol, "kind", false, false, nil)
 		return err
@@ -131,9 +124,6 @@ func TestAnAgentThatCannotAskGetsNoSession(t *testing.T) {
 		if err := open(relayProtocolTerminal); !errors.Is(err, ErrCannotAsk) {
 			t.Errorf("%s: %v, want the refusal", name, err)
 		}
-		if err := open(relayProtocolFiles); err != nil {
-			t.Errorf("%s, files don't ask: %v", name, err)
-		}
 	}
 }
 
@@ -141,7 +131,7 @@ func TestAnAgentThatCannotAskGetsNoSession(t *testing.T) {
 // whatever the agent sends, and the audit log has the answer.
 func TestNothingComesThroughBeforeAYes(t *testing.T) {
 	for _, state := range []string{"refused", "timeout", "nobody", "failed", "allowed"} {
-		w := askWorld(t, Asks{Terminal: true})
+		w := askWorld(t, true)
 		log := audit.NewLogger("")
 		w.gw.SetAuditLogger(log)
 		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
@@ -197,7 +187,7 @@ func TestTheQuestionIsPlainText(t *testing.T) {
 	if got := askName("apikey:backup"); got != "backup (API)" {
 		t.Errorf("an API key is called %q", got)
 	}
-	w := askWorld(t, Asks{Files: true})
+	w := askWorld(t, true)
 	for _, language := range []string{"ar", "cs", "da", "de", "en", "es", "fi", "fr", "hi", "hu", "id", "it", "ja", "ko", "nb", "nl", "pl", "pt", "ro", "sv", "th", "tr", "uk", "vi", "zh", "zh-TW"} {
 		w.gw.SetAskLanguage(func() string { return language })
 		v, _ := w.gw.agents.Load("Mpeer0001")

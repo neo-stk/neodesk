@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
@@ -65,11 +66,9 @@ func (s *Server) handleMeshGroupsSave(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Groups []struct {
 			meshcentral.MeshGroup
-			// A group saved without one of these keeps what it has, so an
-			// older script doesn't turn the question off
-			AskDesktop  *bool `json:"ask_desktop"`
-			AskTerminal *bool `json:"ask_terminal"`
-			AskFiles    *bool `json:"ask_files"`
+			// A group saved without it keeps what it has, so an older
+			// script doesn't turn the question off
+			AskPerson *bool `json:"ask_person"`
 		} `json:"groups"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -98,21 +97,16 @@ func (s *Server) handleMeshGroupsSave(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
-	asked := map[string]meshcentral.Asks{}
+	asked := map[string]bool{}
 	for _, g := range before {
-		asked[g.ID] = g.Asks
+		asked[g.ID] = g.AskPerson
 	}
 	groups := make([]meshcentral.MeshGroup, len(body.Groups))
 	for i, g := range body.Groups {
 		groups[i] = g.MeshGroup
-		groups[i].Asks = asked[g.ID]
-		for _, one := range []struct {
-			sent *bool
-			to   *bool
-		}{{g.AskDesktop, &groups[i].Asks.Desktop}, {g.AskTerminal, &groups[i].Asks.Terminal}, {g.AskFiles, &groups[i].Asks.Files}} {
-			if one.sent != nil {
-				*one.to = *one.sent
-			}
+		groups[i].AskPerson = asked[g.ID]
+		if g.AskPerson != nil {
+			groups[i].AskPerson = *g.AskPerson
 		}
 	}
 	if err := s.meshGw.SaveGroups(groups); err != nil {
@@ -120,22 +114,22 @@ func (s *Server) handleMeshGroupsSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, g := range groups {
-		s.auditAsks(r, audit.ActionConfigChanged, "mesh_group:"+g.ID, "mesh_ask_changed", asked[g.ID], g.Asks)
+		s.auditAsks(r, audit.ActionConfigChanged, "mesh_group:"+g.ID, "mesh_ask_changed", asked[g.ID], g.AskPerson)
 		delete(asked, g.ID)
 	}
 	for id, was := range asked {
-		s.auditAsks(r, audit.ActionConfigChanged, "mesh_group:"+id, "mesh_ask_changed", was, meshcentral.Asks{})
+		s.auditAsks(r, audit.ActionConfigChanged, "mesh_group:"+id, "mesh_ask_changed", was, false)
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-// auditAsks notes a change of what the person at a computer is asked for.
-func (s *Server) auditAsks(r *http.Request, action audit.Action, target, event string, before, after meshcentral.Asks) {
+// auditAsks notes a change of whether the person at a computer is asked.
+func (s *Server) auditAsks(r *http.Request, action audit.Action, target, event string, before, after bool) {
 	if s.auditLog == nil || before == after {
 		return
 	}
 	s.auditLog.Log(action, usernameFromRequest(r), target, map[string]string{
-		"event": event, "asked_before": before.Names(), "asked_after": after.Names(),
+		"event": event, "asked_before": strconv.FormatBool(before), "asked_after": strconv.FormatBool(after),
 	})
 }
 

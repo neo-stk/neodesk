@@ -52,8 +52,8 @@ func TestMeshGroupsKeepTheDefaultAndRefuseBadIDs(t *testing.T) {
 	}
 }
 
-// Saving the groups without the switches keeps them, and a change of what the
-// person at a computer is asked for is in the audit log with before and after.
+// Saving the groups without the switch keeps it, and a change of whether the
+// person at a computer is asked is in the audit log with before and after.
 func TestMeshGroupsKeepAndLogWhatTheyAsk(t *testing.T) {
 	srv, database := newInternalServer(t, nil)
 	t.Chdir(t.TempDir())
@@ -84,20 +84,20 @@ func TestMeshGroupsKeepAndLogWhatTheyAsk(t *testing.T) {
 		}
 		return out, n
 	}
-	post("/api/mesh/groups", `{"groups":[{"id":"default","name":"Default","ask_desktop":true,"ask_files":true},{"id":"lab","name":"Lab"}]}`)
-	if got, n := last("mesh_ask_changed"); got != "mesh_group:default: nothing > desktop, files" || n != 1 {
-		t.Errorf("switches on: %d entries, %q", n, got)
+	post("/api/mesh/groups", `{"groups":[{"id":"default","name":"Default","ask_person":true},{"id":"lab","name":"Lab"}]}`)
+	if got, n := last("mesh_ask_changed"); got != "mesh_group:default: false > true" || n != 1 {
+		t.Errorf("switch on: %d entries, %q", n, got)
 	}
 	post("/api/mesh/groups", `{"groups":[{"id":"default","name":"Renamed"},{"id":"lab","name":"Lab"}]}`)
-	if asks, err := gw.ListGroups(); err != nil || !asks[0].Desktop || !asks[0].Files {
-		t.Errorf("saved without the switches: %+v %v", asks, err)
+	if asks, err := gw.ListGroups(); err != nil || !asks[0].AskPerson {
+		t.Errorf("saved without the switch: %+v %v", asks, err)
 	}
 	if _, n := last("mesh_ask_changed"); n != 1 {
 		t.Errorf("a new name made %d entries, want still 1", n)
 	}
 	post("/api/mesh/devices/Mpeer0001/group", `{"group_id":"default"}`)
 	post("/api/mesh/devices/Mpeer0001/group", `{"group_id":"lab"}`)
-	if got, n := last("mesh_group_moved"); got != "Mpeer0001: desktop, files > nothing" || n != 2 {
+	if got, n := last("mesh_group_moved"); got != "Mpeer0001: true > false" || n != 2 {
 		t.Errorf("the move: %d entries, %q", n, got)
 	}
 }

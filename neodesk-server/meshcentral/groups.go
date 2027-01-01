@@ -14,7 +14,9 @@ type MeshGroup struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	MeshID string `json:"mesh_id,omitempty"`
-	Asks
+	// AskPerson has the devices ask the person at the computer before a
+	// session (ask.go).
+	AskPerson bool `json:"ask_person"`
 }
 
 // isMesh reports whether raw, the 48 bytes of mesh id an agent sends, is the

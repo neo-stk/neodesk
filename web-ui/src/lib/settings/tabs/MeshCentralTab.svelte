@@ -28,7 +28,6 @@
 	import Empty from '#lib/ui/Empty.svelte';
 	import Facts from '#lib/ui/Facts.svelte';
 	import Field from '#lib/ui/Field.svelte';
-	import FormSection from '#lib/ui/FormSection.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
@@ -111,9 +110,7 @@
 		id: '',
 		name: '',
 		mesh_id: '',
-		ask_desktop: false,
-		ask_terminal: false,
-		ask_files: false
+		ask_person: false
 	};
 	let form = $state<MeshGroup>({ ...NEW_GROUP });
 	let formOpen = $state(false);
@@ -456,12 +453,7 @@
 					{/snippet}
 				</Field>
 			{/if}
-			<FormSection title={t('mesh.ask_title')} id="mesh-group-ask">
-				<p class="ask-hint">{t('mesh.ask_hint')}</p>
-				<Switch label={t('devices.filter_type_desktop')} bind:checked={form.ask_desktop} />
-				<Switch label={t('mesh.terminal')} bind:checked={form.ask_terminal} />
-				<Switch label={t('remote_viewer.files')} bind:checked={form.ask_files} />
-			</FormSection>
+			<Switch label={t('mesh.ask_title')} hint={t('mesh.ask_hint')} bind:checked={form.ask_person} />
 			<FormStatus message={formStatus.message} tone={formStatus.tone} />
 		</form>
 		{#snippet footer()}
@@ -516,9 +508,5 @@
 	.mesh-groups-table :global(.col-meshid) {
 		width: 50%;
 		max-width: 0;
-	}
-	.ask-hint {
-		margin: 0;
-		color: var(--text-muted);
 	}
 </style>

@@ -6652,7 +6652,7 @@
     "terminal_title": "Uzak terminal",
     "terminal_title_named": "{id} üzerinde uzak terminal",
     "ask_title": "Bilgisayar başındaki kişiye sorulsun",
-    "ask_hint": "Oturum yalnızca 30 saniye içinde izin verilirse açılır. Orada kimse oturum açmamışsa açılmaz.",
+    "ask_hint": "Her oturumdan önce: masaüstü, terminal, dosyalar ve port relay. Oturum yalnızca 30 saniye içinde izin verilirse açılır; orada kimse oturum açmamışken hiçbir şey açılmaz.",
     "ask_guest": "Misafir bağlantısı olan biri",
     "ask_desktop_question": "{name} bu bilgisayarın ekranına bağlanmak istiyor. İzin verilsin mi?",
     "ask_terminal_question": "{name} bu bilgisayarda komut satırı açmak istiyor. İzin verilsin mi?",
@@ -6663,7 +6663,7 @@
     "ask_timeout": "Bilgisayar başında kimse zamanında yanıt vermedi.",
     "ask_nobody": "Bilgisayarda izin verebilecek oturum açmış kimse yok.",
     "ask_failed": "Bilgisayar soruyu gösteremedi.",
-    "ask_cannot": "Bu bilgisayardaki ajan oradaki kişiye soramıyor. Ajanı yeniden başlatın ya da mesh grubu için soruyu kapatın."
+    "ask_cannot": "Bu bilgisayardaki MeshAgent, NeoDesk'in parçasını çalıştırmıyor ve bu yüzden oradaki kişiye soramıyor. MeshAgent'ı yeniden başlatın. Yardımcı olmazsa mesh grubunun .msh dosyasıyla yeniden kurun."
   },
   "meta": {
     "direction": "ltr",

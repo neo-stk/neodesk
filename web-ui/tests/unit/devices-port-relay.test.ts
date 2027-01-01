@@ -7,10 +7,10 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 
-const relay = vi.hoisted(() => ({ answers: [] as ((url: string) => void)[] }));
+const relay = vi.hoisted(() => ({ answers: [] as ((relay: { url: string; asks: boolean }) => void)[] }));
 vi.mock('../../src/lib/api/mesh.ts', async (orig) => ({
 	...(await orig<typeof import('../../src/lib/api/mesh.ts')>()),
-	meshRelayUrl: () => new Promise<string>((done) => relay.answers.push(done))
+	meshRelay: () => new Promise((done) => relay.answers.push(done))
 }));
 
 const PortRelaySheet = (await import('../../src/lib/devices/dialogs/PortRelaySheet.svelte')).default;
@@ -42,8 +42,8 @@ test('Connect pressed twice opens one connection, the newer one', async () => {
 	show();
 	await connect();
 	await connect();
-	relay.answers[1]!('ws://second');
-	relay.answers[0]!('ws://first');
+	relay.answers[1]!({ url: 'ws://second', asks: false });
+	relay.answers[0]!({ url: 'ws://first', asks: false });
 	await settled();
 	expect(opened).toEqual(['ws://second']);
 });
@@ -52,7 +52,7 @@ test('a sheet closed before the address came opens none', async () => {
 	const { unmount } = show();
 	await connect();
 	unmount();
-	relay.answers[0]!('ws://late');
+	relay.answers[0]!({ url: 'ws://late', asks: false });
 	await settled();
 	expect(opened).toEqual([]);
 });

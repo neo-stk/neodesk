@@ -6646,7 +6646,7 @@
     "terminal_title": "Remote-terminal",
     "terminal_title_named": "Externe terminal op {id}",
     "ask_title": "De persoon achter de computer vragen",
-    "ask_hint": "Alleen een ja binnen 30 seconden opent de sessie. Is daar niemand aangemeld, dan opent ze niet.",
+    "ask_hint": "Vóór elke sessie: bureaublad, terminal, bestanden en poortrelays. Alleen een ja binnen 30 seconden opent ze, dus er opent niets zolang daar niemand is aangemeld.",
     "ask_guest": "Iemand met een gastlink",
     "ask_desktop_question": "{name} wil verbinden met het scherm van deze computer. Toestaan?",
     "ask_terminal_question": "{name} wil een opdrachtregel openen op deze computer. Toestaan?",
@@ -6657,7 +6657,7 @@
     "ask_timeout": "Niemand achter de computer heeft op tijd geantwoord.",
     "ask_nobody": "Er is niemand aangemeld op de computer die het kan toestaan.",
     "ask_failed": "De computer kon de vraag niet tonen.",
-    "ask_cannot": "De agent op deze computer kan de persoon daar niet vragen. Herstart de agent of zet de vraag uit voor zijn mesh-groep."
+    "ask_cannot": "MeshAgent op deze computer voert het deel van NeoDesk niet uit en kan de persoon daar dus niet vragen. Herstart MeshAgent. Helpt dat niet, installeer hem dan opnieuw met het .msh-bestand van zijn mesh-groep."
   },
   "meta": {
     "direction": "ltr",

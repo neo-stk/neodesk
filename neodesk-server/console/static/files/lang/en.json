@@ -6646,7 +6646,7 @@
         "terminal_title": "Remote terminal",
         "terminal_title_named": "Remote terminal on {id}",
         "ask_title": "Ask the person at the computer",
-        "ask_hint": "Only a yes within 30 seconds opens the session. If nobody is signed in there, it doesn't open.",
+        "ask_hint": "Before every session: desktop, terminal, files and port relays. Only a yes within 30 seconds opens it, so nothing opens while nobody is signed in there.",
         "ask_guest": "Somebody with a guest link",
         "ask_desktop_question": "{name} wants to connect to the screen of this computer. Allow it?",
         "ask_terminal_question": "{name} wants to open a command line on this computer. Allow it?",
@@ -6657,7 +6657,7 @@
         "ask_timeout": "Nobody at the computer answered in time.",
         "ask_nobody": "Nobody is signed in at the computer who could allow it.",
         "ask_failed": "The computer couldn't show the question.",
-        "ask_cannot": "The agent on this computer can't ask the person there. Restart the agent, or turn the question off for its mesh group."
+        "ask_cannot": "MeshAgent on this computer doesn't run NeoDesk's part, so it can't ask the person there. Restart MeshAgent. If that doesn't help, install it again with the .msh file of its mesh group."
     },
     "meta": {
         "direction": "ltr",

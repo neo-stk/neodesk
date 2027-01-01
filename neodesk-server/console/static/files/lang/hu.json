@@ -6652,7 +6652,7 @@
     "terminal_title": "Távoli terminál",
     "terminal_title_named": "Távoli terminál: {id}",
     "ask_title": "A gépnél ülő személy megkérdezése",
-    "ask_hint": "Csak a 30 másodpercen belüli igen nyitja meg a munkamenetet. Ha ott senki sincs bejelentkezve, nem nyílik meg.",
+    "ask_hint": "Minden munkamenet előtt: asztal, terminál, fájlok és port relay. Csak a 30 másodpercen belüli igen nyitja meg, így semmi sem nyílik meg, amíg ott senki sincs bejelentkezve.",
     "ask_guest": "Valaki vendéglinkkel",
     "ask_desktop_question": "{name} csatlakozni szeretne a számítógép képernyőjéhez. Engedélyezi?",
     "ask_terminal_question": "{name} parancssort szeretne nyitni ezen a számítógépen. Engedélyezi?",
@@ -6663,7 +6663,7 @@
     "ask_timeout": "A gépnél senki sem válaszolt időben.",
     "ask_nobody": "Senki sincs bejelentkezve a gépen, aki engedélyezhetné.",
     "ask_failed": "A számítógép nem tudta megjeleníteni a kérdést.",
-    "ask_cannot": "A számítógép ügynöke nem tudja megkérdezni az ott ülő személyt. Indítsa újra az ügynököt, vagy kapcsolja ki a kérdést a mesh-csoportjában."
+    "ask_cannot": "A MeshAgent ezen a számítógépen nem futtatja a NeoDesk részét, ezért nem tudja megkérdezni az ott ülő személyt. Indítsa újra a MeshAgentet. Ha ez nem segít, telepítse újra a mesh-csoportja .msh fájljával."
   },
   "meta": {
     "direction": "ltr",

@@ -6646,7 +6646,7 @@
     "terminal_title": "遠端終端機",
     "terminal_title_named": "{id} 上的遠端終端機",
     "ask_title": "詢問電腦前的人",
-    "ask_hint": "只有在 30 秒內獲得允許，工作階段才會開啟。如果那裡沒有人登入，就不會開啟。",
+    "ask_hint": "每次工作階段之前都會詢問：桌面、終端機、檔案和埠轉送。只有在 30 秒內獲得允許才會開啟，因此那裡沒有人登入時什麼都不會開啟。",
     "ask_guest": "持有訪客連結的人",
     "ask_desktop_question": "{name} 想連線到這台電腦的畫面。允許嗎？",
     "ask_terminal_question": "{name} 想在這台電腦上開啟命令列。允許嗎？",
@@ -6657,7 +6657,7 @@
     "ask_timeout": "電腦前沒有人及時回答。",
     "ask_nobody": "電腦上沒有人登入，因此沒有人可以允許。",
     "ask_failed": "電腦無法顯示詢問。",
-    "ask_cannot": "這台電腦上的代理程式無法詢問那裡的人。請重新啟動代理程式，或為其 mesh 群組關閉詢問。"
+    "ask_cannot": "這台電腦上的 MeshAgent 沒有執行 NeoDesk 的部分，因此無法詢問那裡的人。請重新啟動 MeshAgent。如果沒有幫助，請用其 mesh 群組的 .msh 檔案重新安裝。"
   },
   "meta": {
     "author": "UNITRONIX (recreated under AGPL-3.0)",

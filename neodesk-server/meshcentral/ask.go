@@ -20,11 +20,11 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/static"
 )
 
-// Asking the person at the computer before a session. A mesh group says for
-// desktop, terminal and files whether its devices ask. The server decides it
-// for every tunnel (createRelayTunnel), the agent's core shows the question
-// (neocore.js, consentAsk) and says what came of it, and until the person
-// said yes the relay passes nothing of the computer on (askGate).
+// Asking the person at the computer before a session. A mesh group says whether
+// its devices ask, for every kind of session. The server decides it for every
+// tunnel (createRelayTunnel), the agent's core shows the question (neocore.js,
+// consentAsk) and says what came of it, and until the person said yes the relay
+// passes nothing of the computer on (askGate).
 
 // The consent bits of a tunnel, MeshCentral's numbers.
 const (
@@ -39,92 +39,57 @@ const askSeconds = 30
 // ErrCannotAsk refuses a session that needs a question to an agent whose core
 // can't ask it as it should: one this server hasn't renewed yet, or one that
 // isn't NeoDesk's. Without the question the session would just open.
-var ErrCannotAsk = errors.New("the agent on this computer can't ask the person there: connect the agent again, or turn the question off for its mesh group")
+var ErrCannotAsk = errors.New("the MeshAgent on this computer doesn't run NeoDesk's core, so it can't ask the person there: restart it, or install it again with its mesh group's .msh file")
 
-// Asks says for what the devices of a mesh group ask the person at the
-// computer.
-type Asks struct {
-	Desktop  bool `json:"ask_desktop"`
-	Terminal bool `json:"ask_terminal"`
-	Files    bool `json:"ask_files"`
-}
-
-// Names is what is asked for, for the audit log: "desktop, files".
-func (a Asks) Names() string {
-	var out []string
-	for _, one := range []struct {
-		on   bool
-		name string
-	}{{a.Desktop, "desktop"}, {a.Terminal, "terminal"}, {a.Files, "files"}} {
-		if one.on {
-			out = append(out, one.name)
-		}
-	}
-	if out == nil {
-		return "nothing"
-	}
-	return strings.Join(out, ", ")
-}
-
-// bits are the consent bits for a tunnel of a protocol. Through a port tunnel
-// a desktop, a terminal or files can be reached as well (RDP, SSH, a file
-// share), so it asks as soon as one of them does.
-func (a Asks) bits(protocol int) uint32 {
-	var all uint32
-	if a.Desktop {
-		all |= askDesktopBit
-	}
-	if a.Terminal {
-		all |= askTerminalBit
-	}
-	if a.Files {
-		all |= askFilesBit
-	}
+// askBits are the consent bits for a tunnel of a protocol. Through a port tunnel
+// a desktop, a terminal and files can be reached (RDP, SSH, a file share), so it
+// has the bits of all three.
+func askBits(protocol int) uint32 {
 	switch protocol {
 	case relayProtocolKVM:
-		return all & askDesktopBit
+		return askDesktopBit
 	case relayProtocolTerminal:
-		return all & askTerminalBit
+		return askTerminalBit
 	case relayProtocolFiles:
-		return all & askFilesBit
+		return askFilesBit
 	default:
-		return all
+		return askDesktopBit | askTerminalBit | askFilesBit
 	}
 }
 
-// DeviceAsks is what the mesh group of a device asks for: the group somebody
-// moved it to, else the one of its .msh file.
-func (g *Gateway) DeviceAsks(peerID string) (Asks, error) {
+// DeviceAsks reports whether the mesh group of a device asks: the group
+// somebody moved it to, else the one of its .msh file.
+func (g *Gateway) DeviceAsks(peerID string) (bool, error) {
 	groups, err := g.ListGroups()
 	if err != nil {
-		return Asks{}, err
+		return false, err
 	}
 	stored, err := g.db.GetConfig("mesh_group_id_" + peerID)
 	if err != nil {
-		return Asks{}, fmt.Errorf("read the mesh group of %s: %w", peerID, err)
+		return false, fmt.Errorf("read the mesh group of %s: %w", peerID, err)
 	}
 	for _, gr := range groups {
 		if gr.ID == stored {
-			return gr.Asks, nil
+			return gr.AskPerson, nil
 		}
 	}
 	if v, ok := g.agents.Load(peerID); ok {
 		if ac, _ := v.(*AgentConn); ac != nil && len(ac.meshRaw) > 0 {
 			for _, gr := range groups {
 				if gr.isMesh(ac.meshRaw) {
-					return gr.Asks, nil
+					return gr.AskPerson, nil
 				}
 			}
-			return Asks{}, nil
+			return false, nil
 		}
 	}
 	// The agent isn't here, so its stored mesh id has to tell
 	for _, gr := range groups {
 		if raw, err := hex.DecodeString(NormalizeMeshIDHex(gr.MeshID)); err == nil && storedMeshID(raw) == stored {
-			return gr.Asks, nil
+			return gr.AskPerson, nil
 		}
 	}
-	return Asks{}, nil
+	return false, nil
 }
 
 // question is what the agent asks before it opens a tunnel; bits is 0 when it
@@ -148,13 +113,13 @@ func (g *Gateway) questionFor(ac *AgentConn, account string, protocol int, opts 
 	if err != nil {
 		return q, err
 	}
-	q.bits = asks.bits(protocol)
-	if q.bits == 0 {
+	if !asks {
 		return q, nil
 	}
 	if !ac.canAsk.Load() {
 		return q, ErrCannotAsk
 	}
+	q.bits = askBits(protocol)
 	key, target := "ask_port_question", ""
 	switch {
 	case opts.TCPPort > 0:

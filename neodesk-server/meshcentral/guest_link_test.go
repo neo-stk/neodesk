@@ -122,7 +122,7 @@ func TestAShareLinkIsAGuestLink(t *testing.T) {
 // knows, whatever the request says, and no account for a guest link.
 func TestTheQuestionNamesWhoOpensTheSession(t *testing.T) {
 	w := newGuestWorld(t)
-	if status, answer := w.call(http.MethodPost, "/api/mesh/groups", `{"groups":[{"id":"default","name":"Default","ask_desktop":true,"ask_terminal":true}]}`); status != http.StatusOK {
+	if status, answer := w.call(http.MethodPost, "/api/mesh/groups", `{"groups":[{"id":"default","name":"Default","ask_person":true}]}`); status != http.StatusOK {
 		t.Fatalf("groups: %d %v", status, answer)
 	}
 	if status, answer := w.call(http.MethodPost, "/api/mesh/devices/"+meshPeer+"/group", `{"group_id":"default"}`); status != http.StatusOK {

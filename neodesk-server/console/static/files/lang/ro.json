@@ -6681,7 +6681,7 @@
     "terminal_title": "Terminal remote",
     "terminal_title_named": "Terminal la distanță pe {id}",
     "ask_title": "Întrebați persoana de la calculator",
-    "ask_hint": "Sesiunea se deschide doar cu un da în 30 de secunde. Dacă nu este nimeni conectat acolo, nu se deschide.",
+    "ask_hint": "Înaintea fiecărei sesiuni: desktop, terminal, fișiere și relay-uri de porturi. Doar un da în 30 de secunde o deschide, deci nu se deschide nimic cât timp nu este nimeni conectat acolo.",
     "ask_guest": "Cineva cu un link de oaspete",
     "ask_desktop_question": "{name} vrea să se conecteze la ecranul acestui calculator. Permiteți?",
     "ask_terminal_question": "{name} vrea să deschidă o linie de comandă pe acest calculator. Permiteți?",
@@ -6692,7 +6692,7 @@
     "ask_timeout": "Nimeni de la calculator nu a răspuns la timp.",
     "ask_nobody": "Nu este conectat nimeni la calculator care să poată permite.",
     "ask_failed": "Calculatorul nu a putut afișa întrebarea.",
-    "ask_cannot": "Agentul de pe acest calculator nu poate întreba persoana de acolo. Reporniți agentul sau opriți întrebarea pentru grupul lui mesh."
+    "ask_cannot": "MeshAgent de pe acest calculator nu rulează partea NeoDesk, așa că nu poate întreba persoana de acolo. Reporniți MeshAgent. Dacă nu ajută, instalați-l din nou cu fișierul .msh al grupului său mesh."
   },
   "meta": {
     "direction": "ltr",

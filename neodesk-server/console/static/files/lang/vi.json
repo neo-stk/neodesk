@@ -6652,7 +6652,7 @@
     "terminal_title": "Terminal từ xa",
     "terminal_title_named": "Terminal từ xa trên {id}",
     "ask_title": "Hỏi người đang ngồi trước máy tính",
-    "ask_hint": "Phiên chỉ mở khi được cho phép trong vòng 30 giây. Nếu không có ai đăng nhập ở đó, phiên sẽ không mở.",
+    "ask_hint": "Trước mỗi phiên: màn hình, terminal, tệp và relay cổng. Phiên chỉ mở khi được cho phép trong vòng 30 giây, nên không có gì mở khi không có ai đăng nhập ở đó.",
     "ask_guest": "Người có liên kết khách",
     "ask_desktop_question": "{name} muốn kết nối với màn hình của máy tính này. Cho phép không?",
     "ask_terminal_question": "{name} muốn mở dòng lệnh trên máy tính này. Cho phép không?",
@@ -6663,7 +6663,7 @@
     "ask_timeout": "Không có ai ở máy tính trả lời kịp.",
     "ask_nobody": "Không có ai đăng nhập trên máy tính để cho phép.",
     "ask_failed": "Máy tính không hiển thị được câu hỏi.",
-    "ask_cannot": "Agent trên máy tính này không thể hỏi người ở đó. Hãy khởi động lại agent hoặc tắt câu hỏi cho nhóm mesh của nó."
+    "ask_cannot": "MeshAgent trên máy tính này không chạy phần của NeoDesk nên không thể hỏi người ở đó. Hãy khởi động lại MeshAgent. Nếu vẫn không được, hãy cài lại bằng tệp .msh của nhóm mesh của nó."
   },
   "meta": {
     "direction": "ltr",

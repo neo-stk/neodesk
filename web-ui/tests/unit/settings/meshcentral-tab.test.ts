@@ -7,13 +7,12 @@ import { cleanup, render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-const OFF = vi.hoisted(() => ({ ask_desktop: false, ask_terminal: false, ask_files: false }));
 vi.mock('#lib/api/settings.ts', async (orig) => ({
 	...(await orig<typeof import('../../../src/lib/api/settings.ts')>()),
 	getMeshStatus: vi.fn(async () => ({ enabled: true, agents_online: 0, cert_present: true })),
 	getMeshGroups: vi.fn(async () => [
-		{ id: 'default', name: 'Default Mesh', mesh_id: 'AAA111', ...OFF },
-		{ id: 'branch', name: 'Branch office', mesh_id: 'BBB222', ...OFF, ask_files: true }
+		{ id: 'default', name: 'Default Mesh', mesh_id: 'AAA111', ask_person: false },
+		{ id: 'branch', name: 'Branch office', mesh_id: 'BBB222', ask_person: true }
 	]),
 	getRecordings: vi.fn(async () => []),
 	saveMeshGroups: vi.fn(async () => {})
@@ -50,24 +49,24 @@ test('the install part downloads the file of the group picked beside it', async 
 
 test('with one group there is nothing to pick', async () => {
 	vi.mocked(api.getMeshGroups).mockResolvedValueOnce([
-		{ id: 'default', name: 'Default Mesh', mesh_id: 'AAA111', ...OFF }
+		{ id: 'default', name: 'Default Mesh', mesh_id: 'AAA111', ask_person: false }
 	]);
 	render(MeshCentralTab);
 	await vi.waitFor(() => expect(download().getAttribute('href')).toContain('mesh_id=AAA111'));
 	expect(screen.queryByRole('combobox', { name: 'Group' })).toBeNull();
 });
 
-test('a group keeps what it asks for when only its name changes, and a switch turns one question on', async () => {
+test('the switch of a group turns the question on and leaves the other groups as they are', async () => {
 	const user = userEvent.setup();
 	render(MeshCentralTab);
-	await user.click((await screen.findAllByRole('button', { name: /mesh_group_actions/ }))[1]!);
+	await user.click((await screen.findAllByRole('button', { name: /mesh_group_actions/ }))[0]!);
 	await user.click(screen.getByRole('menuitem', { name: 'actions.edit' }));
-	await user.click(screen.getByRole('checkbox', { name: 'devices.filter_type_desktop' }));
+	await user.click(screen.getByRole('checkbox', { name: 'mesh.ask_title' }));
 	await user.click(screen.getByRole('button', { name: 'actions.save' }));
 	await vi.waitFor(() =>
 		expect(api.saveMeshGroups).toHaveBeenCalledWith([
-			{ id: 'default', name: 'Default Mesh', mesh_id: 'AAA111', ...OFF },
-			{ id: 'branch', name: 'Branch office', mesh_id: 'BBB222', ...OFF, ask_desktop: true, ask_files: true }
+			{ id: 'default', name: 'Default Mesh', mesh_id: 'AAA111', ask_person: true },
+			{ id: 'branch', name: 'Branch office', mesh_id: 'BBB222', ask_person: true }
 		])
 	);
 });

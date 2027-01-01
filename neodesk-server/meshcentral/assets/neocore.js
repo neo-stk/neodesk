@@ -178,7 +178,8 @@ function consentAsk(ws, onOk) {
         ws._consentpromise = null;
         ws.write(ctrlMsg('ask', { state: state }));
         if (state !== 'allowed') {
-            ws.end();
+            // An end right after it can overtake the answer
+            ws._consentTimer = setTimeout(function () { ws._consentTimer = null; ws.end(); }, 500);
             return;
         }
         // A port tunnel goes on by itself once its target is connected

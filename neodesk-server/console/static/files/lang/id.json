@@ -6652,7 +6652,7 @@
     "terminal_title": "Terminal jarak jauh",
     "terminal_title_named": "Terminal jarak jauh di {id}",
     "ask_title": "Tanya orang di depan komputer",
-    "ask_hint": "Sesi hanya terbuka jika diizinkan dalam 30 detik. Jika tidak ada yang masuk di sana, sesi tidak terbuka.",
+    "ask_hint": "Sebelum setiap sesi: desktop, terminal, file, dan relay port. Sesi hanya terbuka jika diizinkan dalam 30 detik, jadi tidak ada yang terbuka selama tidak ada yang masuk di sana.",
     "ask_guest": "Seseorang dengan tautan tamu",
     "ask_desktop_question": "{name} ingin terhubung ke layar komputer ini. Izinkan?",
     "ask_terminal_question": "{name} ingin membuka baris perintah di komputer ini. Izinkan?",
@@ -6663,7 +6663,7 @@
     "ask_timeout": "Tidak ada yang menjawab di komputer tepat waktu.",
     "ask_nobody": "Tidak ada yang masuk di komputer yang bisa mengizinkannya.",
     "ask_failed": "Komputer tidak dapat menampilkan pertanyaan.",
-    "ask_cannot": "Agen di komputer ini tidak dapat bertanya kepada orang di sana. Mulai ulang agen, atau matikan pertanyaan untuk grup mesh-nya."
+    "ask_cannot": "MeshAgent di komputer ini tidak menjalankan bagian NeoDesk, jadi tidak dapat bertanya kepada orang di sana. Mulai ulang MeshAgent. Jika tidak membantu, pasang lagi dengan file .msh grup mesh-nya."
   },
   "meta": {
     "direction": "ltr",

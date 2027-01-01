@@ -6652,7 +6652,7 @@
     "terminal_title": "Fjernterminal",
     "terminal_title_named": "Fjernterminal på {id}",
     "ask_title": "Spørg personen ved computeren",
-    "ask_hint": "Kun et ja inden for 30 sekunder åbner sessionen. Er ingen logget ind der, åbner den ikke.",
+    "ask_hint": "Før hver session: skrivebord, terminal, filer og portrelays. Kun et ja inden for 30 sekunder åbner den, så intet åbner, mens ingen er logget ind der.",
     "ask_guest": "En person med et gæstelink",
     "ask_desktop_question": "{name} vil oprette forbindelse til skærmen på denne computer. Tillad?",
     "ask_terminal_question": "{name} vil åbne en kommandolinje på denne computer. Tillad?",
@@ -6663,7 +6663,7 @@
     "ask_timeout": "Ingen ved computeren svarede i tide.",
     "ask_nobody": "Der er ingen logget ind på computeren, som kunne tillade det.",
     "ask_failed": "Computeren kunne ikke vise spørgsmålet.",
-    "ask_cannot": "Agenten på denne computer kan ikke spørge personen der. Genstart agenten, eller slå spørgsmålet fra for dens mesh-gruppe."
+    "ask_cannot": "MeshAgent på denne computer kører ikke NeoDesks del og kan derfor ikke spørge personen der. Genstart MeshAgent. Hvis det ikke hjælper, så installer den igen med .msh-filen fra dens mesh-gruppe."
   },
   "meta": {
     "direction": "ltr",
