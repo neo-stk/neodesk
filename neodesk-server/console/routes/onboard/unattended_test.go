@@ -380,7 +380,7 @@ func TestUnattendedCallerRefusesLateAndGoneAccounts(t *testing.T) {
 	lateSession := "late-" + suffix
 	liveRelay(t, lateSession, "panel-web-remote", late.device, 5, "console-1")
 	w.apiSrv.SetClock(func() time.Time { return time.Now().Add(2 * time.Minute) })
-	t.Cleanup(func() { w.apiSrv.SetClock(nil) })
+	t.Cleanup(func() { w.apiSrv.SetClock(time.Now) })
 	refusedWith(t, "a session over a minute old", late.ask(lateSession, true), "too_late")
 	if n := auditCount(t, sdb, "unattended_caller_refused", 5); n != 1 {
 		t.Errorf("the late session's refusals about account 5: %d, want 1", n)

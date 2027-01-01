@@ -355,13 +355,6 @@ func (s *Server) consoleLoginRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/console-device-login/{id}/deny", s.inProcessOnly(s.handleConsoleLoginDecide(false)))
 }
 
-func (s *Server) consoleLoginNow() time.Time {
-	if s.now != nil {
-		return s.now()
-	}
-	return time.Now()
-}
-
 // SetConsoleAddress tells the server where people reach the console that
 // runs in this process: address(host) is the console's base URL, built
 // for the host name NeoDesk Desktop reached this server at when nothing
@@ -500,7 +493,7 @@ func (s *Server) startConsoleLogin(w http.ResponseWriter, r *http.Request, devic
 	}
 	l, err := s.consoleLogins.start(consoleLogin{
 		deviceID: deviceID, uuid: uuid, deviceName: name, os: os, kind: kind, ip: s.remoteIP(r),
-	}, s.consoleLoginNow())
+	}, s.now())
 	if errors.Is(err, errConsoleLoginTooMany) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": consoleLoginTooMany})
 		return
@@ -526,7 +519,7 @@ var waitingAnswer = map[string]string{
 // the console sign-in.
 func (s *Server) pollConsoleLogin(w http.ResponseWriter, r *http.Request, code string) {
 	q := r.URL.Query()
-	l, found := s.consoleLogins.poll(code, q.Get("id"), q.Get("uuid"), s.consoleLoginNow())
+	l, found := s.consoleLogins.poll(code, q.Get("id"), q.Get("uuid"), s.now())
 	switch found {
 	case pollUnknown:
 		writeJSON(w, http.StatusOK, map[string]string{"error": consoleLoginExpiredMsg})
@@ -653,7 +646,7 @@ func (s *Server) handleConsoleLoginGet(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
 		return
 	}
-	l, ok := s.consoleLogins.view(id, s.consoleLoginNow())
+	l, ok := s.consoleLogins.view(id, s.now())
 	if !ok {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
 		return
@@ -701,7 +694,7 @@ func (s *Server) handleConsoleLoginDecide(allow bool) http.HandlerFunc {
 				return nil
 			}
 		}
-		l, err := s.consoleLogins.decide(id, allow, body.Account, s.consoleLoginNow(), check)
+		l, err := s.consoleLogins.decide(id, allow, body.Account, s.now(), check)
 		var refused *consoleLoginRefused
 		switch {
 		case errors.Is(err, errConsoleLoginNotFound):

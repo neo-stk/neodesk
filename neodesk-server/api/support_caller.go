@@ -68,7 +68,7 @@ func (s *Server) handleSupportCaller(w http.ResponseWriter, r *http.Request) {
 		refuse(bad)
 		return
 	}
-	now := s.signinNow()
+	now := s.now()
 	if pair.Since.IsZero() || now.Sub(pair.Since) > supportCallerMaxAge {
 		refuse("too_late")
 		return

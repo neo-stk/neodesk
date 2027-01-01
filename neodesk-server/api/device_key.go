@@ -250,7 +250,6 @@ func (s *Server) replaceDeviceKey(deviceID, key string) error {
 	if err := s.db.SetPeerKey(deviceID, pk); err != nil {
 		return err
 	}
-	p.PK = pk
 	if err := s.storeNdMgmtPublicKey(deviceID, canonical); err != nil {
 		return err
 	}
