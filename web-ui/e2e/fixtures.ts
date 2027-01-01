@@ -4,6 +4,14 @@ import fs from 'node:fs';
 import { keepHeadersPrivate } from './private-requests.ts';
 import { authFile, type Role } from './roles.ts';
 
+/** The port the apps talk to: ND_API_URL, else the console's host on 21121 */
+export function apiURL(baseURL: string): string {
+	if (process.env.ND_API_URL) return process.env.ND_API_URL;
+	const u = new URL(baseURL);
+	u.port = '21121';
+	return u.origin;
+}
+
 /** Skips the test when the e2e run has no saved session for the role */
 export function skipWithoutSession(role: Role, info: TestInfo): void {
 	const available: string[] = fs.existsSync('e2e/.auth/available.json')

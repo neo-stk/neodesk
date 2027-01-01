@@ -2158,19 +2158,19 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 			return fmt.Errorf("remove an earlier key of the device: %w", err)
 		}
 	}
-	status, seen := "ONLINE", httpx.Time{}
-	if req.decided {
-		// A decision doesn't change whether a known device is there
-		known, err := s.db.GetPeer(req.DeviceID)
-		if err != nil {
-			return fmt.Errorf("load device: %w", err)
-		}
-		if known != nil {
-			status = known.Status
-		}
-	} else {
+	// Only a registration or a heartbeat makes a device online. Until then a
+	// new one is offline, and a known one is what it was.
+	known, err := s.db.GetPeer(req.DeviceID)
+	if err != nil {
+		return fmt.Errorf("load device: %w", err)
+	}
+	status, seen := "OFFLINE", httpx.Time{}
+	if known != nil && (req.decided || s.chatPeerOnline(known)) {
+		status = known.Status
+	}
+	if !req.decided {
 		seen = httpx.TimeOf(time.Now())
-		// Notes that a known device came back, which the upsert doesn't
+		// Notes that a known device had gone, which the upsert doesn't
 		s.db.UpdatePeerStatus(req.DeviceID, status, clientIP, "status")
 	}
 	if err := s.db.UpsertPeer(&db.Peer{

@@ -3,11 +3,12 @@
  * invite in Add a computer; the computer's join is the request its client
  * sends (POST /api/onboard/join, no client involved); the invite sheet
  * follows it and walks through name, folder, how you reach it and a test
- * session. The invite page offers the download without JavaScript and fits
- * a phone. The computer is deleted again at the end.
+ * session, which waits for the computer's first heartbeat. The invite page
+ * offers the download without JavaScript and fits a phone. The computer is
+ * deleted again at the end.
  */
 import type { Page } from '@playwright/test';
-import { csrf, test, expect } from './fixtures.ts';
+import { apiURL, csrf, test, expect } from './fixtures.ts';
 import { UI } from './roles.ts';
 
 /** The parts of the answers this spec reads */
@@ -90,8 +91,16 @@ test.describe('Add a computer, guided', () => {
 			await dialog.getByRole('button', { name: 'Next' }).click();
 
 			await expect(dialog.getByText('Step 4 of 4')).toBeVisible();
+			// Joining alone doesn't make it online
+			const start = dialog.getByRole('button', { name: 'Start test session' });
+			await expect(dialog.getByText(/^Anna PC is offline\./)).toBeVisible();
+			await expect(start).toHaveCount(0);
+			const beat = await request.post(`${apiURL(baseURL!)}/api/heartbeat`, {
+				data: { id, uuid: `uuid-${id}` }
+			});
+			expect(beat.status(), await beat.text()).toBe(200);
 			const viewer = page.waitForEvent('popup');
-			await dialog.getByRole('button', { name: 'Start test session' }).click();
+			await start.click();
 			const tab = await viewer;
 			expect(new URL(tab.url()).pathname).toBe(`${UI}/remote/${id}`);
 			await tab.close();

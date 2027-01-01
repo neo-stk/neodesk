@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { expectNoAxeViolations } from './fixtures.ts';
+import { apiURL, expectNoAxeViolations } from './fixtures.ts';
 import { UI } from './roles.ts';
 import { keepHeadersPrivate } from './private-requests.ts';
 
@@ -67,13 +67,6 @@ function totp(secret: string, at = Date.now()): string {
 async function freshCode(secret: string): Promise<string> {
 	if (30_000 - (Date.now() % 30_000) < 5_000) await new Promise((r) => setTimeout(r, 6_000));
 	return totp(secret);
-}
-
-function apiURL(baseURL: string): string {
-	if (process.env.ND_API_URL) return process.env.ND_API_URL;
-	const u = new URL(baseURL);
-	u.port = '21121';
-	return u.origin;
 }
 
 async function signIn(page: Page, username: string, password: string, secret = ''): Promise<void> {

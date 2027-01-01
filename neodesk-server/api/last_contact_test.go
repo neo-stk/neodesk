@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -50,38 +51,74 @@ func TestOnlyAComputerThatAsksWasJustSeen(t *testing.T) {
 	})
 }
 
-// A known computer that enrolls again from another address is noted once as
-// back, and its old address is kept for a ban. A decision of an
-// administrator about it changes neither.
-func TestAKnownComputerThatEnrollsAgainIsNotedOnce(t *testing.T) {
+// A join alone makes no computer online: a new one is offline, and a known
+// one stays what it was. The first heartbeat makes it online and is noted
+// once, also from another address, and the old address is kept for a ban.
+func TestAJoinAloneMakesNoComputerOnline(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, sdb *store.DB) {
 		database := storetest.GoServer(t, sdb)
 		srv := New(config.DefaultConfig(), database, peer.NewMap(), nil, "test")
 		if err := database.SetConfig(db.ConfigAvailabilityHistoryEnabled, "true"); err != nil {
 			t.Fatal(err)
 		}
-		if err := database.UpsertPeer(&db.Peer{ID: "AGAIN1", UUID: "uuid-again-1", IP: "203.0.113.121", Status: "OFFLINE"}); err != nil {
-			t.Fatal(err)
-		}
-		enroll := func(decided bool, wantStatus string, wantEvents int) {
-			t.Helper()
-			if err := srv.createPeerFromEnrollment(&EnrollmentRequest{DeviceID: "AGAIN1", UUID: "uuid-again-1", decided: decided}, "198.51.100.7", false); err != nil {
-				t.Fatal(err)
-			}
-			p, err := database.GetPeer("AGAIN1")
-			if err != nil || p == nil || p.Status != wantStatus {
-				t.Errorf("decided %v: %+v, %v, want %s", decided, p, err, wantStatus)
-			}
-			events, err := database.GetPeerAvailabilityEvents("AGAIN1", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
-			if err != nil || len(events) != wantEvents {
-				t.Errorf("decided %v: %d events, %v, want %d", decided, len(events), err, wantEvents)
-			}
-		}
-		enroll(true, "OFFLINE", 0)
-		enroll(false, "ONLINE", 1)
-		var kept string
-		if err := sdb.QueryRow(t.Context(), `SELECT ip FROM device_response_addresses WHERE device_id = ?`, "AGAIN1").Scan(&kept); err != nil || kept != "203.0.113.121" {
-			t.Errorf("the old address: %q, %v", kept, err)
+		ago := func(d time.Duration) httpx.Time { return httpx.TimeOf(time.Now().Add(-d)) }
+		for i, c := range []struct {
+			name    string
+			known   *db.Peer
+			decided bool
+			want    string // the status after the join
+			noted   int    // what the history has then
+		}{
+			{"a new computer", nil, false, "OFFLINE", 0},
+			{"a new computer an administrator approves", nil, true, "OFFLINE", 0},
+			{"a computer that was offline", &db.Peer{Status: "OFFLINE", LastOnline: ago(time.Hour)}, false, "OFFLINE", 0},
+			{"an offline computer an administrator approves", &db.Peer{Status: "OFFLINE", LastOnline: ago(time.Hour)}, true, "OFFLINE", 0},
+			{"a computer that is connected", &db.Peer{Status: "ONLINE", LastOnline: ago(5 * time.Second)}, false, "ONLINE", 0},
+			{"a computer that went away and isn't noted yet", &db.Peer{Status: "ONLINE", LastOnline: ago(2 * time.Minute)}, false, "OFFLINE", 1},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				id := "JOINED" + strconv.Itoa(i)
+				if c.known != nil {
+					c.known.ID, c.known.UUID, c.known.IP = id, "uuid-"+id, "203.0.113.121"
+					if err := database.UpsertPeer(c.known); err != nil {
+						t.Fatal(err)
+					}
+				}
+				check := func(after, status string, events int) {
+					t.Helper()
+					p, err := database.GetPeer(id)
+					if err != nil || p == nil || p.Status != status {
+						t.Fatalf("after %s: %+v, %v, want %s", after, p, err, status)
+					}
+					if online := srv.chatPeerOnline(p); online != (status == "ONLINE") {
+						t.Errorf("after %s: shown online %v", after, online)
+					}
+					noted, err := database.GetPeerAvailabilityEvents(id, time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+					if err != nil || len(noted) != events {
+						t.Errorf("after %s: %d events, %v, want %d", after, len(noted), err, events)
+					}
+				}
+				if err := srv.createPeerFromEnrollment(&EnrollmentRequest{DeviceID: id, UUID: "uuid-" + id, decided: c.decided}, "198.51.100.7", false); err != nil {
+					t.Fatal(err)
+				}
+				check("the join", c.want, c.noted)
+
+				req := httptest.NewRequest(http.MethodPost, "/api/heartbeat", strings.NewReader(`{"id":"`+id+`","uuid":"uuid-`+id+`"}`))
+				req.RemoteAddr = "198.51.100.7:4711"
+				srv.handleClientHeartbeat(httptest.NewRecorder(), req)
+				if c.want == "OFFLINE" {
+					c.noted++
+				}
+				check("its first heartbeat", "ONLINE", c.noted)
+
+				if c.known == nil {
+					return
+				}
+				var kept string
+				if err := sdb.QueryRow(t.Context(), `SELECT ip FROM device_response_addresses WHERE device_id = ?`, id).Scan(&kept); err != nil || kept != "203.0.113.121" {
+					t.Errorf("the old address: %q, %v", kept, err)
+				}
+			})
 		}
 	})
 }
