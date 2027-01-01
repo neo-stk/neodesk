@@ -239,7 +239,7 @@ export function foldersFirst(
 }
 
 /** The order folders are made in: parents first */
-function byRelativePath(a: { relativePath: string }, b: { relativePath: string }): number {
+export function byRelativePath(a: { relativePath: string }, b: { relativePath: string }): number {
 	return a.relativePath.length - b.relativePath.length || a.relativePath.localeCompare(b.relativePath);
 }
 
