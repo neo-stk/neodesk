@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
 
@@ -260,7 +261,7 @@ func (s *Service) githubJSON(ctx context.Context, rawURL string) (any, error) {
 func (s *Service) githubRequest(ctx context.Context, method, rawURL string, body any) (any, error) {
 	var payload []byte
 	if body != nil {
-		payload = []byte(dbText(stringify(body)))
+		payload = []byte(jsjson.WellFormed(stringify(body)))
 	}
 	resp, idle, stop, err := s.builderRequest(ctx, method, rawURL, payload, "application/vnd.github+json", "https://api.github.com", 30*time.Second)
 	if err == errTimeout {

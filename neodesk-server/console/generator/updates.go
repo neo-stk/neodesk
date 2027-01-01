@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -271,7 +272,7 @@ func (s *Service) EmbeddedUpdate(ctx context.Context, bundleID string) (Embedded
 	if err != nil || b == nil || b.IsRevoked() {
 		return EmbeddedRelease{}, false, err
 	}
-	generation := jsSlice(b.ActiveBuildHash(), 48)
+	generation := jsjson.Slice(b.ActiveBuildHash(), 48)
 	release, ok := s.readEmbeddedUpdate(b.BundleID, generation)
 	return release, ok, nil
 }
@@ -308,7 +309,7 @@ func (s *Service) EmbeddedUpdates(ctx context.Context, version string) (map[stri
 	}
 	active := make(map[string]string, len(bundles))
 	for _, b := range bundles {
-		active[b.BundleID] = jsSlice(b.ActiveBuildHash(), 48)
+		active[b.BundleID] = jsjson.Slice(b.ActiveBuildHash(), 48)
 	}
 	out := map[string]EmbeddedRelease{}
 	for _, entry := range entries {

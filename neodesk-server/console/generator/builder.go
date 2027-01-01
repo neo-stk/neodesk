@@ -24,6 +24,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
@@ -92,7 +93,7 @@ func (s *Service) NormalizeRepo(value any) (string, error) {
 // empty, at most 200 characters, no NUL or line break.
 func (s *Service) ClientRef(value any) (string, error) {
 	ref := httpx.TrimJS(goapi.String(goapi.Or(goapi.Or(value, s.getenv("NEODESK_CLIENT_REF")), defaultBuilderRef)))
-	if ref == "" || jsLength(ref) > 200 || strings.ContainsAny(ref, "\x00\r\n") {
+	if ref == "" || jsjson.Length(ref) > 200 || strings.ContainsAny(ref, "\x00\r\n") {
 		return "", codeError("neodesk_client_ref_invalid")
 	}
 	return ref, nil
@@ -314,7 +315,7 @@ func (s *Service) replaceBuilderState(state *goapi.Object) error {
 		return nodeFSError(err, "mkdir", s.builderRoot())
 	}
 	temporary := fmt.Sprintf("%s.tmp-%d-%d", s.builderStatePath(), s.opts.PID, s.opts.Now().UnixMilli())
-	if err := writeFileMode(temporary, []byte(dbText(stringifyIndent(state)+"\n")), 0o600); err != nil {
+	if err := writeFileMode(temporary, []byte(jsjson.WellFormed(stringifyIndent(state)+"\n")), 0o600); err != nil {
 		return err
 	}
 	if err := os.Rename(temporary, s.builderStatePath()); err != nil {
@@ -779,7 +780,7 @@ func (s *Service) RunBuild(ctx context.Context, request *goapi.Object, progress 
 	if err := os.MkdirAll(outputDir, 0o777); err != nil {
 		return BuildResult{}, nodeFSError(err, "mkdir", outputDir)
 	}
-	if err := writeFileMode(requestPath, []byte(dbText(stringifyIndent(request)+"\n")), 0o600); err != nil {
+	if err := writeFileMode(requestPath, []byte(jsjson.WellFormed(stringifyIndent(request)+"\n")), 0o600); err != nil {
 		return BuildResult{}, err
 	}
 

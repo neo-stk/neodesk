@@ -26,9 +26,6 @@ func Prop(v any, name string) any { return prop(v, name) }
 // Or is a || b.
 func Or(a, b any) any { return goapi.Or(a, b) }
 
-// Slice is s.slice(0, n), counted in UTF-16 code units.
-func Slice(s string, n int) string { return jsSlice(s, n) }
-
 // enrollmentKeys never leave the console.
 var enrollmentKeys = []string{"enrollment_token", "has_enrollment_token", "enrollment_token_masked"}
 
