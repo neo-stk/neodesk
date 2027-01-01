@@ -164,10 +164,13 @@ var fleetResourceTypes = map[string]bool{"printer": true, "network_drive": true,
 // delete it (mayChangeFleetResource).
 type fleetResourceJSON struct {
 	*db.FleetResource
-	Devices     int  `json:"devices"`
-	Applied     int  `json:"applied"`
-	Unsupported int  `json:"unsupported,omitempty"`
-	CanEdit     bool `json:"can_edit"`
+	Devices     int `json:"devices"`
+	Applied     int `json:"applied"`
+	Unsupported int `json:"unsupported,omitempty"`
+	// Waiting are the devices whose background service takes the list only
+	// once its key is approved
+	Waiting int  `json:"waiting,omitempty"`
+	CanEdit bool `json:"can_edit"`
 }
 
 func fleetResourceItemStatuses(raw string) map[int64]string {
@@ -259,7 +262,11 @@ func (s *Server) handleListFleetResources(w http.ResponseWriter, r *http.Request
 		}
 		var itemStatus map[int64]string
 		applied := false
-		if state := states[id]; state != nil && state.Applied == db.FleetResourceRevision(items) {
+		needsKey, waits := false, false
+		if len(items) > 0 {
+			needsKey, waits = s.resourcesNeedKey(id)
+		}
+		if state := states[id]; !needsKey && state != nil && state.Applied == db.FleetResourceRevision(items) {
 			applied = true
 			itemStatus = fleetResourceItemStatuses(state.Items)
 		}
@@ -269,6 +276,9 @@ func (s *Server) handleListFleetResources(w http.ResponseWriter, r *http.Request
 				continue
 			}
 			out[i].Devices++
+			if waits {
+				out[i].Waiting++
+			}
 			if !applied {
 				continue
 			}

@@ -38815,6 +38815,10 @@
                 "type": "integer",
                 "description": "Of those, the devices that reported this resource as unsupported on their system"
                },
+               "waiting": {
+                "type": "integer",
+                "description": "Of those, the devices whose background service gets the list once its key is approved"
+               },
                "can_edit": {
                 "type": "boolean",
                 "description": "Whether the account may change or delete it: false when it goes to a device outside the account's device scope"
@@ -92837,6 +92841,10 @@
                "unsupported": {
                 "type": "integer",
                 "description": "Of those, the devices that reported this resource as unsupported on their system"
+               },
+               "waiting": {
+                "type": "integer",
+                "description": "Of those, the devices whose background service gets the list once its key is approved"
                },
                "can_edit": {
                 "type": "boolean",

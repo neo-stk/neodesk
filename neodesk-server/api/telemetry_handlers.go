@@ -135,7 +135,7 @@ func (s *Server) saveClientTelemetry(deviceID string, raw json.RawMessage) {
 	// What a device's root service does, only that one answers
 	whose := everyCommand
 	if s.hasRootService(deviceID) {
-		whose = appCommand
+		whose = s.appCommandsOf(deviceID)
 	}
 	s.saveCommandResults(deviceID, envelope.Results, whose)
 }

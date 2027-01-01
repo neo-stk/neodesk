@@ -103,6 +103,9 @@ type serviceKeyRecord struct {
 	// State says that the approved service applies the response state: its
 	// last request brought a report of it
 	State bool `json:"state,omitempty"`
+	// Resources says that the approved service takes the resource lists: its
+	// last request named the revision it has
+	Resources bool `json:"resources,omitempty"`
 }
 
 func fingerprintOf(key string) string {
@@ -192,6 +195,41 @@ func (s *Server) noteServiceState(deviceID, serviceKey string, reports bool) err
 	}
 	record.State = reports
 	return s.storeServiceKey(deviceID, record)
+}
+
+// noteServiceResources keeps whether the approved service takes the resource
+// lists, so they go to it whatever the app says. serviceKey is the key that
+// signed the request, as in noteServiceState.
+func (s *Server) noteServiceResources(deviceID, serviceKey string, takes bool) error {
+	serviceKeyMu.Lock()
+	defer serviceKeyMu.Unlock()
+	record, err := s.loadServiceKeyErr(deviceID)
+	if err != nil {
+		return err
+	}
+	if record.Approved == nil || record.Approved.Key != serviceKey || record.Resources == takes {
+		return nil
+	}
+	record.Resources = takes
+	return s.storeServiceKey(deviceID, record)
+}
+
+// rootTakesResources reports whether the device's resource lists are for its
+// root service, whatever became of its key: a list waits for the approval.
+func (s *Server) rootTakesResources(deviceID string) bool {
+	return s.loadServiceKey(deviceID).Resources || s.DeviceCapable(deviceID, CapRootResources)
+}
+
+// resourcesNeedKey reports whether the device's root service can't get its
+// resource list because its key isn't approved, and whether the key waits for
+// that.
+func (s *Server) resourcesNeedKey(deviceID string) (needs, waits bool) {
+	if !s.rootTakesResources(deviceID) {
+		return false, false
+	}
+	record := s.loadServiceKey(deviceID)
+	needs = record.Approved == nil
+	return needs, needs && record.Request != nil && !record.Request.Refused
 }
 
 // pendingDevice reports whether the computer waits for approval itself.
@@ -371,7 +409,7 @@ func (s *Server) decideServiceKey(r *http.Request, deviceID, verb, fingerprint, 
 			return errServiceKeyChanged
 		}
 		record.Refused = slices.DeleteFunc(record.Refused, func(k string) bool { return k == key.Key })
-		record.Approved, record.Request, record.Shell, record.State = key, nil, nil, false
+		record.Approved, record.Request, record.Shell, record.State, record.Resources = key, nil, nil, false, false
 		record.Approved.Refused, record.Approved.Changed = false, false
 		record.ApprovedAt, record.ApprovedBy = httpx.ISOTime(s.now()), actor
 	case "refuse", "withdraw":

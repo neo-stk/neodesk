@@ -24,6 +24,11 @@ import (
 // paired with this server and has asked it for work.
 const CapRootChannel = "root_channel_v1"
 
+// CapRootResources is the capability of a device whose root service takes the
+// resource lists (fleet.resources). The app of the signed-in person may not
+// set up what they name.
+const CapRootResources = "root_resources_v1"
+
 // envelopeChannelRoot is the channel in the envelopes of the root service.
 const envelopeChannelRoot = "root"
 
@@ -48,6 +53,9 @@ type rootChannelRequest struct {
 	// Shell is the Mac's own word on terminal and file sessions while
 	// nobody is signed in (shell_signed_out.go)
 	Shell *rootShell `json:"shell"`
+	// FleetRevision is the revision of the resource list the service has in
+	// place, "" for none. nil from a service that takes no lists
+	FleetRevision *string `json:"fleet_revision"`
 }
 
 // isRootEnvelope reports whether an envelope names the root channel. It
@@ -80,8 +88,22 @@ func rootCommand(command, args string) bool {
 	return false
 }
 
-// appCommand is the rest: what the app of the signed-in person does.
-func appCommand(command, args string) bool { return !rootCommand(command, args) }
+// rootCommandsOf are the commands the device's root service takes: those of
+// rootCommand, and the resource lists where it can take them.
+func (s *Server) rootCommandsOf(deviceID string) commandFilter {
+	if !s.rootTakesResources(deviceID) {
+		return rootCommand
+	}
+	return func(command, args string) bool {
+		return command == fleetResourcesCommand || rootCommand(command, args)
+	}
+}
+
+// appCommandsOf is the rest: what the app of the signed-in person does.
+func (s *Server) appCommandsOf(deviceID string) commandFilter {
+	roots := s.rootCommandsOf(deviceID)
+	return func(command, args string) bool { return !roots(command, args) }
+}
 
 // rootClockLead is how far the number of a root request, the time in
 // milliseconds, may be ahead of this server's clock. Nobody can use up the
@@ -179,7 +201,15 @@ func (s *Server) answerRootChannel(w http.ResponseWriter, deviceID, clientIP str
 		return
 	}
 	if len(body.Results) > 0 {
-		s.saveCommandResults(deviceID, body.Results, rootCommand)
+		s.saveCommandResults(deviceID, body.Results, s.rootCommandsOf(deviceID))
+	}
+	if err := s.noteServiceResources(deviceID, serviceKey, body.FleetRevision != nil); err != nil {
+		log.Printf("[fleet] resources of the service of %s: %v", deviceID, err)
+	}
+	if body.FleetRevision != nil {
+		// After the results, which say what it has just set up
+		s.noteFleetRevision(deviceID, *body.FleetRevision, time.Now())
+		s.fleetHeartbeat(deviceID)
 	}
 	for _, snapshot := range body.Snapshots {
 		// What only root can read of the computer: the Wazuh agent
@@ -207,7 +237,7 @@ func (s *Server) answerRootChannel(w http.ResponseWriter, deviceID, clientIP str
 		return
 	}
 	answer["response_state"] = lasting
-	commands := s.telemetryCommandsForDevice(deviceID, rootCommand)
+	commands := s.telemetryCommandsForDevice(deviceID, s.rootCommandsOf(deviceID))
 	commands = s.responseCommands(deviceID, s.wazuhEnrolments(deviceID, commands, signer), signer)
 	if len(commands) > 0 {
 		answer["commands"] = commands

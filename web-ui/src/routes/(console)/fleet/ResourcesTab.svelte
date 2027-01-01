@@ -192,6 +192,7 @@
 			>{t('fleet.applied_count', { applied: Number(r.applied ?? 0), devices: Number(r.devices) })}</span
 		>{#if Number(r.unsupported ?? 0) > 0}<span class="cell-sub"
 				>{t('fleet.unsupported_count', { count: formatNumber(Number(r.unsupported)) })}</span
+			>{/if}{#if Number(r.waiting ?? 0) > 0}<span class="cell-sub">{t('service_key.waits')}</span
 			>{/if}{/if}{/snippet}
 
 {#snippet actionsCell(r: Resource)}{#if canEdit && r.can_edit}<MenuButton

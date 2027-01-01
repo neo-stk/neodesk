@@ -77,6 +77,8 @@ export const Resource = v.looseObject({
 	devices: OptNum,
 	applied: OptNum,
 	unsupported: OptNum,
+	/** Of those, the devices whose background service gets the list once its key is approved */
+	waiting: OptNum,
 	/** The account may change and delete it */
 	can_edit: v.optional(v.boolean(), true)
 });

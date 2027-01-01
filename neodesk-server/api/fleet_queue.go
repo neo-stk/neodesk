@@ -66,6 +66,9 @@ type fleetState struct {
 	// synced is when a heartbeat last checked a device's resources
 	syncMu sync.Mutex
 	synced map[string]time.Time
+	// resent is the last list each device got again because it has another
+	// one in place than the server noted (noteFleetRevision)
+	resent map[string]fleetResent
 	// complianceAt is when the scheduler last looked for devices to scan
 	complianceAt time.Time
 	// lease reports whether this instance runs the scheduler for the
@@ -88,6 +91,7 @@ type fleetState struct {
 
 func (f *fleetState) init() {
 	f.synced = map[string]time.Time{}
+	f.resent = map[string]fleetResent{}
 	f.stop = make(chan struct{})
 }
 
@@ -853,6 +857,63 @@ func (s *Server) resendFleetResources(deviceID string) {
 	s.fleet.syncMu.Lock()
 	delete(s.fleet.synced, deviceID)
 	s.fleet.syncMu.Unlock()
+}
+
+// fleetResentEvery is how often a device gets one revision again because it
+// says that it has another one.
+const fleetResentEvery = time.Hour
+
+type fleetResent struct {
+	revision string
+	at       time.Time
+}
+
+// noteFleetRevision compares the revision a device's root service has in place
+// with the one the server sent last. Another one means that the record of
+// one side is gone, as after a reinstall that kept the settings, so the device
+// gets its current list again. A list on its way, or one that waits for
+// somebody to sign in, is left to it.
+func (s *Server) noteFleetRevision(deviceID, reported string, now time.Time) {
+	fleet := s.db.Fleet()
+	state, err := fleet.GetFleetDeviceResources(deviceID)
+	if err != nil {
+		return
+	}
+	if reported == "" {
+		reported = db.FleetEmptyRevision
+	}
+	recorded := db.FleetEmptyRevision
+	if state != nil && state.Sent != "" {
+		recorded = state.Sent
+	}
+	if reported == recorded || state != nil && state.Status == "deferred" {
+		return
+	}
+	if state != nil && state.Status == "pending" {
+		open, err := s.db.OpenTelemetryCommands(deviceID, []int64{state.CommandID})
+		if err != nil || open[state.CommandID].Command != "" {
+			return
+		}
+	}
+	s.fleet.syncMu.Lock()
+	last := s.fleet.resent[deviceID]
+	soon := last.revision == recorded && now.Sub(last.at) < fleetResentEvery
+	if !soon {
+		s.fleet.resent[deviceID] = fleetResent{revision: recorded, at: now}
+	}
+	s.fleet.syncMu.Unlock()
+	if soon {
+		return
+	}
+	if state == nil {
+		// It has one the server knows nothing of: noted without a command, it
+		// goes for the current list, an empty one too
+		if err := fleet.SaveFleetResourcesSent(deviceID, reported, 0); err != nil {
+			log.Printf("[fleet] resources of %s: %v", deviceID, err)
+			return
+		}
+	}
+	s.resendFleetResources(deviceID)
 }
 
 const (
