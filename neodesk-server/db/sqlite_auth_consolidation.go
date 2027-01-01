@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
 	_ "modernc.org/sqlite"
 )
@@ -122,10 +123,7 @@ func sqliteSnapshot(sourcePath, destinationPath string) error {
 	if _, err := db.Exec(`VACUUM INTO ?`, destinationPath); err != nil {
 		return err
 	}
-	if err := validateSQLiteFile(destinationPath); err != nil {
-		return err
-	}
-	return nil
+	return validateSQLiteFile(destinationPath)
 }
 
 func openSQLiteReadOnly(path string) (*sql.DB, error) {
@@ -149,6 +147,5 @@ func openSQLiteReadWrite(path string) (*sql.DB, error) {
 }
 
 func isPostgresDSN(value string) bool {
-	value = strings.ToLower(strings.TrimSpace(value))
-	return strings.HasPrefix(value, "postgres://") || strings.HasPrefix(value, "postgresql://")
+	return envvar.IsPostgresURL(strings.TrimSpace(value))
 }

@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authimport"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
 )
 
@@ -29,8 +29,7 @@ type authImportOutcome struct {
 // run imports into a copy of the database in a temporary folder and leaves
 // both files as they are.
 func migrateSQLiteAuth(ctx context.Context, dbPath, authDBPath, backupDir string, dryRun bool) (*authImportOutcome, error) {
-	lower := strings.ToLower(dbPath)
-	if strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://") {
+	if envvar.IsPostgresURL(dbPath) {
 		return nil, errors.New("the database is PostgreSQL: there is no auth.db to move into it")
 	}
 	if !isFile(authDBPath) {

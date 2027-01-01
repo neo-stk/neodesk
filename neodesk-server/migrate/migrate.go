@@ -45,6 +45,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	serverdb "github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
@@ -187,8 +188,7 @@ func printUsage(w io.Writer) {
 
 // isPG returns true if the DSN looks like a PostgreSQL connection string.
 func isPG(dsn string) bool {
-	lower := strings.ToLower(dsn)
-	return strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://")
+	return envvar.IsPostgresURL(dsn)
 }
 
 // ── Mode: rust2go ─────────────────────────────────────────────────────

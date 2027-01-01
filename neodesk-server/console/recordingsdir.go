@@ -3,6 +3,8 @@ package console
 import (
 	"path/filepath"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 )
 
 // RecordingsDir is the folder the recordings key and the default
@@ -14,8 +16,7 @@ func RecordingsDir(dataDir, dbPath, serverDB string, postgres bool) string {
 	if file == "" {
 		file = dbPath
 	}
-	lower := strings.ToLower(file)
-	if postgres || file == "" || strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://") {
+	if postgres || file == "" || envvar.IsPostgresURL(file) {
 		if dataDir == "" {
 			return "."
 		}

@@ -223,8 +223,7 @@ func writeBackup(ctx context.Context, getenv func(string) string, dsn, out strin
 // openBackupStore opens the server's database for the console's store:
 // PostgreSQL for a postgres:// URL, else the SQLite file, which must exist.
 func openBackupStore(ctx context.Context, dsn string) (*store.DB, func(), error) {
-	lower := strings.ToLower(dsn)
-	if strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://") {
+	if envvar.IsPostgresURL(dsn) {
 		pool, err := pgxpool.New(ctx, dsn)
 		if err == nil {
 			err = pool.Ping(ctx)

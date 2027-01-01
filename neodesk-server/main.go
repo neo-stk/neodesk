@@ -1885,8 +1885,7 @@ func checkMode(mode string) error {
 // PostgreSQL DSN names no file, so there is nothing to swap. A failed swap
 // is logged and the server starts on the database it has.
 func swapRestoredDatabase(dsn string) {
-	lower := strings.ToLower(dsn)
-	if strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://") {
+	if envvar.IsPostgresURL(dsn) {
 		return
 	}
 	swapped, err := backup.SwapInRestoredDatabase(dsn)
@@ -1903,8 +1902,7 @@ func swapRestoredDatabase(dsn string) {
 // Backups page or with neodesk-server repair-database, before anything opens
 // the database. When it fails the server starts on the file as it is.
 func repairDamagedDatabase(dsn string) {
-	lower := strings.ToLower(dsn)
-	if strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://") {
+	if envvar.IsPostgresURL(dsn) {
 		return
 	}
 	state, err := backup.RepairDatabase(context.Background(), dsn, time.Now(), func(dir string) (int64, error) {
