@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 )
 
 // nodeReadEnv is the rule the Node console read env files by
@@ -316,8 +317,8 @@ func FuzzConfigURI(f *testing.F) {
 		NormalizeServerHost(host)
 		StripRequestHost(host)
 		IsPhoneUnreachableHost(host)
-		parseJSURL(api)
-		parseJSURL("https://" + host + "/" + relay)
+		weburl.Parse(api)
+		weburl.Parse("https://" + host + "/" + relay)
 		_, _ = NormalizeSettings(PublicEndpointsInput{PublicServerID: host, PublicRelayServer: relay, PublicAPIURL: api})
 		New(Options{APIURL: api}).DefaultServerHost()
 	})

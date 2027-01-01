@@ -435,11 +435,6 @@ func FuzzBrandingURL(f *testing.F) {
 			f.Add(text)
 		}
 	})
-	vectorSeeds(f, "idna", "validateBrandingUrl", 300, func(arg any) {
-		if text, ok := arg.(string); ok {
-			f.Add(text)
-		}
-	})
 	f.Fuzz(func(t *testing.T, input string) {
 		// the routes hand over text from JSON: broken UTF-8 has become U+FFFD
 		input = httpx.DecodeUTF8([]byte(input))

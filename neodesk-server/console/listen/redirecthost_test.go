@@ -53,27 +53,6 @@ func loadRedirectRecording(t *testing.T) (*redirectRecording, []buildVector) {
 	return &rec, build
 }
 
-// needsIDNA reports a configured value written as a URL whose host has
-// letters outside ASCII or a Punycode label: new URL() maps such a host,
-// the Go parser refuses it (DECISIONS A21), and the value then names no
-// host.
-func needsIDNA(raw string) bool {
-	value := httpx.TrimJS(raw)
-	if !schemePattern.MatchString(value) {
-		return false
-	}
-	return strings.Contains(strings.ToLower(value), "xn--") || !isASCIIText(value)
-}
-
-func isASCIIText(s string) bool {
-	for i := 0; i < len(s); i++ {
-		if s[i] >= utf8.RuneSelf {
-			return false
-		}
-	}
-	return true
-}
-
 // bracketed is the address Node built for an IPv6 host with the host put
 // in brackets and without its zone, as the redirect writes it: Node put
 // the address in as it was, which no browser can follow (BUGS UM40).
@@ -89,15 +68,14 @@ func bracketed(nodeURL, host string) (string, bool) {
 // TestRedirectHostMatchesNode replays lib/redirectHost.js: the host each
 // configured value names, the host chosen from a configured value and a
 // listen address, and the address built from a host, a port and a request
-// target. The differences are URLs with international host names, which
-// name no host here, and IPv6 hosts, which go into the address in
+// target. The differences are IPv6 hosts, which go into the address in
 // brackets.
 func TestRedirectHostMatchesNode(t *testing.T) {
 	rec, build := loadRedirectRecording(t)
 	if len(rec.Normalize) < 4000 || len(rec.Resolve) < 1000 || len(build) < 3000 {
 		t.Fatalf("vectors: %d, %d, %d", len(rec.Normalize), len(rec.Resolve), len(build))
 	}
-	idna, ipv6, zones, failed := 0, 0, 0, 0
+	ipv6, zones, failed := 0, 0, 0
 	for _, c := range rec.Normalize {
 		raw := ""
 		if c[0] != nil {
@@ -107,8 +85,6 @@ func TestRedirectHostMatchesNode(t *testing.T) {
 		switch {
 		case c[1] == nil && !ok:
 		case c[1] != nil && ok && got == *c[1]:
-		case c[1] != nil && !ok && needsIDNA(raw):
-			idna++
 		default:
 			failed++
 			want := "<null>"
@@ -121,10 +97,6 @@ func TestRedirectHostMatchesNode(t *testing.T) {
 	for _, c := range rec.Resolve {
 		host, source := RedirectHost(c[0], c[1])
 		if host == c[2] && source == c[3] {
-			continue
-		}
-		if c[3] == "config" && needsIDNA(c[0]) {
-			idna++
 			continue
 		}
 		failed++
@@ -149,7 +121,7 @@ func TestRedirectHostMatchesNode(t *testing.T) {
 	if ipv6 < 100 || zones == 0 {
 		t.Errorf("only %d build vectors with an IPv6 host, %d with a zone", ipv6, zones)
 	}
-	t.Logf("%d normalize, %d resolve, %d build vectors; %d differ for international host names, %d for IPv6 hosts", len(rec.Normalize), len(rec.Resolve), len(build), idna, ipv6)
+	t.Logf("%d normalize, %d resolve, %d build vectors; %d differ for IPv6 hosts", len(rec.Normalize), len(rec.Resolve), len(build), ipv6)
 }
 
 // TestRedirectIgnoresTheRequestHost: the Host header, an absolute request
@@ -307,8 +279,8 @@ func FuzzRedirectHost(f *testing.F) {
 			return
 		}
 		location := w.Header().Get("Location")
-		if location != expressLocation(want) {
-			t.Fatalf("Location %q for Host %q, target %q, want %q", location, hostHeader, target, expressLocation(want))
+		if location != httpx.EncodeURL(want) {
+			t.Fatalf("Location %q for Host %q, target %q, want %q", location, hostHeader, target, httpx.EncodeURL(want))
 		}
 		// What a browser reads as the host: up to the first "/" after
 		// the scheme (the path always starts with one)

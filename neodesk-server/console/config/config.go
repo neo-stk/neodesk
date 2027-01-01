@@ -16,6 +16,7 @@ import (
 	serverconfig "github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/static"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/productversion"
@@ -586,34 +587,18 @@ func parseIntOr(s string, fallback int) int {
 // the one the address names, else 443 for https and 80 for any other
 // scheme, and fallback for a text that is not an address.
 func apiURLPort(raw string, fallback int) int {
-	raw = strings.TrimFunc(raw, func(r rune) bool { return r <= ' ' })
-	raw = strings.NewReplacer("\t", "", "\n", "", "\r", "").Replace(raw)
-	u, err := url.Parse(raw)
-	if err != nil || u.Scheme == "" {
+	u, ok := weburl.Parse(raw)
+	if !ok {
 		return fallback
 	}
-	scheme := strings.ToLower(u.Scheme)
-	standard, known := schemePorts[scheme]
-	if known && u.Hostname() == "" {
-		return fallback
+	if port, err := strconv.Atoi(u.Port); err == nil {
+		return port
 	}
-	if text := u.Port(); text != "" {
-		port, err := strconv.Atoi(text)
-		if err != nil || port > 65535 {
-			return fallback
-		}
-		if !known || port != standard {
-			return port
-		}
-	}
-	if scheme == "https" {
+	if u.Protocol == "https:" {
 		return 443
 	}
 	return 80
 }
-
-// schemePorts are the ports an address of these schemes need not name.
-var schemePorts = map[string]int{"ftp": 21, "http": 80, "https": 443, "ws": 80, "wss": 443}
 
 const applianceMarkerPath = "/etc/neodesk/appliance"
 

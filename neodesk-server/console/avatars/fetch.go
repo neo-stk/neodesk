@@ -12,6 +12,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 )
 
 // The limits of a picture fetch.
@@ -119,8 +120,8 @@ func FetchURL(ctx context.Context, address string, opts FetchOptions) (Image, er
 	defer cancel()
 	transport := opts.transport()
 
-	current, err := checkURL(address, opts.RefusePrivate)
-	if err != nil {
+	current, ok := weburl.Parse(address)
+	if err := checkURL(current, ok, opts.RefusePrivate); err != nil {
 		return Image{}, err
 	}
 	for redirects := 0; ; redirects++ {
@@ -134,7 +135,8 @@ func FetchURL(ctx context.Context, address string, opts FetchOptions) (Image, er
 		if redirects >= MaxRedirects {
 			return Image{}, refuse("too_many_redirects", "Too many redirects")
 		}
-		if current, err = checkURL(current.resolve(location), opts.RefusePrivate); err != nil {
+		current, ok = current.Resolve(location)
+		if err := checkURL(current, ok, opts.RefusePrivate); err != nil {
 			return Image{}, err
 		}
 	}
@@ -142,7 +144,7 @@ func FetchURL(ctx context.Context, address string, opts FetchOptions) (Image, er
 
 // requestOnce sends one GET. It returns the picture, or the Location of a
 // redirect.
-func requestOnce(ctx context.Context, transport http.RoundTripper, t target) (Image, string, error) {
+func requestOnce(ctx context.Context, transport http.RoundTripper, t *weburl.URL) (Image, string, error) {
 	fail := func(err error) (Image, string, error) {
 		var refusal *Error
 		switch {
@@ -156,11 +158,11 @@ func requestOnce(ctx context.Context, transport http.RoundTripper, t target) (Im
 	if ctx.Err() != nil {
 		return fail(ctx.Err())
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, t.scheme+"://"+t.url().Host+"/", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, t.Protocol+"//"+hostPort(t)+"/", nil)
 	if err != nil {
 		return fail(err)
 	}
-	req.URL = t.url()
+	req.URL = requestURL(t)
 	req.Header.Set("Accept", "image/png,image/jpeg,image/webp,image/gif;q=0.9")
 	req.Header.Set("User-Agent", "NeoDesk-Console/avatar")
 	res, err := transport.RoundTrip(req)

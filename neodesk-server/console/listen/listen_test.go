@@ -224,26 +224,6 @@ func TestServerTLSFloor(t *testing.T) {
 	}
 }
 
-// expressLocation keeps the address unencoded where encoding would move
-// the host url.parse sees: a "$" in the host name before the port.
-func TestExpressLocation(t *testing.T) {
-	for in, want := range map[string]string{
-		"https://example.com:5443/x":      "https://example.com:5443/x",
-		"https://a$b:5443/x":              "https://a$b:5443/x",
-		"https://a$b/x":                   "https://a$b/x",
-		"https://a%zz:5443/x":             "https://a%25zz:5443/x",
-		"https://h:5443/a\"<>":            "https://h:5443/a%22%3C%3E",
-		"https://h:5443/a?x=<script>":     "https://h:5443/a?x=%3Cscript%3E",
-		"https://h:5443/%zz":              "https://h:5443/%25zz",
-		"https://[::1]:5443/x":            "https://[::1]:5443/x",
-		"https://h:5443http://evil.com/x": "https://h:5443http://evil.com/x",
-	} {
-		if got := expressLocation(in); got != want {
-			t.Errorf("expressLocation(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 func TestResolvePort(t *testing.T) {
 	no := func() bool { return false }
 	yes := func() bool { return true }

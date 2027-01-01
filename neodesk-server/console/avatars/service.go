@@ -29,6 +29,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
@@ -287,7 +288,8 @@ func (s *Service) SyncProfileAvatarURL(ctx context.Context, userID int64, avatar
 	var refusal *Error
 	if errors.As(err, &refusal) {
 		result.Code = "fetch_failed"
-		if _, err := checkURL(value, true); errorCode(err) == "invalid_url" {
+		address, ok := weburl.Parse(value)
+		if errorCode(checkURL(address, ok, true)) == "invalid_url" {
 			result.Code = "invalid_url"
 		}
 	}

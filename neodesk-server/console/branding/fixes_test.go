@@ -365,7 +365,7 @@ func fixedCSS(branding *Object, got string, recorded any) bool {
 	}
 	for _, key := range []string{"font_heading", "font_body"} {
 		if font := trim(branding.Text(key)); font != "" {
-			asciiName := strings.ContainsFunc(font, func(r rune) bool { return r < 0x80 && (r == '-' || isASCIIAlpha(byte(r)) || isASCIIDigit(byte(r))) })
+			asciiName := strings.ContainsFunc(font, func(r rune) bool { return r == '-' || r < 0x80 && httpx.IsAlphanumeric(byte(r)) })
 			if !asciiName && strings.Contains(css, "'"+escapeCSSString(font)+"'") {
 				return true
 			}

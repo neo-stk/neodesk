@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 )
 
 var (
@@ -136,12 +137,12 @@ func hasHTTPScheme(s string) bool {
 
 // apiURL parses the configured API address, with "http://" put before an
 // address that has no scheme.
-func (s *Service) apiURL() (jsURL, bool) {
+func (s *Service) apiURL() (*weburl.URL, bool) {
 	raw := s.opts.APIURL
 	if !strings.Contains(raw, "://") {
 		raw = "http://" + raw
 	}
-	return parseJSURL(raw)
+	return weburl.Parse(raw)
 }
 
 // DefaultServerHost returns the host of the configured API address, or ""
@@ -151,7 +152,7 @@ func (s *Service) DefaultServerHost() string {
 	if !ok {
 		return ""
 	}
-	return u.hostname
+	return u.Hostname
 }
 
 // DefaultUseHTTPS reports whether the configured API address is an https
@@ -162,7 +163,7 @@ func (s *Service) DefaultUseHTTPS() bool {
 		return s.opts.ClientAPIHTTPS
 	}
 	u, ok := s.apiURL()
-	return ok && u.protocol == "https:"
+	return ok && u.Protocol == "https:"
 }
 
 // RequestHost is what a request says about the host it was sent to.
@@ -418,9 +419,9 @@ func (s *Service) DefaultAPIPort() string {
 	switch {
 	case !ok:
 		return "21114"
-	case u.port != "":
-		return u.port
-	case u.protocol == "https:":
+	case u.Port != "":
+		return u.Port
+	case u.Protocol == "https:":
 		return "443"
 	}
 	return "21114"

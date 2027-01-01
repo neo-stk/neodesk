@@ -9,6 +9,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 )
 
@@ -219,18 +220,18 @@ func normalizeAPIURL(value any) (string, error) {
 	if !hasHTTPScheme(raw) || httpx.JSLength(raw) > maxAPIURLLength {
 		return "", ErrInvalidAPIURL
 	}
-	u, ok := parseJSURL(raw)
-	if !ok || (u.protocol != "http:" && u.protocol != "https:") {
+	u, ok := weburl.Parse(raw)
+	if !ok {
 		return "", ErrInvalidAPIURL
 	}
-	out := u.protocol + "//" + u.hostname
-	if u.port != "" {
-		out += ":" + u.port
+	out := u.Protocol + "//" + u.Hostname
+	if u.Port != "" {
+		out += ":" + u.Port
 	}
-	if u.pathname != "/" {
-		out += strings.TrimRight(u.pathname, "/")
+	if u.Pathname != "/" {
+		out += strings.TrimRight(u.Pathname, "/")
 	}
-	out += u.search
+	out += u.Search
 	if hasEnvInjection(out) {
 		return "", ErrInvalidEnvValue
 	}

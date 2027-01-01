@@ -8,16 +8,15 @@ as an intended difference with the row id.
 
 Each `*.json.gz` file holds lists of records: an input and what the Node
 function answered for it. `loadVectors` in `helpers_test.go` reads them;
-the tests in `keys_test.go`, `host_test.go`, `jsurl_test.go`,
-`envmerge_test.go`, `endpoints_test.go`, `connection_test.go` and
-`idna_test.go` replay them. `counts.json` has the number of records per
+the tests in `keys_test.go`, `host_test.go`, `envmerge_test.go`,
+`endpoints_test.go` and `connection_test.go` replay them. `counts.json` has the number of records per
 list; no test reads it.
 
 No database was involved: these modules read and write files and call the
 Go server, nothing else. The recordings used fixed seeds and a scratch
 folder.
 
-## keys.json.gz, hosts.json.gz, urls.json.gz
+## keys.json.gz, hosts.json.gz
 
 From `services/keyService.js`, `services/agentBundleConnection.js` and
 `services/clientConfigHost.js`. The Go API client was a fake whose answers
@@ -34,7 +33,6 @@ recorded its text and options.
 | | `runs` | scripted runs of `resolvePublicKey`, `getClientConfig`, `getServerConfigQR`, `getPublicKeyQR`, `getServerConfig` and `buildRustDeskConfigPayloadAsync` with a clock, a key file and server answers that change from step to step, and the requests and QR texts each step caused |
 | | `qr_options` | the options the QR codes were drawn with |
 | `hosts` | | `normalizeServerHost`, `normalizeHostInput`, `stripRequestHost`, `isPhoneUnreachableHost` for about 2,400 hosts each, and `defaultServerHost`, `defaultUseHttps`, `defaultApiPort` per API address |
-| `urls` | `parse` | protocol, hostname, port, pathname and search of `new URL(text)`, or that it throws |
 
 ## envmerge.json.gz, endpoints.json.gz, resolve.json.gz
 
@@ -70,10 +68,3 @@ recording redirected `fs.existsSync`, `fs.promises.readFile` and
 | `settings_from_env`, `env_vars_from_settings`, `settings_from_api` | the converters, with every kind of JSON value as input |
 | `service` | `isDockerSplitDeployment`, `detectDeploymentSource`, `getConnectionMode`, `setConnectionMode` (as the JSON a route answers), a read after the write, and `restartServer`, per layout of files, environment, privileged helper and server answers; with the requests sent and the files afterwards |
 | `shell` | the message of the error `child_process.execSync` throws for a few harmless commands |
-
-## idna.json.gz
-
-`new URL('http://<name>/').hostname` for a label with one character
-outside ASCII: every such character up to U+1FFFF and every 257th beyond,
-once between two letters and once at the start of the label, plus a list
-of whole names.
