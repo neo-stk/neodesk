@@ -188,26 +188,34 @@ func New(t *testing.T, o Options) *World {
 		s.Deps().Alerts.Wait()
 	})
 
-	d := s.Deps()
-	s.Router().Get("/__test/signin/{role}", func(rw http.ResponseWriter, r *http.Request) {
-		role := r.PathValue("role")
-		sess := kit.Session(r)
-		if err := sess.Regenerate(); err != nil {
-			t.Errorf("regenerate: %v", err)
-		}
-		user := session.User{ID: RoleIDs[role], Username: "e2e_" + role, Role: role}
-		if _, err := sess.Establish(user, d.Sessions.ClientMeta(r, "")); err != nil {
-			t.Errorf("establish: %v", err)
-		}
-		kit.OK(rw, r, nil)
-	})
-	s.Router().Get("/__test/token", func(rw http.ResponseWriter, r *http.Request) {
-		kit.JSON(rw, r, http.StatusOK, map[string]string{"token": kit.CSRFToken(r)})
-	})
+	users := map[string]session.User{}
+	for role, id := range RoleIDs {
+		users[role] = session.User{ID: id, Username: "e2e_" + role, Role: role}
+	}
+	AddSignIn(t, s, users)
 
 	w := &World{T: t, DB: db, Server: s, DataDir: data, front: httptest.NewServer(s)}
 	t.Cleanup(w.front.Close)
 	return w
+}
+
+// AddSignIn adds the routes a test browser signs in by and reads its CSRF
+// token from: /__test/signin/{role}, for the accounts by role, and
+// /__test/token.
+func AddSignIn(t *testing.T, s *console.Server, users map[string]session.User) {
+	s.Router().Get("/__test/signin/{role}", func(w http.ResponseWriter, r *http.Request) {
+		sess := kit.Session(r)
+		if err := sess.Regenerate(); err != nil {
+			t.Errorf("regenerate the session: %v", err)
+		}
+		if _, err := sess.Establish(users[r.PathValue("role")], s.Deps().Sessions.ClientMeta(r, "")); err != nil {
+			t.Errorf("establish the session: %v", err)
+		}
+		kit.OK(w, r, nil)
+	})
+	s.Router().Get("/__test/token", func(w http.ResponseWriter, r *http.Request) {
+		kit.JSON(w, r, http.StatusOK, map[string]string{"token": kit.CSRFToken(r)})
+	})
 }
 
 // Answer is what the console answered.
@@ -253,21 +261,16 @@ var client = &http.Client{
 // goes out as JSON. header is a list of name, value pairs that are added.
 func (a *Agent) Do(method, target, body string, header ...string) Answer {
 	a.w.T.Helper()
-	answer, err := a.Try(method, target, body, header...)
+	answer, err := a.TryContext(context.Background(), method, target, body, header...)
 	if err != nil {
 		a.w.T.Fatalf("%s %s: %v", method, target, err)
 	}
 	return answer
 }
 
-// Try is Do for a request that may get no answer: the error says why.
-func (a *Agent) Try(method, target, body string, header ...string) (Answer, error) {
-	a.w.T.Helper()
-	return a.TryContext(context.Background(), method, target, body, header...)
-}
-
-// TryContext is Try with a context: a request whose context ends is
-// dropped by the client, as a browser that goes away drops it.
+// TryContext is Do for a request that may get no answer: the error says
+// why. A request whose context ends is dropped by the client, as a browser
+// that goes away drops it.
 func (a *Agent) TryContext(ctx context.Context, method, target, body string, header ...string) (Answer, error) {
 	a.w.T.Helper()
 	var reader io.Reader

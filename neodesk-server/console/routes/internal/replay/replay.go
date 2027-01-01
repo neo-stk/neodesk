@@ -22,11 +22,10 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
-	serverdb "github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 // Users are the accounts a test can act as, by role. The recordings use
@@ -75,34 +74,8 @@ func NewWorld(t *testing.T, db *store.DB, configure func(cfg *config.Config)) *W
 	return NewWorldWithRoles(t, db, configure, nil)
 }
 
-// RoleOverrides are permissions taken from or given to roles, as the
-// server's role_permissions table holds them: role, then permission, then
-// whether the role has it.
-type RoleOverrides map[string]map[string]bool
-
-// ListRolePermissions implements access.OverrideStore.
-func (o RoleOverrides) ListRolePermissions(role string) ([]*serverdb.RolePermission, error) {
-	var out []*serverdb.RolePermission
-	for permission, granted := range o[role] {
-		out = append(out, &serverdb.RolePermission{Role: role, Permission: permission, Granted: granted})
-	}
-	return out, nil
-}
-
-// SetRolePermission implements access.OverrideStore.
-func (o RoleOverrides) SetRolePermission(role, permission string, granted bool) error {
-	if o[role] == nil {
-		o[role] = map[string]bool{}
-	}
-	o[role][permission] = granted
-	return nil
-}
-
-// DeleteRolePermission implements access.OverrideStore.
-func (o RoleOverrides) DeleteRolePermission(role, permission string) error {
-	delete(o[role], permission)
-	return nil
-}
+// RoleOverrides are permissions taken from or given to roles.
+type RoleOverrides = routetest.Overrides
 
 // NewWorldWithRoles is NewWorld for a console whose roles differ from the
 // built-in ones by the overrides.
@@ -163,20 +136,7 @@ func NewWorldWithAPI(t *testing.T, db *store.DB, configure func(cfg *config.Conf
 		// on a server
 		s.Deps().Alerts.Wait()
 	})
-	d := s.Deps()
-	s.Router().Get("/__test/signin/{role}", func(w http.ResponseWriter, r *http.Request) {
-		sess := kit.Session(r)
-		if err := sess.Regenerate(); err != nil {
-			t.Errorf("regenerate the session: %v", err)
-		}
-		if _, err := sess.Establish(Users[r.PathValue("role")], d.Sessions.ClientMeta(r, "")); err != nil {
-			t.Errorf("establish the session: %v", err)
-		}
-		kit.OK(w, r, nil)
-	})
-	s.Router().Get("/__test/token", func(w http.ResponseWriter, r *http.Request) {
-		kit.JSON(w, r, http.StatusOK, map[string]string{"token": kit.CSRFToken(r)})
-	})
+	routetest.AddSignIn(t, s, Users)
 	return &World{T: t, DB: db, Server: s, Config: cfg, Vars: map[string]string{}, browsers: map[string]*browser{}}
 }
 
@@ -416,7 +376,7 @@ func Load(t *testing.T, db *store.DB, name string) Recording {
 		rename = storetest.UnitNamesJSONB
 	}
 	for i := range rec.Steps {
-		rec.Steps[i].Answer = rename(APITimes(rec.Steps[i].Answer))
+		rec.Steps[i].Answer = rename(storetest.APITimes(rec.Steps[i].Answer))
 		if body := rec.Steps[i].Body; body != nil {
 			renamed := storetest.RequestUnitNames(*body)
 			rec.Steps[i].Body = &renamed
@@ -476,9 +436,6 @@ var (
 	nowSQLite   = regexp.MustCompile(`"20[2-9][0-9]-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}"`)
 	nowPostgres = regexp.MustCompile(`"20[2-9][0-9]-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z"`)
 )
-
-// APITimes is storetest.APITimes: Node's times as the API writes them now.
-func APITimes(body string) string { return storetest.APITimes(body) }
 
 // Normalize replaces the times of the run in a JSON text by a mark for
 // their form.
@@ -584,14 +541,4 @@ func (w *World) Rows(query string, params []any) string {
 	}
 	out.WriteByte(']')
 	return out.String()
-}
-
-// SameJSON reports whether two JSON texts hold the same value with the
-// same order of keys: equal after white space between tokens is removed.
-func SameJSON(a, b string) bool {
-	var ca, cb bytes.Buffer
-	if json.Compact(&ca, []byte(a)) != nil || json.Compact(&cb, []byte(b)) != nil {
-		return a == b
-	}
-	return ca.String() == cb.String()
 }
