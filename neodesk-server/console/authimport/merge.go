@@ -6,7 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -202,11 +203,7 @@ func (c *conn) foreignKeys(ctx context.Context, schema, table string) (map[strin
 
 // copyOrder puts tables after the tables they point at.
 func (c *conn) copyOrder(ctx context.Context, tables map[string]bool) ([]string, error) {
-	names := make([]string, 0, len(tables))
-	for name := range tables {
-		names = append(names, name)
-	}
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(tables))
 	parents := map[string][]string{}
 	for _, name := range names {
 		fks, err := c.foreignKeys(ctx, "legacy", name)

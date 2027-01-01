@@ -179,7 +179,7 @@ func (s *Service) ValidateAccessToken(ctx context.Context, token string) (*Token
 		return nil, err
 	}
 	user, err := getUserByID(ctx, s.db, record.UserID.V)
-	if err != nil || user == nil || s.ended(ctx, user) {
+	if err != nil || user == nil || s.AccountEnded(ctx, user) {
 		return nil, err
 	}
 	if err := s.noteTokenUse(ctx, token, record); err != nil {
@@ -209,7 +209,7 @@ const (
 // sessionSliding reports whether a client's use extends its session:
 // the saved Extend session on activity, on when none is saved.
 func (s *Service) sessionSliding(ctx context.Context) (bool, error) {
-	value, err := s.configValue(ctx, SessionSlidingKey)
+	value, err := s.ServerConfig(ctx, SessionSlidingKey)
 	if err != nil {
 		return false, err
 	}
@@ -223,7 +223,7 @@ func (s *Service) sessionSliding(ctx context.Context) (bool, error) {
 // sessionMaxDays is the saved Maximum session lifetime, 1 to 365 days,
 // else DefaultSessionMaxDays.
 func (s *Service) sessionMaxDays(ctx context.Context) (int, error) {
-	value, err := s.configValue(ctx, SessionMaxDaysKey)
+	value, err := s.ServerConfig(ctx, SessionMaxDaysKey)
 	if err != nil {
 		return 0, err
 	}

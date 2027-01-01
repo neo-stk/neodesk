@@ -252,17 +252,6 @@ type recoveryState struct {
 	text               string
 }
 
-// hashKind is the type of a stored hash the sign-in's log line names.
-func hashKind(hash string) string {
-	switch {
-	case isPBKDF2Hash(hash):
-		return "PBKDF2"
-	case strings.HasPrefix(hash, "$2"):
-		return "bcrypt"
-	}
-	return "unknown"
-}
-
 // codesOfHashes writes a stored list of recovery codes with each bcrypt
 // hash replaced by the code of candidates it hashes, as the list of the
 // codes themselves.

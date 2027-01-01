@@ -293,15 +293,6 @@ func FuzzOIDCRedirect(f *testing.F) {
 		} else if got.Reason == "" || got.Pathname != "" || got.Origin != "" {
 			t.Fatalf("%q refused as %+v", raw, got)
 		}
-		if suggestion := SuggestOIDCRedirectURL(raw); suggestion != "" {
-			if !strings.HasSuffix(suggestion, oidcCallbackPath) {
-				t.Fatalf("%q: suggestion %q", raw, suggestion)
-			}
-			read := ParseOIDCRedirectURL(suggestion)
-			if !read.OK || read.Origin+read.Pathname != suggestion {
-				t.Fatalf("%q: suggestion %q is not a Redirect URL the settings accept: %+v", raw, suggestion, read)
-			}
-		}
 
 		// A URL put together from parts: whatever stands before the "@",
 		// the origin is the host after it. A name before the "@" that looks
@@ -328,9 +319,6 @@ func FuzzOIDCRedirect(f *testing.F) {
 		read := ParseOIDCRedirectURL(built)
 		if !read.OK || read.Origin != wantOrigin {
 			t.Fatalf("%q: read as %+v, the host after the last @ is %q", built, read, wantOrigin)
-		}
-		if got := SuggestOIDCRedirectURL("https://" + authority); got != wantOrigin+oidcCallbackPath {
-			t.Fatalf("suggestion for %q: %q, want %q", "https://"+authority, got, wantOrigin+oidcCallbackPath)
 		}
 	})
 }

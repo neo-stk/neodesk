@@ -454,7 +454,7 @@ func authSuccessFromUser(user *Account, accept *goAccept) *User {
 // and a new password it must choose count. Nothing is noted on its row
 // here: the client API does that once the sign-in is complete.
 func (s *Service) finish(ctx context.Context, user *Account, accept *goAccept) (Outcome, error) {
-	if s.ended(ctx, user) {
+	if s.AccountEnded(ctx, user) {
 		s.log.Info(fmt.Sprintf("[AUTH] Login refused: '%s' is disabled", logName(user.Username)))
 		return Outcome{Failure: FailureAccountDisabled}, nil
 	}
@@ -673,13 +673,7 @@ func (s *Service) authenticate(ctx context.Context, username, password string) (
 
 // authenticateLocal is the sign-in of a local account.
 func (s *Service) authenticateLocal(ctx context.Context, user *Account, username, password string, sso ssoStatus) (Outcome, error) {
-	hashType := "unknown"
-	switch {
-	case isPBKDF2Hash(user.PasswordHash.String):
-		hashType = "PBKDF2"
-	case strings.HasPrefix(user.PasswordHash.String, "$2"):
-		hashType = "bcrypt"
-	}
+	hashType := hashKind(user.PasswordHash.String)
 	s.log.Info(fmt.Sprintf("[AUTH] Verifying password for '%s' (hash type: %s, length: %d)",
 		logName(username), hashType, utf16Len(user.PasswordHash.String)))
 

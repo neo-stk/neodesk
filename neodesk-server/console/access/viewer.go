@@ -41,13 +41,6 @@ func NormalizeViewerReturnURL(u string) (string, bool) {
 	return pathname + search + hash, true
 }
 
-// IsSafeViewerReturnURL reports whether NormalizeViewerReturnURL
-// accepts the address.
-func IsSafeViewerReturnURL(u string) bool {
-	_, ok := NormalizeViewerReturnURL(u)
-	return ok
-}
-
 // ViewerLoginRedirect is the address of the Viewer's sign-in page
 // for a request without a session: the way back is the request itself when
 // it is a Viewer page, else the request's "return" parameter when

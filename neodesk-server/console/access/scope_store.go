@@ -7,34 +7,21 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // DeviceGroup is a device group with its access lists.
 type DeviceGroup struct {
-	ID         int64   `json:"id"`
-	GUID       string  `json:"guid"`
-	Name       string  `json:"name"`
-	Note       *string `json:"note"`
-	TeamID     *string `json:"team_id"`
-	SourceType string  `json:"source_type"`
-	TagFilter  string  `json:"tag_filter"`
-	// CreatedAt is the creation time as each database gives it: SQLite's
-	// "2006-01-02 15:04:05" text, PostgreSQL's time as an ISO string with
-	// milliseconds.
-	CreatedAt *string `json:"created_at"`
-	// MemberCount is the number of stored members when the group came from
-	// AllDeviceGroups, and the number of devices EnrichGroups found. A group
-	// loaded on its own has none and leaves the key out.
-	MemberCount *int `json:"member_count,omitempty"`
+	ID         int64  `json:"id"`
+	GUID       string `json:"guid"`
+	Name       string `json:"name"`
+	SourceType string `json:"source_type"`
+	TagFilter  string `json:"tag_filter"`
 	// AllowedUsers are the usernames on the group's access list.
 	AllowedUsers []string `json:"allowed_users"`
-	// AllowedGroups are the guids of the user groups on the access list;
-	// AllowedUserGroups are the same groups with their names.
-	AllowedGroups     []string   `json:"allowed_groups"`
-	AllowedUserGroups []GroupRef `json:"allowed_user_groups"`
+	// AllowedGroups are the guids of the user groups on the access list.
+	AllowedGroups []string `json:"allowed_groups"`
 	// FolderID makes the group stand for a folder whatever its guid says.
 	// It is never stored.
 	FolderID *int64 `json:"-"`
@@ -46,59 +33,20 @@ type Folder struct {
 	Name string
 }
 
-// dbTime renders a timestamp column: text stays as it is, a time becomes
-// an ISO string in UTC with milliseconds.
-func dbTime(v any) *string {
-	var out string
-	switch x := v.(type) {
-	case nil:
-		return nil
-	case time.Time:
-		out = x.UTC().Format("2006-01-02T15:04:05.000Z")
-	case string:
-		out = x
-	case []byte:
-		out = string(x)
-	default:
-		out = fmt.Sprint(x)
-	}
-	return &out
-}
-
-func nullString(v sql.NullString) *string {
-	if !v.Valid {
-		return nil
-	}
-	return &v.String
-}
-
-const deviceGroupColumns = `id, guid, name, note, team_id, source_type, tag_filter, created_at`
+const deviceGroupColumns = `id, guid, name, source_type, tag_filter`
 
 func scanDeviceGroup(scan func(dest ...any) error) (DeviceGroup, error) {
 	var g DeviceGroup
-	var note, teamID, sourceType, tagFilter sql.NullString
-	var createdAt any
-	if err := scan(&g.ID, &g.GUID, &g.Name, &note, &teamID, &sourceType, &tagFilter, &createdAt); err != nil {
+	var sourceType, tagFilter sql.NullString
+	if err := scan(&g.ID, &g.GUID, &g.Name, &sourceType, &tagFilter); err != nil {
 		return g, err
 	}
-	g.Note, g.TeamID, g.CreatedAt = nullString(note), nullString(teamID), dbTime(createdAt)
 	g.SourceType, g.TagFilter = sourceType.String, tagFilter.String
 	if g.SourceType == "" {
 		g.SourceType = "manual"
 	}
-	g.AllowedUsers, g.AllowedGroups, g.AllowedUserGroups = []string{}, []string{}, []GroupRef{}
+	g.AllowedUsers, g.AllowedGroups = []string{}, []string{}
 	return g, nil
-}
-
-// countMembers loads the number of stored members of a group.
-func (s *Service) countMembers(ctx context.Context, g *DeviceGroup) error {
-	var count int
-	if err := s.db.QueryRow(ctx,
-		`SELECT COUNT(*) FROM device_group_members WHERE device_group_id = ?`, g.ID).Scan(&count); err != nil {
-		return err
-	}
-	g.MemberCount = &count
-	return nil
 }
 
 // fillAccessLists loads the access lists of a group.
@@ -123,7 +71,7 @@ func (s *Service) fillAccessLists(ctx context.Context, g *DeviceGroup) error {
 		return err
 	}
 	groups, err := s.db.Query(ctx, `
-		SELECT ug.guid, ug.name FROM device_group_user_group_access a
+		SELECT ug.guid FROM device_group_user_group_access a
 		INNER JOIN user_groups ug ON ug.id = a.user_group_id
 		WHERE a.device_group_id = ?
 		ORDER BY ug.name ASC`, g.ID)
@@ -132,18 +80,17 @@ func (s *Service) fillAccessLists(ctx context.Context, g *DeviceGroup) error {
 	}
 	defer groups.Close()
 	for groups.Next() {
-		var ref GroupRef
-		if err := groups.Scan(&ref.GUID, &ref.Name); err != nil {
+		var guid string
+		if err := groups.Scan(&guid); err != nil {
 			return err
 		}
-		g.AllowedGroups = append(g.AllowedGroups, ref.GUID)
-		g.AllowedUserGroups = append(g.AllowedUserGroups, ref)
+		g.AllowedGroups = append(g.AllowedGroups, guid)
 	}
 	return groups.Err()
 }
 
-// AllDeviceGroups returns every device group with its member count and
-// access lists, ordered by name.
+// AllDeviceGroups returns every device group with its access lists,
+// ordered by name.
 func (s *Service) AllDeviceGroups(ctx context.Context) ([]DeviceGroup, error) {
 	rows, err := s.db.Query(ctx, `SELECT `+deviceGroupColumns+` FROM device_groups ORDER BY name ASC`)
 	if err != nil {
@@ -162,9 +109,6 @@ func (s *Service) AllDeviceGroups(ctx context.Context) ([]DeviceGroup, error) {
 		return nil, fmt.Errorf("load device groups: %w", err)
 	}
 	for i := range out {
-		if err := s.countMembers(ctx, &out[i]); err != nil {
-			return nil, fmt.Errorf("count members of device group %q: %w", out[i].GUID, err)
-		}
 		if err := s.fillAccessLists(ctx, &out[i]); err != nil {
 			return nil, fmt.Errorf("load access lists of device group %q: %w", out[i].GUID, err)
 		}

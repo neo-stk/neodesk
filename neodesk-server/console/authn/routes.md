@@ -334,7 +334,6 @@ insert or update.
 `PUT /api/settings/oidc` with `enabled`:
 `authn.IsValidOIDCRedirectURL(strings-trimmed redirect_url)`; false is
 `400 <settings.oidc_redirect_url_invalid>`.
-`authn.SuggestOIDCRedirectURL` has no caller in the console.
 
 ### Start and jobs (`server.js`)
 

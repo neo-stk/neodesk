@@ -251,8 +251,8 @@ func TestViewerReturnURL(t *testing.T) {
 		"/remote\\x": false, "/remote/%5Cx": false, "/remote/%00": false, "/\t/evil.example/remote": false,
 		"/REMOTE": false,
 	} {
-		if got := IsSafeViewerReturnURL(input); got != want {
-			t.Errorf("IsSafeViewerReturnURL(%q) = %v, want %v", input, got, want)
+		if _, got := NormalizeViewerReturnURL(input); got != want {
+			t.Errorf("NormalizeViewerReturnURL(%q) accepts: %v, want %v", input, got, want)
 		}
 	}
 	for input, want := range map[string]string{

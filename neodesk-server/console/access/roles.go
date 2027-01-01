@@ -19,16 +19,6 @@ type RoleSource interface {
 	RolePermissions(ctx context.Context, role string) ([]string, error)
 }
 
-// RoleCatalogue is a RoleSource that can also list roles and overrides and
-// change overrides. The permissions page works through it.
-type RoleCatalogue interface {
-	RoleSource
-	ListRoles(ctx context.Context) (RoleList, error)
-	ListOverrides(ctx context.Context, role string) ([]RoleOverride, error)
-	SetOverride(ctx context.Context, role, permission string, granted bool) error
-	DeleteOverride(ctx context.Context, role, permission string) error
-}
-
 // OverrideStore is the part of the server's database the role catalogue
 // needs: the role_permissions table.
 type OverrideStore interface {
@@ -45,45 +35,6 @@ type RoleError struct {
 }
 
 func (e *RoleError) Error() string { return e.Message }
-
-// ClientMessage is the error text the console's routes pass on for the
-// failure: the HTTP client's words for the status, not the server's message.
-func (e *RoleError) ClientMessage() string {
-	return fmt.Sprintf("Request failed with status code %d", e.Status)
-}
-
-// RoleInfo describes one role in the list the permissions page loads.
-type RoleInfo struct {
-	Name          string   `json:"name"`
-	Level         int      `json:"level"`
-	IsSuperAdmin  bool     `json:"is_super_admin"`
-	IsServerLevel bool     `json:"is_server_level"`
-	Permissions   []string `json:"permissions"`
-	// Custom marks a custom role, with what the console calls it.
-	Custom      bool   `json:"custom,omitempty"`
-	Label       string `json:"label,omitempty"`
-	Description string `json:"description,omitempty"`
-}
-
-// RoleList is the answer to "list roles": the roles with their built-in
-// permissions and every permission name.
-type RoleList struct {
-	Roles          []RoleInfo `json:"roles"`
-	AllPermissions []string   `json:"all_permissions"`
-}
-
-// RoleOverride is one stored override: a permission granted to or taken
-// from a role.
-type RoleOverride struct {
-	Role       string `json:"role"`
-	Permission string `json:"permission"`
-	Granted    bool   `json:"granted"`
-}
-
-// listedRoles are the roles the role list and the override list cover:
-// every role that takes overrides, the custom roles after the built-in
-// ones.
-func listedRoles() []string { return auth.AssignableRoles() }
 
 var safeAPISegment = regexp.MustCompile(`^[a-zA-Z0-9._:@%+-]{1,256}$`)
 
@@ -127,7 +78,7 @@ func FixedPermissions(role string) []FixedPermission {
 		return nil
 	}
 	givesARole := false
-	for _, target := range listedRoles() {
+	for _, target := range auth.AssignableRoles() {
 		givesARole = givesARole || auth.CanAssignRole(role, target)
 	}
 	var out []FixedPermission
@@ -220,59 +171,6 @@ func (s *DBRoleSource) RolePermissions(_ context.Context, role string) ([]string
 	}
 	sort.Strings(extra)
 	return append(out, extra...), nil
-}
-
-// ListRoles returns the built-in roles with their built-in permissions,
-// then the custom roles with the permissions they have.
-func (s *DBRoleSource) ListRoles(ctx context.Context) (RoleList, error) {
-	list := RoleList{Roles: make([]RoleInfo, 0, len(auth.BuiltInRoles)), AllPermissions: auth.AllPermissions}
-	for _, role := range auth.BuiltInRoles {
-		list.Roles = append(list.Roles, RoleInfo{
-			Name:          role,
-			Level:         auth.RoleLevel(role),
-			IsSuperAdmin:  auth.IsSuperAdminRole(role),
-			IsServerLevel: auth.IsServerLevel(role),
-			Permissions:   defaultPermissions(role),
-		})
-	}
-	for _, custom := range auth.CustomRoles() {
-		permissions, err := s.RolePermissions(ctx, custom.Name)
-		if err != nil {
-			return RoleList{}, err
-		}
-		list.Roles = append(list.Roles, RoleInfo{
-			Name:        custom.Name,
-			Level:       auth.RoleLevel(custom.Name),
-			Permissions: permissions,
-			Custom:      true,
-			Label:       custom.Label,
-			Description: custom.Description,
-		})
-	}
-	return list, nil
-}
-
-// ListOverrides returns the stored overrides of the listed roles, or of one
-// of them when role is not empty. Roles whose overrides cannot be read are
-// left out.
-func (s *DBRoleSource) ListOverrides(_ context.Context, role string) ([]RoleOverride, error) {
-	out := []RoleOverride{}
-	if s.store == nil {
-		return out, nil
-	}
-	for _, listed := range listedRoles() {
-		if role != "" && listed != role {
-			continue
-		}
-		overrides, err := s.store.ListRolePermissions(listed)
-		if err != nil {
-			continue
-		}
-		for _, o := range overrides {
-			out = append(out, RoleOverride{Role: listed, Permission: o.Permission, Granted: o.Granted})
-		}
-	}
-	return out, nil
 }
 
 // SetOverride grants a permission to a role or takes it away. Super admin

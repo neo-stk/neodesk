@@ -21,7 +21,6 @@ const (
 	navAlways                  navRule = iota // every signed-in account
 	navPermission                             // one of the tab's permissions
 	navAdminRole                              // the four admin roles
-	navRoleOrSuper                            // the tab's role, or a super admin
 	navSuperAdmin                             // super admins
 	navAllPermissions                         // every one of the tab's permissions
 	navPermissionOrAdmin                      // one of the tab's permissions, or an admin role
@@ -38,10 +37,8 @@ type NavTab struct {
 	Label string
 	// Access names the tab's panel section where its address alone does
 	// not.
-	Access        string
-	CountID       string
-	External      bool
-	AlsoActiveFor []string
+	Access  string
+	CountID string
 
 	// also is a further check the tab asks as well (its page's, for a tab
 	// of a page that asks its own)
@@ -49,7 +46,6 @@ type NavTab struct {
 
 	rule        navRule
 	permissions []string
-	role        string
 }
 
 // NavEntry is one flat item in an area's sidebar list.
@@ -120,10 +116,6 @@ func navTab(page, keywords, href, label string, check func(*NavTab), more ...fun
 
 func countID(id string) func(*NavTab) { return func(t *NavTab) { t.CountID = id } }
 
-func alsoActiveFor(keys ...string) func(*NavTab) {
-	return func(t *NavTab) { t.AlsoActiveFor = keys }
-}
-
 // NavAreas is the whole navigation, before any account's checks.
 var NavAreas = []NavArea{
 	{ID: "support", Label: "nav.section_support", Icon: "support_agent", Entries: []NavEntry{
@@ -161,11 +153,11 @@ var NavAreas = []NavArea{
 			// Every way a computer gets in, simplified into 5 tabs of
 			// /devices/add: Quick setup merges invites + silent install,
 			// Tokens & codes merges device tokens + pairing codes.
-			navTab("devices-add:invites", "quick setup invites and install links install links invites silent install receiver unattended msi deploy add computers join", "/devices/add?tab=invites", "devices_add.tab_invites", withPermission("enrollment.approve", "enrollment.manage"), alsoActiveFor("devices-add:silent-install", "devices-add:receiver")),
-			navTab("devices-add:tokens", "tokens and codes device tokens pairing codes enrollment mode install add computers", "/devices/add?tab=tokens", "nav.tokens", withPermission("enrollment.manage", "enrollment.approve"), alsoActiveFor("tokens", "pairing", "devices-add:pairing")),
-			navTab("devices-add:companion", "companion neodesk companion agents installers generator install add computers", "/devices/add?tab=companion", "nav.tab_companion", withRule(navAdminRole), andAlso(withPermission("enrollment.approve", "enrollment.manage")), alsoActiveFor("agents", "generator", "devices-add:agents")),
+			navTab("devices-add:invites", "quick setup invites and install links install links invites silent install receiver unattended msi deploy add computers join", "/devices/add?tab=invites", "devices_add.tab_invites", withPermission("enrollment.approve", "enrollment.manage")),
+			navTab("devices-add:tokens", "tokens and codes device tokens pairing codes enrollment mode install add computers", "/devices/add?tab=tokens", "nav.tokens", withPermission("enrollment.manage", "enrollment.approve")),
+			navTab("devices-add:companion", "companion neodesk companion agents installers generator install add computers", "/devices/add?tab=companion", "nav.tab_companion", withRule(navAdminRole), andAlso(withPermission("enrollment.approve", "enrollment.manage"))),
 			navTab("devices-add:server", "server headless linux cli install", "/devices/add?tab=server", "headless.add_tab", withPermission("enrollment.approve")),
-			navTab("devices-add:manual", "manual setup keys public key qr client setup rustdesk config install add computers", "/devices/add?tab=manual", "devices_add.tab_manual", withPermission("enrollment.approve", "enrollment.manage"), alsoActiveFor("keys")),
+			navTab("devices-add:manual", "manual setup keys public key qr client setup rustdesk config install add computers", "/devices/add?tab=manual", "devices_add.tab_manual", withPermission("enrollment.approve", "enrollment.manage")),
 		}},
 		{ID: "people", Label: "nav.section_people", Tabs: []NavTab{
 			navTab("users", "people users accounts operators", "/users", "nav.users", withPermission("user.view")),
@@ -193,12 +185,12 @@ var NavAreas = []NavArea{
 		}},
 		{ID: "reports", Label: "nav.reports_and_log", Tabs: []NavTab{
 			navTab("reports", "reports export trends", "/reports", "nav.reports", withPermission("audit.view")),
-			navTab("security-audit:audit", "audit log security audit who banned", "/security-audit", "security_audit.tab_audit_log", withPermission("audit.view"), alsoActiveFor("security-audit")),
+			navTab("security-audit:audit", "audit log security audit who banned", "/security-audit", "security_audit.tab_audit_log", withPermission("audit.view")),
 			navTab("security-audit:events", "server events audit log events", "/security-audit?tab=events", "security_audit.tab_server_events", withPermission("audit.view")),
 		}},
 		{ID: "billing", Label: "nav.commercialization", Tabs: []NavTab{
-			navTab("billing:packages", "billing packages contracts commercialization", "/billing?tab=packages", "commercialization.tabs.packages", withPermission("billing.view"), alsoActiveFor("billing", "commercialization:packages")),
-			navTab("billing:sessions", "billing sessions minutes work commercialization", "/billing?tab=sessions", "commercialization.tabs.sessions", withPermission("billing.view"), alsoActiveFor("commercialization:sessions")),
+			navTab("billing:packages", "billing packages contracts commercialization", "/billing?tab=packages", "commercialization.tabs.packages", withPermission("billing.view")),
+			navTab("billing:sessions", "billing sessions minutes work commercialization", "/billing?tab=sessions", "commercialization.tabs.sessions", withPermission("billing.view")),
 			navTab("billing:reports", "billing reports work reports commercialization", "/billing?tab=reports", "commercialization.tabs.reports", withPermission("billing.view")),
 		}},
 	}},
@@ -208,7 +200,7 @@ var NavAreas = []NavArea{
 			// the settings to server.config
 			navTab("settings:general", "general settings relay address public endpoints connection strategy prometheus metrics", "/settings", "settings.tab_general", withPermissionOrAdminRole("server.config")),
 			navTab("settings:time", "time time zone timezone ntp clock", "/settings?tab=time", "settings.tab_time", withPermission("server.config")),
-			navTab("server-management:overview", "status server status server management health cpu memory uptime files services systemd", "/server-management", "nav.server_status", withPermission("server.config"), alsoActiveFor("server-management:files", "server-management:services")),
+			navTab("server-management:overview", "status server status server management health cpu memory uptime files services systemd", "/server-management", "nav.server_status", withPermission("server.config")),
 			navTab("scaling", "relay servers scaling relays", "/scaling", "nav.scaling", withPermission("server.config")),
 		}},
 		{ID: "signin", Label: "settings.tab_auth", Tabs: []NavTab{
@@ -234,7 +226,7 @@ var NavAreas = []NavArea{
 			// wazuh.manage opens Integrations with the Wazuh part alone, and
 			// the Wazuh pages, for an organization's connections
 			navTab("settings:integrations", "notification channels integrations webhooks slack teams discord ntfy gotify pushover events neopbx", "/settings?tab=integrations", "channels.ui.title", withPermission("server.config", "wazuh.manage")),
-			navTab("settings:wazuh", "wazuh agents alerts security siem", "/settings/wazuh", "wazuh.title", withPermission("server.config", "wazuh.manage"), alsoActiveFor("settings:wazuh:alerts")),
+			navTab("settings:wazuh", "wazuh agents alerts security siem", "/settings/wazuh", "wazuh.title", withPermission("server.config", "wazuh.manage")),
 			navTab("settings:meshcentral", "meshcentral mesh meshagent", "/settings?tab=meshcentral", "nav.meshcentral", withPermission("server.config")),
 			// The audit log page asks audit.view; only server.config changes
 			// the forwarding (see the head of this file)
@@ -264,9 +256,6 @@ type NavInput struct {
 	OrgFields bool
 	// T translates a key; nil leaves keys as they are.
 	T func(key string) string
-	// CurrentPage and CurrentTab mark the active area, entry and tab.
-	CurrentPage string
-	CurrentTab  string
 	// Allows is a further filter, in practice PageAllowed; nil lets every
 	// tab through.
 	Allows func(NavTab) bool
@@ -275,8 +264,7 @@ type NavInput struct {
 // NavTabItem is a visible tab with its translated text.
 type NavTabItem struct {
 	NavTab
-	Text   string
-	Active bool
+	Text string
 }
 
 // NavEntryItem is a visible entry with its translated text and visible tabs.
@@ -286,7 +274,6 @@ type NavEntryItem struct {
 	Href    string
 	CountID string
 	Tabs    []NavTabItem
-	Active  bool
 }
 
 // NavAreaItem is a visible area with its translated text and visible entries.
@@ -295,15 +282,11 @@ type NavAreaItem struct {
 	Icon    string
 	Text    string
 	Entries []NavEntryItem
-	Active  bool
 }
 
 // Nav is the navigation of one account.
 type Nav struct {
-	Areas       []NavAreaItem
-	ActiveArea  *NavAreaItem
-	ActiveEntry *NavEntryItem
-	ActiveTab   *NavTabItem
+	Areas []NavAreaItem
 }
 
 func (t NavTab) visible(in NavInput) bool {
@@ -323,8 +306,6 @@ func (t NavTab) visible(in NavInput) bool {
 		return in.OrgFields || t.anyPermission(in)
 	case navAdminRole:
 		return IsAdminRole(in.Role)
-	case navRoleOrSuper:
-		return in.Role == t.role || IsSuperAdminRole(in.Role)
 	case navSuperAdmin:
 		return in.IsSuperAdmin
 	case navAllPermissions:
@@ -347,51 +328,6 @@ func (t NavTab) anyPermission(in NavInput) bool {
 	return false
 }
 
-// NavPageKey turns the current page, and the tab for pages that split by
-// tab, into the tab page key of NavAreas.
-func NavPageKey(currentPage, currentTab string) string {
-	orDefault := func(tab, fallback string) string {
-		if tab == "" {
-			return fallback
-		}
-		return tab
-	}
-	switch currentPage {
-	case "settings":
-		return "settings:" + orDefault(currentTab, "general")
-	case "server-management":
-		return "server-management:" + orDefault(currentTab, "overview")
-	case "devices-add":
-		switch currentTab {
-		case "":
-			return "devices-add"
-		case "agents":
-			return "devices-add:companion"
-		case "receiver", "silent-install":
-			return "devices-add:invites"
-		case "pairing":
-			return "devices-add:tokens"
-		default:
-			return "devices-add:" + currentTab
-		}
-	case "security-audit":
-		switch currentTab {
-		case "events", "forwarding":
-			return "security-audit:" + currentTab
-		default:
-			return "security-audit:audit"
-		}
-	case "billing", "commercialization":
-		switch currentTab {
-		case "sessions", "reports":
-			return "billing:" + currentTab
-		default:
-			return "billing:packages"
-		}
-	}
-	return currentPage
-}
-
 // BuildNav returns the areas, entries and tabs an account sees. An entry
 // without a visible tab and an area without a visible entry are left out.
 func BuildNav(in NavInput) Nav {
@@ -399,7 +335,6 @@ func BuildNav(in NavInput) Nav {
 	if t == nil {
 		t = func(key string) string { return key }
 	}
-	key := NavPageKey(in.CurrentPage, in.CurrentTab)
 	nav := Nav{Areas: []NavAreaItem{}}
 	for _, area := range NavAreas {
 		areaItem := NavAreaItem{ID: area.ID, Icon: area.Icon, Text: t(area.Label), Entries: []NavEntryItem{}}
@@ -409,51 +344,20 @@ func BuildNav(in NavInput) Nav {
 				if !tab.visible(in) || (in.Allows != nil && !in.Allows(tab)) {
 					continue
 				}
-				item := NavTabItem{NavTab: tab, Text: t(tab.Label)}
-				item.Active = tab.Page == key
-				for _, other := range tab.AlsoActiveFor {
-					item.Active = item.Active || other == key
-				}
-				// Bare /devices/add opens the account's first visible
-				// Install tab.
-				if !item.Active && key == "devices-add" && !entryItem.Active && strings.HasPrefix(tab.Page, "devices-add:") {
-					item.Active = true
-				}
 				if entryItem.Href == "" {
 					entryItem.Href = tab.Href
 				}
 				if entryItem.CountID == "" && tab.CountID != "" {
 					entryItem.CountID = tab.CountID
 				}
-				entryItem.Active = entryItem.Active || item.Active
-				entryItem.Tabs = append(entryItem.Tabs, item)
+				entryItem.Tabs = append(entryItem.Tabs, NavTabItem{NavTab: tab, Text: t(tab.Label)})
 			}
 			if len(entryItem.Tabs) > 0 {
-				areaItem.Active = areaItem.Active || entryItem.Active
 				areaItem.Entries = append(areaItem.Entries, entryItem)
 			}
 		}
 		if len(areaItem.Entries) > 0 {
 			nav.Areas = append(nav.Areas, areaItem)
-		}
-	}
-	for i := range nav.Areas {
-		area := &nav.Areas[i]
-		if !area.Active {
-			continue
-		}
-		nav.ActiveArea = area
-		for j := range area.Entries {
-			entry := &area.Entries[j]
-			if !entry.Active {
-				continue
-			}
-			nav.ActiveEntry = entry
-			for k := range entry.Tabs {
-				if entry.Tabs[k].Active {
-					nav.ActiveTab = &entry.Tabs[k]
-				}
-			}
 		}
 	}
 	return nav
@@ -482,10 +386,11 @@ func PageAllowed(policy *Policy) func(NavTab) bool {
 // BootstrapNavTab is one tab inside a navigation entry as the bootstrap
 // sends it.
 type BootstrapNavTab struct {
-	Page     string  `json:"page"`
-	Href     string  `json:"href"`
-	Text     string  `json:"text"`
-	Keywords string  `json:"keywords"`
+	Page     string `json:"page"`
+	Href     string `json:"href"`
+	Text     string `json:"text"`
+	Keywords string `json:"keywords"`
+	// External is always false: the web app's schema demands the member.
 	External bool    `json:"external"`
 	CountID  *string `json:"count_id"`
 }
@@ -535,7 +440,6 @@ func (n Nav) Bootstrap() []BootstrapNavArea {
 					Href:     tab.Href,
 					Text:     tab.Text,
 					Keywords: tab.Keywords,
-					External: tab.External,
 				}
 				if tab.CountID != "" {
 					id := tab.CountID

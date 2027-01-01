@@ -341,14 +341,7 @@ func (s *Service) reviewExistingAdmin(ctx context.Context, username, password st
 		s.log.Info("[AUTH] Admin password hash force-updated to match DEFAULT_ADMIN_PASSWORD")
 		return nil
 	}
-	hashType := "unknown"
-	switch {
-	case isPBKDF2Hash(admin.PasswordHash.String):
-		hashType = "PBKDF2"
-	case strings.HasPrefix(admin.PasswordHash.String, "$2"):
-		hashType = "bcrypt"
-	}
-	s.log.Info(fmt.Sprintf("[AUTH] Default admin account exists (%s) — password unchanged", hashType))
+	s.log.Info(fmt.Sprintf("[AUTH] Default admin account exists (%s) — password unchanged", hashKind(admin.PasswordHash.String)))
 	return nil
 }
 

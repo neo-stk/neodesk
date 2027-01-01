@@ -169,7 +169,6 @@ type oldPage struct {
 	page        string
 	rule        navRule
 	permissions []string
-	role        string
 	also        *oldPage
 }
 
@@ -311,8 +310,6 @@ func (p oldPage) allows(in NavInput) bool {
 		return false
 	case navAdminRole:
 		return IsAdminRole(in.Role)
-	case navRoleOrSuper:
-		return in.Role == p.role || IsSuperAdminRole(in.Role)
 	case navSuperAdmin:
 		return in.IsSuperAdmin
 	}
@@ -543,92 +540,14 @@ func TestNavGuardEdgeCases(t *testing.T) {
 				if tab.Page != "remote" {
 					continue
 				}
-				if tab.Href != "/remote/sessions" || tab.External {
-					t.Errorf("remote: href %q, external %v; want /remote/sessions inside the console", tab.Href, tab.External)
+				if tab.Href != "/remote/sessions" {
+					t.Errorf("remote: href %q; want /remote/sessions inside the console", tab.Href)
 				}
 				return
 			}
 		}
 	}
 	t.Fatal("no remote tab in the navigation")
-}
-
-func TestNavActiveSelection(t *testing.T) {
-	admin := NavInput{Can: func(string) bool { return true }, IsSuperAdmin: true, Role: "admin"}
-	if nav := BuildNav(admin); nav.ActiveArea != nil || nav.ActiveEntry != nil || nav.ActiveTab != nil {
-		t.Error("nothing is active without a current page")
-	}
-
-	for _, c := range []struct {
-		page, tab         string
-		area, entry, want string
-	}{
-		{"dashboard", "", "support", "home", "dashboard"},
-		{"devices", "", "support", "devices", "devices"},
-		{"registrations", "", "support", "devices", "registrations"},
-		{"devices-add", "", "manage", "install", "devices-add:invites"},
-		{"devices-add", "pairing", "manage", "install", "devices-add:tokens"},
-		{"devices-add", "agents", "manage", "install", "devices-add:companion"},
-		{"devices-add", "receiver", "manage", "install", "devices-add:invites"},
-		{"devices-add", "silent-install", "manage", "install", "devices-add:invites"},
-		{"keys", "", "manage", "install", "devices-add:manual"},
-		{"tokens", "", "manage", "install", "devices-add:tokens"},
-		{"pairing", "", "manage", "install", "devices-add:tokens"},
-		{"agents", "", "manage", "install", "devices-add:companion"},
-		{"generator", "", "manage", "install", "devices-add:companion"},
-		{"settings", "joining", "settings", "device-options", "settings:joining"},
-		{"security-audit", "", "manage", "reports", "security-audit:audit"},
-		{"security-audit", "events", "manage", "reports", "security-audit:events"},
-		{"security-audit", "forwarding", "settings", "integrations", "security-audit:forwarding"},
-		{"billing", "", "manage", "billing", "billing:packages"},
-		{"billing", "sessions", "manage", "billing", "billing:sessions"},
-		{"billing", "reports", "manage", "billing", "billing:reports"},
-		{"commercialization", "", "manage", "billing", "billing:packages"},
-		{"commercialization", "sessions", "manage", "billing", "billing:sessions"},
-		{"settings", "", "settings", "server", "settings:general"},
-		{"settings", "branding", "settings", "brand", "settings:branding"},
-		{"server-management", "", "settings", "server", "server-management:overview"},
-		{"server-management", "files", "settings", "server", "server-management:overview"},
-		{"server-management", "services", "settings", "server", "server-management:overview"},
-		{"settings:wazuh", "", "settings", "integrations", "settings:wazuh"},
-		{"settings:wazuh:alerts", "", "settings", "integrations", "settings:wazuh"},
-	} {
-		in := admin
-		in.CurrentPage, in.CurrentTab = c.page, c.tab
-		in.T = func(key string) string { return "<" + key + ">" }
-		nav := BuildNav(in)
-		if nav.ActiveArea == nil || nav.ActiveEntry == nil || nav.ActiveTab == nil {
-			t.Errorf("%s/%s: nothing active", c.page, c.tab)
-			continue
-		}
-		if nav.ActiveArea.ID != c.area || nav.ActiveEntry.ID != c.entry || nav.ActiveTab.Page != c.want {
-			t.Errorf("%s/%s: got %s/%s/%s, want %s/%s/%s",
-				c.page, c.tab,
-				nav.ActiveArea.ID, nav.ActiveEntry.ID, nav.ActiveTab.Page,
-				c.area, c.entry, c.want)
-		}
-		if !strings.HasPrefix(nav.ActiveArea.Text, "<") || !strings.HasPrefix(nav.ActiveEntry.Text, "<") || !strings.HasPrefix(nav.ActiveTab.Text, "<") {
-			t.Errorf("texts are not translated: %q, %q, %q", nav.ActiveArea.Text, nav.ActiveEntry.Text, nav.ActiveTab.Text)
-		}
-	}
-
-	// Bare /devices/add for an account that manages joining but approves
-	// nothing marks its first tab, Quick setup (which includes silent install).
-	manager := BuildNav(NavInput{
-		Can: func(p string) bool { return p == "enrollment.manage" }, Role: "custom",
-		CurrentPage: "devices-add",
-	})
-	if manager.ActiveTab == nil || manager.ActiveTab.Page != "devices-add:invites" {
-		t.Errorf("enrollment.manage bare /devices/add active = %+v, want devices-add:invites", manager.ActiveTab)
-	}
-	// A technician lets no computer join: no Install, nothing active there
-	op := BuildNav(NavInput{
-		Can: func(p string) bool { return RoleHasPermission("operator", p) }, Role: "operator",
-		CurrentPage: "devices-add",
-	})
-	if op.ActiveTab != nil {
-		t.Errorf("operator bare /devices/add active = %+v, want none", op.ActiveTab)
-	}
 }
 
 // The policy hides the tabs whose section the account may not read, drops

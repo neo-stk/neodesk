@@ -162,7 +162,7 @@ func TestDBRoleSourceRefusals(t *testing.T) {
 	for _, role := range []string{"nobody", "device", "Admin", "made_up_role"} {
 		_, err := source.RolePermissions(ctx, role)
 		var re *RoleError
-		if !errors.As(err, &re) || re.Status != 400 || re.Message != "Invalid role" || re.ClientMessage() != "Request failed with status code 400" {
+		if !errors.As(err, &re) || re.Status != 400 || re.Message != "Invalid role" {
 			t.Errorf("role %q: %v, want the API's 400", role, err)
 		}
 	}
@@ -172,75 +172,6 @@ func TestDBRoleSourceRefusals(t *testing.T) {
 		if !errors.As(err, &ne) || err.Error() != "Invalid role" {
 			t.Errorf("role %q: %v, want an invalid name", role, err)
 		}
-	}
-}
-
-func TestRoleCatalogueLists(t *testing.T) {
-	ctx := context.Background()
-	store := &memoryOverrides{rows: map[string]map[string]bool{
-		"viewer":       {"server.config": true},
-		"operator":     {"device.delete": true, "chat.access": false},
-		"guest_issuer": {"chat.access": true},
-	}}
-	source := NewDBRoleSource(store)
-
-	list, err := source.ListRoles(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var names []string
-	for _, role := range list.Roles {
-		names = append(names, role.Name)
-	}
-	// guest_issuer takes overrides, so it is listed (PA7).
-	if want := []string{"super_admin", "admin", "server_admin", "global_admin", "operator", "viewer", "guest_issuer", "pro"}; !reflect.DeepEqual(names, want) {
-		t.Errorf("roles: %v, want %v", names, want)
-	}
-	if !reflect.DeepEqual(list.AllPermissions, auth.AllPermissions) {
-		t.Error("all_permissions is not the server's list")
-	}
-	for _, role := range list.Roles {
-		switch role.Name {
-		case "super_admin", "admin":
-			if role.Level != 5 || !role.IsSuperAdmin || !role.IsServerLevel || len(role.Permissions) != len(auth.AllPermissions) {
-				t.Errorf("%s: %+v", role.Name, role)
-			}
-		case "viewer":
-			// The list shows the built-in set, without overrides.
-			if role.Level != 1 || role.IsSuperAdmin || role.IsServerLevel || !reflect.DeepEqual(sortedStrings(role.Permissions), sortedStrings(consoleRoleMap["viewer"])) {
-				t.Errorf("viewer: %+v", role)
-			}
-		case "pro":
-			if role.Permissions == nil || len(role.Permissions) != 0 {
-				t.Errorf("pro: permissions %v, want an empty list", role.Permissions)
-			}
-		}
-	}
-	if got := jsJSON(t, list.Roles[6]); got != `{"name":"guest_issuer","level":1,"is_super_admin":false,"is_server_level":false,"permissions":["device.view","guest.create"]}` {
-		t.Errorf("role JSON: %s", got)
-	}
-	if got := jsJSON(t, list.Roles[7]); got != `{"name":"pro","level":0,"is_super_admin":false,"is_server_level":false,"permissions":[]}` {
-		t.Errorf("role JSON: %s", got)
-	}
-
-	overrides, err := source.ListOverrides(ctx, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	// In the order of the listed roles, guest_issuer's among them (PA7).
-	want := `[{"role":"operator","permission":"chat.access","granted":false},{"role":"operator","permission":"device.delete","granted":true},{"role":"viewer","permission":"server.config","granted":true},{"role":"guest_issuer","permission":"chat.access","granted":true}]`
-	if got := jsJSON(t, overrides); got != want {
-		t.Errorf("overrides:\n got  %s\n want %s", got, want)
-	}
-	if got, _ := source.ListOverrides(ctx, "viewer"); len(got) != 1 || got[0].Role != "viewer" {
-		t.Errorf("overrides of viewer: %v", got)
-	}
-	if got, _ := source.ListOverrides(ctx, "nobody"); got == nil || len(got) != 0 {
-		t.Errorf("overrides of an unknown role: %v, want an empty list", got)
-	}
-	store.failList = true
-	if got, err := source.ListOverrides(ctx, ""); err != nil || len(got) != 0 {
-		t.Errorf("unreadable overrides: %v, %v; want an empty list", got, err)
 	}
 }
 
@@ -332,10 +263,6 @@ func TestDBRoleSourceOnServerDatabase(t *testing.T) {
 	set := newPermissionSet(got)
 	if !set.Has("server.config") || set.Has("audit.view") || !set.Has("device.view") {
 		t.Errorf("viewer after overrides: %v", got)
-	}
-	overrides, _ := source.ListOverrides(ctx, "viewer")
-	if len(overrides) != 2 {
-		t.Errorf("overrides: %v", overrides)
 	}
 	if err := source.DeleteOverride(ctx, "viewer", "audit.view"); err != nil {
 		t.Fatal(err)

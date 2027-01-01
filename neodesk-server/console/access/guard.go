@@ -297,18 +297,12 @@ func (s RouteSection) Valid() error {
 	return fmt.Errorf("level %q is not read or write", s.Level)
 }
 
-// Guard maps the request to its panel section by the path rules and
-// checks the account's level there. path is the request path as it was
-// sent, without the query and without decoding; letters count in either
-// case, as for the routes. Guard stores the section in the context, where
-// HasPermission reads it.
-func (c *Context) Guard(method, path string) GuardResult {
-	return c.GuardRoute(method, path, nil)
-}
-
-// GuardRoute is Guard for a request whose route is known: what the route
-// declares about its section decides, and the path rules only when it
-// declares nothing (declared is nil).
+// GuardRoute maps the request to its panel section and checks the
+// account's level there: what the route declares about its section decides,
+// and the path rules only when it declares nothing (declared is nil). path
+// is the request path as it was sent, without the query and without
+// decoding; letters count in either case, as for the routes. GuardRoute
+// stores the section in the context, where HasPermission reads it.
 func (c *Context) GuardRoute(method, path string, declared *RouteSection) GuardResult {
 	section, level := "", RequiredLevel(method)
 	if declared != nil {
