@@ -36,6 +36,9 @@ func TestDamagedTablesServerHelper(t *testing.T) {
 	if os.Getenv("NEODESK_TEST_SERVER") != "1" {
 		t.Skip("only a helper")
 	}
+	if os.Getenv("NEODESK_TEST_NAMES") == "silent" {
+		silentNames(t)
+	}
 	os.Args = []string{"neodesk-server", "-db", "db.sqlite3", "-key-file", "id"}
 	main()
 }
@@ -209,7 +212,7 @@ func runUntilConsole(t *testing.T, dir string) (log, earlier string) {
 // taken.
 func tryUntilConsole(t *testing.T, dir string) (string, bool) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	logFile := filepath.Join(dir, "log")
 	out, err := os.Create(logFile)

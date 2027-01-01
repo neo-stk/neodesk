@@ -406,16 +406,20 @@ func (s *Server) handleUDPMessage(msg *pb.RendezvousMessage, raddr *net.UDPAddr)
 	case msg.GetRegisterPk() != nil:
 		s.handleRegisterPk(msg.GetRegisterPk(), raddr)
 	case msg.GetPunchHoleRequest() != nil:
-		done := s.observeRendezvous(msg, "udp")
-		s.handlePunchHoleRequest(msg.GetPunchHoleRequest(), raddr)
-		done(nil)
+		s.withPublicIP(raddr, func() {
+			done := s.observeRendezvous(msg, "udp")
+			s.handlePunchHoleRequest(msg.GetPunchHoleRequest(), raddr)
+			done(nil)
+		})
 	case msg.GetPunchHoleSent() != nil:
 		// Target B tells signal that it's ready — convert to PunchHoleResponse for initiator A
 		s.handlePunchHoleSent(msg.GetPunchHoleSent(), raddr, true)
 	case msg.GetRequestRelay() != nil:
-		done := s.observeRendezvous(msg, "udp")
-		s.handleRequestRelay(msg.GetRequestRelay(), raddr)
-		done(nil)
+		s.withPublicIP(raddr, func() {
+			done := s.observeRendezvous(msg, "udp")
+			s.handleRequestRelay(msg.GetRequestRelay(), raddr)
+			done(nil)
+		})
 	case msg.GetFetchLocalAddr() != nil:
 		logClientFetchLocalAddr("UDP", raddr.String())
 	case msg.GetLocalAddr() != nil:
@@ -439,6 +443,22 @@ func (s *Server) handleUDPMessage(msg *pb.RendezvousMessage, raddr *net.UDPAddr)
 	default:
 		log.Printf("[signal] UDP: unhandled message type from %s", raddr)
 	}
+}
+
+// withPublicIP handles a UDP request for a relay. One that has to wait for
+// the public address (awaitPublicIP) does so beside the loop that reads
+// every device's messages.
+func (s *Server) withPublicIP(raddr *net.UDPAddr, handle func()) {
+	if !s.publicIPPending() {
+		handle()
+		return
+	}
+	go func() {
+		s.awaitPublicIP()
+		if s.ctx.Err() == nil {
+			s.recoverMessagePanic("UDP", raddr.String(), handle)
+		}
+	}()
 }
 
 // signalLimiterKey is the key clientHost counts under in the rate limiter;
@@ -1512,6 +1532,7 @@ func (s *Server) punchHoleRequestTCP(msg *pb.PunchHoleRequest, raddr *net.UDPAdd
 		log.Printf("[signal] PunchHoleRequest (TCP): nil address, ignoring")
 		return nil
 	}
+	s.awaitPublicIP()
 	targetID := msg.Id
 	if targetID == "" {
 		return nil
@@ -2079,6 +2100,7 @@ func (s *Server) requestRelayTCP(msg *pb.RequestRelay, raddr *net.UDPAddr, initi
 		log.Printf("[signal] RequestRelay (TCP): nil address, ignoring")
 		return nil
 	}
+	s.awaitPublicIP()
 	targetID := msg.Id
 
 	// Generate UUID if the client sent an empty one (see handleRequestRelay comment).
@@ -3622,7 +3644,7 @@ func (s *Server) applyNetworkRelayPolicy(defaultRelay string, peerIDs ...string)
 //  1. The relay the console's settings name ("Public relay server"), else
 //     the configured relay servers (-relay-servers flag / RELAY_SERVERS
 //     env): config.GetRelayServers
-//  2. Server's detected public IP + relay port (auto-detected via external service)
+//  2. Server's public IP + relay port (auto-detected via external service, or the one found last)
 //  3. LAN IP + relay port (from OS routing table — works for LAN-only setups)
 //
 // Never returns bare ":port" — that is unusable by remote clients.
@@ -3639,7 +3661,7 @@ func (s *Server) getRelayServer() string {
 	if ip, ok := s.lanIP.Load().(string); ok && ip != "" {
 		return fmt.Sprintf("%s:%d", ip, s.cfg.RelayPort)
 	}
-	// Should not happen — detectLocalIP always detects LAN IP
+	// Only while the server has no network at all (findPublicIP goes on looking)
 	log.Printf("[signal] WARN: No relay address available — remote connections will fail")
 	return fmt.Sprintf(":%d", s.cfg.RelayPort)
 }

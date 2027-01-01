@@ -87,7 +87,6 @@ func (s *Service) Start(ctx context.Context) {
 	s.cancel = cancel
 	s.wg.Add(1)
 	go s.loop(runCtx)
-	s.CheckNow()
 }
 
 // Stop stops background checks.
@@ -101,15 +100,30 @@ func (s *Service) Stop() {
 
 func (s *Service) loop(ctx context.Context) {
 	defer s.wg.Done()
+	s.takeOSClock()
 	ticker := time.NewTicker(s.cfg.Interval)
 	defer ticker.Stop()
 	for {
+		s.check(ctx)
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			s.CheckNow()
 		}
+	}
+}
+
+// takeOSClock sets the state from before the first check: synced when the
+// operating system says so and may be trusted (TrustOSNTP), as when no server
+// answers; else not synced.
+func (s *Service) takeOSClock() {
+	cfg := s.GetConfig()
+	if !cfg.TrustOSNTP {
+		return
+	}
+	if synced := osClockSyncedReader(); synced != nil && *synced {
+		s.setStatus(Status{Synced: true, NTPServer: osClock, OSClockSynced: synced, LastCheckAt: httpx.TimeOf(time.Now().UTC()),
+			MaxSkewMS: cfg.MaxSkew.Milliseconds(), RequireSync: cfg.RequireSync})
 	}
 }
 
@@ -139,8 +153,16 @@ func (s *Service) GetConfig() Config {
 	return s.cfg
 }
 
+// osClock is the source of a state the operating system gave.
+const osClock = "os:systemd-timesyncd"
+
 // CheckNow runs an immediate NTP check against configured servers.
-func (s *Service) CheckNow() Status {
+func (s *Service) CheckNow() Status { return s.check(context.Background()) }
+
+// check asks the configured servers, all at the same time, and takes the
+// answer with the smallest offset. It lasts as long as one query at most. When
+// ctx ends meanwhile, the state stays as it is.
+func (s *Service) check(ctx context.Context) Status {
 	var (
 		bestOffset  time.Duration
 		bestServer  string
@@ -157,18 +179,31 @@ func (s *Service) CheckNow() Status {
 	trustOSNTP := s.cfg.TrustOSNTP
 	s.mu.RUnlock()
 
-	for _, server := range servers {
-		offset, stratum, err := QueryNTP(server, queryTimeout)
-		if err != nil {
-			lastErr = err
-			log.Printf("[timesync] NTP query %s failed: %v", server, err)
+	type answer struct {
+		offset  time.Duration
+		stratum uint8
+		err     error
+	}
+	answers := make([]answer, len(servers))
+	var asked sync.WaitGroup
+	for i, server := range servers {
+		asked.Go(func() {
+			a := &answers[i]
+			a.offset, a.stratum, a.err = QueryNTP(ctx, server, queryTimeout)
+		})
+	}
+	asked.Wait()
+	if ctx.Err() != nil {
+		return s.GetStatus()
+	}
+	for i, a := range answers {
+		if a.err != nil {
+			lastErr = a.err
+			log.Printf("[timesync] NTP query %s failed: %v", servers[i], a.err)
 			continue
 		}
-		if !found || absDuration(offset) < absDuration(bestOffset) {
-			bestOffset = offset
-			bestServer = server
-			bestStratum = stratum
-			found = true
+		if !found || absDuration(a.offset) < absDuration(bestOffset) {
+			bestOffset, bestServer, bestStratum, found = a.offset, servers[i], a.stratum, true
 		}
 	}
 
@@ -184,7 +219,7 @@ func (s *Service) CheckNow() Status {
 	if !found {
 		if trustOSNTP && st.OSClockSynced != nil && *st.OSClockSynced {
 			st.Synced = true
-			st.NTPServer = "os:systemd-timesyncd"
+			st.NTPServer = osClock
 			st.LastError = ""
 			s.setStatus(st)
 			s.persistStatus(st)
