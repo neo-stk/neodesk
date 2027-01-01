@@ -2134,7 +2134,9 @@
     "table_ticket_comments": "Kommentarer till ärenden",
     "table_ticket_files": "Filer i ärenden",
     "table_sign_ins": "Inloggningar i konsolen",
-    "table_app_sign_ins": "Inloggningar i apparna"
+    "table_app_sign_ins": "Inloggningar i apparna",
+    "holding_backup": "Den senaste säkerhetskopian med raderna från {tables} behålls tills de är tillbaka, oavsett hur många som ska behållas: {file}",
+    "fill_too_new": "Den här säkerhetskopian gjordes efter reparationen, så de tömda tabellerna är tomma i den också. Välj en äldre."
   },
   "branding": {
     "app_name": "Applikationsnamn",

@@ -23,6 +23,7 @@ const repair = vi.hoisted(() => (change: Partial<DatabaseRepair> = {}): Database
 	index: [],
 	refused: '',
 	emptied: [],
+	holding_backups: [],
 	at: null,
 	error: '',
 	restarts: true,
@@ -447,7 +448,10 @@ describe('Backups page', () => {
 
 	test('after a repair a restore fills only the emptied tables, without the parts with the whole database', async () => {
 		vi.mocked(api.getDatabaseRepair).mockResolvedValueOnce(
-			repair({ emptied: [{ name: 'tickets', label: 'Tickets' }] })
+			repair({
+				emptied: [{ name: 'tickets', label: 'Tickets' }],
+				holding_backups: [{ file: '/b/old.tar.gz', tables: [{ name: 'tickets', label: 'Tickets' }] }]
+			})
 		);
 		vi.mocked(api.restoreBackup).mockClear();
 		vi.mocked(api.restoreBackup).mockRejectedValueOnce(new Error('stop'));
@@ -466,6 +470,7 @@ describe('Backups page', () => {
 		const database = screen.getByRole('checkbox', { name: /opt_database/ });
 		const server = screen.getByRole('checkbox', { name: /opt_godb/ });
 		expect(only).toBeChecked();
+		expect(screen.getByText(/holding_backup/)).toBeTruthy();
 		await user.click(only);
 		await user.click(database);
 		await user.click(only);

@@ -2128,7 +2128,9 @@
     "table_ticket_comments": "チケットのコメント",
     "table_ticket_files": "チケットのファイル",
     "table_sign_ins": "コンソールへのサインイン",
-    "table_app_sign_ins": "アプリでのサインイン"
+    "table_app_sign_ins": "アプリでのサインイン",
+    "holding_backup": "{tables} の行を含む最後のバックアップは、保持する数に関係なく、行が戻るまで残ります: {file}",
+    "fill_too_new": "このバックアップは修復後に作成されたため、空になったテーブルはこの中でも空です。より古いものを選んでください。"
   },
   "branding": {
     "app_name": "アプリケーション名",

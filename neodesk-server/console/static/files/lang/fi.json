@@ -2134,7 +2134,9 @@
     "table_ticket_comments": "Tikettien kommentit",
     "table_ticket_files": "Tikettien tiedostot",
     "table_sign_ins": "Kirjautumiset konsoliin",
-    "table_app_sign_ins": "Kirjautumiset sovelluksissa"
+    "table_app_sign_ins": "Kirjautumiset sovelluksissa",
+    "holding_backup": "Viimeisin varmuuskopio, jossa on rivit kohteesta {tables}, säilyy kunnes ne on palautettu, säilytettävien määrästä riippumatta: {file}",
+    "fill_too_new": "Tämä varmuuskopio on tehty korjauksen jälkeen, joten tyhjennetyt taulut ovat siinäkin tyhjiä. Valitse vanhempi."
   },
   "branding": {
     "app_name": "Sovelluksen nimi",

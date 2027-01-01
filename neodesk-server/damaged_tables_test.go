@@ -101,8 +101,22 @@ func TestTheStartRepairsADamagedDatabase(t *testing.T) {
 		t.Fatalf("the command answers %d: %s", code, &out)
 	}
 
+	rowsBefore := func() string {
+		out.Reset()
+		if code := subcommands["repair-database"].run([]string{"--rows-before"}, strings.NewReader(""), &out, &out); code != 0 {
+			t.Errorf("--rows-before answers %d", code)
+		}
+		return strings.TrimSpace(out.String())
+	}
+	if got := rowsBefore(); got != "0" {
+		t.Errorf("--rows-before says %q while tables are damaged, want 0", got)
+	}
+	before := time.Now().Unix()
 	if log := runUntilConsole(t, dir); strings.Contains(log, "is damaged") || !strings.Contains(log, "Database repaired") {
 		t.Errorf("the log after the repair of %d tables:\n%s", len(tables), log)
+	}
+	if at, err := strconv.ParseInt(rowsBefore(), 10, 64); err != nil || at < before || at > time.Now().Unix() {
+		t.Errorf("--rows-before says %d after the repair, %v", at, err)
 	}
 	if db, err = sql.Open("sqlite", path); err != nil {
 		t.Fatal(err)

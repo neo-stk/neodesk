@@ -2128,7 +2128,9 @@
     "table_ticket_comments": "Ticket-Kommentare",
     "table_ticket_files": "Dateien an Tickets",
     "table_sign_ins": "Anmeldungen an der Konsole",
-    "table_app_sign_ins": "Anmeldungen in den Apps"
+    "table_app_sign_ins": "Anmeldungen in den Apps",
+    "holding_backup": "Die letzte Sicherung mit den Zeilen von {tables} bleibt, bis sie zurück sind, egal wie viele Sicherungen behalten werden: {file}",
+    "fill_too_new": "Diese Sicherung entstand nach der Reparatur, die geleerten Tabellen sind auch in ihr leer. Wähle eine ältere."
   },
   "branding": {
     "app_name": "Anwendungsname",

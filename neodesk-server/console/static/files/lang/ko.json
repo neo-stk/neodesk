@@ -2128,7 +2128,9 @@
     "table_ticket_comments": "티켓 댓글",
     "table_ticket_files": "티켓 파일",
     "table_sign_ins": "콘솔 로그인",
-    "table_app_sign_ins": "앱 로그인"
+    "table_app_sign_ins": "앱 로그인",
+    "holding_backup": "{tables}의 행이 있는 마지막 백업은 보관 개수와 관계없이 행이 돌아올 때까지 유지됩니다: {file}",
+    "fill_too_new": "이 백업은 복구 후에 만들어져 비워진 테이블이 여기서도 비어 있습니다. 더 오래된 백업을 선택하세요."
   },
   "branding": {
     "app_name": "애플리케이션 이름",

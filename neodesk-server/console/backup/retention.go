@@ -39,6 +39,8 @@ type folderArchive struct {
 	// listed says the manifest lists the tables, missing that it lacks
 	// some, unread that the file can't be read
 	listed, missing, unread bool
+	// lacks are the tables the manifest says it lacks
+	lacks []string
 }
 
 // Prune deletes the full backups in dir that the retention doesn't keep,
@@ -59,10 +61,20 @@ type folderArchive struct {
 // count for keep either, which the log says. When the database can't be
 // read, nothing is deleted. A file that can't be deleted stays and is not
 // returned.
-func Prune(ctx context.Context, db *store.DB, dir string, keep int, known map[string]Checked) ([]string, error) {
+//
+// The newest archive with the rows of each table of lost stays too.
+func Prune(ctx context.Context, db *store.DB, dir string, keep int, known map[string]Checked, lost LostRows) ([]string, error) {
 	complete, incomplete, err := listArchives(dir)
 	if err != nil {
 		return nil, err
+	}
+	var holders map[string][]string
+	if len(lost) > 0 {
+		all := slices.Concat(complete, incomplete)
+		if err := readArchives(ctx, dir, all, known); err != nil {
+			return nil, err
+		}
+		holders = lost.holders(all)
 	}
 	var goes []folderArchive
 	if keep > 0 && len(complete) > keep {
@@ -100,7 +112,7 @@ func Prune(ctx context.Context, db *store.DB, dir string, keep int, known map[st
 	deleted := []string{}
 	for i, a := range goes {
 		path := filepath.Join(dir, a.name)
-		if a.isFolder || remove(path) != nil || remove(path+".sha256") != nil {
+		if a.isFolder || holders[a.name] != nil || remove(path) != nil || remove(path+".sha256") != nil {
 			continue
 		}
 		if i >= whole {
@@ -244,6 +256,9 @@ func (a *folderArchive) read(ctx context.Context, path string) error {
 				a.Created, a.Version = m.Created, m.ConsoleVersion
 				if a.listed {
 					a.Tables, a.missing = m.Tables, len(m.Missing) > 0
+					for _, lacks := range m.Missing {
+						a.lacks = append(a.lacks, lacks.Table)
+					}
 					return nil
 				}
 			case "console/data.json":

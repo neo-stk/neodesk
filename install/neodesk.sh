@@ -7688,11 +7688,20 @@ postgresql_left_behind() {
 # prune_backups: the newest BACKUP_KEEP (5) of the installer's backups stay,
 # older ones are removed; BACKUP_KEEP=0 keeps them all. Incomplete ones
 # don't count, and only the newest of them stays. The names carry the time,
-# so they sort by age.
+# so they sort by age. The last one with the rows of a damaged or an emptied
+# table stays too (neodesk-server repair-database --rows-before: the time
+# from which on the backups lack them, 0 when nobody knows it).
 prune_backups() {
-    local keep="${BACKUP_KEEP:-5}" old
+    local keep="${BACKUP_KEEP:-5}" old since stays=""
     [ -d "$BACKUP_DIR" ] || return 0
+    since=$(server_cmd repair-database --rows-before 2>/dev/null | grep -xE '[0-9]+' | tail -n 1) || true
+    [ "$since" != 0 ] || return 0
+    if [ -n "$since" ]; then
+        stays=$(find "$BACKUP_DIR" -maxdepth 1 -type f -name 'neodesk_backup_*.tar.gz' ! -name '*-incomplete.tar.gz' \
+            ! -newermt "@$since" | sort | tail -n 1)
+    fi
     while IFS= read -r old; do
+        [ "$old" != "$stays" ] || continue
         rm -f -- "$old" && print_info "Removed the old backup $(basename "$old")"
     done < <(
         find "$BACKUP_DIR" -maxdepth 1 -type f -name 'neodesk_backup_*-incomplete.tar.gz' | sort | head -n -1

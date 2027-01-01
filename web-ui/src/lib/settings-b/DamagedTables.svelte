@@ -99,6 +99,14 @@
 	}
 </script>
 
+{#snippet holding()}
+	{#each repair.holding_backups as backup (backup.file)}
+		<p class="holding">
+			{t('backups_page.holding_backup', { tables: tableNames(backup.tables), file: backup.file })}
+		</p>
+	{/each}
+{/snippet}
+
 {#if repair.damaged.length || repair.index.length}
 	<SettingsGroup id="database-damaged" title={t('backups_page.damaged_title')}>
 		{#snippet note()}
@@ -123,6 +131,7 @@
 			{#if repair.error}
 				<Notice tone="danger" message={t('backups_page.repair_failed', { error: repair.error })} />
 			{/if}
+			{@render holding()}
 		{/snippet}
 		<div class="action-row">
 			<div class="action-text">
@@ -150,6 +159,7 @@
 	</SettingsGroup>
 {:else if repair.emptied.length || repair.kept_file}
 	<SettingsGroup id="database-damaged" title={t('backups_page.repaired_title')}>
+		{#snippet note()}{@render holding()}{/snippet}
 		{#if repair.emptied.length}
 			<div class="action-row">
 				<div class="action-text">
@@ -255,6 +265,13 @@
 			display: grid;
 			grid-template-columns: minmax(0, 1fr) var(--setting-control-w, 30rem);
 		}
+	}
+	.holding {
+		max-width: var(--measure);
+		margin: 0;
+		color: var(--text-muted);
+		font-size: var(--text-sm);
+		overflow-wrap: anywhere;
 	}
 	.tables {
 		margin: 0;

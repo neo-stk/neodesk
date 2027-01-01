@@ -2144,7 +2144,9 @@
     "table_ticket_comments": "Comentarii la tichete",
     "table_ticket_files": "Fișiere la tichete",
     "table_sign_ins": "Autentificări în consolă",
-    "table_app_sign_ins": "Autentificări în aplicații"
+    "table_app_sign_ins": "Autentificări în aplicații",
+    "holding_backup": "Ultima copie de rezervă cu rândurile din {tables} rămâne până când acestea revin, oricâte copii se păstrează: {file}",
+    "fill_too_new": "Această copie de rezervă a fost făcută după reparare, deci tabelele golite sunt goale și în ea. Alege una mai veche."
   },
   "branding": {
     "app_name": "Numele aplicației",

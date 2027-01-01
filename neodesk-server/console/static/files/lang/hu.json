@@ -2134,7 +2134,9 @@
     "table_ticket_comments": "Jegyek megjegyzései",
     "table_ticket_files": "Jegyek fájljai",
     "table_sign_ins": "Bejelentkezések a konzolba",
-    "table_app_sign_ins": "Bejelentkezések az alkalmazásokban"
+    "table_app_sign_ins": "Bejelentkezések az alkalmazásokban",
+    "holding_backup": "Az utolsó biztonsági mentés, amelyben megvannak ezek sorai: {tables}, addig megmarad, amíg vissza nem kerülnek, a megtartandó mentések számától függetlenül: {file}",
+    "fill_too_new": "Ez a biztonsági mentés a javítás után készült, ezért a kiürített táblák ebben is üresek. Válassz egy régebbit."
   },
   "branding": {
     "app_name": "Alkalmazás neve",

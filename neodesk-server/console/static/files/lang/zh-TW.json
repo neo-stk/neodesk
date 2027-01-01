@@ -2128,7 +2128,9 @@
     "table_ticket_comments": "工單留言",
     "table_ticket_files": "工單檔案",
     "table_sign_ins": "主控台登入",
-    "table_app_sign_ins": "應用程式登入"
+    "table_app_sign_ins": "應用程式登入",
+    "holding_backup": "含有 {tables} 資料列的最後一個備份會一直保留到這些資料列恢復為止，不受保留數量限制：{file}",
+    "fill_too_new": "此備份是在修復之後建立的，被清空的資料表在其中也是空的。請選擇更早的備份。"
   },
   "branding": {
     "app_name": "應用名稱",

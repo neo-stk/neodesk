@@ -71,6 +71,9 @@ type RepairState struct {
 	Rebuilt []string `json:"rebuilt,omitempty"`
 	// Unfilled are the emptied tables no restore has filled yet.
 	Unfilled []string `json:"unfilled,omitempty"`
+	// Since is when each of Unfilled was emptied: two repairs can have
+	// left some.
+	Since map[string]time.Time `json:"since,omitempty"`
 	// Kept is the damaged file, "" once it is deleted.
 	Kept string `json:"kept,omitempty"`
 	// Audited says that the audit log has the entry of this repair.
@@ -253,12 +256,22 @@ func RepairDatabase(ctx context.Context, dbPath string, now time.Time, free func
 		state.Error = strings.Join(strings.Fields(err.Error()), " ")
 		// what an earlier repair left is still there
 		if before != nil {
-			state.Unfilled, state.Kept = before.Unfilled, before.Kept
+			state.Unfilled, state.Kept, state.Since = before.Unfilled, before.Kept, map[string]time.Time{}
+			for _, table := range before.Unfilled {
+				state.Since[table] = before.emptiedAt(table)
+			}
 		}
 		return state, errors.Join(err, SaveRepairState(dbPath, *state))
 	}
+	state.Since = map[string]time.Time{}
+	for _, table := range state.Unfilled {
+		state.Since[table] = state.At
+	}
 	if before != nil {
 		for _, table := range before.Unfilled {
+			// emptied again before it was filled: the rows are those from
+			// before the first time
+			state.Since[table] = before.emptiedAt(table)
 			if !slices.Contains(state.Unfilled, table) {
 				state.Unfilled = append(state.Unfilled, table)
 			}

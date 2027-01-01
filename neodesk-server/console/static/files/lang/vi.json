@@ -2134,7 +2134,9 @@
     "table_ticket_comments": "Bình luận của ticket",
     "table_ticket_files": "Tệp trong ticket",
     "table_sign_ins": "Lượt đăng nhập bảng điều khiển",
-    "table_app_sign_ins": "Lượt đăng nhập trong ứng dụng"
+    "table_app_sign_ins": "Lượt đăng nhập trong ứng dụng",
+    "holding_backup": "Bản sao lưu cuối cùng có các dòng của {tables} được giữ lại cho đến khi chúng trở lại, bất kể số bản cần giữ: {file}",
+    "fill_too_new": "Bản sao lưu này được tạo sau khi sửa nên các bảng đã làm trống cũng trống trong đó. Hãy chọn một bản cũ hơn."
   },
   "branding": {
     "app_name": "Tên ứng dụng",

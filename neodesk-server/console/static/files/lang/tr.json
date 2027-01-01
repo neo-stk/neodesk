@@ -2134,7 +2134,9 @@
     "table_ticket_comments": "Destek talebi yorumları",
     "table_ticket_files": "Destek talebi dosyaları",
     "table_sign_ins": "Konsolda oturum açmalar",
-    "table_app_sign_ins": "Uygulamalarda oturum açmalar"
+    "table_app_sign_ins": "Uygulamalarda oturum açmalar",
+    "holding_backup": "{tables} satırlarını içeren son yedek, saklanacak sayı ne olursa olsun satırlar geri gelene kadar tutulur: {file}",
+    "fill_too_new": "Bu yedek onarımdan sonra alındı, bu yüzden boşaltılan tablolar onda da boş. Daha eski birini seçin."
   },
   "branding": {
     "app_name": "Uygulama Adı",

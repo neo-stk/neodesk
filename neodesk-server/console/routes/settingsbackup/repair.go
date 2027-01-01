@@ -3,6 +3,7 @@ package settingsbackup
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -49,9 +50,49 @@ type repairView struct {
 	// Error is why the last repair changed nothing.
 	Error string    `json:"error"`
 	Kept  *keptFile `json:"kept_file"`
+	// Holding are the backups that stay whatever the number to keep says:
+	// the newest ones with the rows of the damaged and the emptied tables.
+	Holding []holdingBackup `json:"holding_backups"`
 	// Restarts says that the server restarts by itself for the repair.
 	Restarts bool          `json:"restarts"`
 	StepUp   *stepup.Needs `json:"step_up"`
+}
+
+type holdingBackup struct {
+	File   string        `json:"file"`
+	Tables []repairTable `json:"tables"`
+}
+
+// holding names the backups that stay for their rows, of the schedule's
+// folder and of those before an update.
+func (h *handlers) holding(r *http.Request) []holdingBackup {
+	out := []holdingBackup{}
+	if lost, err := h.backups.LostRows(); err == nil && len(lost) == 0 {
+		return out
+	}
+	held := map[string][]string{}
+	add := func(more map[string][]string, err error) {
+		if err != nil {
+			h.log.Error("Which backups have to stay:", err)
+		}
+		maps.Copy(held, more)
+	}
+	if h.scheduled != nil {
+		if schedule, err := h.scheduled.GetConfig(r.Context()); err != nil {
+			add(nil, err)
+		} else if dir, err := h.scheduled.ResolveDestination(schedule); err != nil {
+			add(nil, err)
+		} else {
+			add(h.backups.HoldersIn(r.Context(), dir))
+		}
+	}
+	if h.d.Updater != nil {
+		add(h.d.Updater.HeldBackups(r.Context()))
+	}
+	for _, path := range slices.Sorted(maps.Keys(held)) {
+		out = append(out, holdingBackup{File: path, Tables: repairTables(r, held[path], false)})
+	}
+	return out
 }
 
 // damageCheck reads the whole database once per set of damaged tables the
@@ -105,7 +146,7 @@ func tableWords(r *http.Request, names []string) string {
 }
 
 func (h *handlers) repairView(r *http.Request) (repairView, error) {
-	view := repairView{Damaged: []repairTable{}, Index: []repairTable{}, Emptied: []repairTable{}}
+	view := repairView{Damaged: []repairTable{}, Index: []repairTable{}, Emptied: []repairTable{}, Holding: h.holding(r)}
 	known := h.d.Store.DamagedTables()
 	path := h.backups.DatabaseFile()
 	if path == "" {
@@ -262,6 +303,9 @@ func (h *handlers) fillEmptied(w http.ResponseWriter, r *http.Request, archive [
 		return res, false
 	case errors.Is(err, backup.ErrOtherServer):
 		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "backups_page.fill_other_server", nil), "other_server")
+		return res, false
+	case errors.Is(err, backup.ErrMadeAfterRepair):
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "backups_page.fill_too_new", nil), "made_after_repair")
 		return res, false
 	case err != nil:
 		kit.Fail(w, r, http.StatusBadRequest, errText(err))

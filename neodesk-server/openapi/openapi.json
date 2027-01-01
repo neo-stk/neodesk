@@ -59194,6 +59194,45 @@
              "type": "string",
              "description": "Why the last repair changed nothing, empty when it worked"
             },
+            "holding_backups": {
+             "type": "array",
+             "description": "Backups that stay whatever the number to keep says: the newest ones with the rows of the damaged and the emptied tables",
+             "items": {
+              "type": "object",
+              "properties": {
+               "file": {
+                "type": "string"
+               },
+               "tables": {
+                "type": "array",
+                "description": "The tables whose rows it has",
+                "items": {
+                 "type": "object",
+                 "properties": {
+                  "name": {
+                   "type": "string"
+                  },
+                  "label": {
+                   "type": "string",
+                   "description": "The console's word for the table, when it has one"
+                  },
+                  "loss": {
+                   "type": "string",
+                   "description": "What it means that the rows are gone, for the tables where that matters most"
+                  }
+                 },
+                 "required": [
+                  "name"
+                 ]
+                }
+               }
+              },
+              "required": [
+               "file",
+               "tables"
+              ]
+             }
+            },
             "kept_file": {
              "type": [
               "object",
@@ -59252,6 +59291,7 @@
             "emptied",
             "at",
             "error",
+            "holding_backups",
             "kept_file",
             "restarts",
             "step_up"
@@ -59412,6 +59452,45 @@
              "type": "string",
              "description": "Why the last repair changed nothing, empty when it worked"
             },
+            "holding_backups": {
+             "type": "array",
+             "description": "Backups that stay whatever the number to keep says: the newest ones with the rows of the damaged and the emptied tables",
+             "items": {
+              "type": "object",
+              "properties": {
+               "file": {
+                "type": "string"
+               },
+               "tables": {
+                "type": "array",
+                "description": "The tables whose rows it has",
+                "items": {
+                 "type": "object",
+                 "properties": {
+                  "name": {
+                   "type": "string"
+                  },
+                  "label": {
+                   "type": "string",
+                   "description": "The console's word for the table, when it has one"
+                  },
+                  "loss": {
+                   "type": "string",
+                   "description": "What it means that the rows are gone, for the tables where that matters most"
+                  }
+                 },
+                 "required": [
+                  "name"
+                 ]
+                }
+               }
+              },
+              "required": [
+               "file",
+               "tables"
+              ]
+             }
+            },
             "kept_file": {
              "type": [
               "object",
@@ -59470,6 +59549,7 @@
             "emptied",
             "at",
             "error",
+            "holding_backups",
             "kept_file",
             "restarts",
             "step_up"
@@ -59640,6 +59720,45 @@
              "type": "string",
              "description": "Why the last repair changed nothing, empty when it worked"
             },
+            "holding_backups": {
+             "type": "array",
+             "description": "Backups that stay whatever the number to keep says: the newest ones with the rows of the damaged and the emptied tables",
+             "items": {
+              "type": "object",
+              "properties": {
+               "file": {
+                "type": "string"
+               },
+               "tables": {
+                "type": "array",
+                "description": "The tables whose rows it has",
+                "items": {
+                 "type": "object",
+                 "properties": {
+                  "name": {
+                   "type": "string"
+                  },
+                  "label": {
+                   "type": "string",
+                   "description": "The console's word for the table, when it has one"
+                  },
+                  "loss": {
+                   "type": "string",
+                   "description": "What it means that the rows are gone, for the tables where that matters most"
+                  }
+                 },
+                 "required": [
+                  "name"
+                 ]
+                }
+               }
+              },
+              "required": [
+               "file",
+               "tables"
+              ]
+             }
+            },
             "kept_file": {
              "type": [
               "object",
@@ -59698,6 +59817,7 @@
             "emptied",
             "at",
             "error",
+            "holding_backups",
             "kept_file",
             "restarts",
             "step_up"
@@ -66542,7 +66662,7 @@
       }
      },
      "409": {
-      "description": "The backup holds no accounts and allow_missing_accounts is not true, or with restore_emptied: no repair left empty tables (nothing_emptied), or the backup was made on another server (other_server). Nothing was restored",
+      "description": "The backup holds no accounts and allow_missing_accounts is not true, or with restore_emptied: no repair left empty tables (nothing_emptied), the backup was made after the repair (made_after_repair) or on another server (other_server). Nothing was restored",
       "content": {
        "application/json": {
         "schema": {
@@ -67852,6 +67972,10 @@
                "integer",
                "null"
               ]
+             },
+             "holds_lost_rows": {
+              "type": "boolean",
+              "description": "It has the last rows of a damaged or an emptied table, so it stays whatever the number to keep says"
              },
              "size_bytes": {
               "type": "integer"

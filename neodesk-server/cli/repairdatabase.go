@@ -23,6 +23,9 @@ const repairDatabaseUsage = "Usage: neodesk-server repair-database [--check | --
 // and, on a yes, asks the server's next start to repair them
 // (backup.RequestRepair). --yes answers for a script, --check only looks.
 //
+// --rows-before is for the installers, before they delete old backups
+// (rowsBefore).
+//
 // It exits with 0 when nothing is damaged or the repair is asked for, 3 when
 // --check found what a repair helps, 2 for wrong arguments and 1 otherwise.
 func RepairDatabase(args []string, env Env) int {
@@ -35,6 +38,9 @@ func RepairDatabase(args []string, env Env) int {
 
 func repairDatabase(args []string, env Env, opts resetOptions) int {
 	o, e := env.Stdout, env.Stderr
+	if slices.Equal(args, []string{"--rows-before"}) {
+		return rowsBefore(env, opts)
+	}
 	yes, check := slices.Equal(args, []string{"--yes"}), slices.Equal(args, []string{"--check"})
 	if len(args) > 0 && !yes && !check {
 		fmt.Fprintln(e, repairDatabaseUsage)
@@ -115,5 +121,35 @@ func repairDatabase(args []string, env Env, opts resetOptions) int {
 		restart = "Restart-Service NeoDeskServer"
 	}
 	fmt.Fprintf(o, "Now restart the server. It repairs the database before it opens it: %s\n", restart)
+	return 0
+}
+
+// rowsBefore prints the time, in Unix seconds, from which on backups lack
+// rows that only older ones have: when a repair emptied the first table no
+// restore has filled. It prints 0 while a table is damaged, as nobody knows
+// since when, and nothing when every backup is as good as the one before.
+func rowsBefore(env Env, opts resetOptions) int {
+	getenv := consoleEnv(env.Getenv)
+	database := envvar.DatabaseFrom(getenv)
+	if database.Postgres {
+		return 0
+	}
+	path, err := sqlitePath(database.DSN, getenv, opts)
+	if err != nil || !opts.exists(path) {
+		return 0
+	}
+	damage, err := backup.FindDamage(context.Background(), path)
+	if err != nil || len(damage.Unreadable) > 0 {
+		fmt.Fprintln(env.Stdout, 0)
+		return 0
+	}
+	state, err := backup.ReadRepairState(path)
+	if err != nil {
+		fmt.Fprintln(env.Stdout, 0)
+		return 0
+	}
+	if since := state.EmptiedFirst(); !since.IsZero() {
+		fmt.Fprintln(env.Stdout, since.Unix())
+	}
 	return 0
 }
