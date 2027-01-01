@@ -81,13 +81,8 @@ func AuthorizeRelayPair(uuid, initiatorID, targetID string) bool {
 	return defaultAuthorizationRegistry.AuthorizeFor(uuid, initiatorID, targetID, 0)
 }
 
-// AuthorizeRelayPairFor is AuthorizeRelayPair for a session that a console
-// account starts (0 for none): the live session names the account.
-func AuthorizeRelayPairFor(uuid, initiatorID, targetID string, account int64) bool {
-	return defaultAuthorizationRegistry.AuthorizeFor(uuid, initiatorID, targetID, account)
-}
-
-// AuthorizeRelayPairForSession is AuthorizeRelayPairFor that also names the
+// AuthorizeRelayPairForSession is AuthorizeRelayPair for a session that a
+// console account starts (0 for none) and that also names the
 // console session (a handle) whose viewer opened the session: an account
 // may be signed in on several browsers (A239), and saved sign-in binds its
 // one use to the browser that opened the relay session.
@@ -95,21 +90,10 @@ func AuthorizeRelayPairForSession(uuid, initiatorID, targetID string, account in
 	return defaultAuthorizationRegistry.AuthorizeForSession(uuid, initiatorID, targetID, account, session)
 }
 
-// RelayPairAdmitted reports whether the signal server already issued the
-// ticket of uuid for this pair, unclaimed or live.
-func RelayPairAdmitted(uuid, initiatorID, targetID string) bool {
-	return defaultAuthorizationRegistry.Admitted(uuid, initiatorID, targetID)
-}
-
 // ClaimRelayPair reserves one of the two connections for a signal-authorized
 // UUID on the shared all-in-one registry (same store Claim uses in hbbr).
 func ClaimRelayPair(uuid string) bool {
 	return defaultAuthorizationRegistry.Claim(uuid)
-}
-
-// RevokeRelayPairsForPeer removes unpaired tickets involving a banned peer.
-func RevokeRelayPairsForPeer(peerID string) {
-	defaultAuthorizationRegistry.RevokeForPeer(peerID)
 }
 
 var (
@@ -188,9 +172,6 @@ func (r *AuthorizationRegistry) WaitForAuthorization(ctx context.Context, uuid s
 	if uuid == "" {
 		return false
 	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
 
 	for {
 		r.mu.Lock()
@@ -203,9 +184,6 @@ func (r *AuthorizationRegistry) WaitForAuthorization(ctx context.Context, uuid s
 		if _, authorized := r.tickets[uuid]; authorized {
 			r.mu.Unlock()
 			return true
-		}
-		if r.waiters == nil {
-			r.waiters = make(map[string]chan struct{})
 		}
 		waiter := r.waiters[uuid]
 		if waiter == nil {
@@ -259,9 +237,6 @@ func (r *AuthorizationRegistry) Claim(uuid string) bool {
 	if ticket.claims == 2 {
 		delete(r.tickets, uuid)
 		r.used[uuid] = ticket.expiresAt
-		if r.live == nil {
-			r.live = make(map[string]livePair)
-		}
 		r.live[uuid] = livePair{
 			LivePair: LivePair{Initiator: ticket.initiatorID, Target: ticket.targetID, Account: ticket.account, ConsoleSession: ticket.session, CallerSecretHash: ticket.secretHash, Since: now},
 			since:    now,
@@ -326,9 +301,6 @@ func (r *AuthorizationRegistry) RevokeForPeer(peerID string) {
 }
 
 func (r *AuthorizationRegistry) signalWaitersLocked(uuid string) {
-	if r.waiters == nil {
-		return
-	}
 	if waiter := r.waiters[uuid]; waiter != nil {
 		delete(r.waiters, uuid)
 		close(waiter)

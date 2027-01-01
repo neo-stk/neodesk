@@ -5,6 +5,7 @@ package ratelimit
 
 import (
 	"net/netip"
+	"slices"
 	"sync"
 	"time"
 )
@@ -33,15 +34,14 @@ const evictionTries = 16
 
 type ipEntry struct {
 	timestamps []time.Time
-	blocked    bool      // Temporarily blocked (too many attempts)
-	blockedAt  time.Time // When the block was applied
+	blocked    bool // Temporarily blocked (too many attempts)
 }
 
-// limiterKey is the key an address counts under. An IPv6 address counts
+// AddressKey is the key an address counts under. An IPv6 address counts
 // as its /64 network: one host commonly has a whole /64, and a new address
 // for every request would otherwise never be limited. IPv4, also written
 // as IPv6, and text that is no address stay as they are.
-func limiterKey(ip string) string {
+func AddressKey(ip string) string {
 	addr, err := netip.ParseAddr(ip)
 	if err != nil || !addr.Is6() || addr.Is4In6() {
 		return ip
@@ -90,7 +90,7 @@ func (l *IPLimiter) Allow(ip string) bool {
 	now := time.Now()
 	cutoff := now.Add(-l.window)
 
-	key := limiterKey(ip)
+	key := AddressKey(ip)
 	entry, ok := l.entries[key]
 	if !ok {
 		l.makeRoom(cutoff)
@@ -111,7 +111,6 @@ func (l *IPLimiter) Allow(ip string) bool {
 	if len(entry.timestamps) >= l.limit {
 		if !entry.blocked {
 			entry.blocked = true
-			entry.blockedAt = now
 		}
 		return false
 	}
@@ -159,7 +158,7 @@ func (l *IPLimiter) IsBlocked(ip string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	entry, ok := l.entries[limiterKey(ip)]
+	entry, ok := l.entries[AddressKey(ip)]
 	if !ok {
 		return false
 	}
@@ -187,19 +186,12 @@ func (l *IPLimiter) Limit() int {
 	return l.limit
 }
 
-// Reset removes all records for a specific IP.
-func (l *IPLimiter) Reset(ip string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	delete(l.entries, limiterKey(ip))
-}
-
 // Count returns the number of events in the current window for an IP.
 func (l *IPLimiter) Count(ip string) int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	entry, ok := l.entries[limiterKey(ip)]
+	entry, ok := l.entries[AddressKey(ip)]
 	if !ok {
 		return 0
 	}
@@ -212,29 +204,6 @@ func (l *IPLimiter) Count(ip string) int {
 		}
 	}
 	return count
-}
-
-// Stats returns the total number of tracked IPs and blocked IPs.
-func (l *IPLimiter) Stats() (tracked, blocked int) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-
-	tracked = len(l.entries)
-	now := time.Now()
-	cutoff := now.Add(-l.window)
-
-	for _, entry := range l.entries {
-		fresh := 0
-		for _, ts := range entry.timestamps {
-			if ts.After(cutoff) {
-				fresh++
-			}
-		}
-		if fresh >= l.limit {
-			blocked++
-		}
-	}
-	return
 }
 
 // Stop halts the background cleanup goroutine.
@@ -269,13 +238,7 @@ func (l *IPLimiter) prune() {
 
 	cutoff := time.Now().Add(-l.window)
 	for ip, entry := range l.entries {
-		fresh := 0
-		for _, ts := range entry.timestamps {
-			if ts.After(cutoff) {
-				fresh++
-			}
-		}
-		if fresh == 0 {
+		if !slices.ContainsFunc(entry.timestamps, func(ts time.Time) bool { return ts.After(cutoff) }) {
 			delete(l.entries, ip)
 		}
 	}

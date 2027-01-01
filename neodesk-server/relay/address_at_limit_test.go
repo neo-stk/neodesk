@@ -69,8 +69,8 @@ func TestARefusedSessionTakesNoPlace(t *testing.T) {
 	}
 	a, b := net.Pipe()
 	s.startRelay(addressedConn{a, free}, addressedConn{b, full}, "refused-session")
-	if n := s.sessionLimiter.ActiveCount(free); n != 0 {
-		t.Errorf("%s has %d places taken after a refused session, want none", free, n)
+	if n := s.sessionLimiter.TotalActive(); n != SessionsPerLimit {
+		t.Errorf("%d places taken after a refused session, want the %d of %s", n, SessionsPerLimit, full)
 	}
 	if n := s.TotalRelayed.Load(); n != 0 {
 		t.Errorf("%d sessions ran", n)

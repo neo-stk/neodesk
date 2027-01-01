@@ -326,7 +326,3 @@ func copyWSMessages(ctx context.Context, dst, src *websocket.Conn, pace io.Write
 		}
 	}
 }
-
-// NOTE: confirmRelay was removed — the RustDesk client does not expect
-// a RelayResponse from the relay server. Sending one breaks the E2E
-// encryption handshake (see startRelay comment in server.go).

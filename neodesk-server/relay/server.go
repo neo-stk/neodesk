@@ -20,6 +20,8 @@ import (
 	"github.com/coder/websocket"
 	"github.com/neodeskapp/neodesk/neodesk-server/codec"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 	"github.com/neodeskapp/neodesk/neodesk-server/metrics"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 	"github.com/neodeskapp/neodesk/neodesk-server/ratelimit"
@@ -92,9 +94,6 @@ func newRelayAuthWaitLimiter(maxGlobal, maxPerIP int) *relayAuthWaitLimiter {
 }
 
 func (l *relayAuthWaitLimiter) acquire(ip string) bool {
-	if l == nil {
-		return false
-	}
 	if ip == "" {
 		ip = "unknown"
 	}
@@ -112,9 +111,6 @@ func (l *relayAuthWaitLimiter) acquire(ip string) bool {
 }
 
 func (l *relayAuthWaitLimiter) release(ip string) {
-	if l == nil {
-		return
-	}
 	if ip == "" {
 		ip = "unknown"
 	}
@@ -133,9 +129,6 @@ func (l *relayAuthWaitLimiter) release(ip string) {
 }
 
 func (l *relayAuthWaitLimiter) snapshot() (total int, ips int) {
-	if l == nil {
-		return 0, 0
-	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.total, len(l.byIP)
@@ -188,16 +181,6 @@ func (pc *pendingConn) close() {
 	}
 }
 
-func (pc *pendingConn) remoteAddr() string {
-	if pc.remote != "" {
-		return pc.remote
-	}
-	if pc.conn != nil {
-		return pc.conn.RemoteAddr().String()
-	}
-	return "unknown"
-}
-
 // New creates a new relay server instance.
 func New(cfg *config.Config) *Server {
 	return &Server{
@@ -226,13 +209,13 @@ func (s *Server) SetAddressLimit(n int) {
 	if n <= 0 {
 		return
 	}
-	s.connLimiter = ratelimit.NewConnLimiterFromInt(n)
+	s.connLimiter = ratelimit.NewConnLimiter(n)
 	sessions := math.MaxInt32
 	if n < sessions/SessionsPerLimit {
 		sessions = n * SessionsPerLimit
 	}
-	s.claimedLimiter = ratelimit.NewConnLimiterFromInt(sessions)
-	s.sessionLimiter = ratelimit.NewConnLimiterFromInt(sessions)
+	s.claimedLimiter = ratelimit.NewConnLimiter(sessions)
+	s.sessionLimiter = ratelimit.NewConnLimiter(sessions)
 }
 
 // AddressAtLimit reports whether ip already holds as many relay sessions as
@@ -346,11 +329,7 @@ func (s *Server) reportRefusal(remote, reason string) {
 	if fn == nil {
 		return
 	}
-	host, _, err := net.SplitHostPort(remote)
-	if err != nil {
-		host = remote
-	}
-	(*fn)(host, reason)
+	(*fn)(clientaddr.Host(remote), reason)
 }
 
 // noteKeyless counts the devices behind the two sides of the session
@@ -406,10 +385,7 @@ func (s *Server) claimRelayUUID(uuid, remoteAddr string) bool {
 		log.Printf("[relay] Unauthorized relay UUID from %s (no auth wait capacity)", remoteAddr)
 		return false
 	}
-	ip, _, err := net.SplitHostPort(remoteAddr)
-	if err != nil || ip == "" {
-		ip = remoteAddr
-	}
+	ip := clientaddr.Host(remoteAddr)
 	if !s.authWait.acquire(ip) {
 		log.Printf("[relay] Relay auth wait rejected from %s (capacity exceeded)", remoteAddr)
 		return false
@@ -436,10 +412,7 @@ func (s *Server) claimRelayUUID(uuid, remoteAddr string) bool {
 }
 
 func relayUUIDLogID(uuid string) string {
-	if len(uuid) <= 8 {
-		return uuid
-	}
-	return uuid[:8]
+	return httpx.CutBytes(uuid, 8)
 }
 
 // Live returns the relay session of uuid while it runs (AuthorizationRegistry.Live).
@@ -476,9 +449,7 @@ func (s *Server) reportStarted(uuid string) {
 }
 
 func (s *Server) reportEnded(uuid string, first, second *byteMeter) {
-	if !first.start.IsZero() {
-		s.metrics.SessionEnded(time.Since(first.start))
-	}
+	s.metrics.SessionEnded(time.Since(first.start))
 	if s.reporter != nil {
 		s.reporter.RelayEnded(uuid, SessionStats{BytesFromFirst: first.n.Load(), BytesFromSecond: second.n.Load()})
 	}
@@ -537,21 +508,17 @@ func (s *Server) Stop() {
 func (s *Server) serveTCP() {
 	defer s.wg.Done()
 
-	config.ServeConns(s.ctx, s.tcpLn, "[relay] TCP", func(conn net.Conn) { go s.handleConn(conn) })
+	config.ServeConns(s.ctx, s.tcpLn, "[relay] TCP", func(conn net.Conn) { go s.ServeConn(conn) })
 }
 
-// ServeConn handles a relay connection that arrived on a foreign listener
-// (the API-port compatibility fallback). It runs the same gating and framing as
-// a connection accepted on the relay port, so per-IP limits and authorization
+// ServeConn handles a single relay connection, accepted on the relay port or
+// on a foreign listener (the API-port compatibility fallback). Both run the
+// same gating and framing, so per-IP limits and authorization
 // still apply. Callers should invoke it in a goroutine.
-func (s *Server) ServeConn(conn net.Conn) {
-	s.handleConn(conn)
-}
-
-// handleConn handles a single relay connection.
+//
 // Relay is a "dumb pipe" — no NaCl secure TCP on relay port.
 // E2E encryption is between RustDesk clients at the application layer.
-func (s *Server) handleConn(conn net.Conn) {
+func (s *Server) ServeConn(conn net.Conn) {
 	// Per-IP connection limit
 	ip, _, _ := net.SplitHostPort(conn.RemoteAddr().String())
 	slot, ok := s.takeSlot(ip)
@@ -659,18 +626,11 @@ func (s *Server) pairIncomingConn(pc *pendingConn, uuid string) {
 			if existing.transport == relayTransportWS {
 				tcpPC, wsPC = pc, existing
 			}
-			if tcpPC.conn == nil || wsPC.ws == nil {
-				log.Printf("[relay] Protocol mismatch for UUID %s: %s <-> %s (incomplete mixed pair)",
-					relayUUIDLogID(uuid), existing.transport, pc.transport)
-				existing.close()
-				pc.close()
-				return
-			}
-			s.startMixedRelay(tcpPC.conn, wsPC.ws, tcpPC.remoteAddr(), wsPC.remoteAddr(), uuid)
+			s.startMixedRelay(tcpPC.conn, wsPC.ws, tcpPC.remote, wsPC.remote, uuid)
 			return
 		}
 		if pc.transport == relayTransportWS {
-			s.startWSRelay(existing.ws, pc.ws, existing.remoteAddr(), pc.remoteAddr(), uuid)
+			s.startWSRelay(existing.ws, pc.ws, existing.remote, pc.remote, uuid)
 			return
 		}
 		s.startRelay(existing.conn, pc.conn, uuid)
@@ -710,10 +670,7 @@ func (s *Server) takeSessionPlaces(uuid string, addrs ...string) (release func()
 		}
 	}
 	for _, addr := range addrs {
-		ip, _, err := net.SplitHostPort(addr)
-		if err != nil {
-			ip = addr
-		}
+		ip := clientaddr.Host(addr)
 		if !s.sessionLimiter.Acquire(ip) {
 			log.Printf("[relay] Active session limit exceeded for %s (UUID %s)", ip, relayUUIDLogID(uuid))
 			release()
