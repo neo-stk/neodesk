@@ -1,6 +1,7 @@
 package jsjson
 
 import (
+	"encoding/json"
 	"math"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -50,6 +51,26 @@ func (v Value) appendJSON(buf []byte) []byte {
 		return append(buf, '}')
 	}
 	return append(buf, "null"...)
+}
+
+// Row is a database row as a JSON object: each column under its name in
+// names, else its own, with its value, a json.Marshaler.
+func Row(columns []string, values []any, names map[string]string) ([]byte, error) {
+	buf := []byte{'{'}
+	for i, column := range columns {
+		if i > 0 {
+			buf = append(buf, ',')
+		}
+		if name, ok := names[column]; ok {
+			column = name
+		}
+		value, err := values[i].(json.Marshaler).MarshalJSON()
+		if err != nil {
+			return nil, err
+		}
+		buf = append(append(AppendQuoted(buf, column), ':'), value...)
+	}
+	return append(buf, '}'), nil
 }
 
 // AppendQuoted appends s as JSON.stringify writes a string: the quote,

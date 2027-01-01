@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
@@ -23,11 +24,31 @@ import (
 // Body is req.body as JSON.parse left it: an object or a list for a JSON
 // body, an object of strings for a form, an empty object without a body.
 func Body(r *http.Request) any {
-	v, err := goapi.Parse(middleware.BodyValue(r).Raw())
-	if err != nil {
-		return goapi.NewObject()
+	return goapipath.RequestBody(r)
+}
+
+// Member is req.body[name]: the member's value, and whether the body has
+// it. A body that is a list has no members.
+func Member(r *http.Request, name string) (any, bool) {
+	v := middleware.Body(r).Get(name)
+	if !v.Exists() {
+		return nil, false
 	}
-	return v
+	parsed, err := goapi.Parse(v.Raw())
+	if err != nil {
+		return nil, true
+	}
+	return parsed, true
+}
+
+// HelpRequestID is the id of a help request as text: the API server's id
+// when it is text or a number, else "".
+func HelpRequestID(v any) string {
+	switch v.(type) {
+	case string, float64:
+		return String(v)
+	}
+	return ""
 }
 
 // Prop is body[name] for a value from Body: the member of an object, nil

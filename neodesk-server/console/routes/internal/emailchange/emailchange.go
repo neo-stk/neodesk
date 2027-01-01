@@ -26,6 +26,7 @@
 package emailchange
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -199,7 +200,7 @@ func (c *Changer) Request(r *http.Request, t Target, email string, self bool) (O
 	if err := Refuse(t, email, self); err != nil {
 		return Outcome{}, err
 	}
-	ready := accountmail.Ready(ctx, c.D)
+	ready := c.D.Mail.Ready(ctx)
 	confirmable := email != "" && !caseOnly(email, t.Email)
 	if self && confirmable && !ready {
 		return Outcome{}, &Refusal{Status: http.StatusConflict, Code: NeedsMail, Key: "users.email_change_needs_mail"}
@@ -243,7 +244,7 @@ func (c *Changer) Request(r *http.Request, t Target, email string, self bool) (O
 		return Outcome{}, err
 	}
 	if t.Email != "" && NoticeOn(ctx, c.D) {
-		c.notice(r, t, email)
+		c.sendNotice(r, t, email, "")
 	}
 	details := "Asked to change the email address of user " + t.Username + " to " + email + "; a confirmation link went to the new address"
 	if err := c.D.LogAccountAction(r, t.ID, "email_change_requested", details); err != nil {
@@ -263,7 +264,7 @@ func (c *Changer) Resend(r *http.Request, t Target, self bool) (*lifecycle.Chang
 	if pending == nil {
 		return nil, &Refusal{Status: http.StatusConflict, Key: "users.email_change_none"}
 	}
-	if !accountmail.Ready(ctx, c.D) {
+	if !c.D.Mail.Ready(ctx) {
 		return nil, &Refusal{Status: http.StatusConflict, Key: "users.invite_needs_email"}
 	}
 	change, err := c.issue(r, t, pending.Email, self)
@@ -345,18 +346,11 @@ func (c *Changer) apply(r *http.Request, t Target, email string, self bool, how 
 	if err := EndOthers(r, c.D, c.Links, t.ID, self); err != nil {
 		return err
 	}
-	if t.Email != "" && NoticeOn(ctx, c.D) && accountmail.Ready(ctx, c.D) {
+	if t.Email != "" && NoticeOn(ctx, c.D) && c.D.Mail.Ready(ctx) {
 		c.changedNotice(r, t, email)
 	}
-	details := "Changed the email address of user " + t.Username + " from " + orNone(t.Email) + " to " + orNone(email) + " (" + how + ")"
+	details := "Changed the email address of user " + t.Username + " from " + cmp.Or(t.Email, "none") + " to " + cmp.Or(email, "none") + " (" + how + ")"
 	return c.D.LogAccountAction(r, t.ID, "email_changed", details)
-}
-
-func orNone(s string) string {
-	if s == "" {
-		return "none"
-	}
-	return s
 }
 
 // EndOthers ends the account's sessions but the caller's own (when it is
@@ -391,7 +385,7 @@ func (c *Changer) issue(r *http.Request, t Target, email string, self bool) (*li
 	}
 	tr, lang, reader := securitymail.ReaderOf(ctx, c.D, t.ID)
 	m := ConfirmMail(tr, Facts{
-		Base: base(r, c.D), Username: t.Username, Email: email, Sender: senderName(r, c.D), Self: self,
+		Base: base(r, c.D), Username: t.Username, Email: email, Sender: SenderName(r, c.D), Self: self,
 		Expires: expires, Lang: lang, Reader: reader,
 	}, token)
 	delivered, err := accountmail.Send(ctx, c.D, email, m)
@@ -405,11 +399,6 @@ func (c *Changer) issue(r *http.Request, t Target, email string, self bool) (*li
 		return nil, &Refusal{Status: http.StatusBadGateway, Code: NotSent, Key: "users.email_confirm_mail_failed"}
 	}
 	return &lifecycle.Change{UserID: t.ID, Username: t.Username, Email: email, ExpiresAt: expires.UTC()}, nil
-}
-
-// notice tells the old address that a change was asked for.
-func (c *Changer) notice(r *http.Request, t Target, email string) {
-	c.sendNotice(r, t, email, "")
 }
 
 // changedNotice tells the old address that the address changed.
@@ -443,21 +432,13 @@ func NoticeOn(ctx context.Context, d *kit.Deps) bool {
 
 // base is the console's address for the links of a request.
 func base(r *http.Request, d *kit.Deps) string {
-	scheme := "http"
-	if kit.Secure(r) {
-		scheme = "https"
-	}
-	return accountmail.Base(d, scheme+"://"+r.Host)
+	return accountmail.Base(d, kit.Origin(r))
 }
 
-// senderName is the signed-in account's first and last name, else its
+// SenderName is the signed-in account's first and last name, else its
 // username.
-func senderName(r *http.Request, d *kit.Deps) string {
-	fallback := ""
-	if u := kit.User(r); u != nil {
-		fallback = u.Username
-	}
-	return people.NameOf(r.Context(), d.Store, kit.UserID(r), fallback)
+func SenderName(r *http.Request, d *kit.Deps) string {
+	return people.NameOf(r.Context(), d.Store, kit.UserID(r), kit.UserName(r))
 }
 
 // Facts are what the mails say.
