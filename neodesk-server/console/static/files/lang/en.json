@@ -5188,6 +5188,11 @@
             "what": "The certificate of {name} can't be checked.",
             "why": "TLS encryption is off for this computer, but a trusted certificate is saved for it.",
             "todo": "Set “TLS encryption” to “Required” in its settings in NeoDesk. Then reconnect."
+        },
+        "files_not_allowed": {
+            "what": "You can't open the files of {name}.",
+            "why": "Your role opens files only on a device without a desktop that has a shell user and allows file transfer.",
+            "todo": "Ask an administrator for the right to connect to this computer."
         }
     },
     "file_transfer": {

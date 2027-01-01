@@ -597,6 +597,12 @@ session with the kind and the account, and writes `shell_session_ended`
 (`headless_files_ended`) with `duration_s` when the relay ends the
 session. Every refusal with an account is `shell_caller_refused`.
 
+The browser's bridge (`/ws/rendezvous`) goes by the same table when an
+account without Connect to devices asks for files: the request goes on to
+the device only when the server would vouch for it. Whether somebody is
+signed in at a managed Mac only the Mac knows, so there such an account
+opens a terminal and no files.
+
 The device gets the account the console set, and the organization's
 settings, in the `shell` block of `GET /api/nd/device-policy`:
 

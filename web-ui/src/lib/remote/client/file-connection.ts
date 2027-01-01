@@ -3,6 +3,7 @@
  * RustDesk peers only handle FileAction on ConnType::FILE_TRANSFER sessions.
  */
 import { tf } from '#lib/i18n/i18n.svelte.ts';
+import { describeFailure, ReasonError, serverRefusalReason, type Reason } from '../failures.ts';
 import { RDConnection } from './connection.ts';
 import { RDConnectionParams } from './connection-params.ts';
 import { RDCrypto, type LoginAnswer } from './crypto.ts';
@@ -33,6 +34,7 @@ export interface RDFileConnectionOptions {
 /** What the rendezvous server answered: the relay to use, or why there is none */
 interface RendezvousAnswer {
 	error?: string;
+	reason?: Reason;
 	relayServer?: string;
 	uuid?: string;
 	pk?: Uint8Array | null;
@@ -202,7 +204,7 @@ export class RDFileConnection {
 
 			const rendezvousResponse = await this._waitForRendezvousResponse();
 			if (rendezvousResponse.error) {
-				throw new Error(rendezvousResponse.error);
+				throw this._failure(rendezvousResponse.reason);
 			}
 			this._peerSignedPk = rendezvousResponse.pk || null;
 			this._callerSecret = rendezvousResponse.callerSecret || '';
@@ -217,7 +219,7 @@ export class RDFileConnection {
 				);
 				this.conn.sendRendezvous(signalData);
 				const relayConfirm = await this._waitForSignalRelayResponse();
-				if (relayConfirm.error) throw new Error(relayConfirm.error);
+				if (relayConfirm.error) throw this._failure(relayConfirm.reason);
 				relayUUID = relayConfirm.uuid || relayUUID;
 				relayServer = relayConfirm.relayServer || relayServer;
 				this._callerSecret = relayConfirm.callerSecret || this._callerSecret;
@@ -370,13 +372,26 @@ export class RDFileConnection {
 		this._setState('disconnected');
 	}
 
+	/** Why there is no connection, in the console's words: a terminal and the file sheet show the message as it is */
+	_failure(reason: Reason = 'unknown'): ReasonError {
+		const f = describeFailure(reason, { name: this.deviceId });
+		return new ReasonError(reason, `${f.what} ${f.why}`);
+	}
+
 	_waitForRendezvousResponse(): Promise<RendezvousAnswer> {
 		return new Promise((resolve, reject) => {
-			const waitMs = this._rendezvousTimeoutMs || 30000;
-			const timeout = setTimeout(() => {
-				this.conn.off('rendezvous:message', handler);
-				reject(new Error('File transfer rendezvous timeout'));
-			}, waitMs);
+			const conn = this.conn;
+			const stop = () => {
+				clearTimeout(timeout);
+				conn.off('rendezvous:message', handler);
+				conn.off('rendezvous:close', closed);
+			};
+			const fail = (reason: Reason) => {
+				stop();
+				reject(this._failure(reason));
+			};
+			const timeout = setTimeout(() => fail('no_answer'), this._rendezvousTimeoutMs || 30000);
+			const closed = () => fail('relay_refused');
 
 			const handler = (rawData: unknown) => {
 				// Binary messages are ArrayBuffers (the socket's binaryType)
@@ -388,19 +403,17 @@ export class RDFileConnection {
 						if (msg.keyExchange || msg.hc) continue;
 
 						if (msg.punchHoleResponse) {
-							clearTimeout(timeout);
-							this.conn.off('rendezvous:message', handler);
+							stop();
 							const resp = msg.punchHoleResponse;
 							resolve(RDPunchHoleResponse.interpretPunchHoleResponse(resp));
 							return;
 						}
 
 						if (msg.relayResponse) {
-							clearTimeout(timeout);
-							this.conn.off('rendezvous:message', handler);
+							stop();
 							const rr = msg.relayResponse;
 							if (rr.refuseReason && rr.refuseReason.length > 0) {
-								resolve({ error: 'Relay refused: ' + rr.refuseReason });
+								resolve({ error: rr.refuseReason, reason: serverRefusalReason(rr.refuseReason) });
 							} else {
 								resolve({
 									relayServer: rr.relayServer || '',
@@ -416,17 +429,25 @@ export class RDFileConnection {
 					}
 				}
 			};
-			this.conn.on('rendezvous:message', handler);
+			conn.on('rendezvous:message', handler);
+			conn.on('rendezvous:close', closed);
 		});
 	}
 
 	_waitForSignalRelayResponse(): Promise<RendezvousAnswer> {
 		return new Promise((resolve, reject) => {
-			const waitMs = this._signalRelayTimeoutMs || 15000;
-			const timeout = setTimeout(() => {
-				this.conn.off('rendezvous:message', handler);
-				reject(new Error('File transfer RelayResponse timeout'));
-			}, waitMs);
+			const conn = this.conn;
+			const stop = () => {
+				clearTimeout(timeout);
+				conn.off('rendezvous:message', handler);
+				conn.off('rendezvous:close', closed);
+			};
+			const fail = (reason: Reason) => {
+				stop();
+				reject(this._failure(reason));
+			};
+			const timeout = setTimeout(() => fail('no_answer'), this._signalRelayTimeoutMs || 15000);
+			const closed = () => fail('relay_refused');
 
 			const handler = (rawData: unknown) => {
 				if (!(rawData instanceof ArrayBuffer)) return;
@@ -436,11 +457,10 @@ export class RDFileConnection {
 						const msg = this.proto.decodeRendezvous(frame);
 						if (msg.keyExchange || msg.hc) continue;
 						if (msg.relayResponse) {
-							clearTimeout(timeout);
-							this.conn.off('rendezvous:message', handler);
+							stop();
 							const rr = msg.relayResponse;
 							if (rr.refuseReason && rr.refuseReason.length > 0) {
-								resolve({ error: 'Relay refused: ' + rr.refuseReason });
+								resolve({ error: rr.refuseReason, reason: serverRefusalReason(rr.refuseReason) });
 							} else {
 								resolve({
 									relayServer: rr.relayServer || '',
@@ -456,7 +476,8 @@ export class RDFileConnection {
 					}
 				}
 			};
-			this.conn.on('rendezvous:message', handler);
+			conn.on('rendezvous:message', handler);
+			conn.on('rendezvous:close', closed);
 		});
 	}
 

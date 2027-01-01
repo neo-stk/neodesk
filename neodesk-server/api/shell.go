@@ -222,6 +222,31 @@ func (s *Server) shellCallerBlock(deviceID string, policies map[string]any) (map
 	}, nil
 }
 
+// POST /api/shell/device with {device_id}, in process only: the device's
+// part of the caller answer before a session exists, by which the console's
+// bridge decides whether an account opens the device's files as the shell
+// account.
+func (s *Server) handleShellDevice(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		DeviceID string `json:"device_id"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_json"})
+		return
+	}
+	device := strings.TrimSpace(body.DeviceID)
+	if device == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_body"})
+		return
+	}
+	rule, _, code := s.callerRule(device)
+	if code != "" {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": code})
+		return
+	}
+	writeJSON(w, http.StatusOK, rule)
+}
+
 // POST /api/shell/session with {device_id, session, kind, username}, in
 // process only: the console vouched for a terminal or file session of a
 // device without a desktop, and the connection session of the relay

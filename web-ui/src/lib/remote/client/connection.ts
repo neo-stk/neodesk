@@ -25,6 +25,7 @@ export interface RDCloseInfo {
 export interface RDConnectionEvents {
 	/** The socket's data: an ArrayBuffer for binary messages */
 	'rendezvous:message': [data: unknown];
+	'rendezvous:close': [];
 	'relay:error': [event: Event];
 	'relay:close': [code: number, reason: string, info: RDCloseInfo];
 	/** The socket's data: an ArrayBuffer for binary messages */
@@ -164,6 +165,7 @@ export class RDConnection {
 				if (this.rendezvousWs !== ws) return;
 				this.rendezvousWs = null;
 				this._recordClose('rendezvous', e);
+				this._emit('rendezvous:close');
 			};
 
 			ws.onmessage = (e) => {

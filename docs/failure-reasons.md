@@ -177,6 +177,14 @@ code and the language files say the same.
 | why | The server does not let your account start sessions to this computer. | Der Server lässt dein Konto keine Sitzungen zu diesem Computer starten. |
 | todo | Ask an administrator to give you access to this computer. | Bitte einen Administrator, dir Zugriff auf diesen Computer zu geben. |
 
+## `files_not_allowed`
+
+| Part | English | German |
+| --- | --- | --- |
+| what | You can't open the files of {name}. | Du kannst die Dateien von {name} nicht öffnen. |
+| why | Your role opens files only on a device without a desktop that has a shell user and allows file transfer. | Deine Rolle öffnet Dateien nur auf einem Gerät ohne Desktop, das einen Shell-Benutzer hat und Dateiübertragung erlaubt. |
+| todo | Ask an administrator for the right to connect to this computer. | Bitte einen Administrator um das Recht, dich mit diesem Computer zu verbinden. |
+
 ## `feature_off`
 
 | Part | English | German |

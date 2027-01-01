@@ -135,6 +135,10 @@ type Options struct {
 	// FeaturesOff returns the client features the account may not use
 	// (access.Service.ClientFeaturesOff); nil turns no feature off.
 	FeaturesOff func(ctx context.Context, userID int64) ([]string, error)
+	// ShellFiles is why an account without device.connect doesn't open a
+	// device's files as its shell account, "" when it does
+	// (onboard.ShellRules.Refusal). nil: it opens none.
+	ShellFiles func(ctx context.Context, userID int64, deviceID string) (reason string, err error)
 	// SessionCheck overrides SessionCheck (tests).
 	SessionCheck time.Duration
 }

@@ -141,6 +141,7 @@ const NO_RECONNECT: ReadonlySet<Reason> = new Set([
 	'other_machine',
 	'join_proof',
 	'feature_off',
+	'files_not_allowed',
 	'license_blocked',
 	'billing_blocked',
 	'not_authorized',

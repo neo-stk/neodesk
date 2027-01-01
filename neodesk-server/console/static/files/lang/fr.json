@@ -5188,6 +5188,11 @@
       "what": "Le certificat de {name} ne peut pas être vérifié.",
       "why": "Le chiffrement TLS est désactivé pour cet ordinateur, mais un certificat de confiance est enregistré.",
       "todo": "Réglez « Chiffrement TLS » sur « Obligatoire » dans ses paramètres NeoDesk. Reconnectez-vous ensuite."
+    },
+    "files_not_allowed": {
+      "what": "Vous ne pouvez pas ouvrir les fichiers de {name}.",
+      "why": "Votre rôle n'ouvre les fichiers que sur un appareil sans bureau qui a un utilisateur du shell et autorise le transfert de fichiers.",
+      "todo": "Demandez à un administrateur le droit de vous connecter à cet ordinateur."
     }
   },
   "file_transfer": {

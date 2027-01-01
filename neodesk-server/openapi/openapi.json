@@ -143229,6 +143229,10 @@
    "reason": "Only the console calls it, inside the server process; from outside it answers 404."
   },
   {
+   "route": "POST /api/shell/device",
+   "reason": "Only the console calls it, inside the server process; from outside it answers 404."
+  },
+  {
    "route": "POST /api/shell/session",
    "reason": "Only the console calls it, inside the server process; from outside it answers 404."
   },

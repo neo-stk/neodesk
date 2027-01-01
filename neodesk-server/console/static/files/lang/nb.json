@@ -5194,6 +5194,11 @@
       "what": "Sertifikatet til {name} kan ikke kontrolleres.",
       "why": "TLS-kryptering er av for denne maskinen, men et klarert sertifikat er lagret for den.",
       "todo": "Sett «TLS-kryptering» til «Påkrevd» i innstillingene til maskinen i NeoDesk. Koble deretter til igjen."
+    },
+    "files_not_allowed": {
+      "what": "Du kan ikke åpne filene på {name}.",
+      "why": "Rollen din åpner bare filer på en enhet uten skrivebord som har en skallbruker og tillater filoverføring.",
+      "todo": "Be en administrator om retten til å koble til denne datamaskinen."
     }
   },
   "file_transfer": {

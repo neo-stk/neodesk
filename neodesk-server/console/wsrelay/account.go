@@ -22,7 +22,8 @@ type account struct {
 	// a device of the scope.
 	limited bool
 	// connect and shell are what the role may open: screen and file
-	// sessions with device.connect, terminal sessions with device.shell.
+	// sessions with device.connect, terminal sessions with device.shell,
+	// and with it the files that are the shell account's (filesRefused).
 	// A role without both has its frames read.
 	connect, shell bool
 
@@ -78,19 +79,55 @@ func (a *account) readsOn(label string) bool {
 	return true
 }
 
-// mayOpen reports whether the account may send a request of this kind.
-func (a *account) mayOpen(req *rendezvousRequest) bool {
-	if req == nil {
-		return true
+// mayOpen is why the account may not send a request of this kind, "" when
+// it may. Files with device.shell alone are the device's to decide, each
+// time a session opens (Options.ShellFiles); a failed lookup counts as no.
+func (b *bridge) mayOpen(req *rendezvousRequest) string {
+	a := b.account
+	a.mu.Lock()
+	connect, shell := a.connect, a.shell
+	a.mu.Unlock()
+	byShell := req.Terminal
+	if req.Files && !connect && shell {
+		if why := b.filesRefused(req.ID); why != "" {
+			return why
+		}
+		byShell = true
+	}
+	if (byShell && !shell) || (!byShell && !connect) {
+		return refuseNotAuthorized
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if req.Terminal {
-		a.opened.shell = a.opened.shell || a.shell
-		return a.shell
+	if byShell {
+		a.opened.shell = true
+	} else {
+		a.opened.connect = true
 	}
-	a.opened.connect = a.opened.connect || a.connect
-	return a.connect
+	return ""
+}
+
+// filesRefused is why an account with device.shell alone doesn't open the
+// device's files, "" when it does.
+func (b *bridge) filesRefused(deviceID string) string {
+	if b.s.opts.ShellFiles == nil {
+		return refuseFiles
+	}
+	ctx, cancel := context.WithTimeout(b.conn.Context(), validateTimeout)
+	defer cancel()
+	reason, err := b.s.opts.ShellFiles(ctx, b.account.userID, deviceID)
+	switch {
+	case err != nil:
+		logf("WARN: WS proxy [%s]: files of %q for user %d: %s", b.label, deviceID, b.account.userID, err.Error())
+		return refuseFiles
+	case reason == "feature_off":
+		return refuseFilesOff
+	case reason == "no_permission":
+		return refuseNotAuthorized
+	case reason != "":
+		return refuseFiles
+	}
+	return ""
 }
 
 // currentUser is the account as the last read of the session found it.

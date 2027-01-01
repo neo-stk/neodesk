@@ -9,6 +9,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/meshproxy"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/remotetarget"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/chat"
+	onboardroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/onboard"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/statuspush"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wsrelay"
 )
@@ -33,6 +34,7 @@ func registerSockets(d *kit.Deps, signalProof func(userID int64, consoleSession 
 		Devices:     d.RemoteRelay.Device,
 		CanAccess:   d.DeviceGroups.UserCanAccessDevice,
 		FeaturesOff: d.Access.ClientFeaturesOff,
+		ShellFiles:  onboardroutes.ShellFiles(d),
 	})
 	d.GuestAccess.OnRevoke(webClient.InvalidateGuestGrant)
 	webClient.Register(d.Sockets)

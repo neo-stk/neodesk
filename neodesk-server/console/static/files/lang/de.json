@@ -5188,6 +5188,11 @@
       "what": "Das Zertifikat von {name} kann nicht geprüft werden.",
       "why": "Für diesen Computer ist die TLS-Verschlüsselung aus, aber ein vertrauenswürdiges Zertifikat ist gespeichert.",
       "todo": "Stelle „TLS-Verschlüsselung“ in seinen Einstellungen in NeoDesk auf „Erforderlich“. Verbinde dich dann neu."
+    },
+    "files_not_allowed": {
+      "what": "Du kannst die Dateien von {name} nicht öffnen.",
+      "why": "Deine Rolle öffnet Dateien nur auf einem Gerät ohne Desktop, das einen Shell-Benutzer hat und Dateiübertragung erlaubt.",
+      "todo": "Bitte einen Administrator um das Recht, dich mit diesem Computer zu verbinden."
     }
   },
   "file_transfer": {

@@ -6,6 +6,7 @@
 import { render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
+import { session as signedIn } from '#lib/state/session.svelte.ts';
 
 const getShell = vi.hoisted(() => vi.fn());
 vi.mock('#lib/api/shell.ts', () => ({ getShell }));
@@ -49,6 +50,21 @@ test('an account with it gets the terminal and Files', async () => {
 	expect(screen.getByText('Shell on db-1 as ops')).toBeVisible();
 	expect(screen.getByRole('button', { name: /Files/ })).toBeVisible();
 	expect(screen.queryByText("Your account can't open a shell on this device.")).toBeNull();
+});
+
+test('an account with the shell permission alone gets Files only without a desktop', async () => {
+	signedIn.permissions = ['device.view', 'device.shell'];
+	getShell.mockResolvedValue({ may_shell: true, shell_user: 'ops', headless: false });
+	const mac = render(TerminalPanel, {
+		props: { viewer: viewer() as never, session: session as never, active: true }
+	});
+	expect(await screen.findByText('Shell on db-1 as ops')).toBeVisible();
+	expect(screen.queryByRole('button', { name: /Files/ })).toBeNull();
+	mac.unmount();
+	getShell.mockResolvedValue({ may_shell: true, shell_user: 'ops', headless: true });
+	render(TerminalPanel, { props: { viewer: viewer() as never, session: session as never, active: true } });
+	expect(await screen.findByRole('button', { name: /Files/ })).toBeVisible();
+	signedIn.permissions = [];
 });
 
 test("Disconnect in the viewer's bar ends the panel's shell", async () => {

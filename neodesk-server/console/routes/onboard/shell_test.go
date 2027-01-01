@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	onboardroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/onboard"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -156,5 +157,35 @@ func TestShellCallerRefusals(t *testing.T) {
 
 		desk := w.newReceiver(t, "823456785")
 		refusedWith(t, "a device with a desktop", desk.askShell(session("desk", desk.device), "terminal"), "not_headless")
+	})
+}
+
+// TestShellFilesDecidesLikeTheVouch: the browser's bridge asks for an
+// account with Open a shell on devices alone whether it opens a device's
+// files. It gets the answer the device would get, before a session exists:
+// yes without a desktop, no with one, for a device the server knows nothing
+// of, without a shell user, with files off for the organization or for the
+// account, and without the permission.
+func TestShellFilesDecidesLikeTheVouch(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, sdb *store.DB) {
+		w := newWorld(t, sdb)
+		ctx := context.Background()
+		ask := func(what string, account int64, device, want string) {
+			t.Helper()
+			got, err := onboardroutes.ShellFiles(w.deps)(ctx, account, device)
+			if err != nil || got != want {
+				t.Errorf("%s: %q %v, want %q", what, got, err, want)
+			}
+		}
+		server := w.newHeadless(t, "923456781", "ops")
+		ask("without a desktop", 1, server.device, "")
+		ask("an account without the permission", 5, server.device, "no_permission")
+		ask("an account that is gone", 987654, server.device, "no_permission")
+		ask("with a desktop", 1, w.newReceiver(t, "923456782").device, "not_headless")
+		ask("a device the server doesn't know", 1, "923456789", "not_headless")
+		ask("without a shell user", 1, w.newHeadless(t, "923456783", "").device, "no_shell_user")
+		off := w.newHeadless(t, "923456784", "ops")
+		w.inOrg(t, off.device, map[string]string{"features": `{"allow_file_transfer":false}`})
+		ask("files off for the organization", 1, off.device, "files_off")
 	})
 }
