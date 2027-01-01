@@ -35,28 +35,11 @@ const (
 	// Bandwidth defaults (bytes per second)
 	DefaultTotalBandwidth  = 1024 * 1024 * 1024 // 1 GB/s total
 	DefaultSingleBandwidth = 16 * 1024 * 1024   // 16 MB/s per session
-	DefaultLimitSpeed      = 4 * 1024 * 1024    // 4 MB/s (blacklisted)
-	DowngradeThreshold     = 70                 // Downgrade at 70% total bandwidth usage
 
 	// IP rate limiting
 	IPRateLimitRegistrations = 20              // Max registrations per IP per window
 	IPRateLimitWindow        = 1 * time.Minute // Window for rate limiting
 	IPRateLimitCleanup       = 5 * time.Minute // Cleanup stale IP entries
 
-	// Peer status cleanup
-	CleanupInterval = 60 * time.Second
-
-	// ID change rate limit
-	IDChangeCooldown = 5 * time.Minute
-
-	// Database
-	MaxDBConnections = 5
-
-	// Default ports
-	DefaultSignalPort = 21116
-	DefaultRelayPort  = 21117
-	DefaultAPIPort    = 21114
-
-	// Protobuf package name
-	ProtobufPackage = "hbb"
+	DefaultAPIPort = 21114
 )
