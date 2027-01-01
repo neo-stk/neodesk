@@ -214,6 +214,60 @@ func attSetAction(t *testing.T, srv *Server, deviceID, action, chipHash string) 
 	return rec.Code, out.Status
 }
 
+// TestAttestationBeforeTheDeviceKey: an app that has just joined can prove its
+// chip before its key is registered. Both routes say so with a code, by which
+// the app tries again soon, and nothing is recorded. A device that can't be
+// read gets no such code.
+func TestAttestationBeforeTheDeviceKey(t *testing.T) {
+	database := testSetupDB(t)
+	srv := attestServer(t, database)
+	deviceID, identity := registerDevice(t, database)
+	if err := database.UpsertPeer(&db.Peer{ID: deviceID + "new", UUID: "u-new", Hostname: "office-pc"}); err != nil {
+		t.Fatal(err)
+	}
+	chip := newSoftChip(t)
+	send := func(id, route string, body map[string]any, handler http.HandlerFunc) (int, string) {
+		t.Helper()
+		raw, _ := json.Marshal(body)
+		req := httptest.NewRequest(http.MethodPost, "/api/peers/"+id+route, bytes.NewReader(raw))
+		req.SetPathValue("id", id)
+		rec := httptest.NewRecorder()
+		handler(rec, req)
+		var out struct {
+			Code string `json:"code"`
+		}
+		json.Unmarshal(rec.Body.Bytes(), &out)
+		return rec.Code, out.Code
+	}
+	report := func(id string) (int, string) {
+		t.Helper()
+		sig := chip.sign(t, attestBindingMessage(id, identity, chip.pubSEC1(), "bind"))
+		return send(id, "/attestation", map[string]any{"platform_data": map[string]any{"attestation": map[string]any{
+			"chip_kind": "tpm", "chip_pub": chip.pubB64(), "ed25519_pub": base64.StdEncoding.EncodeToString(identity),
+			"binding_nonce": "bind", "binding_sig": base64.StdEncoding.EncodeToString(sig),
+		}}}, srv.handlePostAttestation)
+	}
+
+	if status, code := report(deviceID + "new"); status != http.StatusBadRequest || code != "no_device_key" {
+		t.Errorf("report without a key: %d %q, want 400 no_device_key", status, code)
+	}
+	if got := attStatusOf(t, srv, deviceID+"new"); got != "unknown" {
+		t.Errorf("the refused report left the status %q", got)
+	}
+	nonce, _ := attGetChallenge(t, srv, deviceID+"new")
+	answer := map[string]any{"nonce": nonce, "signature": base64.StdEncoding.EncodeToString(make([]byte, p256SigLen))}
+	if status, code := send(deviceID+"new", "/attestation/challenge", answer, srv.handlePostAttestationChallenge); status != http.StatusBadRequest || code != "no_device_key" {
+		t.Errorf("answer without a key: %d %q, want 400 no_device_key", status, code)
+	}
+
+	if err := database.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if status, code := report(deviceID); status != http.StatusInternalServerError || code != "" {
+		t.Errorf("a device that can't be read: %d %q, want 500 without a code", status, code)
+	}
+}
+
 // TestAttestationFirstTime: a first report binds the chip (pending) and the
 // first challenge answer verifies.
 func TestAttestationFirstTime(t *testing.T) {
