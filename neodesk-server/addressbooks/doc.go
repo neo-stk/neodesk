@@ -13,6 +13,7 @@ package addressbooks
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -335,22 +336,13 @@ func checkTag(name string) (string, error) {
 	return name, nil
 }
 
-func (d *Doc) hasTag(name string) bool {
-	for _, n := range d.tagNames() {
-		if n == name {
-			return true
-		}
-	}
-	return false
-}
-
 // AddTag adds a tag with its colour; ErrTagExists when the book has it.
 func (d *Doc) AddTag(name string, color int64) error {
 	name, err := checkTag(name)
 	if err != nil {
 		return err
 	}
-	if d.hasTag(name) {
+	if slices.Contains(d.tagNames(), name) {
 		return ErrTagExists
 	}
 	d.setTagNames(append(d.tagNames(), name))
@@ -366,13 +358,13 @@ func (d *Doc) RenameTag(oldName, newName string) error {
 	if err != nil {
 		return err
 	}
-	if !d.hasTag(oldName) {
+	if !slices.Contains(d.tagNames(), oldName) {
 		return ErrNoTag
 	}
 	if oldName == newName {
 		return nil
 	}
-	if d.hasTag(newName) {
+	if slices.Contains(d.tagNames(), newName) {
 		return ErrTagExists
 	}
 	names := d.tagNames()
@@ -404,7 +396,7 @@ func (d *Doc) RenameTag(oldName, newName string) error {
 // SetTagColor changes the colour of a tag; ErrNoTag when the book lacks
 // it.
 func (d *Doc) SetTagColor(name string, color int64) error {
-	if !d.hasTag(name) {
+	if !slices.Contains(d.tagNames(), name) {
 		return ErrNoTag
 	}
 	c := d.colors()

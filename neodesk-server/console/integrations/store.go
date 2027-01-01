@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -242,12 +243,7 @@ type Target struct {
 
 // Wants reports whether the target subscribed to t.
 func (t *Target) Wants(ty Type) bool {
-	for _, e := range t.Events {
-		if e == ty {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(t.Events, ty)
 }
 
 const targetColumns = `id, kind, name, url, events, scope_type, scope_id, headers_sealed, secret_sealed,

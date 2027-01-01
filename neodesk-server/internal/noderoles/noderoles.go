@@ -8,6 +8,7 @@
 package noderoles
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
@@ -29,12 +30,7 @@ var Removed = map[string][]string{
 // IsRemoved reports whether the role lost the permission against Node's
 // defaults.
 func IsRemoved(role, permission string) bool {
-	for _, p := range Removed[role] {
-		if p == permission {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(Removed[role], permission)
 }
 
 // Use puts Node's default permissions of the built-in roles back until the

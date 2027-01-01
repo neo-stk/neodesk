@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -425,12 +426,7 @@ func (rm *room) broadcastLocked(text string, except *ws.Conn) {
 }
 
 func (rm *room) hasOperator(c *ws.Conn) bool {
-	for _, op := range rm.operators {
-		if op == c {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(rm.operators, c)
 }
 
 // toPanel sends texts to the inbox's operators that read subject (the id

@@ -38,10 +38,7 @@ func utf16BigEndian(b []byte) bool {
 	if b[0] == 0xff && b[1] == 0xfe {
 		return false
 	}
-	n := len(b) - len(b)%2
-	if n > 64 {
-		n = 64
-	}
+	n := min(len(b)-len(b)%2, 64)
 	le, be := 0, 0
 	for i := 0; i < n; i += 2 {
 		if b[i] == 0 && b[i+1] != 0 {

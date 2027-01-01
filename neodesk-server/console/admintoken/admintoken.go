@@ -145,12 +145,7 @@ func (t *Token) Hint() string { return Prefix + t.ID + "_…" }
 
 // Has reports whether the token was given the permission.
 func (t *Token) Has(permission string) bool {
-	for _, p := range t.Permissions {
-		if p == permission {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(t.Permissions, permission)
 }
 
 // State is "active", "expired" or "revoked" at the time now.
@@ -475,10 +470,8 @@ func cleanName(raw string) (string, error) {
 	case utf8.RuneCountInString(name) > MaxNameLength:
 		return "", inputError("name", "The name can be at most %d characters long.", MaxNameLength)
 	}
-	for _, r := range name {
-		if unicode.IsControl(r) {
-			return "", inputError("name", "The name cannot hold line breaks or control characters.")
-		}
+	if strings.ContainsFunc(name, unicode.IsControl) {
+		return "", inputError("name", "The name cannot hold line breaks or control characters.")
 	}
 	return name, nil
 }

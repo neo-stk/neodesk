@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"slices"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -145,12 +146,7 @@ func (s *Server) passkeyDue(user *db.User) (bool, error) {
 	if role == auth.RoleAdmin {
 		role = auth.RoleSuperAdmin
 	}
-	for _, r := range roles {
-		if r == role {
-			return true, nil
-		}
-	}
-	return false, nil
+	return slices.Contains(roles, role), nil
 }
 
 // writePasskeyDue answers a sign-in that passkeyDue refuses. It names the

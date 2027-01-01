@@ -141,13 +141,7 @@ type fleetRunArgs struct {
 
 // fleetTimeout is the time limit the device gets: 10 to 3600 seconds.
 func fleetTimeout(seconds int) int {
-	if seconds < 10 {
-		return 10
-	}
-	if seconds > 3600 {
-		return 3600
-	}
-	return seconds
+	return min(max(seconds, 10), 3600)
 }
 
 // queueFleetRun sends the run's command to its device and notes it on the

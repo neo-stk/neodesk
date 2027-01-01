@@ -1474,18 +1474,11 @@ func (s *Server) handleListPeers(w http.ResponseWriter, r *http.Request) {
 		}
 		total = len(peers)
 		if paginated {
-			start := offset
-			if start < 0 {
-				start = 0
-			}
+			start := max(offset, 0)
 			if start > len(peers) {
 				peers = nil
 			} else {
-				end := start + limit
-				if end > len(peers) {
-					end = len(peers)
-				}
-				peers = peers[start:end]
+				peers = peers[start:min(start+limit, len(peers))]
 			}
 		}
 	}
@@ -1624,14 +1617,9 @@ func parsePeerListPagination(r *http.Request) (limit, offset int, paginated bool
 	if limit <= 0 {
 		limit = 50
 	}
-	if limit > 500 {
-		limit = 500
-	}
+	limit = min(limit, 500)
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
-	if page < 1 {
-		page = 1
-	}
-	return limit, (page - 1) * limit, true
+	return limit, (max(page, 1) - 1) * limit, true
 }
 
 // handleClientPeersList returns peers in the {total,data} envelope format
@@ -2827,9 +2815,7 @@ func (s *Server) handleAuditEvents(w http.ResponseWriter, r *http.Request) {
 			limit = 50
 		}
 	}
-	if limit > 1000 {
-		limit = 1000
-	}
+	limit = min(limit, 1000)
 
 	offset := 0
 	if v := r.URL.Query().Get("offset"); v != "" {
