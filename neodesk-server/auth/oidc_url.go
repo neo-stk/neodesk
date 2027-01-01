@@ -17,14 +17,9 @@ type oidcFetchPolicy struct {
 	allowedPrivateCIDRs []netip.Prefix
 }
 
-// ValidateOIDCAllowedPrivateCIDRs validates the optional private-network
-// allowlist used for on-premises OIDC providers. Entries may be IP addresses
-// or CIDRs, but must be contained entirely within RFC1918 or IPv6 ULA space.
-func ValidateOIDCAllowedPrivateCIDRs(raw string) error {
-	_, err := newOIDCFetchPolicy(raw)
-	return err
-}
-
+// newOIDCFetchPolicy reads the optional private-network allowlist used for
+// on-premises OIDC providers. Entries may be IP addresses or CIDRs, but must
+// be contained entirely within RFC1918 or IPv6 ULA space.
 func newOIDCFetchPolicy(raw string) (oidcFetchPolicy, error) {
 	var policy oidcFetchPolicy
 	for _, entry := range strings.FieldsFunc(raw, func(r rune) bool {
@@ -100,10 +95,6 @@ func validateOIDCFetchURL(raw string) (*url.URL, error) {
 	return u, nil
 }
 
-func validateOIDCFetchHost(host string) error {
-	return validateOIDCFetchHostWithPolicy(host, oidcFetchPolicy{})
-}
-
 func validateOIDCFetchHostWithPolicy(host string, policy oidcFetchPolicy) error {
 	if strings.EqualFold(host, "localhost") {
 		return fmt.Errorf("OIDC URL host not allowed")
@@ -112,10 +103,6 @@ func validateOIDCFetchHostWithPolicy(host string, policy oidcFetchPolicy) error 
 		return validateOIDCFetchIPWithPolicy(ip, policy)
 	}
 	return nil
-}
-
-func validateOIDCFetchIP(ip net.IP) error {
-	return validateOIDCFetchIPWithPolicy(ip, oidcFetchPolicy{})
 }
 
 func validateOIDCFetchIPWithPolicy(ip net.IP, policy oidcFetchPolicy) error {
@@ -219,9 +206,6 @@ func dialValidatedOIDCHost(ctx context.Context, network, address string, policy 
 }
 
 func newValidatedOIDCClient(base *http.Client, policy oidcFetchPolicy) *http.Client {
-	if base == nil {
-		base = http.DefaultClient
-	}
 	transport, ok := base.Transport.(*http.Transport)
 	if !ok || transport == nil {
 		transport = http.DefaultTransport.(*http.Transport)
@@ -269,21 +253,6 @@ func doValidatedOIDCHTTP(ctx context.Context, client *http.Client, method, raw s
 		}
 	}
 	return newValidatedOIDCClient(client, policy).Do(req)
-}
-
-// fetchValidatedHTTPGet performs an HTTP GET only after validateOIDCFetchURL
-// succeeds and the destination is resolved through the SSRF policy.
-func fetchValidatedHTTPGet(client *http.Client, raw string) (*http.Response, error) {
-	return fetchValidatedHTTPGetContext(context.Background(), client, raw)
-}
-
-// fetchValidatedHTTPGetContext is like fetchValidatedHTTPGet but honors ctx cancellation.
-func fetchValidatedHTTPGetContext(ctx context.Context, client *http.Client, raw string) (*http.Response, error) {
-	return doValidatedOIDCHTTP(ctx, client, http.MethodGet, raw, nil, oidcFetchPolicy{}, nil)
-}
-
-func fetchValidatedHTTPGetWithPolicy(ctx context.Context, client *http.Client, raw string, policy oidcFetchPolicy) (*http.Response, error) {
-	return doValidatedOIDCHTTP(ctx, client, http.MethodGet, raw, nil, policy, nil)
 }
 
 func fetchValidatedHTTPGetWithHeaders(ctx context.Context, client *http.Client, raw string, policy oidcFetchPolicy, headers http.Header) (*http.Response, error) {

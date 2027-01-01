@@ -35,7 +35,7 @@ func TestHandleOIDCExchangeIncludesPicture(t *testing.T) {
 	t.Cleanup(p.Close)
 	s := &Server{oidcProvider: p}
 
-	code, err := p.StoreAuthCode("jwt-token", "alice", "operator", "/devices", "https://idp.example/alice.png")
+	code, err := p.StoreAuthCodeForState("jwt-token", "alice", "operator", "/devices", "https://idp.example/alice.png", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestHandleOIDCExchangeEmptyPicture(t *testing.T) {
 	t.Cleanup(p.Close)
 	s := &Server{oidcProvider: p}
 
-	code, _ := p.StoreAuthCode("jwt-token", "bob", "viewer", "/", "")
+	code, _ := p.StoreAuthCodeForState("jwt-token", "bob", "viewer", "/", "", "")
 	body := exchangeOIDCCodeForTest(t, s, code)
 	pic, ok := body["picture"]
 	if !ok {

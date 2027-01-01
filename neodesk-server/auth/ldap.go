@@ -312,10 +312,7 @@ func (p *LDAPProvider) authenticateBindSearch(conn *ldapv3.Conn, cfg *LDAPConfig
 	}
 
 	// Extract memberOf groups from user entry
-	memberOf := entry.GetAttributeValues("memberOf")
-	if len(memberOf) > 0 {
-		result.Groups = memberOf
-	}
+	result.Groups = entry.GetAttributeValues("memberOf")
 
 	// Resolve role from group mapping
 	p.resolveGroups(conn, cfg, result)
@@ -375,10 +372,7 @@ func (p *LDAPProvider) fetchUserAttributes(conn *ldapv3.Conn, cfg *LDAPConfig, d
 		result.Username = directoryAccountName(entry.GetEqualFoldAttributeValue(attrID), result.Username)
 		result.DisplayName = entry.GetAttributeValue(attrName)
 		result.Email = entry.GetAttributeValue(attrEmail)
-		memberOf := entry.GetAttributeValues("memberOf")
-		if len(memberOf) > 0 {
-			result.Groups = memberOf
-		}
+		result.Groups = entry.GetAttributeValues("memberOf")
 	}
 }
 
@@ -548,16 +542,6 @@ func parseGroupRoleEntries(raw string) []groupRole {
 	return entries
 }
 
-// parseGroupRoleMap parses a JSON-like group→role mapping string.
-// Format: "group_dn=role,group_dn=role" (simple) or JSON object.
-func parseGroupRoleMap(raw string) map[string]string {
-	result := make(map[string]string)
-	for _, e := range splitGroupRoleMap(raw) {
-		result[e.group] = e.role
-	}
-	return result
-}
-
 // RoleMapRoles is every role a group to role map names, known or not, in
 // the order of its entries. The check that a custom role is in use reads
 // the maps with it.
@@ -580,10 +564,6 @@ func RoleMapRoles(raw string) []string {
 // order.
 func splitGroupRoleMap(raw string) []groupRole {
 	var result []groupRole
-	if raw == "" {
-		return result
-	}
-
 	// Format: "CN=Admins,DC=ex,DC=com=admin|CN=Ops,DC=ex,DC=com=operator"
 	// Pipe separates entries; newlines are also accepted (Settings UI paste).
 	// Commas inside DNs are preserved — only the last '=' splits DN from role.
@@ -592,9 +572,6 @@ func splitGroupRoleMap(raw string) []groupRole {
 	entries := strings.Split(raw, "|")
 	for _, entry := range entries {
 		entry = strings.TrimSpace(entry)
-		if entry == "" {
-			continue
-		}
 		// Find the last '=' which separates DN from role
 		idx := strings.LastIndex(entry, "=")
 		if idx <= 0 {

@@ -37,7 +37,7 @@ func TestRecoveryCodesHaveTheConsolesShape(t *testing.T) {
 		t.Fatalf("stored %q: %v", stored, err)
 	}
 	for i, hash := range hashes {
-		if !isBcryptHash(hash) || strings.Contains(stored, codes[i]) {
+		if !IsBcryptHash(hash) || strings.Contains(stored, codes[i]) {
 			t.Errorf("entry %d %q is no hash", i, hash)
 		}
 	}

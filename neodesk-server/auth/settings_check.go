@@ -55,19 +55,6 @@ var settingMessages = map[string]string{
 	"icon_script":           "This SVG image contains a script or an event handler. Pick one without them.",
 }
 
-// SettingCodes lists the codes, for the check that every one has a text.
-func SettingCodes() []string {
-	codes := make([]string, 0, len(settingMessages))
-	for code := range settingMessages {
-		codes = append(codes, code)
-	}
-	return codes
-}
-
-// SettingMessage is the English text of a code with {line} and {text}
-// left in place.
-func SettingMessage(code string) string { return settingMessages[code] }
-
 func (e *SettingError) Error() string {
 	text := settingMessages[e.Code]
 	text = strings.ReplaceAll(text, "{line}", strconv.Itoa(e.Line))
@@ -168,9 +155,9 @@ func checkDefaultRole(role string) *SettingError {
 	return nil
 }
 
-// CheckGroupRoleMap checks a group to role map as parseGroupRoleMap reads
+// CheckGroupRoleMap checks a group to role map as splitGroupRoleMap reads
 // it: entries separated by lines or |, each group=role with a role that
-// exists. parseGroupRoleMap skips an entry it can't read; a save refuses
+// exists. splitGroupRoleMap skips an entry it can't read; a save refuses
 // it instead.
 func CheckGroupRoleMap(raw string) *SettingError {
 	raw = strings.ReplaceAll(raw, "\r\n", "\n")
@@ -280,10 +267,7 @@ func checkIssuerHost(ctx context.Context, issuer, allowed string) *SettingError 
 	if err != nil {
 		return refused("issuer_url", "url_invalid")
 	}
-	policy, err := newOIDCFetchPolicy(allowed)
-	if err != nil {
-		return refused("allowed_private_cidrs", "network_invalid")
-	}
+	policy, _ := newOIDCFetchPolicy(allowed) // invalidPrivateNetwork checked every entry
 	host := u.Hostname()
 	if strings.EqualFold(host, "localhost") {
 		return refused("issuer_url", "issuer_not_allowed")

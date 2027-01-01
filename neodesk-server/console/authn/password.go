@@ -40,10 +40,9 @@ func hashKind(hash string) string {
 
 // isPBKDF2Hash reports whether a stored hash is one of the signal server's
 // two PBKDF2 forms: "pbkdf2-sha256$<iterations>$<hex salt>$<hex hash>", or
-// 32 hex digits, a colon and 64 hex digits. Hashes that start with "$2a$"
-// or "$2b$" never are.
+// 32 hex digits, a colon and 64 hex digits. A bcrypt hash never is.
 func isPBKDF2Hash(hash string) bool {
-	if hash == "" || strings.HasPrefix(hash, "$2b$") || strings.HasPrefix(hash, "$2a$") {
+	if hash == "" || auth.IsBcryptHash(hash) {
 		return false
 	}
 	if strings.HasPrefix(hash, pbkdf2ModernPrefix) {

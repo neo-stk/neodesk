@@ -78,7 +78,7 @@ func VerifyPassword(stored, password string) bool {
 	if strings.HasPrefix(stored, hashScheme+"$") {
 		return verifyModern(stored, password)
 	}
-	if strings.HasPrefix(stored, "$2a$") || strings.HasPrefix(stored, "$2b$") || strings.HasPrefix(stored, "$2y$") {
+	if IsBcryptHash(stored) {
 		return bcrypt.CompareHashAndPassword([]byte(stored), []byte(password)) == nil
 	}
 	return verifyLegacy(stored, password)
@@ -88,9 +88,6 @@ func VerifyPassword(stored, password string) bool {
 // format, bcrypt format, or fewer iterations than the current cost). Callers
 // should re-hash the password on next successful login when this returns true.
 func NeedsRehash(stored string) bool {
-	if strings.HasPrefix(stored, "$2a$") || strings.HasPrefix(stored, "$2b$") || strings.HasPrefix(stored, "$2y$") {
-		return true // bcrypt hashes should be migrated to PBKDF2
-	}
 	if !strings.HasPrefix(stored, hashScheme+"$") {
 		return true
 	}

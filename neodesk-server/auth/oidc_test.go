@@ -157,34 +157,6 @@ func TestBuildAuthURLNoEndpoint(t *testing.T) {
 	}
 }
 
-// TestGetReturnURL verifies state â†’ returnURL mapping.
-func TestGetReturnURL(t *testing.T) {
-	cfg := &OIDCConfig{
-		Enabled:          true,
-		ClientID:         "client",
-		RedirectURL:      "http://localhost/callback",
-		Scopes:           "openid",
-		AuthorizationURL: "https://idp.example.com/authorize",
-	}
-	p := newTestOIDCProvider(t, cfg)
-
-	_, state, err := p.BuildAuthURL("/my-page")
-	if err != nil {
-		t.Fatalf("BuildAuthURL error: %v", err)
-	}
-
-	returnURL := p.GetReturnURL(state)
-	if returnURL != "/my-page" {
-		t.Errorf("got return URL %q, want %q", returnURL, "/my-page")
-	}
-
-	// Unknown state returns empty
-	unknown := p.GetReturnURL("unknown-state")
-	if unknown != "" {
-		t.Errorf("expected empty for unknown state, got %q", unknown)
-	}
-}
-
 // TestResolveRole verifies group â†’ role mapping.
 func TestResolveRole(t *testing.T) {
 	tests := []struct {
@@ -214,7 +186,7 @@ func TestResolveRole(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := &OIDCConfig{GroupRoleMap: tt.roleMap, DefaultRole: tt.defaultRole}
 			p := newTestOIDCProvider(t, cfg)
-			got := p.resolveRole(tt.groups)
+			got, _ := p.resolveRoleWithSource(tt.groups)
 			if got != tt.expected {
 				t.Errorf("resolveRole(%v) = %q, want %q", tt.groups, got, tt.expected)
 			}
@@ -329,7 +301,7 @@ func TestTestOIDCDiscovery(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	result, err := TestOIDCDiscovery(ctx, srv.URL)
+	result, err := TestOIDCDiscoveryWithPrivateCIDRs(ctx, srv.URL, "")
 	if err != nil {
 		t.Fatalf("TestOIDCDiscovery error: %v", err)
 	}
@@ -346,7 +318,7 @@ func TestTestOIDCDiscoveryInvalidURL(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 
-	_, err := TestOIDCDiscovery(ctx, "http://192.0.2.1:1") // RFC 5737 TEST-NET
+	_, err := TestOIDCDiscoveryWithPrivateCIDRs(ctx, "http://192.0.2.1:1", "") // RFC 5737 TEST-NET
 	if err == nil {
 		t.Error("expected error for unreachable URL")
 	}
@@ -369,16 +341,13 @@ func TestExpiredStateIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := p.GetReturnURL(state); got != "/back" {
-		t.Fatalf("return URL of a new state = %q", got)
-	}
 	later := time.Now().Add(20 * time.Minute)
 	p.now = func() time.Time { return later }
 	if _, err := p.ExchangeCode(context.Background(), "code", state); err == nil || !strings.Contains(err.Error(), "expired") {
 		t.Errorf("an expired state: %v", err)
 	}
-	if got := p.GetReturnURL(state); got != "" {
-		t.Errorf("the state outlived its use: %q", got)
+	if _, err := p.ExchangeCode(context.Background(), "code", state); err == nil || !strings.Contains(err.Error(), "invalid or expired state") {
+		t.Errorf("the state outlived its use: %v", err)
 	}
 }
 
@@ -450,9 +419,9 @@ func TestExchangeCodePreservesReturnURL(t *testing.T) {
 		t.Errorf("Username = %q, want sso-user", result.Username)
 	}
 
-	// State is consumed â€” GetReturnURL should no longer find it.
-	if got := p.GetReturnURL(state); got != "" {
-		t.Errorf("GetReturnURL after ExchangeCode = %q, want empty", got)
+	// State is consumed â€” a second exchange should no longer find it.
+	if _, err := p.ExchangeCode(context.Background(), "code", state); err == nil || !strings.Contains(err.Error(), "invalid or expired state") {
+		t.Errorf("a second ExchangeCode: %v", err)
 	}
 }
 

@@ -29,12 +29,12 @@ func TestSettingReasonsHaveTheirTexts(t *testing.T) {
 		return file.Settings.Signin
 	}
 	en, de := texts("en"), texts("de")
-	for _, code := range SettingCodes() {
+	for code, message := range settingMessages {
 		key := "check_" + code
-		if en[key] != SettingMessage(code) {
-			t.Errorf("en.json settings.signin.%s = %q, the API answers %q", key, en[key], SettingMessage(code))
+		if en[key] != message {
+			t.Errorf("en.json settings.signin.%s = %q, the API answers %q", key, en[key], message)
 		}
-		if text, _ := de[key].(string); text == "" || text == SettingMessage(code) {
+		if text, _ := de[key].(string); text == "" || text == message {
 			t.Errorf("de.json settings.signin.%s = %q, want German", key, de[key])
 		}
 	}

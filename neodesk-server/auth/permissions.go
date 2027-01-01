@@ -1,11 +1,13 @@
-// Package auth — granular permission system for RBAC (Phase 52).
-//
 // Each permission is a dot-separated action string: "resource.action".
 // Roles map to a set of granted permissions via DefaultRolePermissions.
 // Custom overrides are stored in the role_permissions DB table.
+
 package auth
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // Permission constants define every discrete action in the system.
 const (
@@ -310,7 +312,7 @@ func ProRoleBlocksPermission(permission string) bool {
 
 // RoleHasPermission checks whether a role (by name) has a specific permission
 // according to default role mappings. Returns true for super_admin and legacy admin.
-// For DB-overridden permissions, use the Database.HasRolePermission method instead.
+// The overrides of the role_permissions table are not part of it.
 func RoleHasPermission(role, permission string) bool {
 	if IsDeviceRole(role) {
 		return false
@@ -347,10 +349,5 @@ func ExpandLegacy(permission string) []string {
 
 // ValidPermission returns true if the given string is a recognized permission.
 func ValidPermission(p string) bool {
-	for _, v := range AllPermissions {
-		if v == p {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(AllPermissions, p)
 }

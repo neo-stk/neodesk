@@ -82,11 +82,8 @@ func CanAssignRole(callerRole, targetRole string) bool {
 		return targetRole == RoleOperator || targetRole == RoleViewer || targetRole == RolePro ||
 			targetRole == RoleGuestIssuer || IsCustomRole(targetRole)
 
-	// Server Admin cannot assign any roles
-	case callerRole == RoleServerAdmin:
-		return false
-
-	// Operator, viewer, pro and the custom roles cannot assign any roles
+	// Server Admin (server_admin), operator, viewer, pro and the custom
+	// roles cannot assign any roles
 	default:
 		return false
 	}
