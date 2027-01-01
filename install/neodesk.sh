@@ -1,7 +1,7 @@
 #!/bin/bash
 #===============================================================================
 #
-#   NeoDesk Console Manager v4.3.8-dev.94
+#   NeoDesk Console Manager v4.3.8-dev.95
 #   All-in-One Interactive Tool for Linux
 #
 #   Usage: 
@@ -15,7 +15,7 @@
 set -e
 
 # Version
-VERSION="4.3.8-dev.94"
+VERSION="4.3.8-dev.95"
 # Bump when installer control-flow changes must apply mid-session after Update.
 # shellcheck disable=SC2034  # install.sh and is_old_manager know this file by this line
 NEODESK_SH_REVISION="20261125-console-port-3375-309"
