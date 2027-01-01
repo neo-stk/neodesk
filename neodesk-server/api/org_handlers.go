@@ -1615,7 +1615,7 @@ func (s *Server) mayPlaceDevice(w http.ResponseWriter, r *http.Request, deviceID
 	if auth.IsSuperAdminRole(role) || role == auth.RoleGlobalAdmin {
 		return true
 	}
-	allowed, err := s.fleetDeviceScope(getUsernameFromCtx(r))
+	allowed, err := s.FleetAccountScope(getUsernameFromCtx(r))
 	if err != nil {
 		log.Printf("[org] device scope of %q: %v", getUsernameFromCtx(r), err)
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "the account's device scope could not be read"})

@@ -276,7 +276,7 @@ func (s *Server) RunAutoResponse(a AutoResponse) AutoResult {
 	// A rule of an organization's Wazuh connection acts only on that
 	// organization's devices, decided by membership now (W102)
 	if a.OrgID != "" {
-		orgs, err := s.deviceOrgs(a.DeviceID)
+		orgs, err := s.db.DeviceOrgIDs(a.DeviceID)
 		if err != nil {
 			return finish(db.ResponseAutoRefused, "the device's organizations could not be read")
 		}
@@ -293,9 +293,7 @@ func (s *Server) RunAutoResponse(a AutoResponse) AutoResult {
 		req.Until = autoEnd(a.UntilHours)
 		entry.Until = req.Until.UTC().Format(time.RFC3339)
 		// No override for an automatic run
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		reasons := s.protectedReasons(ctx, peer)
-		cancel()
+		reasons := s.protectedReasons(context.Background(), peer)
 		if len(reasons) > 0 {
 			return finish(db.ResponseAutoRefused, "protected host: "+strings.Join(reasons, ", "))
 		}
@@ -533,10 +531,6 @@ var (
 	wazuhAROneShot = map[string]bool{"restart-wazuh": true}
 )
 
-// WazuhARRunsByItself reports whether a rule or workflow may run a stock
-// command by itself: only one that leaves nothing to end.
-func WazuhARRunsByItself(command string) bool { return wazuhAROneShot[command] }
-
 func wazuhARKinds() []string {
 	out := make([]string, 0, len(WazuhARStock))
 	for _, c := range WazuhARStock {
@@ -596,9 +590,7 @@ func (s *Server) RunAutoWazuhAR(a AutoResponse, command string, fields map[strin
 	if err != nil || peer == nil {
 		return finish(db.ResponseAutoSkipped, "no such device")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	reasons := s.protectedReasons(ctx, peer)
-	cancel()
+	reasons := s.protectedReasons(context.Background(), peer)
 	if len(reasons) > 0 {
 		return finish(db.ResponseAutoRefused, "protected host: "+strings.Join(reasons, ", "))
 	}
@@ -615,7 +607,7 @@ func (s *Server) RunAutoWazuhAR(a AutoResponse, command string, fields map[strin
 	if capped := s.claimUnderCap(a, entry); capped != nil {
 		return *capped
 	}
-	ctx, cancel = context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	skipped, err := (*fn)(ctx, a.DeviceID, command, fields)
 	switch {

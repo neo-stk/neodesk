@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
@@ -170,7 +171,7 @@ func (s *Server) answerRootChannel(w http.ResponseWriter, deviceID, clientIP str
 		"device_id":    deviceID,
 		"key_fp":       responseKeyFP(opened.DevicePublicKey),
 		"service_key":  state,
-		"server_time":  responseTime(time.Now()),
+		"server_time":  httpx.ISOTime(time.Now()),
 	}
 	if state != serviceKeyApproved {
 		// The results it brought wait in the service

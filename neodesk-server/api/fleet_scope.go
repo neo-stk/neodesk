@@ -190,10 +190,12 @@ func fleetAccount(createdBy, updatedBy string) string {
 	return strings.TrimPrefix(account, fleetSchedulePrefix)
 }
 
-// fleetDeviceScope is the device scope of account: allowed nil for every
+// FleetAccountScope is the device scope of account: allowed nil for every
 // device. An API key of this server sees every device, as do all callers
-// of a server without a console.
-func (s *Server) fleetDeviceScope(account string) (allowed func(string) bool, err error) {
+// of a server without a console. An account that no longer exists, is
+// disabled or may not manage devices answers ErrFleetAccountGone,
+// ErrFleetAccountDisabled or ErrFleetAccountNoFleet.
+func (s *Server) FleetAccountScope(account string) (allowed func(string) bool, err error) {
 	st := s.fleet.scope.Load()
 	if st == nil || strings.HasPrefix(account, "apikey:") {
 		return nil, nil
@@ -214,7 +216,7 @@ func (s *Server) fleetDeviceScope(account string) (allowed func(string) bool, er
 // out. An account that no longer exists, is disabled or may no longer
 // manage devices reaches none.
 func (s *Server) fleetOutsideScope(account string) (allowed func(string) bool, reason string, err error) {
-	allowed, err = s.fleetDeviceScope(account)
+	allowed, err = s.FleetAccountScope(account)
 	none := func(string) bool { return false }
 	switch {
 	case errors.Is(err, ErrFleetAccountGone):

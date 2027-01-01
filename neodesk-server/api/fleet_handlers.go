@@ -21,9 +21,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
-// fleetRoutes are the fleet routes the console's Fleet page calls
-// (console/routes/fleet), and the two the console's agent routes pass on.
-
 // maxScriptBytes is the longest script a fleet task takes: 32 kB.
 const maxScriptBytes = 32_000
 
@@ -153,11 +150,6 @@ func fleetCreator(r *http.Request, body fleetBody) string {
 	}
 	return actorFromCtx(r)
 }
-
-// fleetEditor is who changes something: the console's signed-in account,
-// other callers who they are. The task or workflow runs within that
-// account's device scope from then on (fleet_scope.go).
-func fleetEditor(r *http.Request) string { return actorFromCtx(r) }
 
 // fleetOrgOf is the organization a caller with an organization scope is
 // held to, "" for one without.
@@ -435,7 +427,7 @@ func (s *Server) handleCreateFleetResource(w http.ResponseWriter, r *http.Reques
 		writeInternalError(w, err, "create fleet resource")
 		return
 	}
-	queued := s.syncFleetOrg(s.eventActor(r), orgID)
+	queued := s.syncFleetOrg(orgID)
 	s.auditFleetResource(r, "created", res, queued)
 	writeJSON(w, http.StatusCreated, map[string]any{"success": true, "id": res.ID, "resource": res, "queued": queued})
 }
@@ -477,7 +469,7 @@ func (s *Server) handleUpdateFleetResource(w http.ResponseWriter, r *http.Reques
 		writeInternalError(w, err, "update fleet resource")
 		return
 	}
-	queued := s.syncFleetOrg(s.eventActor(r), orgID)
+	queued := s.syncFleetOrg(orgID)
 	s.auditFleetResource(r, "changed", res, queued)
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "id": res.ID, "resource": res, "queued": queued})
 }
@@ -503,7 +495,7 @@ func (s *Server) handleDeleteFleetResource(w http.ResponseWriter, r *http.Reques
 		writeInternalError(w, err, "delete fleet resource")
 		return
 	}
-	queued := s.syncFleetOrg(s.eventActor(r), orgID)
+	queued := s.syncFleetOrg(orgID)
 	s.auditFleetResource(r, "deleted", &db.FleetResource{ID: id, OrgID: orgID}, queued)
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "queued": queued})
 }
@@ -902,7 +894,9 @@ func (s *Server) handleUpdateFleetTask(w http.ResponseWriter, r *http.Request) {
 	if fleetOrgOf(r) == "" {
 		task.OrgID = targets.singleOrg()
 	}
-	task.UpdatedBy = fleetEditor(r)
+	// The task runs within that account's device scope from then on
+	// (fleet_scope.go)
+	task.UpdatedBy = actorFromCtx(r)
 	if err := s.db.Fleet().UpdateFleetTask(task); err != nil {
 		writeInternalError(w, err, "update fleet task")
 		return
@@ -1034,14 +1028,14 @@ func (s *Server) handleRetryFleetTask(w http.ResponseWriter, r *http.Request) {
 			if run.Status != db.FleetRunFailed && run.Status != db.FleetRunTimeout {
 				continue
 			}
-			if s.fleetRestriction(run.DeviceID) != "" {
+			if s.FleetRestriction(run.DeviceID) != "" {
 				continue
 			}
 			if allowed != nil && !allowed(run.DeviceID) || callers != nil && !callers(run.DeviceID) {
 				outside++
 				continue
 			}
-			switch rerr := s.retryFleetRun(s.eventActor(r), task, run, targets); {
+			switch rerr := s.retryFleetRun(task, run, targets); {
 			case rerr == nil:
 				queued++
 			case errors.Is(rerr, errFleetTargetGone):
@@ -1297,11 +1291,11 @@ func (s *Server) fleetScan(w http.ResponseWriter, r *http.Request, remediate boo
 	if p == nil {
 		return
 	}
-	if reason := s.fleetRestriction(p.ID); reason != "" {
+	if reason := s.FleetRestriction(p.ID); reason != "" {
 		writeFleetRestriction(w, reason)
 		return
 	}
-	id, err := s.queueFleetScan(s.eventActor(r), p.ID, remediate)
+	id, err := s.queueFleetScan(p.ID, remediate)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "command_queue_failed"})
 		return

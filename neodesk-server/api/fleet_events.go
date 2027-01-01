@@ -284,7 +284,7 @@ func (s *Server) startEventRun(wf *db.FleetWorkflow, g *wfGraph, n *wfNode, ev W
 		return false, err == nil, err
 	}
 	e := ev
-	output, ids, problems := s.runWorkflowFor(nil, actor, wf, g, n.ID, false, &e)
+	output, ids, problems := s.runWorkflow(nil, actor, wf, g, n.ID, false, &e)
 	run.Status = "ok"
 	if len(problems) > 0 {
 		run.Status = "problems"

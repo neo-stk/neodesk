@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -210,13 +211,18 @@ func TestAdoptionNeverTakesAwayTheServersState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before := d.srv.response.adopted.Load()
+	var adopted atomic.Int64
+	d.srv.SetResponseEndAudit(func(e ResponseEndEvent) {
+		if strings.Contains(e.Details, "found_on_device") {
+			adopted.Add(1)
+		}
+	})
 	d.beat(t, map[string]any{"response_report": map[string]any{"v": 1, "revision": 2, "outcome": "done", "blocked": false, "isolated": false}})
 	st, _ := d.srv.db.Response().GetResponseState(d.id)
 	if !st.Blocked || st.BlockedBy != "alice" || st.BlockActionID != block.ActionID || st.Revision != 3 {
 		t.Fatalf("a higher report took the block away: %+v", st)
 	}
-	if n := d.srv.response.adopted.Load() - before; n != 0 {
+	if n := adopted.Load(); n != 0 {
 		t.Fatalf("an adoption that changed nothing was announced %d times", n)
 	}
 	d.beat(t, map[string]any{"response_report": map[string]any{"v": 1, "revision": 5, "outcome": "done", "blocked": true,
@@ -225,7 +231,7 @@ func TestAdoptionNeverTakesAwayTheServersState(t *testing.T) {
 	if !st.Isolated || st.IsolatedBy != ResponseFoundOnDevice || len(st.IsolateActionID) != 32 || st.Revision != 6 || st.BlockActionID != block.ActionID {
 		t.Fatalf("adopted isolation %+v", st)
 	}
-	if n := d.srv.response.adopted.Load() - before; n != 1 {
+	if n := adopted.Load(); n != 1 {
 		t.Fatalf("adding a part was announced %d times, want 1", n)
 	}
 }

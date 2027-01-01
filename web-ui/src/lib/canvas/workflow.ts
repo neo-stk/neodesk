@@ -205,7 +205,7 @@ const DRY_RUN: StepField = {
 const RESPONSE: readonly StepField[] = [{ ...RESPONSE_DEVICES, hint: 'fleet.node_response_hint' }, DRY_RUN];
 /**
  * Wazuh's stock commands a workflow may run by itself (api/response_auto.go
- * WazuhARRunsByItself): only one that leaves nothing to end, because Wazuh
+ * wazuhAROneShot): only one that leaves nothing to end, because Wazuh
  * doesn't end a command NeoDesk sends. The others run by hand from a
  * device's Security tab.
  */

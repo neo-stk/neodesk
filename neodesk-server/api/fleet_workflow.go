@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 	"log"
+	"maps"
 	"net/http"
 	"regexp"
 	"slices"
@@ -134,12 +135,6 @@ func parseWorkflow(nodesRaw, connsRaw json.RawMessage) (*wfGraph, error) {
 	}
 	g.rawNodes, _ = json.Marshal(nodes)
 	g.rawConns, _ = json.Marshal(conns)
-	if nodes == nil {
-		g.rawNodes = json.RawMessage(`[]`)
-	}
-	if conns == nil {
-		g.rawConns = json.RawMessage(`[]`)
-	}
 	return g, nil
 }
 
@@ -269,8 +264,7 @@ func (p *wfPlan) planGraph(name string, g *wfGraph, onlyTrigger string, depth in
 			p.problem(depth, "%s: %s", stepName(n), terr.message)
 			continue
 		}
-		switch n.Type {
-		case "trigger_schedule":
+		if n.Type == "trigger_schedule" {
 			if _, err := cron.Parse(n.Config["cron"]); err != nil {
 				p.problem(depth, "%s: the cron expression cannot be read (%v)", stepName(n), err)
 				continue
@@ -306,10 +300,7 @@ func (p *wfPlan) walk(name string, g *wfGraph, from *wfNode, devices []string, d
 		if stop {
 			continue
 		}
-		inner := make(map[string]bool, len(path)+1)
-		for k := range path {
-			inner[k] = true
-		}
+		inner := maps.Clone(path)
 		inner[id] = true
 		p.walk(name, g, n, next, nextDelay, depth+1, inner)
 	}
@@ -676,14 +667,10 @@ func (p *wfPlan) splitTargets() {
 // runWorkflow plans the workflow and, unless dry, makes and starts its
 // tasks. It returns the output text, the task ids and the problems. The
 // run keeps to the device scope of actor ("schedule:<account>" for a
-// schedule's run), workflows it starts included.
-func (s *Server) runWorkflow(r *http.Request, actor string, wf *db.FleetWorkflow, g *wfGraph, onlyTrigger string, dry bool) (string, []int64, []string) {
-	return s.runWorkflowFor(r, actor, wf, g, onlyTrigger, dry, nil)
-}
-
-// runWorkflowFor is runWorkflow for a run an event started: the trigger
-// onlyTrigger runs on the event's device.
-func (s *Server) runWorkflowFor(r *http.Request, actor string, wf *db.FleetWorkflow, g *wfGraph, onlyTrigger string, dry bool, event *WorkflowEvent) (string, []int64, []string) {
+// schedule's run), workflows it starts included. With the event that
+// started the run (nil for none) the trigger onlyTrigger runs on the
+// event's device.
+func (s *Server) runWorkflow(r *http.Request, actor string, wf *db.FleetWorkflow, g *wfGraph, onlyTrigger string, dry bool, event *WorkflowEvent) (string, []int64, []string) {
 	now := s.now()
 	p := &wfPlan{s: s, r: r, now: now, byKey: map[wfActionKey]*wfAction{}, seen: map[int64]bool{}, event: event}
 	allowed, outside, err := s.fleetOutsideScope(fleetAccount(actor, ""))
@@ -1152,7 +1139,7 @@ func (s *Server) handleUpdateFleetWorkflow(w http.ResponseWriter, r *http.Reques
 	if !s.saveWorkflowFrom(w, r, body, wf) {
 		return
 	}
-	wf.UpdatedBy = fleetEditor(r)
+	wf.UpdatedBy = actorFromCtx(r)
 	if err := s.db.Fleet().UpdateFleetWorkflow(wf); err != nil {
 		writeInternalError(w, err, "update fleet workflow")
 		return
@@ -1207,7 +1194,7 @@ func (s *Server) handleExecuteFleetWorkflow(w http.ResponseWriter, r *http.Reque
 	if !body.DryRun && s.refuseResponseSteps(w, r, g, actor, "run") || body.Nodes != nil && s.refuseOutsideSteps(w, r, g) {
 		return
 	}
-	output, ids, problems := s.runWorkflow(r, actor, wf, g, "", body.DryRun)
+	output, ids, problems := s.runWorkflow(r, actor, wf, g, "", body.DryRun, nil)
 	if ids == nil {
 		ids = []int64{}
 	}
@@ -1298,7 +1285,7 @@ func (s *Server) runScheduledWorkflows(now time.Time) {
 				}
 				continue
 			}
-			output, ids, problems := s.runWorkflow(nil, actor, wf, g, n.ID, false)
+			output, ids, problems := s.runWorkflow(nil, actor, wf, g, n.ID, false, nil)
 			status := "ok"
 			if len(problems) > 0 {
 				status = "problems"

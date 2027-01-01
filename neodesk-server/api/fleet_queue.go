@@ -150,7 +150,7 @@ func fleetTimeout(seconds int) int {
 // run, with what this attempt sends (type and the script's hash). A
 // command that cannot be queued fails the run; the caller says so on the
 // bus (fleetQueueFailed), after the run's start.
-func (s *Server) queueFleetRun(actor string, task *db.FleetTask, run *db.FleetRun) error {
+func (s *Server) queueFleetRun(task *db.FleetTask, run *db.FleetRun) error {
 	timeout := fleetTimeout(task.Timeout)
 	args, wait := fleetCommandArgs(task, run, timeout)
 	raw, err := json.Marshal(args)
@@ -181,7 +181,7 @@ func (s *Server) queueFleetRun(actor string, task *db.FleetTask, run *db.FleetRu
 // queued ended.
 func (s *Server) fleetQueueFailed(task *db.FleetTask, run *db.FleetRun) {
 	if run.Status == db.FleetRunFailed {
-		s.publishFleetFinished(task, run)
+		s.publishFleet(fleetFinishedEvent(task, run))
 	}
 }
 
@@ -194,7 +194,7 @@ func (s *Server) expireFleetRun(task *db.FleetTask, run *db.FleetRun) bool {
 		return false
 	}
 	if ended {
-		s.publishFleetFinished(task, run)
+		s.publishFleet(fleetFinishedEvent(task, run))
 	}
 	return ended
 }
@@ -209,7 +209,7 @@ func (s *Server) finishFleetRun(task *db.FleetTask, run *db.FleetRun) bool {
 		return false
 	}
 	if ended {
-		s.publishFleetFinished(task, run)
+		s.publishFleet(fleetFinishedEvent(task, run))
 	}
 	return ended
 }
@@ -347,7 +347,7 @@ func (s *Server) runFleetTask(actor string, task *db.FleetTask, nextRun string, 
 	}
 	s.publishFleet(started)
 	for _, run := range planned {
-		if err := s.queueFleetRun(actor, task, run); err == nil {
+		if err := s.queueFleetRun(task, run); err == nil {
 			queued++
 			holding = append(holding, run.DeviceID)
 		} else {
@@ -387,10 +387,6 @@ func fleetStartedEvent(actor string, task *db.FleetTask, queued, skipped int) *d
 		"batch": strconv.Itoa(task.Batch), "started_by": actor, "script_sha256": scriptSHA256(task.Script),
 		"device_count": strconv.Itoa(queued), "skipped_count": strconv.Itoa(skipped),
 	}}
-}
-
-func (s *Server) publishFleetFinished(task *db.FleetTask, run *db.FleetRun) {
-	s.publishFleet(fleetFinishedEvent(task, run))
 }
 
 // fleetFinishedEvent says an attempt of a run ended on its device. A nil
@@ -443,7 +439,7 @@ func (s *Server) autoRetryFleetRun(task *db.FleetTask, run *db.FleetRun, targets
 	case fleetActionChanged(task, run):
 		log.Printf("[fleet] run %d of %s is not tried again: the task was changed", run.ID, run.DeviceID)
 	default:
-		if err := s.retryFleetRun("fleet-retry", task, run, targets); err != nil && !errors.Is(err, db.ErrFleetRunExists) {
+		if err := s.retryFleetRun(task, run, targets); err != nil && !errors.Is(err, db.ErrFleetRunExists) {
 			log.Printf("[fleet] run %d of %s is not tried again: %v", run.ID, run.DeviceID, err)
 		}
 	}
@@ -451,13 +447,13 @@ func (s *Server) autoRetryFleetRun(task *db.FleetTask, run *db.FleetRun, targets
 
 // retryFleetRun queues a failed run again as its next attempt. The caller
 // checks the device scope and passes the task's current targets.
-func (s *Server) retryFleetRun(actor string, task *db.FleetTask, run *db.FleetRun, targets *fleetTargets) error {
+func (s *Server) retryFleetRun(task *db.FleetTask, run *db.FleetRun, targets *fleetTargets) error {
 	if !slices.Contains(targets.Devices, run.DeviceID) {
 		return errFleetTargetGone
 	}
 	next := *run
 	next.Attempt++
-	err := s.queueFleetRun(actor, task, &next)
+	err := s.queueFleetRun(task, &next)
 	if err != nil {
 		return err
 	}
@@ -729,7 +725,7 @@ type fleetResourcesArgs struct {
 // sent it. A list the device failed to apply goes again only once it
 // changes, or after fleetLeftEvery when the device could not remove a
 // resource. It reports whether it queued one.
-func (s *Server) syncFleetResources(actor, deviceID string, resources []*db.FleetResource, groups *fleetGroups) bool {
+func (s *Server) syncFleetResources(deviceID string, resources []*db.FleetResource, groups *fleetGroups) bool {
 	fleet := s.db.Fleet()
 	items, err := fleetResourcesFor(deviceID, resources, groups)
 	if err != nil {
@@ -760,7 +756,7 @@ func (s *Server) syncFleetResources(actor, deviceID string, resources []*db.Flee
 			}
 		}
 	}
-	if s.fleetRestriction(deviceID) != "" {
+	if s.FleetRestriction(deviceID) != "" {
 		return false
 	}
 	id, err := s.queueFleetCommand(deviceID, fleetResourcesCommand,
@@ -798,7 +794,7 @@ func (s *Server) fleetResourcesOfDevice(deviceID string) ([]*db.FleetResource, e
 
 // syncFleetOrg sends every device of the organization whose resource list
 // changed its new list. It returns how many it queued.
-func (s *Server) syncFleetOrg(actor, orgID string) int {
+func (s *Server) syncFleetOrg(orgID string) int {
 	devices, err := s.db.ListOrgDevices(orgID)
 	if err != nil {
 		return 0
@@ -810,7 +806,7 @@ func (s *Server) syncFleetOrg(actor, orgID string) int {
 		if err != nil {
 			continue
 		}
-		if s.syncFleetResources(actor, d.DeviceID, resources, groups) {
+		if s.syncFleetResources(d.DeviceID, resources, groups) {
 			queued++
 		}
 	}
@@ -843,7 +839,7 @@ func (s *Server) fleetHeartbeat(deviceID string) {
 			return
 		}
 	}
-	s.syncFleetResources("fleet-sync", deviceID, resources, &fleetGroups{s: s})
+	s.syncFleetResources(deviceID, resources, &fleetGroups{s: s})
 }
 
 // resendFleetResources sends the device its resources again with one of its
@@ -1109,7 +1105,7 @@ type fleetSoftware struct {
 
 // queueFleetScan asks the device for a compliance scan, first fixing what
 // it can when remediate is set.
-func (s *Server) queueFleetScan(actor, deviceID string, remediate bool) (int64, error) {
+func (s *Server) queueFleetScan(deviceID string, remediate bool) (int64, error) {
 	id, err := s.queueFleetCommand(deviceID, fleetComplianceCommand, map[string]bool{"remediate": remediate}, fleetComplianceTTL)
 	if err != nil {
 		return 0, err
@@ -1188,10 +1184,10 @@ func (s *Server) scheduleFleetScans(now time.Time, onlyNew bool) int {
 				continue
 			}
 		}
-		if s.fleetRestriction(device) != "" {
+		if s.FleetRestriction(device) != "" {
 			continue
 		}
-		if _, err := s.queueFleetScan("fleet-schedule", device, false); err == nil {
+		if _, err := s.queueFleetScan(device, false); err == nil {
 			queued++
 		}
 	}

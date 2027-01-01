@@ -417,7 +417,7 @@ func (s *Server) handleGetPeerTelemetry(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	out := map[string]any{"device_id": deviceID, "schema": 1, "snapshots": snapshots}
-	if reason := s.fleetRestriction(deviceID); reason != "" {
+	if reason := s.FleetRestriction(deviceID); reason != "" {
 		out["fleet_restriction"] = reason
 	}
 	if !peerPaused(peer) {
@@ -486,7 +486,7 @@ func (s *Server) queueTelemetryCommand(w http.ResponseWriter, r *http.Request, c
 		return
 	}
 	if command != "collect.metrics" {
-		if reason := s.fleetRestriction(deviceID); reason != "" {
+		if reason := s.FleetRestriction(deviceID); reason != "" {
 			writeFleetRestriction(w, reason)
 			return
 		}
