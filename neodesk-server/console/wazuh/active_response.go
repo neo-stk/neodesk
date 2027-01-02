@@ -2,7 +2,11 @@ package wazuh
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
 	"net"
 	"net/url"
 	"regexp"
@@ -150,7 +154,10 @@ func (s *Service) RunDeviceActiveResponse(ctx context.Context, deviceID, connID,
 	if err != nil {
 		return ARRun{}, err
 	}
-	protected := s.protectedAddresses(ctx, deviceID)
+	protected, err := s.protectedAddresses(ctx, deviceID)
+	if err != nil {
+		return ARRun{}, err
+	}
 	for _, f := range offer.Commands[i].Fields {
 		value, err := checkARField(f, fields[f.Name], protected)
 		if err != nil {
@@ -215,7 +222,7 @@ func (e *ARFieldError) Error() string {
 // SetARProtected names who knows the addresses the API server protects
 // for a device (api.Server.ProtectedAddresses): host names or addresses,
 // each with its reason.
-func (s *Service) SetARProtected(fn func(deviceID string) map[string]string) {
+func (s *Service) SetARProtected(fn func(deviceID string) (map[string]string, error)) {
 	if fn == nil {
 		s.arProtected.Store(nil)
 		return
@@ -229,24 +236,33 @@ func (s *Service) SetARProtected(fn func(deviceID string) map[string]string) {
 // address), the hosts of every Wazuh connection (manager, indexer,
 // dashboard) and the addresses of the device's network interfaces in its
 // inventory. Host names are resolved; one that doesn't resolve protects
-// nothing. NeoDesk doesn't know a device's gateway or resolvers.
-func (s *Service) protectedAddresses(ctx context.Context, deviceID string) map[string]string {
+// nothing. NeoDesk doesn't know a device's gateway or resolvers. A list
+// that can't be read in full is an error, and nothing runs.
+func (s *Service) protectedAddresses(ctx context.Context, deviceID string) (map[string]string, error) {
 	hosts := map[string]string{}
 	if fn := s.arProtected.Load(); fn != nil {
-		for h, why := range (*fn)(deviceID) {
-			hosts[h] = why
+		server, err := (*fn)(deviceID)
+		if err != nil {
+			return nil, err
 		}
+		maps.Copy(hosts, server)
 	}
-	if conns, err := s.Connections(ctx); err == nil {
-		for _, c := range conns {
-			for _, raw := range []string{c.APIURL, c.IndexerURL, c.DashboardURL} {
-				if u, err := url.Parse(raw); err == nil && u.Hostname() != "" {
-					hosts[strings.ToLower(u.Hostname())] = "wazuh_manager"
-				}
+	conns, err := s.Connections(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range conns {
+		for _, raw := range []string{c.APIURL, c.IndexerURL, c.DashboardURL} {
+			if u, err := url.Parse(raw); err == nil && u.Hostname() != "" {
+				hosts[strings.ToLower(u.Hostname())] = "wazuh_manager"
 			}
 		}
 	}
-	for _, ip := range s.inventoryAddresses(ctx, deviceID) {
+	own, err := s.inventoryAddresses(ctx, deviceID)
+	if err != nil {
+		return nil, err
+	}
+	for _, ip := range own {
 		if _, ok := hosts[ip]; !ok {
 			hosts[ip] = "device_address"
 		}
@@ -269,16 +285,19 @@ func (s *Service) protectedAddresses(ctx context.Context, deviceID string) map[s
 			}
 		}
 	}
-	return out
+	return out, nil
 }
 
 // inventoryAddresses are the addresses of the device's network
 // interfaces in NeoDesk's inventory.
-func (s *Service) inventoryAddresses(ctx context.Context, deviceID string) []string {
+func (s *Service) inventoryAddresses(ctx context.Context, deviceID string) ([]string, error) {
 	var doc string
-	row := s.o.DB.QueryRow(ctx, `SELECT CAST(hardware AS TEXT) FROM device_inventory WHERE device_id = ?`, deviceID)
-	if row.Scan(&doc) != nil || !strings.Contains(doc, "network_interfaces") {
-		return nil
+	err := s.o.DB.QueryRow(ctx, `SELECT COALESCE(CAST(hardware AS TEXT), '') FROM device_inventory WHERE device_id = ?`, deviceID).Scan(&doc)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("read the network interfaces of %s: %w", deviceID, err)
+	}
+	if !strings.Contains(doc, "network_interfaces") {
+		return nil, nil
 	}
 	var hw struct {
 		Interfaces []struct {
@@ -288,7 +307,7 @@ func (s *Service) inventoryAddresses(ctx context.Context, deviceID string) []str
 	if err := json.Unmarshal([]byte(doc), &hw); err != nil {
 		var text string
 		if json.Unmarshal([]byte(doc), &text) != nil || json.Unmarshal([]byte(text), &hw) != nil {
-			return nil
+			return nil, nil
 		}
 	}
 	var out []string
@@ -300,7 +319,7 @@ func (s *Service) inventoryAddresses(ctx context.Context, deviceID string) []str
 			}
 		}
 	}
-	return out
+	return out, nil
 }
 
 // checkARField checks a field's value for a command: a single address a

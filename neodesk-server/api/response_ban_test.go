@@ -1,7 +1,10 @@
 package api
 
 import (
+	"bytes"
+	"log"
 	"net"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -132,6 +135,40 @@ func TestBanByRuleSparesProxiesAndAdmins(t *testing.T) {
 	}
 	if counts[db.ResponseAutoRefused] != 17 || counts[db.ResponseAutoLifted] != 3 || counts[db.ResponseAutoProposed] != 2 {
 		t.Fatalf("log: %v", counts)
+	}
+}
+
+// No address is banned while the server can't say which ones are its own: a
+// relay node could be among them.
+func TestBanByRuleNeedsTheServersOwnAddresses(t *testing.T) {
+	srv, raw := auditRetryServer(t)
+	bl := security.NewBlocklist()
+	srv.SetBlocklist(bl)
+	ban := func() AutoResult {
+		return srv.BanByRule(AddressBan{IP: "198.51.100.77", Minutes: 30, SourceName: "Ban"})
+	}
+	if _, err := raw.Exec(`ALTER TABLE relay_nodes RENAME TO away`); err != nil {
+		t.Fatal(err)
+	}
+	var said bytes.Buffer
+	log.SetOutput(&said)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	for range 3 {
+		if got := ban(); got.Outcome != db.ResponseAutoRefused || bl.IsIPBlocked("198.51.100.77") {
+			t.Errorf("without the relay nodes: %+v", got)
+		}
+	}
+	if n := strings.Count(said.String(), "nothing is banned: read the relay nodes:"); n != 1 {
+		t.Errorf("the log says it %d times for three tries, want once: %s", n, said.String())
+	}
+	if _, err := raw.Exec(`ALTER TABLE away RENAME TO relay_nodes`); err != nil {
+		t.Fatal(err)
+	}
+	if got := ban(); got.Outcome != db.ResponseAutoIssued {
+		t.Errorf("with the relay nodes: %+v", got)
+	}
+	if !strings.Contains(said.String(), "nothing is banned: works again after 3 failed tries") {
+		t.Errorf("the log doesn't say that it's over: %s", said.String())
 	}
 }
 

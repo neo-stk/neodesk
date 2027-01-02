@@ -21,6 +21,7 @@ import (
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/failures"
 )
 
 // Device response actions (docs/device-response.md). One-shot actions
@@ -149,9 +150,11 @@ type responseRuntime struct {
 	// endpoints gives the server's public endpoints (SetResponseEndpoints)
 	endpoints atomic.Pointer[func() (ResponseEndpoints, bool)]
 	// pruned is when finished actions were last pruned (unix nanoseconds)
-	pruned   atomic.Int64
-	audit    atomic.Pointer[func(ResponseAuditEvent)]
-	endAudit atomic.Pointer[func(ResponseEndEvent)]
+	pruned atomic.Int64
+	// unprotected is the log of protected addresses that can't be read
+	unprotected failures.Log
+	audit       atomic.Pointer[func(ResponseAuditEvent)]
+	endAudit    atomic.Pointer[func(ResponseEndEvent)]
 }
 
 // responseKeyFP is the fingerprint of a device's signing key the commands

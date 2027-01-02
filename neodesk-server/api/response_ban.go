@@ -109,7 +109,11 @@ func (s *Server) BanByRule(b AddressBan) AutoResult {
 	if notBannable(ip) || (embeddedV4(ip) != nil && notBannable(embeddedV4(ip))) {
 		return finish(db.ResponseAutoRefused, "not an address a ban may name (loopback, private, link-local or shared): "+addr)
 	}
-	if why := s.ownAddress(ip); why != "" {
+	why, err := s.ownAddress(ip)
+	if err != nil {
+		return finish(db.ResponseAutoRefused, "the addresses of this server are unknown: "+err.Error())
+	}
+	if why != "" {
 		return finish(db.ResponseAutoRefused, "an address of this server ("+why+"): "+addr)
 	}
 	for _, n := range s.cfg.TrustedProxies {
@@ -154,13 +158,17 @@ func (s *Server) BanByRule(b AddressBan) AutoResult {
 // ownAddress names why ip is one of this server's addresses, "" when it
 // isn't: its interfaces, its API, signal and relay hosts, its relay
 // nodes. Host names are resolved.
-func (s *Server) ownAddress(ip net.IP) string {
+func (s *Server) ownAddress(ip net.IP) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	for host, why := range s.ProtectedAddresses("") {
+	hosts, err := s.ProtectedAddresses("")
+	if err != nil {
+		return "", err
+	}
+	for host, why := range hosts {
 		if h := net.ParseIP(host); h != nil {
 			if h.Equal(ip) {
-				return why
+				return why, nil
 			}
 			continue
 		}
@@ -170,11 +178,11 @@ func (s *Server) ownAddress(ip net.IP) string {
 		}
 		for _, a := range addrs {
 			if a.Equal(ip) {
-				return why
+				return why, nil
 			}
 		}
 	}
-	return ""
+	return "", nil
 }
 
 // addressInRange reports whether ip is the address or in the range raw

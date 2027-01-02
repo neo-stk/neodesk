@@ -1,9 +1,12 @@
 package api
 
 import (
+	"fmt"
+	"log"
 	"net"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/neo-stk/neodesk/neodesk-server/internal/clientaddr"
 )
@@ -13,8 +16,17 @@ import (
 // server's own interface addresses, the endpoints its clients reach (API,
 // signal and relay hosts), every relay node, and the device's own public
 // address as the server sees it. Host names are given as such; the
-// caller resolves them.
-func (s *Server) ProtectedAddresses(deviceID string) map[string]string {
+// caller resolves them. An error says that the list can't be known in
+// full; the caller then leaves every address alone, and the log says so.
+func (s *Server) ProtectedAddresses(deviceID string) (map[string]string, error) {
+	out, err := s.protectedAddresses(deviceID)
+	if line := s.response.unprotected.Note(err, time.Now()); line != "" {
+		log.Printf("[response] reading the addresses a ban leaves alone, without which nothing is banned: %s", line)
+	}
+	return out, err
+}
+
+func (s *Server) protectedAddresses(deviceID string) (map[string]string, error) {
 	out := map[string]string{}
 	add := func(raw, why string) {
 		if h := endpointHost(raw); h != "" {
@@ -23,11 +35,13 @@ func (s *Server) ProtectedAddresses(deviceID string) map[string]string {
 			}
 		}
 	}
-	if addrs, err := net.InterfaceAddrs(); err == nil {
-		for _, a := range addrs {
-			if n, ok := a.(*net.IPNet); ok {
-				add(n.IP.String(), "neodesk_server")
-			}
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return nil, fmt.Errorf("read this server's addresses: %w", err)
+	}
+	for _, a := range addrs {
+		if n, ok := a.(*net.IPNet); ok {
+			add(n.IP.String(), "neodesk_server")
 		}
 	}
 	if fn := s.response.endpoints.Load(); fn != nil {
@@ -37,18 +51,27 @@ func (s *Server) ProtectedAddresses(deviceID string) map[string]string {
 			add(ep.Relay, "relay_host")
 		}
 	}
-	if nodes, err := s.db.ListRelayNodes(""); err == nil {
-		for _, n := range nodes {
-			add(n.PublicAddr, "relay_node")
-			add(n.LANAddr, "relay_node")
-		}
+	nodes, err := s.db.ListRelayNodes("")
+	if err != nil {
+		return nil, fmt.Errorf("read the relay nodes: %w", err)
 	}
-	if peer, err := s.db.GetPeer(deviceID); err == nil && peer != nil {
+	for _, n := range nodes {
+		add(n.PublicAddr, "relay_node")
+		add(n.LANAddr, "relay_node")
+	}
+	if deviceID == "" {
+		return out, nil
+	}
+	peer, err := s.db.GetPeer(deviceID)
+	if err != nil {
+		return nil, fmt.Errorf("read device %s: %w", deviceID, err)
+	}
+	if peer != nil {
 		if ip := clientaddr.ParseIP(peer.IP); ip != nil {
 			add(ip.String(), "device_address")
 		}
 	}
-	return out
+	return out, nil
 }
 
 // endpointHost is the host of a URL, a host:port or a bare host; "" for
