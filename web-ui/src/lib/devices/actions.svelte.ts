@@ -919,9 +919,7 @@ export async function changeId(d: DeviceLike): Promise<string | null> {
 			const when = formerGivenUpText(err.data);
 			const handOn = await confirm({
 				title: t('devices.change_id_title'),
-				message: when
-					? t('devices.id_former_warn', { date: when })
-					: t('devices.id_former_warn_nodate'),
+				message: when ? t('devices.id_former_warn', { date: when }) : t('devices.id_former_warn_nodate'),
 				confirmLabel: t('devices.id_former_confirm'),
 				danger: true
 			});
@@ -944,8 +942,7 @@ export async function changeId(d: DeviceLike): Promise<string | null> {
 
 /** The "given up at" time from a former_id error body, formatted, or '' */
 function formerGivenUpText(data: unknown): string {
-	const at =
-		data && typeof data === 'object' ? (data as { given_up_at?: unknown }).given_up_at : undefined;
+	const at = data && typeof data === 'object' ? (data as { given_up_at?: unknown }).given_up_at : undefined;
 	if (typeof at !== 'string' || at === '') return '';
 	const ms = Date.parse(at);
 	return Number.isNaN(ms) ? '' : formatDateTime(ms);

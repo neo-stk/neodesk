@@ -8368,7 +8368,8 @@
     "release_former_btn": "释放 ID",
     "release_former_done": "已释放 {id}。",
     "release_former_failed": "无法释放该 ID。",
-    "former_needs_admin": "此设备必须由管理员批准。"
+    "former_needs_admin": "此设备必须由管理员批准。",
+    "former_join_waiting": "这台计算机正在等待批准。请在等待加入中批准该请求，或在那里释放该 ID。"
   },
   "remote": {
     "2fa_hint": "输入验证器应用中的6位数代码",

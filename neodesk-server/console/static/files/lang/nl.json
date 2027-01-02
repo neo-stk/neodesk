@@ -8368,7 +8368,8 @@
     "release_former_btn": "ID vrijgeven",
     "release_former_done": "{id} vrijgegeven.",
     "release_former_failed": "De ID kon niet worden vrijgegeven.",
-    "former_needs_admin": "Een beheerder moet dit apparaat goedkeuren."
+    "former_needs_admin": "Een beheerder moet dit apparaat goedkeuren.",
+    "former_join_waiting": "Deze computer wacht op goedkeuring. Keur het verzoek goed onder Wachten om deel te nemen, of geef de ID daar vrij."
   },
   "remote": {
     "2fa_hint": "Voer de zescijferige TOTP-code in om de sessie voort te zetten.",

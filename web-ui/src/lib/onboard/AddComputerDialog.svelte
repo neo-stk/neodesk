@@ -330,6 +330,8 @@
 						>
 					{/if}
 				</Notice>
+			{:else if refused && refused.reason === 'needs_admin'}
+				<Notice tone="info" message={t('registrations.former_join_waiting')} />
 			{:else if refused}
 				<Notice tone="warning" message={t('onboard.guide.refused', { id: refused.device_id })} />
 			{/if}

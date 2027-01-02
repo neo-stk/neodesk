@@ -8374,7 +8374,8 @@
     "release_former_btn": "Giải phóng ID",
     "release_former_done": "Đã giải phóng {id}.",
     "release_former_failed": "Không thể giải phóng ID.",
-    "former_needs_admin": "Một quản trị viên phải phê duyệt thiết bị này."
+    "former_needs_admin": "Một quản trị viên phải phê duyệt thiết bị này.",
+    "former_join_waiting": "Máy tính này đang chờ phê duyệt. Phê duyệt yêu cầu trong Đang chờ tham gia, hoặc giải phóng ID ở đó."
   },
   "remote": {
     "2fa_hint": "Nhập mã gồm 6 chữ số từ ứng dụng xác thực của bạn",

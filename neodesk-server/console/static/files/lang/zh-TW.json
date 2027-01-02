@@ -8372,7 +8372,8 @@
     "release_former_btn": "釋放 ID",
     "release_former_done": "已釋放 {id}。",
     "release_former_failed": "無法釋放此 ID。",
-    "former_needs_admin": "此裝置必須由管理員批准。"
+    "former_needs_admin": "此裝置必須由管理員批准。",
+    "former_join_waiting": "這台電腦正在等待核准。請在等待加入中核准該要求，或在那裡釋放該 ID。"
   },
   "remote": {
     "2fa_hint": "請輸入驗證器應用程式中的 6 位數代碼",

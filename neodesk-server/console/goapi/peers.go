@@ -149,7 +149,16 @@ func (c *Client) ChangePeerID(ctx context.Context, oldID, newID string, allowFor
 // administrator frees an ID that another device had, so any device may take it
 // again. W or F2.
 func (c *Client) ReleaseFormerID(ctx context.Context, id string) *Object {
-	return c.wrapped(ctx, f2, http.MethodPost, "/peers/"+seg(id)+"/release-former-id")
+	data, e := c.data(ctx, http.MethodPost, "/peers/"+seg(id)+"/release-former-id")
+	if e != nil {
+		out := fail(f2, e)
+		// The ID is not one another device had: let the console answer 404.
+		if e.Status() == http.StatusNotFound {
+			out.Set("code", "not_former")
+		}
+		return out
+	}
+	return wrap(data)
 }
 
 // UpdatePeer calls PATCH /api/peers/{id} with fields as the body. The API

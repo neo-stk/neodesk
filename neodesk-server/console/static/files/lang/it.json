@@ -8368,7 +8368,8 @@
     "release_former_btn": "Rilascia ID",
     "release_former_done": "{id} rilasciato.",
     "release_former_failed": "Impossibile rilasciare l'ID.",
-    "former_needs_admin": "Un amministratore deve approvare questo dispositivo."
+    "former_needs_admin": "Un amministratore deve approvare questo dispositivo.",
+    "former_join_waiting": "Questo computer è in attesa di approvazione. Approva la richiesta in In attesa di unirsi, oppure rilascia lì l’ID."
   },
   "remote": {
     "2fa_hint": "Inserisci il codice TOTP a sei cifre per continuare la sessione.",

@@ -8374,7 +8374,8 @@
     "release_former_btn": "Kimliği serbest bırak",
     "release_former_done": "{id} serbest bırakıldı.",
     "release_former_failed": "Kimlik serbest bırakılamadı.",
-    "former_needs_admin": "Bu cihazı bir yöneticinin onaylaması gerekir."
+    "former_needs_admin": "Bu cihazı bir yöneticinin onaylaması gerekir.",
+    "former_join_waiting": "Bu bilgisayar onay bekliyor. İsteği Katılmayı bekliyor altında onayla ya da kimliği orada serbest bırak."
   },
   "remote": {
     "2fa_hint": "Kimlik doğrulayıcı uygulamanızdan 6 haneli kodu girin",

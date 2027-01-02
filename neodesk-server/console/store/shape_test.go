@@ -121,7 +121,7 @@ func TestShapeOfEveryVariant(t *testing.T) {
 			t.Errorf("the signal server's peers table exists = %v, want %v", got, want)
 		}
 		tables := shape.Tables()
-		wantTables := map[storetest.Origin]int{storetest.ConsoleFirst: 55, storetest.NodeFirst: 56, storetest.GoServerFirst: 133}[origin] + len(goTables)
+		wantTables := map[storetest.Origin]int{storetest.ConsoleFirst: 55, storetest.NodeFirst: 56, storetest.GoServerFirst: 134}[origin] + len(goTables)
 		if len(tables) != wantTables || !slices.IsSorted(tables) {
 			t.Errorf("%d tables (sorted %v), want %d", len(tables), slices.IsSorted(tables), wantTables)
 		}

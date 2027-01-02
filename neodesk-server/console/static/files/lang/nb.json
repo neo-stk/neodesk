@@ -8374,7 +8374,8 @@
     "release_former_btn": "Frigi ID",
     "release_former_done": "{id} frigitt.",
     "release_former_failed": "ID-en kunne ikke frigis.",
-    "former_needs_admin": "En administrator må godkjenne denne enheten."
+    "former_needs_admin": "En administrator må godkjenne denne enheten.",
+    "former_join_waiting": "Denne datamaskinen venter på godkjenning. Godkjenn forespørselen under Venter på å bli med, eller frigi ID-en der."
   },
   "remote": {
     "2fa_hint": "Skriv inn den 6-sifrede koden fra autentiseringsappen din",

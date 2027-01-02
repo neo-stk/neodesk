@@ -370,8 +370,13 @@ func init() {
 		// The id of its device group depends on how many groups the cases
 		// before made (the field groups of device-fields add some)
 		contract.Case{Name: "one-after-change-id", Path: "/api/devices/900199019", Volatile: []string{"~data.groups[*].id"}},
-		contract.Case{Name: "change-id-back", Method: "POST", Path: "/api/devices/900199019/change-id", Body: map[string]any{"new_id": "900100019"}},
+		contract.Case{Name: "change-id-back", Method: "POST", Path: "/api/devices/900199019/change-id", Body: map[string]any{"new_id": "900100019"}, Volatile: []string{"given_up_at"}},
+		contract.Case{Name: "change-id-back-allow", Method: "POST", Path: "/api/devices/900199019/change-id", Body: map[string]any{"new_id": "900100019", "allow_former_id": true}},
 		contract.Case{Name: "one-with-the-old-id", Path: "/api/devices/900199019"},
+		// 900199019 is now an ID another device had: free it, then it is gone.
+		contract.Case{Name: "release-former-id", Method: "POST", Path: "/api/devices/900199019/release-former-id", Body: map[string]any{}, Roles: contract.Roles("admin")},
+		contract.Case{Name: "release-former-id-again", Method: "POST", Path: "/api/devices/900199019/release-former-id", Body: map[string]any{}, Roles: contract.Roles("admin")},
+		contract.Case{Name: "release-former-id-limited", Method: "POST", Path: "/api/devices/900199019/release-former-id", Body: map[string]any{}, Roles: contract.Roles("operator", "viewer")},
 
 		// Access policy, connect password, connection mode
 		contract.Case{Name: "access-policy", Path: "/api/devices/900100018/access-policy"},

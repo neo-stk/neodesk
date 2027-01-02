@@ -170,8 +170,7 @@
 			}
 			if (!(await confirmFormer(formerGivenUp(err.data)))) return false;
 			await plainly(
-				() =>
-					approveEnrollment(row.rowId, { ...body, sync_mode: syncMode, ...extra, allow_former_id: true }),
+				() => approveEnrollment(row.rowId, { ...body, sync_mode: syncMode, ...extra, allow_former_id: true }),
 				'registrations.approve_failed'
 			);
 			return true;

@@ -8374,7 +8374,8 @@
     "release_former_btn": "Vapauta tunnus",
     "release_former_done": "{id} vapautettu.",
     "release_former_failed": "Tunnusta ei voitu vapauttaa.",
-    "former_needs_admin": "Järjestelmänvalvojan on hyväksyttävä tämä laite."
+    "former_needs_admin": "Järjestelmänvalvojan on hyväksyttävä tämä laite.",
+    "former_join_waiting": "Tämä tietokone odottaa hyväksyntää. Hyväksy pyyntö kohdassa Odottaa liittymistä tai vapauta tunnus siellä."
   },
   "remote": {
     "2fa_hint": "Syötä 6-numeroinen koodi todennussovelluksesta",

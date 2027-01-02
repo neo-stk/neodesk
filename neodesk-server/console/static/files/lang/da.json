@@ -8374,7 +8374,8 @@
     "release_former_btn": "Frigiv ID",
     "release_former_done": "{id} frigivet.",
     "release_former_failed": "ID'et kunne ikke frigives.",
-    "former_needs_admin": "En administrator skal godkende denne enhed."
+    "former_needs_admin": "En administrator skal godkende denne enhed.",
+    "former_join_waiting": "Denne computer venter på godkendelse. Godkend anmodningen under Venter på at deltage, eller frigiv ID’et der."
   },
   "remote": {
     "2fa_hint": "Indtast den 6-cifrede kode fra din autentificeringsapp",

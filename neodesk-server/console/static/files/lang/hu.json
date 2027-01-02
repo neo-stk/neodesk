@@ -8374,7 +8374,8 @@
     "release_former_btn": "Azonosító felszabadítása",
     "release_former_done": "{id} felszabadítva.",
     "release_former_failed": "Az azonosítót nem sikerült felszabadítani.",
-    "former_needs_admin": "Egy rendszergazdának jóvá kell hagynia ezt az eszközt."
+    "former_needs_admin": "Egy rendszergazdának jóvá kell hagynia ezt az eszközt.",
+    "former_join_waiting": "Ez a számítógép jóváhagyásra vár. Hagyd jóvá a kérést a Csatlakozásra vár alatt, vagy ott add fel az azonosítót."
   },
   "remote": {
     "2fa_hint": "Írja be a hatjegyű kódot a hitelesítő alkalmazásból",

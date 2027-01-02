@@ -8407,7 +8407,8 @@
     "release_former_btn": "Uvolnit ID",
     "release_former_done": "ID {id} uvolněno.",
     "release_former_failed": "ID se nepodařilo uvolnit.",
-    "former_needs_admin": "Toto zařízení musí schválit správce."
+    "former_needs_admin": "Toto zařízení musí schválit správce.",
+    "former_join_waiting": "Tento počítač čeká na schválení. Schval žádost v sekci Čeká na připojení, nebo tam ID uvolni."
   },
   "remote": {
     "2fa_hint": "Zadejte 6místný kód z autentizační aplikace",

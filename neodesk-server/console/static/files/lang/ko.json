@@ -8368,7 +8368,8 @@
     "release_former_btn": "ID 해제",
     "release_former_done": "{id}을(를) 해제했습니다.",
     "release_former_failed": "ID를 해제할 수 없습니다.",
-    "former_needs_admin": "이 장치는 관리자가 승인해야 합니다."
+    "former_needs_admin": "이 장치는 관리자가 승인해야 합니다.",
+    "former_join_waiting": "이 컴퓨터는 승인을 기다리고 있습니다. 참가 대기에서 요청을 승인하거나 거기에서 ID를 해제하세요."
   },
   "remote": {
     "2fa_hint": "인증 앱의 6자리 코드를 입력하세요.",

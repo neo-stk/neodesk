@@ -8368,7 +8368,8 @@
     "release_former_btn": "ID freigeben",
     "release_former_done": "{id} freigegeben.",
     "release_former_failed": "Die ID konnte nicht freigegeben werden.",
-    "former_needs_admin": "Ein Administrator muss dieses Gerät genehmigen."
+    "former_needs_admin": "Ein Administrator muss dieses Gerät genehmigen.",
+    "former_join_waiting": "Dieser Computer wartet auf Genehmigung. Genehmige die Anfrage unter Warten auf Beitritt oder gib die ID dort frei."
   },
   "remote": {
     "2fa_hint": "Gib den 6-stelligen Code aus deiner Authenticator-App ein.",

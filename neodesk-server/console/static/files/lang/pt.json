@@ -8368,7 +8368,8 @@
     "release_former_btn": "Libertar ID",
     "release_former_done": "{id} libertado.",
     "release_former_failed": "Não foi possível libertar o ID.",
-    "former_needs_admin": "Um administrador tem de aprovar este dispositivo."
+    "former_needs_admin": "Um administrador tem de aprovar este dispositivo.",
+    "former_join_waiting": "Este computador está à espera de aprovação. Aprove o pedido em À espera de aderir, ou liberte aí o ID."
   },
   "remote": {
     "2fa_hint": "Digite o código TOTP de seis dígitos para continuar a sessão.",

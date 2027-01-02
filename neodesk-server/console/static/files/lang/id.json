@@ -8374,7 +8374,8 @@
     "release_former_btn": "Lepaskan ID",
     "release_former_done": "{id} dilepaskan.",
     "release_former_failed": "ID tidak dapat dilepaskan.",
-    "former_needs_admin": "Administrator harus menyetujui perangkat ini."
+    "former_needs_admin": "Administrator harus menyetujui perangkat ini.",
+    "former_join_waiting": "Komputer ini menunggu persetujuan. Setujui permintaan di Menunggu untuk bergabung, atau lepaskan ID-nya di sana."
   },
   "remote": {
     "2fa_hint": "Masukkan kode 6 digit dari aplikasi autentikator Anda",

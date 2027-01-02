@@ -45,7 +45,12 @@ const lan = (over: Partial<Parameters<typeof fromLan>[0]> = {}) =>
 		...over
 	});
 
-const pending = (id: string, created = '2026-11-08T09:00:00Z', blocked = false) =>
+const pending = (
+	id: string,
+	created = '2026-11-08T09:00:00Z',
+	blocked = false,
+	former: { former_until?: string; former_needs_admin?: boolean } = {}
+) =>
 	fromPending({
 		device_id: id,
 		hostname: `h-${id}`,
@@ -55,7 +60,9 @@ const pending = (id: string, created = '2026-11-08T09:00:00Z', blocked = false) 
 		ip_address: '',
 		created_at: created,
 		blocked,
-		service_key: ''
+		service_key: '',
+		former_until: former.former_until ?? '',
+		former_needs_admin: former.former_needs_admin ?? false
 	});
 
 const decision = (id: string, status: string, decided: string, actor = 'anna') =>
@@ -211,6 +218,18 @@ describe('row buttons', () => {
 		expect(rowActions(decision('1', 'approved', 'x'), false)).toEqual(['open']);
 		expect(rowActions(decision('1', 'rejected', 'x'), false)).toEqual(['allow-again']);
 		expect(rowActions(lan({ status: 'rejected' }), false)).toEqual([]);
+	});
+
+	test('a former ID an account may not hand on: reject only', () => {
+		expect(rowActions(pending('1', undefined, false, { former_needs_admin: true }), false)).toEqual([
+			'reject'
+		]);
+	});
+
+	test('a former ID an unlimited account sees with its date: approve and reject', () => {
+		expect(
+			rowActions(pending('1', undefined, false, { former_until: '2027-01-01T00:00:00Z' }), false)
+		).toEqual(['approve', 'reject']);
 	});
 
 	test('decided on this page: no second decision from the row', () => {

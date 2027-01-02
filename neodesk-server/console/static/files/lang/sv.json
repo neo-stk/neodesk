@@ -8374,7 +8374,8 @@
     "release_former_btn": "Frigör ID",
     "release_former_done": "{id} frigjort.",
     "release_former_failed": "Det gick inte att frigöra ID:t.",
-    "former_needs_admin": "En administratör måste godkänna den här enheten."
+    "former_needs_admin": "En administratör måste godkänna den här enheten.",
+    "former_join_waiting": "Den här datorn väntar på godkännande. Godkänn begäran under Väntar på att gå med, eller frigör ID:t där."
   },
   "remote": {
     "2fa_hint": "Ange den sexsiffriga koden från din autentiseringsapp",

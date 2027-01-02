@@ -924,6 +924,7 @@ console-http	POST /api/devices/{id}/input/key	console/routes/devices/routes.go	d
 console-http	POST /api/devices/{id}/input/mouse	console/routes/devices/routes.go	device
 console-http	POST /api/devices/{id}/input/text	console/routes/devices/routes.go	device
 console-http	POST /api/devices/{id}/password/reveal	console/routes/devices/routes.go	device
+console-http	POST /api/devices/{id}/release-former-id	console/routes/devices/routes.go	device
 console-http	POST /api/devices/{id}/rename	console/routes/devices/routes.go	device
 console-http	POST /api/devices/{id}/response	console/routes/devices/routes.go	device
 console-http	POST /api/devices/{id}/response/{actionId}/cancel	console/routes/devices/routes.go	device
@@ -2007,6 +2008,7 @@ table	fleet_tasks	db/fleet	tenant-resource
 table	fleet_workflow_runs	db/fleet	tenant-job
 table	fleet_workflows	db/fleet	tenant-resource
 table	folders	console/store	tenant-resource
+table	former_peer_ids	db/sqlite	history
 table	headless_devices	db/sqlite	device
 table	help_requests	db/sqlite	tenant-resource
 table	id_change_history	db/sqlite	history

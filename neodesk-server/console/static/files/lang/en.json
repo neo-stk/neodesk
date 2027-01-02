@@ -8368,7 +8368,8 @@
         "release_former_btn": "Release ID",
         "release_former_done": "Released {id}.",
         "release_former_failed": "The ID could not be released.",
-        "former_needs_admin": "An administrator has to approve this device."
+        "former_needs_admin": "An administrator has to approve this device.",
+        "former_join_waiting": "This computer is waiting for approval. Approve the request under Waiting to join, or release the ID for it there."
     },
     "remote": {
         "2fa_hint": "Enter the 6-digit code from your authenticator app",

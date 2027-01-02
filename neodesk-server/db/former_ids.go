@@ -212,14 +212,13 @@ func pgIDTx(ctx context.Context, tx pgx.Tx, there columns) idTx {
 // an ID an administrator released would come back at the next start.
 const formerPeerIDsFilled = "former_peer_ids_filled"
 
-// fillFormerPeerIDs runs once. For every ID a device changed away from that no
-// live or binned device holds now, it writes a former_peer_ids row so the ID is
-// given out again only by an administrator. The key is taken only when it is
-// certain: the ID's last change leads to a device that is live and never gave
-// the ID up since (no later change away from it). Then the row is a "change"
-// with that device's key; otherwise it is a "delete" with an empty key, so
-// every computer waits. IDs a device was deleted from before this ran are not
-// recorded anywhere, so they cannot be backfilled.
+// fillFormerPeerIDs writes, once, a former_peer_ids row for every ID no live or
+// binned device holds now and that the rename history or the audit log records
+// as given up, so the ID is given out again only by an administrator. A row
+// holds just the ID and the time it was given up. IDs a device was deleted from
+// before this could run are not recorded anywhere, so they cannot be
+// backfilled. The reconcile at the top runs every start, so an ID a live device
+// holds again (for example after a restore) never stays reserved.
 func (s *SQLiteDB) fillFormerPeerIDs() {
 	err := func() error {
 		tx, err := s.db.Begin()
@@ -290,6 +289,13 @@ func goneIDsSource(tx idTx) error {
 func fillFormerPeerIDs(tx idTx) error {
 	if !tx.there("former_peer_ids.id") {
 		return nil
+	}
+	// Every start: an ID a device holds now must not be reserved as a former
+	// one. A restore can bring a device row back for an ID that was reserved, or
+	// a full restore can carry both; drop the reservation so the live device
+	// keeps its ID.
+	if _, err := tx.exec(`DELETE FROM former_peer_ids WHERE id IN (SELECT id FROM peers)`); err != nil {
+		return err
 	}
 	done := false
 	if err := tx.each(`SELECT 1 FROM server_config WHERE key = '`+formerPeerIDsFilled+`'`, func(func(dest ...any) error) error {

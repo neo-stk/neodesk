@@ -8368,7 +8368,8 @@
     "release_former_btn": "ID を解放",
     "release_former_done": "{id} を解放しました。",
     "release_former_failed": "ID を解放できませんでした。",
-    "former_needs_admin": "このデバイスは管理者が承認する必要があります。"
+    "former_needs_admin": "このデバイスは管理者が承認する必要があります。",
+    "former_join_waiting": "このコンピューターは承認待ちです。参加待ちで申請を承認するか、そこで ID を解放してください。"
   },
   "remote": {
     "2fa_hint": "認証アプリから 6 桁のコードを入力してください",

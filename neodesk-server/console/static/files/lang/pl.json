@@ -8446,7 +8446,8 @@
     "release_former_btn": "Zwolnij ID",
     "release_former_done": "Zwolniono {id}.",
     "release_former_failed": "Nie udało się zwolnić ID.",
-    "former_needs_admin": "To urządzenie musi zatwierdzić administrator."
+    "former_needs_admin": "To urządzenie musi zatwierdzić administrator.",
+    "former_join_waiting": "Ten komputer czeka na zatwierdzenie. Zatwierdź prośbę w sekcji Oczekujące na dołączenie lub zwolnij tam identyfikator."
   },
   "remote": {
     "2fa_hint": "Wprowadź 6-cyfrowy kod z aplikacji uwierzytelniającej",

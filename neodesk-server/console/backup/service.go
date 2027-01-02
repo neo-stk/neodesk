@@ -1027,7 +1027,7 @@ var serverTables = map[string]bool{
 	"device_response_actions": true, "device_response_state": true, "device_response_auto": true, "device_response_addresses": true,
 	"device_tokens": true, "fleet_compliance": true, "fleet_device_resources": true, "fleet_resources": true,
 	"fleet_run_events": true, "fleet_task_runs": true, "fleet_tasks": true, "fleet_workflow_runs": true, "fleet_workflows": true,
-	"help_requests": true, "id_change_history": true, "org_address_books": true,
+	"former_peer_ids": true, "help_requests": true, "id_change_history": true, "org_address_books": true,
 	"org_devices": true, "org_invitations": true, "org_peer_credentials": true, "org_settings": true,
 	"org_users": true, "organizations": true, "peer_availability_events": true, "peer_connection_sessions": true,
 	"peers": true, "remote_targets": true, "role_permissions": true, "custom_roles": true, "server_config": true, "server_events": true,

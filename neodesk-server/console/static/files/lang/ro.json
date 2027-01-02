@@ -8414,7 +8414,8 @@
     "release_former_btn": "Eliberați ID-ul",
     "release_former_done": "{id} eliberat.",
     "release_former_failed": "ID-ul nu a putut fi eliberat.",
-    "former_needs_admin": "Un administrator trebuie să aprobe acest dispozitiv."
+    "former_needs_admin": "Un administrator trebuie să aprobe acest dispozitiv.",
+    "former_join_waiting": "Acest computer așteaptă aprobarea. Aprobă cererea în Așteaptă să se alăture sau eliberează ID-ul acolo."
   },
   "remote": {
     "2fa_hint": "Introdu codul din 6 cifre din aplicația de autentificare",

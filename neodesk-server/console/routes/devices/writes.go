@@ -451,12 +451,17 @@ func (h *handlers) releaseFormerID(w http.ResponseWriter, r *http.Request) {
 	}
 	result := h.backend.ReleaseFormerID(ctx, id)
 	if !result.Bool("success") {
+		// An ID that is not one another device had is not found.
+		status := http.StatusBadRequest
+		if code, _ := result.Get("code").(string); code == "not_former" {
+			status = http.StatusNotFound
+		}
 		message, err := text(result.Get("error"))
 		if err != nil || message == "" {
-			answer(w, r, http.StatusBadRequest, failure{Error: kit.T(r, "devices.release_former_failed", nil)})
+			answer(w, r, status, failure{Error: kit.T(r, "devices.release_former_failed", nil)})
 			return
 		}
-		answer(w, r, http.StatusBadRequest, failure{Error: message})
+		answer(w, r, status, failure{Error: message})
 		return
 	}
 	if err := h.d.LogAction(kit.ForDevice(r, id), "device_former_id_released", "Released ID "+id+" that another device had"); err != nil {

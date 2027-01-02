@@ -8372,7 +8372,8 @@
     "release_former_btn": "Libérer l'ID",
     "release_former_done": "{id} libéré.",
     "release_former_failed": "Impossible de libérer l'ID.",
-    "former_needs_admin": "Un administrateur doit approuver cet appareil."
+    "former_needs_admin": "Un administrateur doit approuver cet appareil.",
+    "former_join_waiting": "Cet ordinateur attend une approbation. Approuvez la demande dans En attente d'adhésion, ou libérez-y l'ID."
   },
   "remote": {
     "2fa_hint": "Entrez le code à 6 chiffres de votre application d'authentification",
