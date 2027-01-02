@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"runtime"
 	"slices"
 	"strings"
@@ -407,6 +408,7 @@ func (h *handlers) uploadAppliance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if updater.CompareVersions(m.Version, h.currentVersion()) <= 0 {
+		h.dropUpload(dir)
 		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "updates.up_to_date", nil), "not_newer")
 		return
 	}
@@ -420,12 +422,20 @@ func (h *handlers) uploadAppliance(w http.ResponseWriter, r *http.Request) {
 		AcceptMissing: accept,
 	}
 	if err := updater.WriteApplianceRequest(dir, req); err != nil {
+		h.dropUpload(dir)
 		h.log.Error("Write appliance upload request:", err)
 		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "updates.appliance.upload_failed", nil))
 		return
 	}
 	_ = h.d.LogAction(r, "system_update", "Uploaded signed appliance bundle "+m.Version+withoutBackupOf(accept))
 	kit.JSON(w, r, http.StatusAccepted, answer{Success: true, Data: h.buildApplianceView(r)})
+}
+
+// dropUpload deletes an uploaded bundle that is not going to be installed.
+func (h *handlers) dropUpload(dir string) {
+	if err := os.RemoveAll(updater.UploadDir(dir)); err != nil {
+		h.log.Warn("Delete the uploaded appliance bundle:", err)
+	}
 }
 
 // goBackAppliance answers POST /api/settings/updates/appliance/go-back.

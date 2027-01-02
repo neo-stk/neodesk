@@ -169,6 +169,9 @@ func TestApplianceGuardsAndFlows(t *testing.T) {
 			t.Errorf("%s of an older version: %d %s, want 409 and no request", what, res.Status, res.Body)
 		}
 	}
+	if left, _ := os.ReadDir(updater.UploadDir(w.DataDir)); len(left) != 0 {
+		t.Errorf("the refused bundle stays on the disk: %v", left)
+	}
 
 	// Without a complete backup only for what the last update stopped for
 	accept := func() routetest.Answer {
