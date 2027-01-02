@@ -562,7 +562,6 @@ func TestPostgresPackagesHoldTheOnesThatOpenPostgres(t *testing.T) {
 	}
 }
 
-// A part that hangs is named with the test it is in (#961).
 // A run is complete when every test of the source has a result from one of
 // its shards, and the shards had the same plan: a test cut by its subtests
 // has a result when only some of them ran.
@@ -624,6 +623,7 @@ func TestCheckFindsWhatNoShardRan(t *testing.T) {
 	}
 }
 
+// A part that hangs is named with the test it is in (#961).
 func TestOutputNamesWhatStillRuns(t *testing.T) {
 	var buf bytes.Buffer
 	o := newTestOutput(&buf, "example.com/m")
