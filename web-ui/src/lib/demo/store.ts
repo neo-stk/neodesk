@@ -161,9 +161,19 @@ export class DemoStore {
 		}, 50);
 	}
 
-	/** Write now (before a navigation that reloads the page) */
+	/** Another page of the demo saved its changes, or reset the demo: go on from there */
+	sync(): void {
+		this.saved = readSaved();
+	}
+
+	/**
+	 * Write what isn't written yet, now (before a navigation that reloads the
+	 * page). A page without changes writes nothing: it would undo a reset or
+	 * what another page saved since.
+	 */
 	flush(): void {
-		if (this.saveTimer) clearTimeout(this.saveTimer);
+		if (!this.saveTimer) return;
+		clearTimeout(this.saveTimer);
 		this.saveTimer = null;
 		try {
 			localStorage.setItem(STATE_KEY, JSON.stringify(this.saved));

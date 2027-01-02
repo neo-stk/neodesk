@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import DemoBanner from '#lib/demo/DemoBanner.svelte';
 
 	interface Props {
 		/** A CSS background value from the server (colour, gradient or url()), or '' */
@@ -20,6 +21,7 @@
 	let { background = '', accent = '', wide = false, children }: Props = $props();
 </script>
 
+{#if __ND_DEMO__}<DemoBanner />{/if}
 <div
 	class={['dl-page', background && 'has-background', accent && 'has-accent', wide && 'wide']}
 	style:--dl-background={background || undefined}
@@ -32,8 +34,8 @@
 
 <style>
 	.dl-page {
-		min-height: calc(100vh - var(--powered-by-h, 0px));
-		min-height: calc(100dvh - var(--powered-by-h, 0px));
+		min-height: calc(100vh - var(--viewing-banner-h, 0px) - var(--powered-by-h, 0px));
+		min-height: calc(100dvh - var(--viewing-banner-h, 0px) - var(--powered-by-h, 0px));
 	}
 	.has-background {
 		background: var(--dl-background);

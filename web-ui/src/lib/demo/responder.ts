@@ -11,10 +11,12 @@
  * - DELETE on <list>/<id>: the item leaves the list
  * - POST on <list>/<id>/<verb>: what the verb means (ban, approve, ...)
  * Everything else answers success and changes nothing. The chat has its own
- * part (chat.ts), since its socket needs the conversations too.
+ * part (chat.ts), since its socket needs the conversations too, and so have
+ * invites and quick support links (onboard.ts), whose pages need the codes.
  */
 
 import { DemoChat } from './chat.ts';
+import { DemoOnboard } from './onboard.ts';
 import type { Answer, DemoStore } from './store.ts';
 
 type Obj = Record<string, unknown>;
@@ -79,13 +81,18 @@ const SEARCH_PARAMS = ['q', 'search', 'query', 'filter_text'];
 
 export class DemoResponder {
 	readonly chat: DemoChat;
+	private onboard: DemoOnboard;
 
 	constructor(private store: DemoStore) {
 		this.chat = new DemoChat(store);
+		this.onboard = new DemoOnboard(store);
 	}
 
 	handle(req: DemoRequest): Answer {
-		const special = this.special(req) ?? this.chat.handle(req.method, req.path, req.search, req.body);
+		const special =
+			this.special(req) ??
+			this.onboard.handle(req.method, req.path, req.body) ??
+			this.chat.handle(req.method, req.path, req.search, req.body);
 		if (special) return special;
 		if (req.method === 'GET' || req.method === 'HEAD') return this.read(req.path, req.search);
 		return this.write(req);
