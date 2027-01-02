@@ -98,6 +98,10 @@ describe('desktop protocol', () => {
 		expect(canvasPoint(100 + 10, 20 + 10, rect, 1000, 1000)).toEqual({ x: 0, y: 11 });
 		expect(canvasPoint(5000, 5000, rect, 1000, 1000)).toEqual({ x: 999, y: 999 });
 		expect(canvasPoint(0, 0, { left: 0, top: 0, width: 0, height: 0 }, 10, 10)).toEqual({ x: 0, y: 0 });
+		// Enlarged four times, every point of a device pixel is that pixel, up to its right and lower edge
+		const large = { left: 0, top: 0, width: 400, height: 400 };
+		expect(canvasPoint(20, 20, large, 100, 100)).toEqual({ x: 5, y: 5 });
+		expect(canvasPoint(23, 23, large, 100, 100)).toEqual({ x: 5, y: 5 });
 	});
 
 	test('keys: letters and digits as keys, other characters as text, shortcuts as keys', () => {
