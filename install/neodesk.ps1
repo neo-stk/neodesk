@@ -958,12 +958,16 @@ function Merge-ConsoleEnv {
     return $true
 }
 
+# .env is UTF-8 without a byte order mark. Windows PowerShell 5.1 reads it
+# as the system's code page and writes the mark unless told otherwise, so
+# every read names UTF8 and every write goes through System.IO.File.
+
 # The value the first line setting $Key has in the console's .env, or "".
 function Get-ConsoleEnvValue {
     param([string]$Key)
     $envFile = Join-Path $script:CONSOLE_PATH ".env"
     if (-not (Test-Path $envFile)) { return "" }
-    foreach ($line in Get-Content $envFile) {
+    foreach ($line in Get-Content $envFile -Encoding UTF8) {
         if ($line -match "^$([regex]::Escape($Key))=(.*)$") { return $Matches[1].Trim() }
     }
     return ""
@@ -4002,9 +4006,9 @@ function Remove-FirstAdminPassword {
     $envFile = Join-Path $script:CONSOLE_PATH ".env"
     foreach ($f in @($envFile) + @(Get-ChildItem -Path $script:CONSOLE_PATH -Filter ".env.pre-go*" -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })) {
         if (-not (Test-Path $f)) { continue }
-        $lines = @(Get-Content $f)
+        $lines = @(Get-Content $f -Encoding UTF8)
         $kept = @($lines | Where-Object { $_ -notmatch '^INIT_ADMIN_PASS=' } | ForEach-Object { if ($_ -match '^DEFAULT_ADMIN_PASSWORD=') { 'DEFAULT_ADMIN_PASSWORD=' } else { $_ } })
-        if (($kept -join "`n") -ne ($lines -join "`n")) { Set-Content -Path $f -Value $kept -Encoding UTF8 }
+        if (($kept -join "`n") -ne ($lines -join "`n")) { [System.IO.File]::WriteAllLines($f, [string[]]$kept) }
     }
 }
 
@@ -4384,7 +4388,7 @@ function Update-EnvForTLS {
     )
     $envFile = Join-Path $script:CONSOLE_PATH ".env"
     if (Test-Path $envFile) {
-        $content = Get-Content $envFile -Raw
+        $content = Get-Content $envFile -Encoding UTF8 -Raw
         $content = $content -replace 'HTTPS_ENABLED=.*', 'HTTPS_ENABLED=true'
         $content = $content -replace 'SSL_CERT_PATH=.*', "SSL_CERT_PATH=$CertPath"
         $content = $content -replace 'SSL_KEY_PATH=.*', "SSL_KEY_PATH=$KeyPath"
@@ -4393,7 +4397,7 @@ function Update-EnvForTLS {
         $content = $content -replace 'NEODESK_API_URL=https://localhost', 'NEODESK_API_URL=http://localhost'
         # Only the Node.js console read NODE_EXTRA_CA_CERTS
         $content = $content -replace '(?m)^NODE_EXTRA_CA_CERTS=.*\r?\n?', ''
-        Set-Content -Path $envFile -Value $content -NoNewline
+        [System.IO.File]::WriteAllText($envFile, $content)
         Print-Info "Updated .env with HTTPS configuration"
     }
 }
@@ -4875,7 +4879,7 @@ function Set-ConsoleEnvValue {
     param([string]$Key, [string]$Value)
     $envFile = Join-Path $script:CONSOLE_PATH ".env"
     if (-not (Test-Path $envFile)) { return }
-    $lines = @(Get-Content $envFile -ErrorAction SilentlyContinue)
+    $lines = @(Get-Content $envFile -Encoding UTF8 -ErrorAction SilentlyContinue)
     $found = $false
     $updated = @(foreach ($line in $lines) {
         if ($line -match "^\s*$([regex]::Escape($Key))=") {
@@ -4896,7 +4900,7 @@ function Remove-ConsoleEnvValue {
     $envFile = Join-Path $script:CONSOLE_PATH ".env"
     if (-not (Test-Path $envFile)) { return }
     $pattern = '^\s*(' + (($Keys | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')='
-    $lines = @(Get-Content $envFile -ErrorAction SilentlyContinue)
+    $lines = @(Get-Content $envFile -Encoding UTF8 -ErrorAction SilentlyContinue)
     $kept = @($lines | Where-Object { $_ -notmatch $pattern })
     if ($kept.Count -ne $lines.Count) {
         [System.IO.File]::WriteAllLines($envFile, [string[]]$kept, (New-Object System.Text.UTF8Encoding($false)))
@@ -5208,7 +5212,7 @@ function Read-UpdateGitHubBranchFromEnv {
     if ($script:UPDATE_GITHUB_BRANCH_GIVEN) { return }
     $envFile = Join-Path $script:CONSOLE_PATH ".env"
     if ($script:CONSOLE_PATH -and (Test-Path $envFile)) {
-        $line = Get-Content $envFile -ErrorAction SilentlyContinue |
+        $line = Get-Content $envFile -Encoding UTF8 -ErrorAction SilentlyContinue |
             Where-Object { $_ -match '^\s*UPDATE_GITHUB_BRANCH=' } |
             Select-Object -Last 1
         if ($line -match '^\s*UPDATE_GITHUB_BRANCH=(.+)$') {
@@ -5228,7 +5232,7 @@ function Write-UpdateGitHubBranchToEnv {
     if (-not (Test-Path $envFile)) {
         New-Item -ItemType File -Path $envFile -Force | Out-Null
     }
-    $lines = @(Get-Content $envFile -ErrorAction SilentlyContinue)
+    $lines = @(Get-Content $envFile -Encoding UTF8 -ErrorAction SilentlyContinue)
     $found = $false
     $updated = foreach ($line in $lines) {
         if ($line -match '^\s*UPDATE_GITHUB_BRANCH=') {
@@ -5241,7 +5245,7 @@ function Write-UpdateGitHubBranchToEnv {
     if (-not $found) {
         $updated = @($updated) + "UPDATE_GITHUB_BRANCH=$Branch"
     }
-    Set-Content -Path $envFile -Value $updated -Encoding UTF8
+    [System.IO.File]::WriteAllLines($envFile, [string[]]$updated)
     $script:UPDATE_GITHUB_BRANCH = $Branch
     if ($script:UPDATE_GITHUB_BRANCH_GIVEN) { $script:UPDATE_GITHUB_BRANCH_GIVEN = $Branch }
     $env:UPDATE_GITHUB_BRANCH = $Branch
@@ -6455,7 +6459,7 @@ function Do-ConfigureSSL {
     $sslChoice = $script:MENU_CHOICE
     if ([string]::IsNullOrEmpty($sslChoice)) { $sslChoice = "3" }
     
-    $envContent = Get-Content $envFile -Raw
+    $envContent = Get-Content $envFile -Encoding UTF8 -Raw
     $sslDir = Join-Path $script:RUSTDESK_PATH "ssl"
     
     switch ($sslChoice) {
@@ -6499,7 +6503,7 @@ function Do-ConfigureSSL {
                 $envContent = $envContent.TrimEnd() + "`nRUSTDESK_API_TLS=true`n"
             }
             
-            Set-Content $envFile -Value $envContent -NoNewline
+            [System.IO.File]::WriteAllText($envFile, $envContent)
             Print-Success "Custom SSL certificate configured"
         }
         "3" {
@@ -6547,7 +6551,7 @@ function Do-ConfigureSSL {
                 $envContent = $envContent.TrimEnd() + "`nNODE_EXTRA_CA_CERTS=$certPath`n"
             }
             
-            Set-Content $envFile -Value $envContent -NoNewline
+            [System.IO.File]::WriteAllText($envFile, $envContent)
             
             # Configure Go server with TLS for signal/relay
             Set-ServerTls -CertPath $certPath -KeyPath $keyPath
@@ -6574,7 +6578,7 @@ function Do-ConfigureSSL {
             # Remove TLS args from Go server
             Set-ServerTls
             
-            Set-Content $envFile -Value $envContent -NoNewline
+            [System.IO.File]::WriteAllText($envFile, $envContent)
             Print-Success "SSL disabled. Running in HTTP mode."
         }
         "5" {
@@ -6636,7 +6640,7 @@ function Do-ConfigureSSL {
             $envContent = $envContent -replace 'HBBS_API_URL=https://localhost', 'HBBS_API_URL=http://localhost'
             $envContent = $envContent -replace 'NEODESK_API_URL=https://localhost', 'NEODESK_API_URL=http://localhost'
             
-            Set-Content $envFile -Value $envContent -NoNewline
+            [System.IO.File]::WriteAllText($envFile, $envContent)
             
             # === Configure Go server with TLS for signal + relay only ===
             Set-ServerTls -CertPath $certPath -KeyPath $keyPath
@@ -6668,7 +6672,7 @@ function Do-ConfigureSSL {
     # ── Update API URLs in .env when SSL is enabled/disabled ──
     # Go API TLS (--tls-api) is intentionally not enabled by SSL options.
     # RustDesk desktop clients use plain HTTP on :GO_API_PORT or compat :CLIENT_API_PORT.
-    $envContent = Get-Content $envFile -Raw
+    $envContent = Get-Content $envFile -Encoding UTF8 -Raw
     $envContent = $envContent -replace 'HBBS_API_URL=https://localhost', 'HBBS_API_URL=http://localhost'
     $envContent = $envContent -replace 'NEODESK_API_URL=https://localhost', 'NEODESK_API_URL=http://localhost'
     
@@ -6702,7 +6706,7 @@ function Do-ConfigureSSL {
         Print-Info "All TLS disabled, API URLs reverted to HTTP"
     }
     
-    Set-Content $envFile -Value $envContent -NoNewline
+    [System.IO.File]::WriteAllText($envFile, $envContent)
     
     Write-Host ""
     if (Confirm-Action "Restart NeoDesk to apply changes?") {
@@ -6771,7 +6775,7 @@ function Do-ToggleProtocol {
 
             # Update .env
             if (Test-Path $envFile) {
-                $content = Get-Content $envFile -Raw
+                $content = Get-Content $envFile -Encoding UTF8 -Raw
                 $content = $content -replace "(?m)^HTTPS_ENABLED=.*$", "HTTPS_ENABLED=false"
                 $content = $content -replace "(?m)^RUSTDESK_API_TLS=.*$", "RUSTDESK_API_TLS=false"
                 $content = $content -replace "(?m)^ALLOW_SELF_SIGNED_CERTS=.*$", "ALLOW_SELF_SIGNED_CERTS=false"
@@ -6780,7 +6784,7 @@ function Do-ToggleProtocol {
                 $content = $content -replace "(?m)^HTTP_REDIRECT_HTTPS=.*$", "HTTP_REDIRECT_HTTPS=false"
                 $content = $content -replace "(?m)^NODE_EXTRA_CA_CERTS=.*`n?", ""
                 $content = $content -replace "(?m)^ENTERPRISE_TLS=.*`n?", ""
-                Set-Content -Path $envFile -Value $content.TrimEnd() -Encoding UTF8
+                [System.IO.File]::WriteAllText($envFile, $content.TrimEnd() + "`r`n")
             }
 
             Clear-TlsSettingsOfService
@@ -6839,7 +6843,7 @@ function Do-ToggleProtocol {
 
             # Update .env
             if (Test-Path $envFile) {
-                $content = Get-Content $envFile -Raw
+                $content = Get-Content $envFile -Encoding UTF8 -Raw
                 $content = $content -replace "(?m)^HTTPS_ENABLED=.*$", "HTTPS_ENABLED=true"
                 $content = $content -replace "(?m)^SSL_CERT_PATH=.*$", "SSL_CERT_PATH=$certFile"
                 $content = $content -replace "(?m)^SSL_KEY_PATH=.*$", "SSL_KEY_PATH=$keyFile"
@@ -6852,7 +6856,7 @@ function Do-ToggleProtocol {
                 } else {
                     $content = $content -replace "(?m)^ALLOW_SELF_SIGNED_CERTS=.*$", "ALLOW_SELF_SIGNED_CERTS=true"
                 }
-                Set-Content -Path $envFile -Value $content.TrimEnd() -Encoding UTF8
+                [System.IO.File]::WriteAllText($envFile, $content.TrimEnd() + "`r`n")
             }
 
             Clear-TlsSettingsOfService
