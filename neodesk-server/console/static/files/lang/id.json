@@ -2907,7 +2907,8 @@
       "unit": "Satuan",
       "unit_hours": "Jam",
       "unit_minutes": "Menit",
-      "updated": "Paket diperbarui"
+      "updated": "Paket diperbarui",
+      "gone": "Paket ini sudah tidak ada."
     },
     "pdf": {
       "amount": "Jumlah",

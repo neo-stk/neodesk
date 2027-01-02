@@ -112,7 +112,7 @@
     "super_admin",
     "admin"
    ],
-   "status": 200,
+   "status": 400,
    "headers": {
     "cache-control": "no-cache, no-store, must-revalidate",
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
@@ -136,14 +136,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "created_at": null,
-     "currency": "EUR",
-     "id": "999999999",
-     "included_minutes": 0,
-     "name": "",
-     "overage_rate_minor": 0,
-     "rounding_minutes": 1,
-     "updated_at": null
+     "error": "name required"
     }
    }
   }

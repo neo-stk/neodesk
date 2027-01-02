@@ -36544,7 +36544,7 @@
    "put": {
     "operationId": "billingPackageSet",
     "summary": "Replace a billing package",
-    "description": "The console passes the call on to the server API and answers with what it said, errors as {\"error\": \"...\"}. Replaces the whole package: a field not in the body is stored empty or 0 (rounding_minutes 1). Send every field.",
+    "description": "The console passes the call on to the server API and answers with what it said, errors as {\"error\": \"...\"}. Replaces the whole package: a field not in the body is stored empty or 0 (rounding_minutes 1). Send every field; a name is required.",
     "tags": [
      "billing"
     ],
@@ -36591,7 +36591,10 @@
           "type": "string",
           "description": "ISO 4217 code in capitals; left out: the package keeps its currency. It cannot change while the package has contracts (409)."
          }
-        }
+        },
+        "required": [
+         "name"
+        ]
        }
       }
      }
@@ -36622,6 +36625,26 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "404": {
+      "description": "No package has this id (package not found)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "The package has contracts, so its currency cannot change (package has assignments: its currency cannot change)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "security": [
@@ -85501,7 +85524,7 @@
    "put": {
     "operationId": "serverPutBillingPackagesId",
     "summary": "Replace a billing package",
-    "description": "Replaces the whole package: a field not in the body is stored empty or 0 (rounding_minutes 1). Send every field. An unknown id changes nothing and still answers 200.",
+    "description": "Replaces the whole package: a field not in the body is stored empty or 0 (rounding_minutes 1). Send every field; a name is required.",
     "tags": [
      "server billing"
     ],
@@ -85548,7 +85571,10 @@
           "type": "string",
           "description": "ISO 4217 code in capitals; left out: the package keeps its currency. It cannot change while the package has contracts (409)."
          }
-        }
+        },
+        "required": [
+         "name"
+        ]
        }
       }
      }
@@ -85565,7 +85591,7 @@
       }
      },
      "400": {
-      "description": "The body is not JSON (invalid JSON)",
+      "description": "The body is not JSON (invalid JSON), name is missing or empty (name required), or a rate, the currency or a rule is not valid",
       "content": {
        "application/json": {
         "schema": {
@@ -85579,6 +85605,26 @@
      },
      "403": {
       "$ref": "#/components/responses/ServerForbidden"
+     },
+     "404": {
+      "description": "No package has this id (package not found)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "The package has contracts, so its currency cannot change (package has assignments: its currency cannot change)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "x-permission": "billing.manage",

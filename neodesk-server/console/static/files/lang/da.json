@@ -2907,7 +2907,8 @@
       "unit": "Tidsenhed",
       "unit_hours": "Timer",
       "unit_minutes": "Minutter",
-      "updated": "Pakke opdateret"
+      "updated": "Pakke opdateret",
+      "gone": "Denne pakke findes ikke længere."
     },
     "pdf": {
       "amount": "Beløb",

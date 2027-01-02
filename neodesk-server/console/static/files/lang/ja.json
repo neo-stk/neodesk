@@ -2901,7 +2901,8 @@
       "unit": "単位",
       "unit_hours": "時間",
       "unit_minutes": "分",
-      "updated": "パッケージを更新しました"
+      "updated": "パッケージを更新しました",
+      "gone": "このパッケージはもう存在しません。"
     },
     "pdf": {
       "amount": "金額",

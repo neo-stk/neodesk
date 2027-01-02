@@ -2907,7 +2907,8 @@
       "unit": "Đơn vị",
       "unit_hours": "Giờ",
       "unit_minutes": "Phút",
-      "updated": "Đã cập nhật gói"
+      "updated": "Đã cập nhật gói",
+      "gone": "Gói này không còn tồn tại."
     },
     "pdf": {
       "amount": "Số tiền",

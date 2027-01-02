@@ -2907,7 +2907,8 @@
       "unit": "Birim",
       "unit_hours": "Saat",
       "unit_minutes": "Dakika",
-      "updated": "Paket güncellendi"
+      "updated": "Paket güncellendi",
+      "gone": "Bu paket artık yok."
     },
     "pdf": {
       "amount": "Tutar",

@@ -2901,7 +2901,8 @@
       "unit": "Einheit",
       "unit_hours": "Stunden",
       "unit_minutes": "Minuten",
-      "updated": "Paket gespeichert"
+      "updated": "Paket gespeichert",
+      "gone": "Dieses Paket gibt es nicht mehr."
     },
     "pdf": {
       "amount": "Betrag",

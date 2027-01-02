@@ -2919,7 +2919,8 @@
       "unit": "Unitate",
       "unit_hours": "Ore",
       "unit_minutes": "Minute",
-      "updated": "Pachet actualizat"
+      "updated": "Pachet actualizat",
+      "gone": "Acest pachet nu mai există."
     },
     "pdf": {
       "amount": "Sumă",
