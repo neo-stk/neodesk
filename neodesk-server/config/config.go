@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -469,6 +470,20 @@ func readInt(name string, lowest int, field *int) {
 	*field = n
 }
 
+// readChoice sets *field from the variable name when it holds one of choices,
+// in any letter case. Another value is logged and leaves the field as it is.
+func readChoice(name string, field *string, choices ...string) {
+	value := strings.ToLower(strings.TrimSpace(os.Getenv(name)))
+	if value == "" {
+		return
+	}
+	if !slices.Contains(choices, value) {
+		log.Printf("[config] %s=%q is none of %s: it stays %s", name, value, strings.Join(choices, ", "), *field)
+		return
+	}
+	*field = value
+}
+
 // readText sets *field from the variable name; an unset or empty one leaves
 // the field as it is.
 func readText(name string, field *string) {
@@ -485,10 +500,8 @@ func (c *Config) LoadEnv() {
 
 	// The ID server's port is SIGNAL_PORT. PORT is the old console's port
 	// and moves nothing; a start that still has it says so.
-	if v := os.Getenv("SIGNAL_PORT"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			c.SignalPort = n
-		}
+	if os.Getenv("SIGNAL_PORT") != "" {
+		readInt("SIGNAL_PORT", 0, &c.SignalPort)
 	} else if v := os.Getenv("PORT"); v != "" {
 		log.Printf("[config] PORT=%s is not read: the ID server listens on SIGNAL_PORT (now %d) and the console on CONSOLE_PORT", v, c.SignalPort)
 	}
@@ -496,14 +509,10 @@ func (c *Config) LoadEnv() {
 	// GO_API_PORT takes precedence over API_PORT.
 	// Shared .env sets API_PORT=21121 for the Node Client API compat proxy; Go handlers
 	// stay on GO_API_PORT (default 21114). Without this, LoadEnv would override -api-port.
-	if v := os.Getenv("GO_API_PORT"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			c.APIPort = n
-		}
-	} else if v := os.Getenv("API_PORT"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			c.APIPort = n
-		}
+	if os.Getenv("GO_API_PORT") != "" {
+		readInt("GO_API_PORT", 0, &c.APIPort)
+	} else {
+		readInt("API_PORT", 0, &c.APIPort)
 	}
 	if v := strings.TrimSpace(os.Getenv("GO_API_HOST")); v != "" {
 		c.APIHost = v
@@ -530,19 +539,8 @@ func (c *Config) LoadEnv() {
 	readText("AUDIT_LOG_FILE", &c.AuditLogFile)
 	readText("TLS_CERT", &c.TLSCertFile)
 	readText("TLS_KEY", &c.TLSKeyFile)
-	if v := os.Getenv("LOG_FORMAT"); v != "" {
-		// GO-H6: validate against whitelist to prevent silent misconfiguration
-		lv := strings.ToLower(v)
-		if lv == "text" || lv == "json" {
-			c.LogFormat = lv
-		}
-	}
-	if v := os.Getenv("LOG_LEVEL"); v != "" {
-		switch strings.ToLower(strings.TrimSpace(v)) {
-		case "error", "fatal", "warn", "warning", "info", "debug":
-			c.LogLevel = strings.ToLower(strings.TrimSpace(v))
-		}
-	}
+	readChoice("LOG_FORMAT", &c.LogFormat, "text", "json")
+	readChoice("LOG_LEVEL", &c.LogLevel, "error", "fatal", "warn", "warning", "info", "debug")
 	readInt("ADMIN_PORT", 0, &c.AdminPort)
 	readText("JWT_SECRET", &c.JWTSecret)
 	readText("ORG_PEER_VAULT_KEY", &c.OrgPeerVaultKey)
@@ -662,6 +660,8 @@ func (c *Config) LoadEnv() {
 			c.EnrollmentMode = mode
 			c.EnrollmentModeFromEnv = true
 			readSwitch("ENROLLMENT_MODE_ENV_OVERRIDE", &c.EnrollmentModeEnvOverride)
+		} else {
+			log.Printf("[config] ENROLLMENT_MODE=%q is none of open, managed, locked: it is not used", v)
 		}
 	}
 	readInt("CDAP_PORT", 0, &c.CDAPPort)

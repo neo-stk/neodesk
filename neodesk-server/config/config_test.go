@@ -1,8 +1,10 @@
 package config
 
 import (
+	"log"
 	"net"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -190,6 +192,35 @@ func TestLoadEnv_EntrypointDefaultIsNotExplicit(t *testing.T) {
 	}
 	if cfg.EnrollmentModeEnvOverride {
 		t.Fatal("entrypoint-generated enrollment mode must not override panel state")
+	}
+}
+
+// TestUnusableValuesAreLogged: a value a setting can't take leaves the
+// setting as it was, and the log names the variable.
+func TestUnusableValuesAreLogged(t *testing.T) {
+	for name, value := range map[string]string{
+		"SIGNAL_PORT": "2111O", "GO_API_PORT": "x", "API_PORT": "21114/tcp",
+		"LOG_FORMAT": "xml", "LOG_LEVEL": "loud", "ENROLLMENT_MODE": "manged",
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, other := range []string{"SIGNAL_PORT", "PORT", "GO_API_PORT", "API_PORT", "LOG_FORMAT", "LOG_LEVEL", "ENROLLMENT_MODE"} {
+				t.Setenv(other, "")
+			}
+			t.Setenv(name, value)
+			var logged strings.Builder
+			before := log.Writer()
+			log.SetOutput(&logged)
+			defer log.SetOutput(before)
+			cfg, want := DefaultConfig(), DefaultConfig()
+			cfg.LoadEnv()
+			if cfg.SignalPort != want.SignalPort || cfg.APIPort != want.APIPort || cfg.LogFormat != want.LogFormat ||
+				cfg.LogLevel != want.LogLevel || cfg.EnrollmentMode != want.EnrollmentMode || cfg.EnrollmentModeFromEnv {
+				t.Errorf("%s=%s changed a setting: %+v", name, value, cfg)
+			}
+			if !strings.Contains(logged.String(), name+"=") {
+				t.Errorf("the log doesn't name %s: %q", name, logged.String())
+			}
+		})
 	}
 }
 
