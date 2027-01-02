@@ -900,9 +900,7 @@ function Test-WindowsFirstHour {
     if (-not ($ast.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'Help' })) { Fail 'there is no -Help' }
 
     # The real binary path again (Use-FakeServerBinary replaced it)
-    foreach ($fn in $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $args[0].Name -eq 'Get-ServerBinaryPath' }, $false)) {
-        . ([scriptblock]::Create(($fn.Extent.Text -replace '^function ', 'function script:')))
-    }
+    Use-RealServerBinaryPath
     $dir = New-TestInstall
     $script:UNINSTALL_MODE = $false
     $script:MINIMAL_MODE = $false
