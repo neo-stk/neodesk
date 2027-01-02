@@ -314,13 +314,13 @@ func ensureRollout(ctx context.Context, db *store.DB) error {
 		{"group_pending", "INTEGER NOT NULL DEFAULT 0"},
 		{"asked_ms", "BIGINT NOT NULL DEFAULT 0"},
 	} {
-		if err := ensureColumn(ctx, db, "wazuh_registrations", c.name, c.def); err != nil {
+		if err := store.AddColumn(ctx, db, "wazuh_registrations", c.name, c.def); err != nil {
 			return fmt.Errorf("wazuh: %w", err)
 		}
 	}
 	// A removal carries the organization of its agent's device, as every
 	// row of this build does (design rule 7)
-	if err := ensureColumn(ctx, db, "wazuh_removals", "org_id", "TEXT"); err != nil {
+	if err := store.AddColumn(ctx, db, "wazuh_removals", "org_id", "TEXT"); err != nil {
 		return err
 	}
 	// An install's action and rollout wave, added after wazuh_agent_jobs
@@ -330,7 +330,7 @@ func ensureRollout(ctx context.Context, db *store.DB) error {
 		{"wave", "BIGINT NOT NULL DEFAULT 0"},
 		{"took_over", "INTEGER NOT NULL DEFAULT 0"},
 	} {
-		if err := ensureColumn(ctx, db, "wazuh_agent_jobs", c.name, c.def); err != nil {
+		if err := store.AddColumn(ctx, db, "wazuh_agent_jobs", c.name, c.def); err != nil {
 			return err
 		}
 	}

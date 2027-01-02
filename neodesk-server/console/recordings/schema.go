@@ -146,12 +146,12 @@ func Ensure(ctx context.Context, db *store.DB) error {
 		}
 	}
 	for _, c := range []string{"guest_link", "upload_token_hash"} {
-		if err := addColumn(ctx, db, "recording_recordings", c, "TEXT NOT NULL DEFAULT ''"); err != nil {
-			return err
+		if err := store.AddColumn(ctx, db, "recording_recordings", c, "TEXT NOT NULL DEFAULT ''"); err != nil {
+			return fmt.Errorf("recordings: %w", err)
 		}
 	}
-	if err := addColumn(ctx, db, "recording_rules", "watermark", "TEXT NOT NULL DEFAULT ''"); err != nil {
-		return err
+	if err := store.AddColumn(ctx, db, "recording_rules", "watermark", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return fmt.Errorf("recordings: %w", err)
 	}
 	for _, c := range []struct{ name, sqlite, postgres string }{
 		{"hold_ms", "INTEGER", "BIGINT"},
@@ -159,35 +159,14 @@ func Ensure(ctx context.Context, db *store.DB) error {
 		{"hold_by", "TEXT NOT NULL DEFAULT ''", "TEXT NOT NULL DEFAULT ''"},
 		{"hold_by_id", "INTEGER", "BIGINT"},
 	} {
-		if err := addColumn(ctx, db, "recording_recordings", c.name, db.Pick(c.sqlite, c.postgres)); err != nil {
-			return err
+		if err := store.AddColumn(ctx, db, "recording_recordings", c.name, db.Pick(c.sqlite, c.postgres)); err != nil {
+			return fmt.Errorf("recordings: %w", err)
 		}
 	}
 	for _, q := range indexes {
 		if _, err := db.Exec(ctx, q); err != nil {
 			return fmt.Errorf("recordings: index: %w", err)
 		}
-	}
-	return nil
-}
-
-// addColumn adds a column a table made by an earlier build lacks.
-func addColumn(ctx context.Context, db *store.DB, table, column, def string) error {
-	if db.IsPostgres() {
-		if _, err := db.Exec(ctx, `ALTER TABLE `+table+` ADD COLUMN IF NOT EXISTS `+column+` `+def); err != nil {
-			return fmt.Errorf("recordings: add %s.%s: %w", table, column, err)
-		}
-		return nil
-	}
-	var n int
-	if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM pragma_table_info('`+table+`') WHERE name = ?`, column).Scan(&n); err != nil {
-		return fmt.Errorf("recordings: look for %s.%s: %w", table, column, err)
-	}
-	if n > 0 {
-		return nil
-	}
-	if _, err := db.Exec(ctx, `ALTER TABLE `+table+` ADD COLUMN `+column+` `+def); err != nil {
-		return fmt.Errorf("recordings: add %s.%s: %w", table, column, err)
 	}
 	return nil
 }

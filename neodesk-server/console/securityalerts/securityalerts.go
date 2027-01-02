@@ -224,8 +224,12 @@ func Ensure(ctx context.Context, db *store.DB) error {
 	}
 	// told_ms: when the item's integrations event was queued. Items from
 	// before the column count as told, so an upgrade tells nothing old.
-	if !hasColumn(ctx, db, "security_alert_items", "told_ms") {
-		if _, err := db.Exec(ctx, `ALTER TABLE security_alert_items ADD COLUMN told_ms `+db.Pick("INTEGER", "BIGINT")); err != nil {
+	told, err := store.HasColumn(ctx, db, "security_alert_items", "told_ms")
+	if err != nil {
+		return fmt.Errorf("security alerts: %w", err)
+	}
+	if !told {
+		if err := store.AddColumn(ctx, db, "security_alert_items", "told_ms", db.Pick("INTEGER", "BIGINT")); err != nil {
 			return fmt.Errorf("security alerts: %w", err)
 		}
 		if _, err := db.Exec(ctx, `UPDATE security_alert_items SET told_ms = created_ms`); err != nil {
@@ -233,18 +237,6 @@ func Ensure(ctx context.Context, db *store.DB) error {
 		}
 	}
 	return nil
-}
-
-func hasColumn(ctx context.Context, db *store.DB, table, column string) bool {
-	var n int
-	var err error
-	if db.IsPostgres() {
-		err = db.QueryRow(ctx, `SELECT COUNT(*) FROM information_schema.columns
-			WHERE table_schema = current_schema() AND table_name = ? AND column_name = ?`, table, column).Scan(&n)
-	} else {
-		err = db.QueryRow(ctx, `SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, table, column).Scan(&n)
-	}
-	return err == nil && n > 0
 }
 
 // startedKey is the settings row that holds when the alerts began, in

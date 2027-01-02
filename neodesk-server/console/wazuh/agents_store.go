@@ -430,7 +430,7 @@ func ensureAgents(ctx context.Context, db *store.DB) error {
 		}
 	}
 	const table = "wazuh_link_suggestions"
-	if err := ensureColumn(ctx, db, table, "review_key", "TEXT NOT NULL DEFAULT ''"); err != nil {
+	if err := store.AddColumn(ctx, db, table, "review_key", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}
 	_, err := db.Exec(ctx, db.Pick(

@@ -246,33 +246,22 @@ func ensureAlerts(ctx context.Context, db *store.DB) error {
 	// rule whose cooldown held it back and how long after its last alert
 	for _, col := range []struct{ name, def string }{{"held_rule", "TEXT NOT NULL DEFAULT ''"}, {"held_after_ms", "BIGINT NOT NULL DEFAULT 0"},
 		{"raised_rule", "TEXT NOT NULL DEFAULT ''"}} {
-		if err := ensureColumn(ctx, db, "wazuh_alerts", col.name, col.def); err != nil {
+		if err := store.AddColumn(ctx, db, "wazuh_alerts", col.name, col.def); err != nil {
 			return fmt.Errorf("wazuh alerts: %w", err)
 		}
-	}
-	has := func(tx *store.Tx, col string) (bool, error) {
-		var n int
-		err := tx.QueryRow(ctx, db.Pick(
-			`SELECT COUNT(*) FROM pragma_table_info('wazuh_connections') WHERE name = ?`,
-			`SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'wazuh_connections' AND column_name = ?`), col).Scan(&n)
-		return n > 0, err
 	}
 	return db.InTx(ctx, func(tx *store.Tx) error {
-		if ok, err := has(tx, "alert_feed"); err != nil {
+		if err := store.AddColumn(ctx, tx, "wazuh_connections", "alert_feed", tx.Pick("INTEGER", "BIGINT")+" NOT NULL DEFAULT 0"); err != nil {
 			return fmt.Errorf("wazuh alerts: %w", err)
-		} else if !ok {
-			if _, err := tx.Exec(ctx, `ALTER TABLE wazuh_connections ADD COLUMN `+db.Pick("", "IF NOT EXISTS ")+`alert_feed `+db.Pick("INTEGER", "BIGINT")+` NOT NULL DEFAULT 0`); err != nil {
-				return fmt.Errorf("wazuh alerts: %w", err)
-			}
 		}
-		ok, err := has(tx, "alert_settings")
+		ok, err := store.HasColumn(ctx, tx, "wazuh_connections", "alert_settings")
 		if err != nil {
 			return fmt.Errorf("wazuh alerts: %w", err)
 		}
 		if ok {
 			return nil
 		}
-		if _, err := tx.Exec(ctx, `ALTER TABLE wazuh_connections ADD COLUMN `+db.Pick("", "IF NOT EXISTS ")+`alert_settings TEXT NOT NULL DEFAULT '{}'`); err != nil {
+		if err := store.AddColumn(ctx, tx, "wazuh_connections", "alert_settings", "TEXT NOT NULL DEFAULT '{}'"); err != nil {
 			return fmt.Errorf("wazuh alerts: %w", err)
 		}
 		_, err = tx.Exec(ctx, `UPDATE wazuh_connections SET sync_alerts = 0`)

@@ -1066,18 +1066,6 @@ func TestTheRoleIsNarrowedToThePacksFiles(t *testing.T) {
 	}
 }
 
-// A column another instance added a moment ago is no error: the add that
-// loses the race still counts.
-func TestColumnsAreAddedOnce(t *testing.T) {
-	s := testService(t, nil)
-	if err := addColumn(t.Context(), s.o.DB, "wazuh_connections", "pack_state", "TEXT NOT NULL DEFAULT ''"); err != nil {
-		t.Errorf("adding a column that is there: %v", err)
-	}
-	if err := addColumn(t.Context(), s.o.DB, "wazuh_connections", "pack_bogus", "TEXT NOT NULL DEFAULT ''"); err != nil {
-		t.Errorf("adding a new column: %v", err)
-	}
-}
-
 // Wazuh's warnings are read by their numbers only.
 func TestWarningsAreReadByNumber(t *testing.T) {
 	got := parseWarnings("(7617): Signature ID '117575' was not found and will be ignored in the 'if_sid' option of rule '100100'., (7619): Empty 'if_sid' value. Rule '100100' will be ignored.")

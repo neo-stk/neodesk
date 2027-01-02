@@ -72,17 +72,7 @@ func ensureEventSettings(ctx context.Context, db *store.DB) error {
 			{"event_loopback_pending", "INTEGER NOT NULL DEFAULT 0"},
 			{"event_loopback_claim_ms", db.Pick("INTEGER", "BIGINT") + " NOT NULL DEFAULT 0"},
 		} {
-			if !db.IsPostgres() {
-				var n int
-				err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM pragma_table_info('wazuh_connections') WHERE name = ?`, col.name).Scan(&n)
-				if err != nil {
-					return err
-				}
-				if n != 0 {
-					continue
-				}
-			}
-			if _, err := tx.Exec(ctx, `ALTER TABLE wazuh_connections ADD COLUMN `+db.Pick("", "IF NOT EXISTS ")+col.name+" "+col.definition); err != nil {
+			if err := store.AddColumn(ctx, tx, "wazuh_connections", col.name, col.definition); err != nil {
 				return err
 			}
 		}

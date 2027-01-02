@@ -193,7 +193,7 @@ func Ensure(ctx context.Context, db *store.DB) error {
 		return fmt.Errorf("wazuh events: %w", err)
 	}
 	for _, col := range addedColumns {
-		if err := ensureColumn(ctx, db, "wazuh_connections", col.name, col.definition); err != nil {
+		if err := store.AddColumn(ctx, db, "wazuh_connections", col.name, col.definition); err != nil {
 			return err
 		}
 	}
@@ -212,18 +212,6 @@ func Ensure(ctx context.Context, db *store.DB) error {
 	return ensureRollout(ctx, db)
 }
 
-// ensureColumn also tolerates another instance adding the column concurrently.
-func ensureColumn(ctx context.Context, db *store.DB, table, name, definition string) error {
-	n, err := columnCount(ctx, db, table, name)
-	if err != nil {
-		return fmt.Errorf("wazuh: %w", err)
-	}
-	if n > 0 {
-		return nil
-	}
-	return addColumn(ctx, db, table, name, definition)
-}
-
 func columnCount(ctx context.Context, db *store.DB, table, name string) (int, error) {
 	query := db.Pick(
 		`SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`,
@@ -231,16 +219,6 @@ func columnCount(ctx context.Context, db *store.DB, table, name string) (int, er
 	var n int
 	err := db.QueryRow(ctx, query, table, name).Scan(&n)
 	return n, err
-}
-
-// addColumn tolerates another instance adding the column concurrently.
-func addColumn(ctx context.Context, db *store.DB, table, name, definition string) error {
-	if _, err := db.Exec(ctx, "ALTER TABLE "+table+db.Pick(" ADD COLUMN ", " ADD COLUMN IF NOT EXISTS ")+name+" "+definition); err != nil {
-		if n, again := columnCount(ctx, db, table, name); again != nil || n == 0 {
-			return fmt.Errorf("wazuh: add %s: %w", name, err)
-		}
-	}
-	return nil
 }
 
 // Scopes of a connection.

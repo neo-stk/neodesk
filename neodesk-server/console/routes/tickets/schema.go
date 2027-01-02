@@ -37,8 +37,8 @@ var addedColumns = []struct{ table, name, sqlite, postgres string }{
 // ("agent:<device>" made them) count as the computer's.
 func Ensure(ctx context.Context, db *store.DB) error {
 	for _, c := range addedColumns {
-		if err := addColumn(ctx, db, c.table, c.name, db.Pick(c.sqlite, c.postgres)); err != nil {
-			return err
+		if err := store.AddColumn(ctx, db, c.table, c.name, db.Pick(c.sqlite, c.postgres)); err != nil {
+			return fmt.Errorf("tickets: %w", err)
 		}
 	}
 	if _, err := db.Exec(ctx, `UPDATE tickets SET source = 'device' WHERE source = 'staff' AND created_by LIKE 'agent:%'`); db.SkipDamaged("tickets", err) != nil {
@@ -46,27 +46,6 @@ func Ensure(ctx context.Context, db *store.DB) error {
 	}
 	if _, err := db.Exec(ctx, `CREATE INDEX IF NOT EXISTS idx_tickets_device_source ON tickets(device_id, source)`); db.SkipDamaged("tickets", err) != nil {
 		return fmt.Errorf("tickets: index: %w", err)
-	}
-	return nil
-}
-
-// addColumn adds a column to a table when it is missing.
-func addColumn(ctx context.Context, db *store.DB, table, column, def string) error {
-	if db.IsPostgres() {
-		if _, err := db.Exec(ctx, `ALTER TABLE `+table+` ADD COLUMN IF NOT EXISTS `+column+` `+def); err != nil {
-			return fmt.Errorf("tickets: add %s.%s: %w", table, column, err)
-		}
-		return nil
-	}
-	var n int
-	if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM pragma_table_info('`+table+`') WHERE name = ?`, column).Scan(&n); err != nil {
-		return fmt.Errorf("tickets: look for %s.%s: %w", table, column, err)
-	}
-	if n > 0 {
-		return nil
-	}
-	if _, err := db.Exec(ctx, `ALTER TABLE `+table+` ADD COLUMN `+column+` `+def); err != nil {
-		return fmt.Errorf("tickets: add %s.%s: %w", table, column, err)
 	}
 	return nil
 }

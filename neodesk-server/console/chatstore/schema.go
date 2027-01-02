@@ -220,8 +220,8 @@ func Ensure(ctx context.Context, db *store.DB) error {
 		}
 	}
 	for _, c := range messageColumns {
-		if err := addColumn(ctx, db, "chat_messages", c.name, db.Pick(c.sqlite, c.postgres)); err != nil {
-			return err
+		if err := store.AddColumn(ctx, db, "chat_messages", c.name, db.Pick(c.sqlite, c.postgres)); err != nil {
+			return fmt.Errorf("chat: %w", err)
 		}
 	}
 	for _, q := range indexes {
@@ -246,27 +246,6 @@ func Ensure(ctx context.Context, db *store.DB) error {
 		`INSERT INTO chat_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING`)
 	if _, err := db.Exec(ctx, insert, keyReadBaseline, strconv.FormatInt(newest, 10)); err != nil {
 		return fmt.Errorf("chat: read baseline: %w", err)
-	}
-	return nil
-}
-
-// addColumn adds a column to a table when it is missing.
-func addColumn(ctx context.Context, db *store.DB, table, column, def string) error {
-	if db.IsPostgres() {
-		if _, err := db.Exec(ctx, `ALTER TABLE `+table+` ADD COLUMN IF NOT EXISTS `+column+` `+def); err != nil {
-			return fmt.Errorf("chat: add %s.%s: %w", table, column, err)
-		}
-		return nil
-	}
-	var n int
-	if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM pragma_table_info('`+table+`') WHERE name = ?`, column).Scan(&n); err != nil {
-		return fmt.Errorf("chat: look for %s.%s: %w", table, column, err)
-	}
-	if n > 0 {
-		return nil
-	}
-	if _, err := db.Exec(ctx, `ALTER TABLE `+table+` ADD COLUMN `+column+` `+def); err != nil {
-		return fmt.Errorf("chat: add %s.%s: %w", table, column, err)
 	}
 	return nil
 }
