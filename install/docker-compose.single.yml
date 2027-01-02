@@ -203,22 +203,6 @@ services:
     profiles:
       - postgres
 
-  # Nginx Reverse Proxy (optional — use with --profile nginx)
-  nginx:
-    image: nginx:alpine
-    container_name: neodesk-nginx
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./ssl:/etc/nginx/ssl:ro
-    restart: unless-stopped
-    depends_on:
-      - neodesk
-    profiles:
-      - nginx
-
 volumes:
   neodesk-data:
   console-data:
