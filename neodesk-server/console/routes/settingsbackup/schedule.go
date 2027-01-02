@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/scheduledbackup"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
 )
@@ -132,7 +133,7 @@ type retentionData struct {
 // backups the updater keeps, from the setting, else from
 // BACKUP_RETENTION_COUNT, else 0 (all).
 func (h *handlers) retention(w http.ResponseWriter, r *http.Request) {
-	value, found, err := h.setting(r, "backup_retention_count")
+	value, found, err := store.Setting(r.Context(), h.d.Store, "backup_retention_count")
 	if err != nil {
 		h.log.Error("Get retention error:", err)
 		h.serverError(w, r)
@@ -160,12 +161,7 @@ func (h *handlers) saveRetention(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	text := jsbind.NumberString(count)
-	if _, err := h.d.Store.Exec(r.Context(), h.d.Store.Pick(
-		`INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
-		 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
-		`INSERT INTO settings (key, value, updated_at) VALUES (?, ?, NOW())
-		 ON CONFLICT(key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`),
-		"backup_retention_count", text); err != nil {
+	if err := store.SetSetting(r.Context(), h.d.Store, "backup_retention_count", text); err != nil {
 		h.log.Error("Set retention error:", err)
 		h.serverError(w, r)
 		return
@@ -183,20 +179,3 @@ func (h *handlers) saveRetention(w http.ResponseWriter, r *http.Request) {
 }
 
 func finite(f float64) bool { return !math.IsNaN(f) && !math.IsInf(f, 0) }
-
-// setting reads a value of the settings table; found is false when the
-// key has no row.
-func (h *handlers) setting(r *http.Request, key string) (value string, found bool, err error) {
-	rows, err := h.d.Store.Query(r.Context(), `SELECT value FROM settings WHERE key = ?`, key)
-	if err != nil {
-		return "", false, err
-	}
-	defer rows.Close()
-	if !rows.Next() {
-		return "", false, rows.Err()
-	}
-	if err := rows.Scan(&value); err != nil {
-		return "", false, err
-	}
-	return value, true, rows.Err()
-}

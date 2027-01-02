@@ -28,7 +28,7 @@ func newTestService(db *store.DB, env map[string]string, opts Options) (*Service
 
 func storeConfig(t *testing.T, db *store.DB, text string) {
 	t.Helper()
-	if err := setSetting(context.Background(), db, settingKey, text); err != nil {
+	if err := store.SetSetting(context.Background(), db, settingKey, text); err != nil {
 		t.Fatal(err)
 	}
 }

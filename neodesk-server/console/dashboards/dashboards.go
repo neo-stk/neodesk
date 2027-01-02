@@ -516,17 +516,12 @@ func Reset(ctx context.Context, db *store.DB, userID int64) error {
 // LoadShared reads the shared boards. It is empty, never nil, when none
 // were published or what is stored cannot be read.
 func LoadShared(ctx context.Context, db *store.DB) ([]Shared, error) {
-	var text sql.NullString
-	err := db.QueryRow(ctx, `SELECT value FROM settings WHERE key = ?`, SharedKey).Scan(&text)
-	if errors.Is(err, sql.ErrNoRows) {
-		return []Shared{}, nil
+	text, ok, err := store.Setting(ctx, db, SharedKey)
+	if err != nil || !ok {
+		return []Shared{}, err
 	}
+	boards, err := decoder{lenient: true}.shared([]byte(`{"boards":` + text + `}`))
 	if err != nil {
-		return []Shared{}, fmt.Errorf("read the shared dashboards: %w", err)
-	}
-	stored := []byte(`{"boards":` + text.String + `}`)
-	boards, err := decoder{lenient: true}.shared(stored)
-	if err != nil || !text.Valid {
 		return []Shared{}, nil
 	}
 	return boards, nil
@@ -541,11 +536,5 @@ func SaveShared(ctx context.Context, db *store.DB, boards []Shared) error {
 	if err != nil {
 		return err
 	}
-	now := store.NowSQL(db.Dialect())
-	_, err = db.Exec(ctx, `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, `+now+`)
-		ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = `+now, SharedKey, string(text))
-	if err != nil {
-		return fmt.Errorf("store the shared dashboards: %w", err)
-	}
-	return nil
+	return store.SetSetting(ctx, db, SharedKey, string(text))
 }

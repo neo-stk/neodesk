@@ -203,7 +203,7 @@ func (s *Service) SetUnsubscribed(ctx context.Context, kind, addr string, off bo
 		if err != nil {
 			return err
 		}
-		return setSetting(ctx, tx, unsubscribedRow, string(text))
+		return store.SetSetting(ctx, tx, unsubscribedRow, string(text))
 	})
 }
 

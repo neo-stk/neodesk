@@ -637,7 +637,9 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		Appliance:  cfg.Appliance,
 		Getenv:     getenv,
 		DataBackup: backups,
-		Setting:    readSetting(opts.Store),
+		Setting: func(ctx context.Context, key string) (string, bool, error) {
+			return store.Setting(ctx, opts.Store, key)
+		},
 		Logger:     s.deps.Log.Child("UPDATE"),
 		Kubernetes: opts.Clustered,
 	}
@@ -1350,27 +1352,6 @@ func (s *Server) Stop() {
 	s.deps.Sockets.Close()
 	s.jobs.Stop()
 	s.deps.Avatars.Wait()
-}
-
-// readSetting reads one row of the console's settings table, for the
-// updater's backup retention (db.getSetting). A NULL value counts as no
-// row.
-func readSetting(db *store.DB) func(ctx context.Context, key string) (string, bool, error) {
-	return func(ctx context.Context, key string) (string, bool, error) {
-		rows, err := db.Query(ctx, "SELECT value FROM settings WHERE key = ?", key)
-		if err != nil {
-			return "", false, fmt.Errorf("read setting %s: %w", key, err)
-		}
-		defer rows.Close()
-		if !rows.Next() {
-			return "", false, rows.Err()
-		}
-		var value sql.NullString
-		if err := rows.Scan(&value); err != nil {
-			return "", false, fmt.Errorf("read setting %s: %w", key, err)
-		}
-		return value.String, value.Valid, rows.Err()
-	}
 }
 
 // kvOrMemory is the cluster's key-value store, or one in this process for

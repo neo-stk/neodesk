@@ -2,7 +2,6 @@ package scaling
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
@@ -16,32 +15,6 @@ const (
 	keyRelays = "scaling_relay_nodes"
 	keyRules  = "scaling_assignment_rules"
 )
-
-// getSetting reads a row of the settings table. ok is false when the row
-// is missing or its value is NULL.
-func getSetting(ctx context.Context, db store.Querier, key string) (value string, ok bool, err error) {
-	var stored sql.NullString
-	err = db.QueryRow(ctx, "SELECT value FROM settings WHERE key = ?", key).Scan(&stored)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", false, nil
-	}
-	if err != nil {
-		return "", false, fmt.Errorf("read setting %s: %w", key, err)
-	}
-	return stored.String, stored.Valid, nil
-}
-
-// setSetting writes a row of the settings table and stamps it with the
-// database's clock.
-func setSetting(ctx context.Context, db store.Querier, key, value string) error {
-	now := db.Pick("datetime('now')", "NOW()")
-	_, err := db.Exec(ctx, "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, "+now+") "+
-		"ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = "+now, key, value)
-	if err != nil {
-		return fmt.Errorf("write setting %s: %w", key, err)
-	}
-	return nil
-}
 
 // listLockKey is the PostgreSQL advisory lock a write of the lists holds
 // for its transaction ("NDSCALE").
@@ -76,7 +49,7 @@ func (h *handlers) change(ctx context.Context, key string, edit func(items []any
 			return err
 		}
 		text, _ := list(items).MarshalJSON()
-		return setSetting(ctx, tx, key, string(text))
+		return store.SetSetting(ctx, tx, key, string(text))
 	})
 }
 
@@ -100,7 +73,7 @@ func (h *handlers) load(ctx context.Context, key string) ([]any, error) {
 // list; a value that is no JSON array, or a failed read, is an error, so
 // that no write replaces a list it could not read.
 func load(ctx context.Context, db store.Querier, key string) ([]any, error) {
-	raw, ok, err := getSetting(ctx, db, key)
+	raw, ok, err := store.Setting(ctx, db, key)
 	if err != nil {
 		return nil, err
 	}

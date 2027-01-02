@@ -84,7 +84,7 @@ func ParseConfig(raw string, ok bool) Config {
 
 // LoadConfig reads the configuration from the settings table.
 func LoadConfig(ctx context.Context, q store.Querier) (Config, error) {
-	raw, ok, err := getSetting(ctx, q, ConfigKey)
+	raw, ok, err := store.Setting(ctx, q, ConfigKey)
 	if err != nil {
 		return Config{}, err
 	}
@@ -97,7 +97,7 @@ func SaveConfig(ctx context.Context, q store.Querier, c Config) error {
 	if err != nil {
 		return err
 	}
-	return setSetting(ctx, q, ConfigKey, string(text))
+	return store.SetSetting(ctx, q, ConfigKey, string(text))
 }
 
 // Mailer is what the service needs of the mail service (*mail.Service).

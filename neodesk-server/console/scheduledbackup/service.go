@@ -19,7 +19,6 @@ import (
 	"cmp"
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -199,11 +198,11 @@ func jsRound(f float64) float64 { return math.Floor(f + 0.5) }
 
 // parseStored is parseStored(value, fallback): the stored JSON when it
 // is an object or a list, else the fallback.
-func parseStored(text sql.NullString, fallback any) any {
-	if !text.Valid || text.String == "" {
+func parseStored(text string, fallback any) any {
+	if text == "" {
 		return fallback
 	}
-	v, err := branding.ParseJSON([]byte(text.String))
+	v, err := branding.ParseJSON([]byte(text))
 	if err != nil {
 		return fallback
 	}
@@ -212,25 +211,6 @@ func parseStored(text sql.NullString, fallback any) any {
 		return v
 	}
 	return fallback
-}
-
-func (s *Service) getSetting(ctx context.Context, key string) (sql.NullString, error) {
-	var v sql.NullString
-	err := s.o.Store.QueryRow(ctx, `SELECT value FROM settings WHERE key = ?`, key).Scan(&v)
-	if errors.Is(err, sql.ErrNoRows) {
-		return sql.NullString{}, nil
-	}
-	return v, err
-}
-
-func (s *Service) setSetting(ctx context.Context, key, value string) error {
-	db := s.o.Store
-	_, err := db.Exec(ctx, db.Pick(
-		`INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
-		 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
-		`INSERT INTO settings (key, value, updated_at) VALUES (?, ?, NOW())
-		 ON CONFLICT(key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`), key, value)
-	return err
 }
 
 // spread is {...v}: the own keys of an object, the indexes of a list.
@@ -375,7 +355,7 @@ func (s *Service) ResolveDestination(c Config) (string, error) {
 
 // GetConfig reads the schedule.
 func (s *Service) GetConfig(ctx context.Context) (Config, error) {
-	stored, err := s.getSetting(ctx, ConfigKey)
+	stored, _, err := store.Setting(ctx, s.o.Store, ConfigKey)
 	if err != nil {
 		return Config{}, err
 	}
@@ -408,7 +388,7 @@ func (s *Service) SaveConfig(ctx context.Context, v any) (Config, error) {
 		}
 	}
 	raw := branding.Stringify(configObject(c))
-	if err := s.setSetting(ctx, ConfigKey, raw); err != nil {
+	if err := store.SetSetting(ctx, s.o.Store, ConfigKey, raw); err != nil {
 		return Config{}, err
 	}
 	return s.Public(c), nil
@@ -455,7 +435,7 @@ func (s *Service) GetStatus(ctx context.Context) (any, error) {
 		}
 		s.unsaved.CompareAndSwap(unsaved, nil)
 	}
-	stored, err := s.getSetting(ctx, StatusKey)
+	stored, _, err := store.Setting(ctx, s.o.Store, StatusKey)
 	if err != nil {
 		return nil, err
 	}
@@ -480,7 +460,7 @@ func (s *Service) endRun(ctx context.Context, status *branding.Object) {
 }
 
 func (s *Service) saveStatus(ctx context.Context, status *branding.Object) error {
-	return s.setSetting(ctx, StatusKey, branding.Stringify(status))
+	return store.SetSetting(ctx, s.o.Store, StatusKey, branding.Stringify(status))
 }
 
 // ---- Runs ----
@@ -649,9 +629,9 @@ func (s *Service) check(archive []byte) backup.Validation {
 // there, so an error of it is logged and doesn't fail the run.
 func (s *Service) prune(ctx context.Context, dir string, keep int) []string {
 	known := map[string]backup.Checked{}
-	stored, err := s.getSetting(ctx, checkedKey)
-	if err == nil && stored.Valid {
-		_ = json.Unmarshal([]byte(stored.String), &known)
+	stored, ok, err := store.Setting(ctx, s.o.Store, checkedKey)
+	if err == nil && ok {
+		_ = json.Unmarshal([]byte(stored), &known)
 	}
 	lost, err := s.o.Backups.LostRows()
 	var deleted []string
@@ -662,8 +642,8 @@ func (s *Service) prune(ctx context.Context, dir string, keep int) []string {
 		logging.Logf("backup", "No old backup deleted: %s", err.Error())
 	}
 	text, _ := json.Marshal(known)
-	if string(text) != cmp.Or(stored.String, "{}") {
-		if err := s.setSetting(ctx, checkedKey, string(text)); err != nil {
+	if string(text) != cmp.Or(stored, "{}") {
+		if err := store.SetSetting(ctx, s.o.Store, checkedKey, string(text)); err != nil {
 			logging.Logf("backup", "Checked backups not noted: %s", err.Error())
 		}
 	}

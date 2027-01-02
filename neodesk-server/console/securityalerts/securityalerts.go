@@ -256,8 +256,8 @@ const startedKey = "security_alerts_started_ms"
 // start keeps it. A failure to read or store it gives now.
 func Started(ctx context.Context, db *store.DB, now time.Time) time.Time {
 	read := func() (time.Time, bool) {
-		var value string
-		if err := db.QueryRow(ctx, `SELECT value FROM settings WHERE key = ?`, startedKey).Scan(&value); err != nil {
+		value, _, err := store.Setting(ctx, db, startedKey)
+		if err != nil {
 			return time.Time{}, false
 		}
 		ms, err := strconv.ParseInt(value, 10, 64)

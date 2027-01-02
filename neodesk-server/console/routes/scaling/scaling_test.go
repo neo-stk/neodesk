@@ -47,7 +47,7 @@ func each(t *testing.T, fn func(t *testing.T, s *site, db *store.DB)) {
 
 func stored(t *testing.T, db *store.DB, key string) string {
 	t.Helper()
-	value, _, err := getSetting(context.Background(), db, key)
+	value, _, err := store.Setting(context.Background(), db, key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestAWriteKeepsTheListWhenItCannotBeRead(t *testing.T) {
 		admin := s.signIn("admin")
 		const broken = `[{"id":"r-a","address":"a:1"},`
 		for _, key := range []string{keyRelays, keyRules} {
-			if err := setSetting(ctx, db, key, broken); err != nil {
+			if err := store.SetSetting(ctx, db, key, broken); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -276,7 +276,7 @@ func TestRelayLimitAndStoredOddities(t *testing.T) {
 		for i := 0; i < maxRelays; i++ {
 			full = append(full, fmt.Sprintf(`{"id":"old-%d","address":"h:%d","max_sessions":1,"max_bandwidth_bps":2000000}`, i, i+1))
 		}
-		if err := setSetting(ctx, db, keyRelays, "["+strings.Join(full, ",")+"]"); err != nil {
+		if err := store.SetSetting(ctx, db, keyRelays, "["+strings.Join(full, ",")+"]"); err != nil {
 			t.Fatal(err)
 		}
 		if status, answer := s.send(admin, "POST", relays, `{"name":"x","address":"new:1"}`); status != 400 || answer != `{"error":"too many relay entries (max 100)"}` {
@@ -287,7 +287,7 @@ func TestRelayLimitAndStoredOddities(t *testing.T) {
 		}
 
 		// Members an older version left are kept, in their places
-		if err := setSetting(ctx, db, keyRelays, `[{"region":"eu","id":"r-a","name":"Old","address":"old:1","notes":{"b":1,"a":[1.50,null]},"max_sessions":5}]`); err != nil {
+		if err := store.SetSetting(ctx, db, keyRelays, `[{"region":"eu","id":"r-a","name":"Old","address":"old:1","notes":{"b":1,"a":[1.50,null]},"max_sessions":5}]`); err != nil {
 			t.Fatal(err)
 		}
 		status, answer := s.send(admin, "PUT", relays+"/r-a", `{"name":"New","address":"old:1"}`)
@@ -298,14 +298,14 @@ func TestRelayLimitAndStoredOddities(t *testing.T) {
 
 		// An empty value is an empty list, one that is no list of relays
 		// cannot be read (BUGS.md SC14)
-		if err := setSetting(ctx, db, keyRelays, ""); err != nil {
+		if err := store.SetSetting(ctx, db, keyRelays, ""); err != nil {
 			t.Fatal(err)
 		}
 		if status, answer := s.send(admin, "GET", relays, ""); status != 200 || answer != `{"data":[]}` {
 			t.Errorf("stored \"\": %d %s", status, answer)
 		}
 		for _, raw := range []string{"not json", `{"id":"r-a"}`, `"text"`, "null", "[1,2", "[] x"} {
-			if err := setSetting(ctx, db, keyRelays, raw); err != nil {
+			if err := store.SetSetting(ctx, db, keyRelays, raw); err != nil {
 				t.Fatal(err)
 			}
 			if status, answer := s.send(admin, "GET", relays, ""); status != 500 || answer != `{"error":"failed to load relay nodes"}` {
@@ -314,7 +314,7 @@ func TestRelayLimitAndStoredOddities(t *testing.T) {
 		}
 		// Entries that are no objects are listed and never match an id; a
 		// null is skipped like them (BUGS.md SC16)
-		if err := setSetting(ctx, db, keyRelays, `[1,"r-a",[2],{"id":"r-b","address":"b:1"}]`); err != nil {
+		if err := store.SetSetting(ctx, db, keyRelays, `[1,"r-a",[2],{"id":"r-b","address":"b:1"}]`); err != nil {
 			t.Fatal(err)
 		}
 		if status, answer := s.send(admin, "GET", relays+"/r-a", ""); status != 404 {
@@ -333,7 +333,7 @@ func TestRelayLimitAndStoredOddities(t *testing.T) {
 			{"delete", "DELETE", relays + "/r-b", "", `200 {"ok":true}`, `[null]`},
 			{"capacity", "GET", "/api/panel/scaling/capacity", "", `200 {"data":{"relay_count":1,"max_devices":700,"max_sessions":7,"max_bandwidth_bps":100000000}}`, withNull},
 		} {
-			if err := setSetting(ctx, db, keyRelays, withNull); err != nil {
+			if err := store.SetSetting(ctx, db, keyRelays, withNull); err != nil {
 				t.Fatal(err)
 			}
 			if status, answer := s.send(admin, c.method, c.path, c.body); !strings.HasPrefix(fmt.Sprintf("%d %s", status, answer), c.want) {
@@ -446,7 +446,7 @@ func TestRules(t *testing.T) {
 func TestRuleLimit(t *testing.T) {
 	each(t, func(t *testing.T, s *site, db *store.DB) {
 		full := strings.TrimSuffix(strings.Repeat(`{"id":"old"},`, maxRules), ",")
-		if err := setSetting(context.Background(), db, keyRules, "["+full+"]"); err != nil {
+		if err := store.SetSetting(context.Background(), db, keyRules, "["+full+"]"); err != nil {
 			t.Fatal(err)
 		}
 		status, answer := s.send(s.signIn("admin"), "POST", rules, `{"name":"x","match_type":"tag","match_value":"v"}`)

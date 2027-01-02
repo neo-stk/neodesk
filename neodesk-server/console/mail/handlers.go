@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
 )
 
@@ -160,7 +161,7 @@ func (s *Service) PutSMTPSettings(ctx context.Context, body middleware.JSONObjec
 	if refused != "" {
 		return Answer{Status: http.StatusBadRequest, Body: errorBody{Error: refused}}
 	}
-	if err := setSetting(ctx, s.opts.DB, settingKey, stringify(config)); err != nil {
+	if err := store.SetSetting(ctx, s.opts.DB, settingKey, stringify(config)); err != nil {
 		return serverError(failed, err)
 	}
 	s.ResetTransporter()
