@@ -300,7 +300,7 @@ export interface PanelActions {
 	deleted: ActionId[];
 }
 
-export function meshOnline(d: PanelDevice): boolean {
+export function meshOnline(d: DeviceLike): boolean {
 	return isMesh(d) && !!(d.mesh_connected || d.online);
 }
 

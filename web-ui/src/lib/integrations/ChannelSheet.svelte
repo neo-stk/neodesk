@@ -57,6 +57,7 @@
 	import EventPicker from './EventPicker.svelte';
 	import ScopeFields, { type ScopeChoice, type ScopeErrors } from './ScopeFields.svelte';
 	import { MAX_NAME } from './webhooks.ts';
+	import './integrations.css';
 
 	let {
 		target,
@@ -176,7 +177,7 @@
 					{/each}
 				</div>
 				{#if form.errors.kind}
-					<p class="field-error" id="{uid}-kind-error" role="alert">{form.errors.kind}</p>
+					<p class="integration-error" id="{uid}-kind-error" role="alert">{form.errors.kind}</p>
 				{/if}
 			</FormSection>
 		{/if}
@@ -188,7 +189,7 @@
 						{tf('channels.ui.service_is', 'Service: {service}', { service: serviceName(kind) })}
 					</p>
 				{/if}
-				<p class="section-hint service-hint" id="channel-hint">{serviceHint(kind)}</p>
+				<p class="integration-hint service-hint" id="channel-hint">{serviceHint(kind)}</p>
 				<Field id="channel-name" label={tf('channels.ui.name', 'Name')} error={form.errors.name} width="host">
 					{#snippet children(f)}
 						<Input {...f} maxlength={MAX_NAME} required autocomplete="off" bind:value={form.values.name} />
@@ -310,17 +311,6 @@
 <style>
 	form :global(.form-input.mono) {
 		font-family: var(--mono);
-	}
-	.section-hint {
-		margin: 0;
-		max-width: var(--measure);
-		color: var(--text-muted);
-		font-size: var(--text-sm);
-	}
-	.field-error {
-		margin: 0;
-		color: var(--danger-text, var(--danger));
-		font-size: var(--text-sm);
 	}
 	.services {
 		display: grid;

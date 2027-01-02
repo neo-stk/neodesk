@@ -37,6 +37,7 @@
 	import type { IntegrationTargets } from './targets.svelte.ts';
 	import { eventLabel } from './words.ts';
 	import { errorText } from '#lib/util/error-text.ts';
+	import './integrations.css';
 
 	let { targets }: { targets: IntegrationTargets } = $props();
 
@@ -120,8 +121,8 @@
 	]);
 </script>
 
-{#snippet nameCell(x: Target)}<span class="cell-stack"
-		><span class="channel-name">{x.name}</span><span class="cell-sub" data-testid="channel-service"
+{#snippet nameCell(x: Target)}<span class="integration-cell"
+		><span class="integration-name">{x.name}</span><span class="integration-sub" data-testid="channel-service"
 			>{serviceName(x.kind)}</span
 		></span
 	>{/snippet}
@@ -174,16 +175,16 @@
 			>{tf('channels.ui.add_short', 'Add channel')}</Button
 		>
 	{/snippet}
-	<div class="group-body" data-search-skip>
+	<div class="integration-body" data-search-skip>
 		{#if !channels.length}
-			<p class="state">
+			<p class="integration-state">
 				{tf(
 					'channels.ui.none',
 					'No channels yet. Add one to get alerts and help requests where your team already reads.'
 				)}
 			</p>
 		{:else}
-			<div class="channels-table">
+			<div class="integration-table">
 				<Table
 					rows={channels}
 					{columns}
@@ -225,36 +226,3 @@
 		}}
 	/>
 {/if}
-
-<style>
-	.group-body {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
-		padding: var(--space-3) var(--row-pad-x);
-		min-width: 0;
-	}
-	.state {
-		margin: 0;
-		color: var(--text-muted);
-	}
-	.cell-stack {
-		display: flex;
-		flex-direction: column;
-		min-width: 0;
-	}
-	.channel-name {
-		font-weight: var(--strong);
-	}
-	.cell-sub {
-		color: var(--text-muted);
-		font-size: var(--text-sm);
-	}
-	.channels-table :global(td.col-name),
-	.channels-table :global(th.col-name) {
-		min-width: 18ch;
-	}
-	.channels-table :global(.time) {
-		white-space: nowrap;
-	}
-</style>

@@ -63,48 +63,24 @@ export const STEP_DEFS: Readonly<Record<string, StepDef>> = {
 	transform_delay: { cat: 'transform', key: 'fleet.node_delay', label: 'Delay' }
 };
 
-/** The step list's groups: heading key and the steps, in the old order */
-export const STEP_GROUPS: readonly { cat: StepCategory; key: string; types: string[] }[] = [
-	{
-		cat: 'trigger',
-		key: 'fleet.node_triggers',
-		types: ['trigger_manual', 'trigger_schedule', 'trigger_event', 'trigger_wazuh_alert']
-	},
-	{
-		cat: 'condition',
-		key: 'fleet.node_conditions',
-		types: ['cond_os', 'cond_threshold', 'cond_time_window']
-	},
-	{
-		cat: 'action',
-		key: 'fleet.node_actions',
-		types: [
-			'action_script',
-			'action_install',
-			'action_restart',
-			'action_file_deploy',
-			'action_message',
-			'action_end_sessions',
-			'action_block_sessions',
-			'action_lock',
-			'action_isolate',
-			'action_release',
-			'action_wazuh_ar'
-		]
-	},
-	{ cat: 'result', key: 'fleet.node_results', types: ['result_log', 'result_alert', 'result_chain'] },
-	{
-		cat: 'transform',
-		key: 'fleet.node_transforms',
-		types: ['transform_parse', 'transform_filter', 'transform_delay']
-	}
-];
-
-const CATS: readonly string[] = ['trigger', 'condition', 'action', 'result', 'transform'];
+/** The step list's groups: heading key and the steps, in the order of STEP_DEFS */
+export const STEP_GROUPS = (
+	[
+		['trigger', 'fleet.node_triggers'],
+		['condition', 'fleet.node_conditions'],
+		['action', 'fleet.node_actions'],
+		['result', 'fleet.node_results'],
+		['transform', 'fleet.node_transforms']
+	] as const
+).map(([cat, key]) => ({
+	cat,
+	key,
+	types: Object.keys(STEP_DEFS).filter((type) => STEP_DEFS[type]?.cat === cat)
+}));
 
 /** A node's category as drawn; anything unknown draws as an action, as before */
 export function drawnCategory(node: Pick<WorkflowNode, 'category'>): StepCategory {
-	return (CATS.includes(node.category) ? node.category : 'action') as StepCategory;
+	return STEP_GROUPS.find((g) => g.cat === node.category)?.cat ?? 'action';
 }
 
 export const STEP_W = 180;

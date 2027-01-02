@@ -20,6 +20,7 @@
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import { openPopup } from '#lib/ui/popups.svelte.ts';
+	import { closeOnLeave } from '#lib/util/popup-close.ts';
 
 	interface Props {
 		/** The fields whose values the account sees */
@@ -145,29 +146,7 @@
 		popup?.querySelector<HTMLElement>('select, input, button')?.focus();
 	}
 
-	$effect(() => {
-		if (!open) return;
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== 'Escape') return;
-			e.preventDefault();
-			close(true);
-		};
-		const onDown = (e: PointerEvent) => {
-			if (anchor && e.target instanceof Node && !anchor.contains(e.target)) close();
-		};
-		const onFocus = (e: FocusEvent) => {
-			const to = e.target;
-			if (anchor && to instanceof Node && !anchor.contains(to) && !to.contains(anchor)) close();
-		};
-		document.addEventListener('keydown', onKey);
-		document.addEventListener('pointerdown', onDown, true);
-		document.addEventListener('focusin', onFocus);
-		return () => {
-			document.removeEventListener('keydown', onKey);
-			document.removeEventListener('pointerdown', onDown, true);
-			document.removeEventListener('focusin', onFocus);
-		};
-	});
+	$effect(() => (open ? closeOnLeave(() => anchor, close) : undefined));
 
 	$effect(() => () => release?.());
 

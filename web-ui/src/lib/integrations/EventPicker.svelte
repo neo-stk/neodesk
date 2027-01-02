@@ -12,6 +12,7 @@
 	import FormSection from '#lib/ui/FormSection.svelte';
 	import { groupEvents, groupState, setGroup, toggleEvent } from './webhooks.ts';
 	import { eventGroupLabel, eventLabel } from './words.ts';
+	import './integrations.css';
 
 	let {
 		id,
@@ -37,9 +38,9 @@
 </script>
 
 <FormSection title={tf('webhooks.events', 'Events')} id="{uid}-events">
-	<p class="section-hint">{hint}</p>
+	<p class="integration-hint">{hint}</p>
 	{@render top?.()}
-	{#if error}<p class="field-error" role="alert">{error}</p>{/if}
+	{#if error}<p class="integration-error" role="alert">{error}</p>{/if}
 	<div class="event-groups" {id}>
 		{#each groups as g (g.id)}
 			{@const gs = groupState(selected, g)}
@@ -87,17 +88,6 @@
 </FormSection>
 
 <style>
-	.section-hint {
-		margin: 0;
-		max-width: var(--measure);
-		color: var(--text-muted);
-		font-size: var(--text-sm);
-	}
-	.field-error {
-		margin: 0;
-		color: var(--danger-text, var(--danger));
-		font-size: var(--text-sm);
-	}
 	.event-groups {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));

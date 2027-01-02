@@ -177,6 +177,20 @@
 	]);
 </script>
 
+{#snippet limit(label: string, get: () => number | null, set: (n: number | null) => void)}
+	<Field label={t(label)} width="short">
+		{#snippet children(f)}<Input
+				{...f}
+				type="number"
+				min={1}
+				max={FENCE_LIMITS.max}
+				step={1}
+				disabled={!canEdit || !canIsolate}
+				bind:value={get, set}
+			/>{/snippet}
+	</Field>
+{/snippet}
+
 {#snippet timeCell(e: AutoResponseEntry)}<Time value={e.created_at} />{/snippet}
 {#snippet deviceCell(e: AutoResponseEntry)}{e.device_id || '–'}{/snippet}
 {#snippet actionCell(e: AutoResponseEntry)}<span class="mono">{e.action}</span>{#if e.until}<span
@@ -206,39 +220,21 @@
 			/>
 			{#if needsIsolate}<p class="hint">{needsIsolate}</p>{/if}
 			<div class="row">
-				<Field label={t('auto_response.per_hour')} width="short">
-					{#snippet children(f)}<Input
-							{...f}
-							type="number"
-							min={1}
-							max={FENCE_LIMITS.max}
-							step={1}
-							disabled={!canEdit || !canIsolate}
-							bind:value={perHour}
-						/>{/snippet}
-				</Field>
-				<Field label={t('auto_response.per_org')} width="short">
-					{#snippet children(f)}<Input
-							{...f}
-							type="number"
-							min={1}
-							max={FENCE_LIMITS.max}
-							step={1}
-							disabled={!canEdit || !canIsolate}
-							bind:value={perOrg}
-						/>{/snippet}
-				</Field>
-				<Field label={t('auto_response.per_source')} width="short">
-					{#snippet children(f)}<Input
-							{...f}
-							type="number"
-							min={1}
-							max={FENCE_LIMITS.max}
-							step={1}
-							disabled={!canEdit || !canIsolate}
-							bind:value={perSource}
-						/>{/snippet}
-				</Field>
+				{@render limit(
+					'auto_response.per_hour',
+					() => perHour,
+					(n) => (perHour = n)
+				)}
+				{@render limit(
+					'auto_response.per_org',
+					() => perOrg,
+					(n) => (perOrg = n)
+				)}
+				{@render limit(
+					'auto_response.per_source',
+					() => perSource,
+					(n) => (perSource = n)
+				)}
 			</div>
 			{#if canEdit && canIsolate}
 				<div class="buttons">
@@ -262,39 +258,21 @@
 			<h3 id="actions-title">{t('auto_response.actions_title')}</h3>
 			<p class="hint">{t('auto_response.actions_hint')}</p>
 			<div class="row">
-				<Field label={t('auto_response.actions_per_hour')} width="short">
-					{#snippet children(f)}<Input
-							{...f}
-							type="number"
-							min={1}
-							max={FENCE_LIMITS.max}
-							step={1}
-							disabled={!canEdit || !canIsolate}
-							bind:value={actionsPerHour}
-						/>{/snippet}
-				</Field>
-				<Field label={t('auto_response.actions_per_org')} width="short">
-					{#snippet children(f)}<Input
-							{...f}
-							type="number"
-							min={1}
-							max={FENCE_LIMITS.max}
-							step={1}
-							disabled={!canEdit || !canIsolate}
-							bind:value={actionsPerOrg}
-						/>{/snippet}
-				</Field>
-				<Field label={t('auto_response.actions_per_source')} width="short">
-					{#snippet children(f)}<Input
-							{...f}
-							type="number"
-							min={1}
-							max={FENCE_LIMITS.max}
-							step={1}
-							disabled={!canEdit || !canIsolate}
-							bind:value={actionsPerSource}
-						/>{/snippet}
-				</Field>
+				{@render limit(
+					'auto_response.actions_per_hour',
+					() => actionsPerHour,
+					(n) => (actionsPerHour = n)
+				)}
+				{@render limit(
+					'auto_response.actions_per_org',
+					() => actionsPerOrg,
+					(n) => (actionsPerOrg = n)
+				)}
+				{@render limit(
+					'auto_response.actions_per_source',
+					() => actionsPerSource,
+					(n) => (actionsPerSource = n)
+				)}
 			</div>
 			{#if needsIsolate}<p class="hint">{needsIsolate}</p>{/if}
 			{#if canEdit && canIsolate}

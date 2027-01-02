@@ -37,6 +37,7 @@
 	import type { IntegrationTargets } from './targets.svelte.ts';
 	import { KIND_WEBHOOK, urlHost } from './webhooks.ts';
 	import { errorText } from '#lib/util/error-text.ts';
+	import './integrations.css';
 
 	let { targets }: { targets: IntegrationTargets } = $props();
 
@@ -140,8 +141,9 @@
 	]);
 </script>
 
-{#snippet nameCell(x: Target)}<span class="cell-stack"
-		><span class="hook-name">{x.name}</span><span class="cell-sub mono">{urlHost(x.url)}</span></span
+{#snippet nameCell(x: Target)}<span class="integration-cell"
+		><span class="integration-name">{x.name}</span><span class="integration-sub mono">{urlHost(x.url)}</span
+		></span
 	>{/snippet}
 
 {#snippet eventsCell(x: Target)}<span title={x.events.join('\n')}>{eventCount(x.events.length)}</span
@@ -192,16 +194,16 @@
 			>{tf('webhooks.add', 'Add webhook')}</Button
 		>
 	{/snippet}
-	<div class="group-body" data-search-skip>
+	<div class="integration-body" data-search-skip>
 		{#if !hooks.length}
-			<p class="state">
+			<p class="integration-state">
 				{tf(
 					'webhooks.none',
 					'No webhooks yet. Add one to send events to a chat bot, a script or another system.'
 				)}
 			</p>
 		{:else}
-			<div class="webhooks-table">
+			<div class="integration-table">
 				<Table
 					rows={hooks}
 					{columns}
@@ -253,36 +255,3 @@
 		}}
 	/>
 {/if}
-
-<style>
-	.group-body {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
-		padding: var(--space-3) var(--row-pad-x);
-		min-width: 0;
-	}
-	.state {
-		margin: 0;
-		color: var(--text-muted);
-	}
-	.cell-stack {
-		display: flex;
-		flex-direction: column;
-		min-width: 0;
-	}
-	.hook-name {
-		font-weight: var(--strong);
-	}
-	.cell-sub {
-		color: var(--text-muted);
-		font-size: var(--text-sm);
-	}
-	.webhooks-table :global(td.col-name),
-	.webhooks-table :global(th.col-name) {
-		min-width: 18ch;
-	}
-	.webhooks-table :global(.time) {
-		white-space: nowrap;
-	}
-</style>

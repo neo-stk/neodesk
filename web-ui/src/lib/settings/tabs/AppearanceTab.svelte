@@ -70,6 +70,7 @@
 	import ShowWhen from '#lib/ui/ShowWhen.svelte';
 	import States from '#lib/ui/States.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
+	import { confirmDiscard } from '#lib/settings/discard.ts';
 	import { confirm, prompt } from '#lib/ui/dialogs.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import ChangesBar from '#lib/ui/settings/ChangesBar.svelte';
@@ -120,13 +121,7 @@
 
 	/** An action that replaces the appearance: unsaved changes go, so ask first */
 	async function mayDrop(): Promise<boolean> {
-		if (!draft.dirty) return true;
-		return confirm({
-			title: tf('settings.page.discard_title', 'Discard unsaved changes?'),
-			message: tf('settings.page.discard_message', 'The changes on this page are not saved yet.'),
-			confirmLabel: tf('settings.page.discard_confirm', 'Discard changes'),
-			danger: true
-		});
+		return !draft.dirty || confirmDiscard();
 	}
 
 	/* ── Theme and colours ── */

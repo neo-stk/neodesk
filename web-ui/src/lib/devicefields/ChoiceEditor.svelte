@@ -14,6 +14,7 @@
 	import Input from '#lib/ui/Input.svelte';
 	import { ICONS } from '#lib/util/icons.ts';
 	import { newChoiceKey, type ChoiceDraft, type Limits } from './model.ts';
+	import { moved } from '#lib/util/lists.ts';
 
 	interface Props {
 		id: string;
@@ -36,10 +37,7 @@
 	async function move(i: number, delta: number) {
 		const to = i + delta;
 		if (to < 0 || to >= choices.length) return;
-		const next = [...choices];
-		const [one] = next.splice(i, 1);
-		if (one) next.splice(to, 0, one);
-		choices = next;
+		choices = moved(choices, i, delta);
 		await tick();
 		// The focus stays on the button that moved the row, unless it is gone at the end of the list
 		const btn = document.querySelector<HTMLButtonElement>(

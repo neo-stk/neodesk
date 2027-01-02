@@ -8,7 +8,7 @@
  * server, `flow` in a .bdflow file); the shapes stay as they were.
  */
 
-import type { CanvasPort } from './NodeCanvas.svelte';
+import type { CanvasPort, PortRef } from './NodeCanvas.svelte';
 
 export type NodeCategory = 'sources' | 'processing' | 'outputs';
 
@@ -260,12 +260,6 @@ export function wireEnd(node: Pick<FlowNode, 'type' | 'x' | 'y'>, port: string):
 	if (port === 'in') return { x: node.x, y: node.y + NODE_H / 2 };
 	const p = nodePorts(node.type).find((q) => q.dir === 'out' && q.name === port);
 	return p ? { x: node.x + p.x, y: node.y + p.y } : { x: node.x + NODE_W, y: node.y + NODE_H / 2 };
-}
-
-export interface PortRef {
-	node: string;
-	port: string;
-	dir: 'in' | 'out';
 }
 
 /**

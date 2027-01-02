@@ -19,7 +19,7 @@
   address scrolls to the part and marks it.
 -->
 <script lang="ts">
-	import { tick, untrack } from 'svelte';
+	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import {
 		getDetections,
@@ -42,9 +42,7 @@
 		stateSince,
 		targetState
 	} from '#lib/people/forwarding.ts';
-	import { highlight, whenPresent, findTarget } from '#lib/settings/reveal.ts';
-	import { REVEAL_EVENT } from '#lib/settings/reveal-event.ts';
-	import { decodeHash } from '#lib/settings/tabs.ts';
+	import { followHash } from '#lib/settings/follow.svelte.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Facts from '#lib/ui/Facts.svelte';
@@ -301,34 +299,7 @@
 		});
 	});
 
-	let following: AbortController | null = null;
-	async function follow(hash: string) {
-		following?.abort();
-		following = null;
-		if (!hash || hash === '#') return;
-		const ctrl = new AbortController();
-		following = ctrl;
-		const el = await whenPresent(decodeHash(hash), ctrl.signal);
-		if (!el || ctrl.signal.aborted) return;
-		await tick();
-		highlight(el);
-	}
-	$effect(() => {
-		const hash = page.url.hash;
-		untrack(() => void follow(hash));
-	});
-	$effect(() => {
-		const again = (e: Event) => {
-			const id = (e as CustomEvent<unknown>).detail;
-			const el = typeof id === 'string' ? findTarget(id) : null;
-			if (el) highlight(el);
-		};
-		window.addEventListener(REVEAL_EVENT, again);
-		return () => {
-			window.removeEventListener(REVEAL_EVENT, again);
-			following?.abort();
-		};
-	});
+	followHash(() => page.url.hash);
 </script>
 
 {#snippet nameCell(x: Target)}<span class="target-name">{x.name}</span><span class="cell-sub addr-sub mono"

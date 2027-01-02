@@ -494,10 +494,6 @@ export function firingAlerts<A extends AlertLike>(alerts: readonly A[]): A[] {
 		.map((x) => x.a);
 }
 
-export function severityTone(s: Severity): 'danger' | 'warning' | 'neutral' {
-	return s === 'critical' ? 'danger' : s === 'warning' ? 'warning' : 'neutral';
-}
-
 /* ── Linked devices ── */
 
 export function peerOnline(p: { live_online?: boolean; status?: string }): boolean {

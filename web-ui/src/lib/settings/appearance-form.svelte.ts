@@ -362,19 +362,9 @@ export class AppearanceForm {
 		return this.draft.values[PICTURES[field].upload] ? (this.files[field] ?? null) : null;
 	}
 
-	/** Pick a logo file: Save uploads it; the current logo stays until then */
-	pickLogo(file: File | null): void {
-		this.pickPicture('logo_url', file);
-	}
-
-	/** The logo file still waits for Save (Discard takes the name away) */
-	get pendingLogo(): File | null {
-		return this.pending('logo_url');
-	}
-
 	/** A logo file waits for Save that the client app cannot take: it keeps its own logo */
 	get logoUnfitForClient(): boolean {
-		const logo = this.pendingLogo;
+		const logo = this.pending('logo_url');
 		return !!logo && !!this.#extra && checkLogo(logo) !== null;
 	}
 
@@ -449,7 +439,7 @@ export class AppearanceForm {
 		const values = this.draft.values;
 		if (changed('app_name')) out.company_name = String(values.app_name ?? '').trim();
 		if (changed('colors.accent_blue')) out.accent_color = String(values['colors.accent_blue'] ?? '').trim();
-		const logo = this.pendingLogo;
+		const logo = this.pending('logo_url');
 		// A file picked before the logo became a text, an icon or SVG code is no logo of the brand
 		if (logo && checkLogo(logo) === null && values.logo_type === 'image')
 			out.logo = logoFromDataUrl(await readDataUrl(logo), logo.type);
@@ -481,7 +471,7 @@ export class AppearanceForm {
 		// What the server would refuse, said at its row before anything is sent
 		if (brandingChanged) {
 			const problems = Object.entries(
-				appearanceProblems(this.values, this.saved, { pendingLogo: !!this.pendingLogo })
+				appearanceProblems(this.values, this.saved, { pendingLogo: !!this.pending('logo_url') })
 			);
 			this.#setRefused(
 				problems.map(([field, key]) => [field, t(key)]),
