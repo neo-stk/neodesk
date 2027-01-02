@@ -48,8 +48,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
+	"github.com/neo-stk/neodesk/neodesk-server/console/updater"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/files"
 )
 
 var reBinary = regexp.MustCompile(`^neodesk-server-([a-z0-9]+)-([a-z0-9]+)(\.exe)?$`)

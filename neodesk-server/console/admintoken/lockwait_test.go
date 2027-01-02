@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // The token sweep runs at least once a minute. With no token due and

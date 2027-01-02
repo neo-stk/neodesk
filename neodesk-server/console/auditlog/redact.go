@@ -6,7 +6,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
 )
 
 // The helpers in this file take text as JavaScript sees it: white space is

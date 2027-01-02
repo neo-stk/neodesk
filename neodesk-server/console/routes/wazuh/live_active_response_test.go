@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
-	core "github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/routetest"
+	core "github.com/neo-stk/neodesk/neodesk-server/console/wazuh"
 )
 
 // liveActiveResponse runs Wazuh's active response on the live agent

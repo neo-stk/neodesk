@@ -14,7 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sqliteuri"
 	_ "modernc.org/sqlite" // the SQLite driver
 )
 

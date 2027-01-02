@@ -3,7 +3,7 @@ package signal
 import (
 	"log"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // revokeBannedPeerAccess removes the access state that this package can revoke

@@ -1,8 +1,8 @@
 package mail
 
 import (
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 )
 
 // The stored SMTP configuration is JSON that a request wrote almost

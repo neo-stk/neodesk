@@ -23,10 +23,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ws/wstest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ws"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ws/wstest"
 )
 
 // fakeClock is the clock of the Node oracle: time moves only when a test

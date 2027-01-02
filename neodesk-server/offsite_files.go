@@ -14,15 +14,15 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/managedconfig"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/settingsbackup"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto/devicevault"
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/hub"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	consoleconfig "github.com/neo-stk/neodesk/neodesk-server/console/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
+	"github.com/neo-stk/neodesk/neodesk-server/console/managedconfig"
+	"github.com/neo-stk/neodesk/neodesk-server/console/recordings"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/settingsbackup"
+	"github.com/neo-stk/neodesk/neodesk-server/console/serverinfo"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto/devicevault"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/hub"
 )
 
 const (

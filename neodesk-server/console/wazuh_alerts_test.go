@@ -12,13 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/maintenance"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
+	"github.com/neo-stk/neodesk/neodesk-server/console/alerts"
+	"github.com/neo-stk/neodesk/neodesk-server/console/auditlog"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/maintenance"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh"
 )
 
 // wazuhConsole is a console on a migrated database.

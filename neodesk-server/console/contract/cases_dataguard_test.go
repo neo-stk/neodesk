@@ -5,7 +5,7 @@ package contract_test
 import (
 	"net/url"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/contract"
+	"github.com/neo-stk/neodesk/neodesk-server/console/contract"
 )
 
 // Data guard: the policy and event routes people use, and at the end the

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/clientrelease"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
+	"github.com/neo-stk/neodesk/neodesk-server/console/clientrelease"
+	"github.com/neo-stk/neodesk/neodesk-server/console/companionreleases"
+	"github.com/neo-stk/neodesk/neodesk-server/console/safepath"
 )
 
 // LatestAlias is the tag of the newest generic release in the address of

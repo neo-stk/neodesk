@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/access"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // The bell of the web app tells staff when the person at a computer opens

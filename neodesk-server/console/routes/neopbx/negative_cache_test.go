@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	core "github.com/neodeskapp/neodesk/neodesk-server/console/neopbx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	core "github.com/neo-stk/neodesk/neodesk-server/console/neopbx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // TestExtensionOfCachesNegativeLookups verifies #948:

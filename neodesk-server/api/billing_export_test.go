@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
-	"github.com/neodeskapp/neodesk/neodesk-server/timesync"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/serverzone"
+	"github.com/neo-stk/neodesk/neodesk-server/timesync"
 )
 
 // TestBillingExportNamesTheBillingDay: an export's file name carries the

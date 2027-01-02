@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // A save of a connection's settings (#1110): it waits for a setup that is

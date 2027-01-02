@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/fixedpath"
 )
 
 // The first account. EnsureDefaultAdmin runs once at start.

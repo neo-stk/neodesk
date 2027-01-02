@@ -5,11 +5,11 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/brandmode"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
-	"github.com/neodeskapp/neodesk/neodesk-server/gate"
+	"github.com/neo-stk/neodesk/neodesk-server/brandmode"
+	"github.com/neo-stk/neodesk/neodesk-server/console/branding"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/middleware"
+	"github.com/neo-stk/neodesk/neodesk-server/gate"
 )
 
 // requestBody is req.body as the branding service reads it: the JSON the

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // HTTPS-8: requests that come through a proxy TRUST_PROXY does not trust

@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sqliteuri"
 )
 
 // PrivateTable holds what the server makes itself and can make again: the

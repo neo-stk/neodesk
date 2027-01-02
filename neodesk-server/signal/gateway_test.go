@@ -3,7 +3,7 @@ package signal
 import (
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
 )
 
 func TestParseDefaultGateway(t *testing.T) {

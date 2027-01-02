@@ -6,7 +6,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // decodeUTF16 turns UTF-16 bytes into text. A single byte at the end is

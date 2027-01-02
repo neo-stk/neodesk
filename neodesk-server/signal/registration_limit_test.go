@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
-	"github.com/neodeskapp/neodesk/neodesk-server/ratelimit"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/ratelimit"
 )
 
 func TestRegisterPkForNewIDsIsRateLimited(t *testing.T) {

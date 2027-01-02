@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/meshcentral"
+	"github.com/neo-stk/neodesk/neodesk-server/meshcentral"
 )
 
 // maxPendingEnrollments is the most requests the enrollment queue takes

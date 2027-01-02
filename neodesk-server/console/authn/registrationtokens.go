@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // NoteRegistrationToken is the note of a device token the console's device

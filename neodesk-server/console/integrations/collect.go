@@ -8,7 +8,7 @@ import (
 
 	"database/sql"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // Many alerts of one rule within a short time are collected: CollectAfter

@@ -11,9 +11,9 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/branding"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // The vectors are what services/scheduledBackupService.js answered

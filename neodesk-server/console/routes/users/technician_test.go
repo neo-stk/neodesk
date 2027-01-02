@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/routetest"
 )
 
 // The user groups list fills the folder, group and strategy dialogs of All

@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
+	"github.com/neo-stk/neodesk/neodesk-server/serverzone"
 )
 
 // relayMeta tracks operator session options for a pending relay ID.

@@ -2,7 +2,7 @@
 
 package contract_test
 
-import "github.com/neodeskapp/neodesk/neodesk-server/console/contract"
+import "github.com/neo-stk/neodesk/neodesk-server/console/contract"
 
 // Paused and muted alert rules (console/routes/automation, snooze.go).
 // These routes came with the Go console; their goldens were recorded from

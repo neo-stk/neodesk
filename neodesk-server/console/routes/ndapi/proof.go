@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
+	"github.com/neo-stk/neodesk/neodesk-server/cluster"
+	"github.com/neo-stk/neodesk/neodesk-server/console/authn"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
 
 // The Ed25519 proof of possession a device can send with its registration

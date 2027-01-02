@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/hub"
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/hub"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/wire"
 )
 
 // Store keeps sites, tokens and nodes in maps.

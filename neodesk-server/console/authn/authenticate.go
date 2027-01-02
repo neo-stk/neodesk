@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/api"
+	"github.com/neo-stk/neodesk/neodesk-server/console/auditlog"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // WithClientAddress returns ctx naming the address a sign-in comes from

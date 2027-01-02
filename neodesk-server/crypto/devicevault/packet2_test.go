@@ -7,7 +7,7 @@ import (
 
 	"golang.org/x/crypto/nacl/secretbox"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto/hybrid"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto/hybrid"
 )
 
 // openPacket2 is the device's side (docs/hybrid-encryption.md, The packet).

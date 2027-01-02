@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 func TestMergeAddressBookJSON(t *testing.T) {

@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 )
 
 // The language files are JSON that the web console reads back as JSON, so

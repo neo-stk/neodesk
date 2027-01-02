@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
-	"github.com/neodeskapp/neodesk/neodesk-server/sites"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/wire"
+	"github.com/neo-stk/neodesk/neodesk-server/sites"
 )
 
 // TestOnlyAskedProbesAreStored: a node's probe result is stored, with the

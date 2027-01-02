@@ -17,8 +17,8 @@ import (
 
 	"encoding/binary"
 	"github.com/coder/websocket"
-	"github.com/neodeskapp/neodesk/neodesk-server/audit"
-	"github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neo-stk/neodesk/neodesk-server/audit"
+	"github.com/neo-stk/neodesk/neodesk-server/events"
 )
 
 // coreRetryFirst and coreRetryMost are the pauses before an agent that

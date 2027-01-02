@@ -1,6 +1,6 @@
 package backup
 
-import "github.com/neodeskapp/neodesk/neodesk-server/console/branding"
+import "github.com/neo-stk/neodesk/neodesk-server/console/branding"
 
 // oldArchiveNames are the members a manifest, goserver/data.json and a
 // settings snapshot of format version 1 (before NeoDesk 4.0.0) named in

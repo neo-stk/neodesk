@@ -2,14 +2,14 @@ package activity_test
 
 import (
 	"context"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/rolegrant"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/rolegrant"
 	"net/http"
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/routetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // TestReadRoutesKeepToTheScope: an account limited to some devices finds

@@ -4,8 +4,8 @@ import (
 	"log"
 	"net"
 
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
-	"github.com/neodeskapp/neodesk/neodesk-server/serverkey"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/serverkey"
 )
 
 // SetServerKeyCheck sets the check of the licence_key that punch-hole

@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ws"
 )
 
 // The limits of the sockets (DECISIONS A56). A limit on sockets per

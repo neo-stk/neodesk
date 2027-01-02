@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // Request bodies reach this package as decoded JSON (nil, bool, float64,

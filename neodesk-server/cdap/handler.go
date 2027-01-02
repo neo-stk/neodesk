@@ -12,12 +12,12 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/audit"
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/events"
-	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
+	"github.com/neo-stk/neodesk/neodesk-server/audit"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/events"
+	"github.com/neo-stk/neodesk/neodesk-server/renamed"
 )
 
 // deviceIDPattern is the form of a device id the REST routes of a CDAP

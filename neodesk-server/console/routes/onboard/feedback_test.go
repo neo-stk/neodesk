@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // quickSupportBy opens a quick support session of role on device, with

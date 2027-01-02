@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/logging"
 )
 
 // failure is the JSON of an error answer.

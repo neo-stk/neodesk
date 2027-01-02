@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
+	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/catalogue"
 )
 
 func mustEncode(t *testing.T, ev integrations.Event, in Input) []byte {

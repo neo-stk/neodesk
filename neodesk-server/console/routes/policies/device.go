@@ -3,9 +3,9 @@ package policies
 import (
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapipath"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 )
 
 // devicePolicy answers GET /api/nd/device-policy: the policy of the

@@ -7,8 +7,8 @@ import (
 	"io"
 	"strconv"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/anylist"
 )
 
 // The rows that go straight into the database: devices, help requests,

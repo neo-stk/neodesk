@@ -23,7 +23,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/wait"
 )
 
 // Mesh carries calls between the pods of an installation: one pod asks the

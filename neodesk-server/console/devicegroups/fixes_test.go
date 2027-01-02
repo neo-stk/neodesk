@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
 )
 
 // The bugs of BUGS.md that this package fixed, each with the behaviour the

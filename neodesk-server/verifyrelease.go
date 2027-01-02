@@ -10,7 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
+	"github.com/neo-stk/neodesk/neodesk-server/console/updater"
 )
 
 const verifyReleaseUsage = "verify-release --manifest FILE --signature FILE [--name ASSET] BINARY   check a downloaded binary against its release's signed manifest\n" +

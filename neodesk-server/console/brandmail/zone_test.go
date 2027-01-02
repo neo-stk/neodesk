@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
+	"github.com/neo-stk/neodesk/neodesk-server/serverzone"
 )
 
 // A reader without a time zone, or with one the server can't load, reads

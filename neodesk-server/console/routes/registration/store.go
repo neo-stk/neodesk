@@ -8,8 +8,8 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // getSetting is db.getSetting: the value of a console setting as the

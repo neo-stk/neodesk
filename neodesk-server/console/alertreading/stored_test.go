@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
+	"github.com/neo-stk/neodesk/neodesk-server/humanize"
 )
 
 // A reading kept in the alert history comes back as the same text the

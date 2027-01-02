@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/poweredby"
+	"github.com/neo-stk/neodesk/neodesk-server/console/poweredby"
 )
 
 // The "use HTTPS" page ends with the "Powered by NeoDesk" line when the

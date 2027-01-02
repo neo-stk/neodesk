@@ -8,9 +8,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/hub"
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/hub"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/wire"
 )
 
 // world is two sites with their nodes and the devices at them.

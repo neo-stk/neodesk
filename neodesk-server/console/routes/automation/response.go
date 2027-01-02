@@ -6,10 +6,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	wazuhroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/wazuh"
+	"github.com/neo-stk/neodesk/neodesk-server/api"
+	"github.com/neo-stk/neodesk/neodesk-server/console/alerts"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	wazuhroutes "github.com/neo-stk/neodesk/neodesk-server/console/routes/wazuh"
 )
 
 // The fence of automatic isolation and the log of automatic responses

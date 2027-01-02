@@ -17,7 +17,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/testports"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/testports"
 )
 
 // valkeyURL is the address of the test Valkey; the test is skipped without

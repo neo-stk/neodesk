@@ -12,13 +12,13 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/cli"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
-	"github.com/neodeskapp/neodesk/neodesk-server/migrate"
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/agent"
+	"github.com/neo-stk/neodesk/neodesk-server/cli"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	consoleconfig "github.com/neo-stk/neodesk/neodesk-server/console/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console/updater"
+	"github.com/neo-stk/neodesk/neodesk-server/logging"
+	"github.com/neo-stk/neodesk/neodesk-server/migrate"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/agent"
 )
 
 // subcommand is a command of neodesk-server besides running the

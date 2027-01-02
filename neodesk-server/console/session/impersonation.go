@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/session/cookie"
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/session/cookie"
+	"github.com/neo-stk/neodesk/neodesk-server/logging"
 )
 
 // Impersonation ("Sign in as"): an admin views the console as another

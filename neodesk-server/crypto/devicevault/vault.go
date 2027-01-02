@@ -32,7 +32,7 @@ import (
 	"io"
 	"path/filepath"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/keyfile"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/keyfile"
 )
 
 // KeyFileName is the key's file in the folder of the server's key pair.

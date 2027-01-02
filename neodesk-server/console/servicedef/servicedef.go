@@ -15,7 +15,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // Result is what a check did, as the console's answers show it:

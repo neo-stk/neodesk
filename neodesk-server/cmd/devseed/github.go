@@ -22,7 +22,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
+	"github.com/neo-stk/neodesk/neodesk-server/console/updater"
 )
 
 // github: the test stack's stand-in for GitHub. The stack points

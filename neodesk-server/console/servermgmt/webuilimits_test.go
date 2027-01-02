@@ -3,7 +3,7 @@ package servermgmt
 import (
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/webuilimits"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/webuilimits"
 )
 
 // The console checks files against the same limits and names them in

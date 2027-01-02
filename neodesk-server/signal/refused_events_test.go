@@ -3,10 +3,10 @@ package signal
 import (
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/events"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/events"
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 )
 
 // TestRefusedSessionsReachTheBus: a session the server refuses, because

@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/cluster"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // tfaSession is a sign-in that waits for its second factor, with the

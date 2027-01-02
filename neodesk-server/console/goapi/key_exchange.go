@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto"
 )
 
 // KeyExchange is the answer of GET and PUT /api/key-exchange: the oldest

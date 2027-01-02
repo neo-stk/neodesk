@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/managedconfig"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
+	"github.com/neo-stk/neodesk/neodesk-server/console/managedconfig"
+	"github.com/neo-stk/neodesk/neodesk-server/console/serverinfo"
 )
 
 // placeholder is a __KEY__ the installers fill when they write the

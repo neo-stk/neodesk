@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
 )
 
 func TestUpstreamErrorThatIsNoText(t *testing.T) {

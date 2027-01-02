@@ -3,18 +3,18 @@ package devicefields
 import (
 	"bytes"
 	"fmt"
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
+	"github.com/neo-stk/neodesk/neodesk-server/humanize"
 	"io"
 	"net/http"
 	"sort"
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
-	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
+	"github.com/neo-stk/neodesk/neodesk-server/console/devicefields"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/middleware"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/textlist"
+	"github.com/neo-stk/neodesk/neodesk-server/serverzone"
 )
 
 // The CSV export and import of values (devicefields.ReadCSV and

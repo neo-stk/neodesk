@@ -4,7 +4,7 @@ import (
 	"context"
 	"strconv"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // The settings of the fence of automatic isolation, in the console's

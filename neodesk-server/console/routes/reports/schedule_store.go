@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/reportschedule"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/reportschedule"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // A schedule mails a saved report to a list of recipients every day, week

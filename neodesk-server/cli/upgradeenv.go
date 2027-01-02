@@ -9,10 +9,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
+	"github.com/neo-stk/neodesk/neodesk-server/console/serverinfo"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/envvar"
 )
 
 const upgradeEnvUsage = "Usage: neodesk-server upgrade-env --from FILE [--write] [--supervisor systemd|windows-service|docker]"

@@ -3,7 +3,7 @@ package branding
 import (
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
+	"github.com/neo-stk/neodesk/neodesk-server/console/weburl"
 )
 
 // validateBrandingURL checks the address of a logo, background or slide

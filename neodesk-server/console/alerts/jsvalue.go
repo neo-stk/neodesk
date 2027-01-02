@@ -3,7 +3,7 @@ package alerts
 import (
 	"math"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
 )
 
 // jsNumber is Number(v), with the error of jsString for a list or an

@@ -5,7 +5,7 @@ import (
 	"encoding/hex"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/codec"
+	"github.com/neo-stk/neodesk/neodesk-server/codec"
 )
 
 // The fuzz tests check properties of their own. The answers of the old

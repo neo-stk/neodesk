@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // The import of the chat of version 1 (A242, the lead's call on question

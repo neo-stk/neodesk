@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/catalogue"
 )
 
 var update = flag.Bool("update", false, "rewrite contrib/wazuh/pack and append the pack's version to versions.tsv")

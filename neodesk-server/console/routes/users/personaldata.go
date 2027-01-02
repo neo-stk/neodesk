@@ -9,15 +9,15 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/admintoken"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
-	fieldroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/devicefields"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/stepup"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/admintoken"
+	"github.com/neo-stk/neodesk/neodesk-server/console/authn"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapipath"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/recordings"
+	fieldroutes "github.com/neo-stk/neodesk/neodesk-server/console/routes/devicefields"
+	"github.com/neo-stk/neodesk/neodesk-server/console/stepup"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // Export and erasure of one account's personal data (user.personal_data):

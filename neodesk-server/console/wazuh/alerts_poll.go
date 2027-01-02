@@ -12,8 +12,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/devicenames"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/devicenames"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // The alert reader (B3, W67). Each connection with an indexer and the

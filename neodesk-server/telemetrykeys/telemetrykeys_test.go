@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto/devicevault"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto/devicevault"
 )
 
 // memStore is server_config and server_private with the database's semantics,

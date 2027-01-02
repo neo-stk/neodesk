@@ -181,7 +181,7 @@ func (f *fakeGitHub) serve(r *testRelease) {
 	}
 	release, _ := json.Marshal(map[string]any{
 		"tag_name": r.tag, "name": "NeoDesk " + r.version + "\nnotes", "draft": false, "prerelease": r.prerelease || r.branch == BranchDevelopment,
-		"published_at": "2026-11-18T10:00:00Z", "author": map[string]string{"login": "neodeskapp"}, "assets": assets,
+		"published_at": "2026-11-18T10:00:00Z", "author": map[string]string{"login": "neo-stk"}, "assets": assets,
 	})
 	if !r.prerelease {
 		f.on("GET https://api.github.com"+path, func(*http.Request) *http.Response { return respond(200, string(release), nil) })

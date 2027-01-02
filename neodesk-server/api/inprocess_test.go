@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
 )
 
 // consoleBridge is the identity the console's in-process calls carry.

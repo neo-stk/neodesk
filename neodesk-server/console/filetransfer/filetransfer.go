@@ -39,12 +39,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapipath"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/safepath"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/files"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/wait"
 )
 
 const (

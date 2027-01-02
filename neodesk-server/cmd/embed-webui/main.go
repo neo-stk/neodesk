@@ -22,13 +22,13 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
+	"github.com/neo-stk/neodesk/neodesk-server/humanize"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/embedfs"
+	"github.com/neo-stk/neodesk/neodesk-server/console/embedfs"
 )
 
 func main() {

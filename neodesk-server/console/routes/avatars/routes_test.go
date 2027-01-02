@@ -14,14 +14,14 @@ import (
 	"strings"
 	"testing"
 
-	avatarsvc "github.com/neodeskapp/neodesk/neodesk-server/console/avatars"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/avatars"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	avatarsvc "github.com/neo-stk/neodesk/neodesk-server/console/avatars"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/limits"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/avatars"
+	"github.com/neo-stk/neodesk/neodesk-server/console/session"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // world is the avatars group on a console database, with the session of

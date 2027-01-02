@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sourcetree"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sourcetree"
 )
 
 // Keys are the limits of limits.ts, each checked against its constant by

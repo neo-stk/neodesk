@@ -5,8 +5,8 @@ import (
 	"io/fs"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/managedconfig"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
+	"github.com/neo-stk/neodesk/neodesk-server/console/managedconfig"
+	"github.com/neo-stk/neodesk/neodesk-server/console/serverinfo"
 )
 
 // installerSubstKeys are the placeholders the installers fill, in the

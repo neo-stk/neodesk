@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
 )
 
 // ErrNoKeyRequest is a device without a new key that waits for approval.

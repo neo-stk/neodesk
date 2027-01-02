@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/brandmode"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/brandmode"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // The mail footer's contact takes the client branding's company, e-mail

@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // A team is a standing conversation that people with chat.teams_manage

@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // TestOnboardRedeemReturnsDatabaseBusyWhenLocked verifies that redeeming a

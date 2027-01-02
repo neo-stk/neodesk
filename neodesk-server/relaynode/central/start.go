@@ -6,10 +6,10 @@ import (
 	"net"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/hub"
-	"github.com/neodeskapp/neodesk/neodesk-server/signal"
-	"github.com/neodeskapp/neodesk/neodesk-server/sites"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/hub"
+	"github.com/neo-stk/neodesk/neodesk-server/signal"
+	"github.com/neo-stk/neodesk/neodesk-server/sites"
 )
 
 // Config sets up Start.

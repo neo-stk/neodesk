@@ -13,7 +13,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/avatars"
+	"github.com/neo-stk/neodesk/neodesk-server/console/avatars"
 )
 
 // inlineTypes are the pictures the console shows inside a conversation,

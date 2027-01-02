@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/pack"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/catalogue"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/pack"
 )
 
 // ErrPackBusy is a run refused because another run of the content pack

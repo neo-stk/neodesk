@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
 )
 
 // TestCDAPListsKeepToTheScope: the lists of the connected CDAP devices and

@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ws"
 )
 
 // SessionCheck is how often an open socket's session, permission, device

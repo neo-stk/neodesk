@@ -56,8 +56,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/i18n"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
+	"github.com/neo-stk/neodesk/neodesk-server/console/i18n"
+	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
 )
 
 // The kinds of channel.

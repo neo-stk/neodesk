@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
+	"github.com/neo-stk/neodesk/neodesk-server/console/weburl"
 )
 
 // certError is a certificate the client refuses. Its text is the one Node

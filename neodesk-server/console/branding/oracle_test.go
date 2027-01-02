@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/brandmode"
-	"github.com/neodeskapp/neodesk/neodesk-server/gate"
+	"github.com/neo-stk/neodesk/neodesk-server/brandmode"
+	"github.com/neo-stk/neodesk/neodesk-server/gate"
 )
 
 // The tests in this file replay vectors recorded from the console's Node

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/saml"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/saml/samltest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/saml"
+	"github.com/neo-stk/neodesk/neodesk-server/console/saml/samltest"
 )
 
 // samlWorld turns SAML on with a test identity provider that trusts this

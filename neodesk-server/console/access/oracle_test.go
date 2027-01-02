@@ -8,7 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/noderoles"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/noderoles"
 	"io"
 	"os"
 	"path/filepath"
@@ -19,7 +19,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
 )
 
 // The tests in this file replay vectors recorded from the console's Node

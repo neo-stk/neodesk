@@ -7,10 +7,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath/proxytest"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapipath"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapipath/proxytest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 )
 
 // register adds the routes the recording of testdata/proxy.json ran.

@@ -4,8 +4,8 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
-	"github.com/neodeskapp/neodesk/neodesk-server/relay"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/relay"
 	"google.golang.org/protobuf/encoding/protowire"
 )
 

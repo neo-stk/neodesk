@@ -38,8 +38,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/session/cookie"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/session/cookie"
 )
 
 // ErrInvalidToken is what Check returns for a write without a good token.

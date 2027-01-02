@@ -25,7 +25,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sets"
 )
 
 // testTimesFile is where the measured test times live, from the root.

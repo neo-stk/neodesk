@@ -10,8 +10,8 @@ import (
 
 	"golang.org/x/text/encoding/htmlindex"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 )
 
 // The upload form is read the way multer on busboy reads one, so that the

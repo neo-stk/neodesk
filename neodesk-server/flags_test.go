@@ -5,7 +5,7 @@ import (
 	"io"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
 )
 
 // configureWith runs the start's reading of flags and variables on args.

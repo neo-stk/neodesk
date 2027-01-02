@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
-	"github.com/neodeskapp/neodesk/neodesk-server/pdfdoc/pdftest"
+	"github.com/neo-stk/neodesk/neodesk-server/humanize"
+	"github.com/neo-stk/neodesk/neodesk-server/pdfdoc/pdftest"
 )
 
 func TestWriteReportsCSV(t *testing.T) {

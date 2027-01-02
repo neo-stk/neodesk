@@ -20,12 +20,12 @@ import (
 	"io/fs"
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/avatars"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/webui"
+	"github.com/neo-stk/neodesk/neodesk-server/console/avatars"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/session"
+	"github.com/neo-stk/neodesk/neodesk-server/console/webui"
 )
 
 // maxFileSize is the largest file an upload may carry, 50 MB.

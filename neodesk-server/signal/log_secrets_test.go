@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	cryptopkg "github.com/neodeskapp/neodesk/neodesk-server/crypto"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	cryptopkg "github.com/neo-stk/neodesk/neodesk-server/crypto"
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 )
 
 // captureSignalLog collects what the standard logger writes while f runs.

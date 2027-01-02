@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	onboardroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/onboard"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	onboardroutes "github.com/neo-stk/neodesk/neodesk-server/console/routes/onboard"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // newHeadless enrolls device as NeoDesk's service-only package: a peer

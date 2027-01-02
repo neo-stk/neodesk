@@ -8,9 +8,9 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/codec"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/codec"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 )
 
 // appConn is an app's TCP connection to the signal server: encrypted, or

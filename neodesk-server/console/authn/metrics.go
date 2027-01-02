@@ -1,6 +1,6 @@
 package authn
 
-import "github.com/neodeskapp/neodesk/neodesk-server/metrics"
+import "github.com/neo-stk/neodesk/neodesk-server/metrics"
 
 // SetMetrics sets the recorder of the console's sign-ins (nil: none).
 func (s *Service) SetMetrics(m *metrics.AuthMetrics) {

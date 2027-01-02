@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
-	core "github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
+	"github.com/neo-stk/neodesk/neodesk-server/console/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/routetest"
+	core "github.com/neo-stk/neodesk/neodesk-server/console/wazuh"
 )
 
 // The counts by level band, on the device's answer and for the dashboard,

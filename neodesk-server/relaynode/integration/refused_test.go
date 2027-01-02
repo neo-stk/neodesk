@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/codec"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/codec"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 )
 
 // TestANodeTellsWhichAddressItRefused: a client that comes to a relay

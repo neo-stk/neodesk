@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
+	"github.com/neo-stk/neodesk/neodesk-server/logging"
 )
 
 // Single sign-on (OIDC) settings and sign-in.

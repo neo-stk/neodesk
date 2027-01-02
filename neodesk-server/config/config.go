@@ -17,10 +17,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
-	"github.com/neodeskapp/neodesk/neodesk-server/money"
-	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/envvar"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/textlist"
+	"github.com/neo-stk/neodesk/neodesk-server/money"
+	"github.com/neo-stk/neodesk/neodesk-server/serverzone"
 )
 
 // Enrollment mode constants for Dual Key System.

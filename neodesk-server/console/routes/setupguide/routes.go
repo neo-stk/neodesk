@@ -12,9 +12,9 @@ package setupguide
 import (
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	guide "github.com/neodeskapp/neodesk/neodesk-server/console/setupguide"
+	"github.com/neo-stk/neodesk/neodesk-server/console/access"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	guide "github.com/neo-stk/neodesk/neodesk-server/console/setupguide"
 )
 
 type handlers struct {

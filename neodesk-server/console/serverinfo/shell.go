@@ -9,7 +9,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // shellTimeout is how long the restart command may take.

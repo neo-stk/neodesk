@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/productversion"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/productversion"
 )
 
 func env(values map[string]string) func(string) string {

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/session"
 )
 
 // The clearing cookies of a sign-out: the session cookie under both names

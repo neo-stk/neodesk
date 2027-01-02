@@ -7,11 +7,11 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/brandmode"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/poweredby"
-	"github.com/neodeskapp/neodesk/neodesk-server/gate"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
+	"github.com/neo-stk/neodesk/neodesk-server/brandmode"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console/poweredby"
+	"github.com/neo-stk/neodesk/neodesk-server/gate"
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
 )
 
 // rawBranding is GET /api/branding as a client reads it: the JSON, so a

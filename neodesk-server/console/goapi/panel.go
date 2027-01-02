@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/anylist"
 )
 
 // The panel grouping of the API server (/api/panel/...): device groups and

@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/companionupdates"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/listen"
+	"github.com/neo-stk/neodesk/neodesk-server/console/companionreleases"
+	"github.com/neo-stk/neodesk/neodesk-server/console/companionupdates"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/listen"
 )
 
 // The client API port answers the update files itself, in proxy mode too,

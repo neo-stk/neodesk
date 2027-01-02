@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath/proxytest"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/resourcecontrol"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapipath/proxytest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/resourcecontrol"
 )
 
 // register mounts the group the way console/routes.go does.

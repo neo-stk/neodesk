@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
 )
 
 // TestRoleLevelRoutesAskAPermission: wake-on-LAN, telemetry commands,

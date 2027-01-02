@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/wire"
 )
 
 // DefaultWakeBudget is how long Wake waits for the node's answer when its

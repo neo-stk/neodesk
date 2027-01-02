@@ -3,7 +3,7 @@ package settings
 import (
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 )
 
 // GET /api/settings/metrics (server.config) shows the server's Prometheus

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard/guardtest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ssrfguard"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ssrfguard/guardtest"
 )
 
 // anywhere resolves every name to a public address.

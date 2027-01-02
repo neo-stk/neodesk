@@ -21,7 +21,7 @@ import (
 	"net/http"
 	"sort"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
 )
 
 // panelSection is one entry of the console's navigation contract.

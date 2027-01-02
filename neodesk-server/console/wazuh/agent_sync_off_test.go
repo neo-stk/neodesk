@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // An install, a manage and an upgrade through a connection whose agents

@@ -12,9 +12,9 @@ package i18n
 import (
 	"errors"
 	"fmt"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/uverror"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/anylist"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sets"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/uverror"
 	"io/fs"
 	"log"
 	"math"

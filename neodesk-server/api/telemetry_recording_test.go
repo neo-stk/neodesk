@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
+	"github.com/neo-stk/neodesk/neodesk-server/console/limits"
 )
 
 // recordingApp sends calls in envelopes and keeps what ran of them.

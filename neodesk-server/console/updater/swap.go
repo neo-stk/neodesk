@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/files"
 )
 
 // BinaryPaths are the files the updater writes beside the running

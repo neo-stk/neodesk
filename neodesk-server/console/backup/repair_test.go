@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/schema"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/auditlog"
+	"github.com/neo-stk/neodesk/neodesk-server/console/schema"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 func plenty(string) (int64, error) { return 1 << 50, nil }

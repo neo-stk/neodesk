@@ -1,8 +1,8 @@
 package generator
 
 import (
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
 )
 
 // ProductCompanion is the one product the generator builds: NeoDesk

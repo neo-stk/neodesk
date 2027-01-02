@@ -4,8 +4,8 @@ import (
 	"net"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sets"
 )
 
 // Who an event is about, by its action: target and actor hold a device's

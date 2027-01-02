@@ -11,8 +11,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/pack"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/catalogue"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/pack"
 )
 
 // maxListedFailures is how many failed checks a run lists by name.

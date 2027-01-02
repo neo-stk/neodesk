@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/chatstore"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/chatstore"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // The chat of version 3 speaks plain JSON on both sockets:

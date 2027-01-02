@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/maintenance"
-	"github.com/neodeskapp/neodesk/neodesk-server/metrics"
+	"github.com/neo-stk/neodesk/neodesk-server/console/maintenance"
+	"github.com/neo-stk/neodesk/neodesk-server/metrics"
 )
 
 func metricsWorld(t *testing.T, access metrics.Access) (*world, *metrics.Collector) {

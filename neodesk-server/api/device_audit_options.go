@@ -1,7 +1,7 @@
 package api
 
 import (
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // The two options of the device audit file (plan part E, W59): the app

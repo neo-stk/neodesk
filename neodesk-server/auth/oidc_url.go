@@ -10,7 +10,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ssrfguard"
 )
 
 type oidcFetchPolicy struct {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/cron"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/cron"
 )
 
 // The kinds of schedule a window has.

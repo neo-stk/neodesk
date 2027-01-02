@@ -10,8 +10,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/onboard"
-	"github.com/neodeskapp/neodesk/neodesk-server/ndcli"
+	"github.com/neo-stk/neodesk/neodesk-server/console/onboard"
+	"github.com/neo-stk/neodesk/neodesk-server/ndcli"
 )
 
 // On a Linux host that also has NeoDesk Desktop, the client is

@@ -5,7 +5,7 @@ import (
 	"log"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
+	"github.com/neo-stk/neodesk/neodesk-server/cluster"
 )
 
 // Every server of an installation needs the same .device_vault_key: saved

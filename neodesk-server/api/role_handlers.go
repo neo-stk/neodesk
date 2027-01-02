@@ -15,8 +15,8 @@ import (
 	"net/http"
 	"sort"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/access"
 )
 
 // roleInfo describes a single role for the /api/roles response.

@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/wire"
 )
 
 // nodeConn is the control connection of one enrolled node.

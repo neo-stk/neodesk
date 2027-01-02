@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
+	"github.com/neo-stk/neodesk/neodesk-server/serverzone"
 )
 
 // Account is what the server knows of the person a text is for.

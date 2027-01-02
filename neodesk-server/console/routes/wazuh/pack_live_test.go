@@ -19,10 +19,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
-	core "github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/pack"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/routetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
+	core "github.com/neo-stk/neodesk/neodesk-server/console/wazuh"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/pack"
 )
 
 // The live test's own files beside the pack's: a list and a rule file

@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/metrics"
+	"github.com/neo-stk/neodesk/neodesk-server/metrics"
 )
 
 // Ticket permits one relay pair: the two sides of the session UUID, from

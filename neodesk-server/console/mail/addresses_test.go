@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/addressparser"
+	"github.com/neo-stk/neodesk/neodesk-server/console/mail/addressparser"
 )
 
 // What an alert rule's notify_emails may hold: plain addresses separated

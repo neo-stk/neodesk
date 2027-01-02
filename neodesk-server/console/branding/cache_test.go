@@ -2,13 +2,13 @@ package branding
 
 import (
 	"context"
-	"github.com/neodeskapp/neodesk/neodesk-server/brandmode"
+	"github.com/neo-stk/neodesk/neodesk-server/brandmode"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // steppingClock moves on by one second at every reading, so a revision

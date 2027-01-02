@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	gen "github.com/neodeskapp/neodesk/neodesk-server/console/generator"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
+	gen "github.com/neo-stk/neodesk/neodesk-server/console/generator"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/middleware"
 )
 
 // askedFor keeps the addresses a source sync asks for.

@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
+	"github.com/neo-stk/neodesk/neodesk-server/console/companionreleases"
 )
 
 // Invites (join codes) and quick support both hand out NeoDesk Companion

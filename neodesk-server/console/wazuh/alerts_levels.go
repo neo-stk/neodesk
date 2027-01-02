@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/anylist"
 )
 
 // LevelBands counts imported alerts by the band of their Wazuh level:

@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/storedjson"
+	"github.com/neo-stk/neodesk/neodesk-server/storedjson"
 )
 
 // The settings stored as JSON whose members NeoDesk 4.0.0 renamed from

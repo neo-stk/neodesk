@@ -1,6 +1,6 @@
 package chat
 
-import "github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
+import "github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 
 // sentBy is a history of a direct message conversation ("operator:<name>",
 // every message to that console user) cut to what name sent: the only

@@ -6,7 +6,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	eventsModule "github.com/neodeskapp/neodesk/neodesk-server/events"
+	eventsModule "github.com/neo-stk/neodesk/neodesk-server/events"
 )
 
 // A computer's support chat at the API port (L526). Computers send all

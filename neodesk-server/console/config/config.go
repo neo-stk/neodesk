@@ -13,13 +13,13 @@ import (
 	"strings"
 	"time"
 
-	serverconfig "github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/static"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/productversion"
+	serverconfig "github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/static"
+	"github.com/neo-stk/neodesk/neodesk-server/console/weburl"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/envvar"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/fixedpath"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/productversion"
 )
 
 // Config is the console's configuration.

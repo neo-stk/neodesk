@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/session/cookie"
+	"github.com/neo-stk/neodesk/neodesk-server/console/session/cookie"
 )
 
 // Cookie is req.cookies[name] for a cookie that holds text: the first

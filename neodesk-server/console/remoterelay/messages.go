@@ -1,6 +1,6 @@
 package remoterelay
 
-import "github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
+import "github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 
 // verdict is what the relay does with a text message.
 type verdict int

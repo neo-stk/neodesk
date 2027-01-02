@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	service "github.com/neodeskapp/neodesk/neodesk-server/console/filetransfer"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath/proxytest"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/filetransfer"
+	service "github.com/neo-stk/neodesk/neodesk-server/console/filetransfer"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapipath/proxytest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/limits"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/filetransfer"
 )
 
 // vector is a request with the Node console's answer, or one of the two

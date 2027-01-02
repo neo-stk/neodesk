@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/openapi"
+	"github.com/neo-stk/neodesk/neodesk-server/openapi"
 )
 
 // Every body flag sends the JSON type the route takes in the OpenAPI

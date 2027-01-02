@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
-	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
-	"github.com/neodeskapp/neodesk/neodesk-server/timesync"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
+	"github.com/neo-stk/neodesk/neodesk-server/serverzone"
+	"github.com/neo-stk/neodesk/neodesk-server/timesync"
 )
 
 func newTimeSyncTestServer(t *testing.T) (*Server, interface {

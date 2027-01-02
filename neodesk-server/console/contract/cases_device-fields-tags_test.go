@@ -2,7 +2,7 @@
 
 package contract_test
 
-import "github.com/neodeskapp/neodesk/neodesk-server/console/contract"
+import "github.com/neo-stk/neodesk/neodesk-server/console/contract"
 
 // Tags name:value as device fields (console/routes/devicefields/tags.go).
 // These routes came with the Go console; their goldens are recorded from

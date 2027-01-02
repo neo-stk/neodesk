@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
-	"github.com/neodeskapp/neodesk/neodesk-server/timesync"
+	"github.com/neo-stk/neodesk/neodesk-server/serverzone"
+	"github.com/neo-stk/neodesk/neodesk-server/timesync"
 )
 
 var ntpHostnamePattern = regexp.MustCompile(`^[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?$`)

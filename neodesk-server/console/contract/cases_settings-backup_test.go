@@ -9,7 +9,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/contract"
+	"github.com/neo-stk/neodesk/neodesk-server/console/contract"
 )
 
 // The backup routes of the settings group: the full backup and the

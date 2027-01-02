@@ -16,8 +16,8 @@ import (
 	xbcrypt "golang.org/x/crypto/bcrypt"
 	xpbkdf2 "golang.org/x/crypto/pbkdf2"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // The fuzz tests check the parsers of stored and outside text against a

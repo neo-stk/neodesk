@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/private"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/private"
 )
 
 const (

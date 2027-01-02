@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 	"google.golang.org/protobuf/proto"
 )
 

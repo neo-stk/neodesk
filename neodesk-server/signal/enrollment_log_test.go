@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 )
 
 // A waiting device that tries again with every heartbeat writes one log

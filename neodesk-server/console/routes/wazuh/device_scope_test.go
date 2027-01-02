@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	core "github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
+	core "github.com/neo-stk/neodesk/neodesk-server/console/wazuh"
 )
 
 // TestConnectionListsKeepToTheDeviceScope: an account that manages its

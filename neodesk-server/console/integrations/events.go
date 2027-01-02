@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // Type names an event. The names are part of the webhook payload and stay

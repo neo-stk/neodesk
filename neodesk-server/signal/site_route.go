@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/relay"
+	"github.com/neo-stk/neodesk/neodesk-server/relay"
 )
 
 // NodeRelay is a relay node route for one session: what each peer dials,

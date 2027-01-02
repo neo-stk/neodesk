@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/cdap"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	eventsModule "github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/cdap"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	eventsModule "github.com/neo-stk/neodesk/neodesk-server/events"
 )
 
 // TestCreateHelpRequestIsStored: POST /api/help/requests, which the

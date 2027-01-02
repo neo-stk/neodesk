@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // ServerKeyCheck is the answer of GET and PUT /api/server-key-check:

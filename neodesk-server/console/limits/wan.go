@@ -17,9 +17,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/heartbeatsize"
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/heartbeatsize"
+	"github.com/neo-stk/neodesk/neodesk-server/logging"
 )
 
 // The client API port's connection timeouts. The listener's http.Server

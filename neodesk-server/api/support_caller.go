@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/relay"
+	"github.com/neo-stk/neodesk/neodesk-server/relay"
 )
 
 // Quick support callers (A271): the Companion lets the person

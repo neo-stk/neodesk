@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/audit"
+	"github.com/neo-stk/neodesk/neodesk-server/audit"
 )
 
 // unprovedEntries are the audit entries of refused joins under a known ID.

@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/wait"
 )
 
 // IPLimiter tracks registration attempts per IP address using a sliding window.

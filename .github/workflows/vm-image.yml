@@ -82,13 +82,13 @@ jobs:
 
           cur_bin="neodesk-server-${VERSION}-linux-amd64"
           go build -trimpath \
-            -ldflags "-s -w -X main.Version=${VERSION} -X main.Commit=${COMMIT} -X main.BuildDate=${DATE} -X github.com/neodeskapp/neodesk/neodesk-server/console/updater.extraReleaseKey=${pubkey}" \
+            -ldflags "-s -w -X main.Version=${VERSION} -X main.Commit=${COMMIT} -X main.BuildDate=${DATE} -X github.com/neo-stk/neodesk/neodesk-server/console/updater.extraReleaseKey=${pubkey}" \
             -o "../dist/${cur_bin}" .
           (cd ../dist && sha256sum "${cur_bin}" > "${cur_bin}.sha256")
 
           next_bin="neodesk-server-${NEXT}-linux-amd64"
           go build -trimpath \
-            -ldflags "-s -w -X main.Version=${NEXT} -X main.Commit=${COMMIT} -X main.BuildDate=${DATE} -X github.com/neodeskapp/neodesk/neodesk-server/console/updater.extraReleaseKey=${pubkey}" \
+            -ldflags "-s -w -X main.Version=${NEXT} -X main.Commit=${COMMIT} -X main.BuildDate=${DATE} -X github.com/neo-stk/neodesk/neodesk-server/console/updater.extraReleaseKey=${pubkey}" \
             -o "../dist-next/${next_bin}" .
           (cd ../dist-next && sha256sum "${next_bin}" > "${next_bin}.sha256")
 

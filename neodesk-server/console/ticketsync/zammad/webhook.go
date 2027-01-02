@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ticketsync"
 )
 
 // verifySignature verifies Zammad's HMAC signature over the exact raw wire

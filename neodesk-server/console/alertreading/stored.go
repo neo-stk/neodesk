@@ -3,7 +3,7 @@ package alertreading
 import (
 	"encoding/json"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
+	"github.com/neo-stk/neodesk/neodesk-server/humanize"
 )
 
 // Stored is a reading as the alert history keeps it (alert_history.reading,

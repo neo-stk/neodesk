@@ -9,7 +9,7 @@ package rolegrant
 import (
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
 )
 
 // Grant gives the role the permissions until the test ends. Tests that call

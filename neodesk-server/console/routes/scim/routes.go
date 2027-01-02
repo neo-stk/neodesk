@@ -18,7 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
+	"github.com/neo-stk/neodesk/neodesk-server/humanize"
 	"io"
 	"net/http"
 	"strconv"
@@ -26,13 +26,13 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/admintoken"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/users"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/saml"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/scim"
+	"github.com/neo-stk/neodesk/neodesk-server/console/access"
+	"github.com/neo-stk/neodesk/neodesk-server/console/admintoken"
+	"github.com/neo-stk/neodesk/neodesk-server/console/authn"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/users"
+	"github.com/neo-stk/neodesk/neodesk-server/console/saml"
+	"github.com/neo-stk/neodesk/neodesk-server/console/scim"
 )
 
 // maxBody is the largest request body read.

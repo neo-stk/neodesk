@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sqliteuri"
 	_ "modernc.org/sqlite"
 )
 

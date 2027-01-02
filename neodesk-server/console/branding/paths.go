@@ -5,8 +5,8 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/uverror"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/files"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/uverror"
 )
 
 // resolveChildPath returns the path of one entry of a folder. The name

@@ -1,6 +1,6 @@
 package toolkit
 
-import "github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
+import "github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 
 // parseError is a JSON syntax error with the message V8 gives for it. The
 // token decoder shows that message for a part that is no JSON.

@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
-	"github.com/neodeskapp/neodesk/neodesk-server/metrics"
+	"github.com/neo-stk/neodesk/neodesk-server/logging"
+	"github.com/neo-stk/neodesk/neodesk-server/metrics"
 )
 
 // StopTimeout is how long Stop waits for the jobs to return.

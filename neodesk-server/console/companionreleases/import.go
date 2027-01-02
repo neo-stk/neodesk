@@ -25,11 +25,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/uverror"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/versions"
+	"github.com/neo-stk/neodesk/neodesk-server/console/branding"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/uverror"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/versions"
 )
 
 // Imported is a release ImportLatest stored.
@@ -168,7 +168,7 @@ func assetError(err error) error {
 // version is missing or not the tag's version refused (folder and mirror),
 // so their names or index cannot offer one release's signed files under
 // another's tag; GitHub (requireVersion false) still takes older manifests
-// that name no version (neodeskapp/neodesk#1239).
+// that name no version (neo-stk/neodesk#1239).
 func (s *Service) storeFrom(ctx context.Context, files releaseFiles, tag string, requireVersion bool) (Imported, error) {
 	manifestBody, err := s.metaFile(ctx, files, ManifestFile)
 	if err != nil {

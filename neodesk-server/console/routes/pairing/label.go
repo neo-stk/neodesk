@@ -3,8 +3,8 @@ package pairing
 import (
 	"unicode/utf16"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
+	"github.com/neo-stk/neodesk/neodesk-server/console/middleware"
 )
 
 // maxLabel is the length of a label in UTF-16 units, which is how the

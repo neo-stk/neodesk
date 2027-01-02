@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
 )
 
 type legacyAccount struct {

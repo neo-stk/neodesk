@@ -5,7 +5,7 @@ package contract_test
 import (
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/contract"
+	"github.com/neo-stk/neodesk/neodesk-server/console/contract"
 )
 
 // Relay nodes and assignment rules, at both addresses the group answers

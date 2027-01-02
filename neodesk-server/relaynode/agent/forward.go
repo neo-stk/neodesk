@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/wire"
 )
 
 // Forwarding (phase 3, D19): with NODE_FORWARD=Y the node listens on the

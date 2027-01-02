@@ -3,8 +3,8 @@ package signal
 import (
 	"log"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/events"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/events"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 )
 
 func (s *Server) startPeerIDChangeListener() {

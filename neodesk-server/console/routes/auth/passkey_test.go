@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/passkeys/passkeytest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/passkeys/passkeytest"
 )
 
 // passkeyIDs are the ids of the signed-in account's passkeys, and whether

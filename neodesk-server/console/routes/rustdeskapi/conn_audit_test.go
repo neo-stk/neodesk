@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/hex"
-	gdb "github.com/neodeskapp/neodesk/neodesk-server/db"
+	gdb "github.com/neo-stk/neodesk/neodesk-server/db"
 	"strconv"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/routetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // The NeoDesk and stock RustDesk clients post a connection record with id,

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/anylist"
 )
 
 // The parts that go through the console's API: users, folders, groups,

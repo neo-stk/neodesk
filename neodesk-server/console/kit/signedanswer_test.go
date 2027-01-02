@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto/signedanswer"
+	"github.com/neo-stk/neodesk/neodesk-server/console/authn"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/middleware"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto/signedanswer"
 )
 
 // The app checks the signature over the bytes it sent and reads, so those are
@@ -77,7 +77,7 @@ func TestSignedAnswer(t *testing.T) {
 // A rule read carries the "seals_rule_reads" word inside what the signature
 // covers, so the app can't be talked out of sealing these calls. It goes
 // only into a JSON object and only for a rule-read kind
-// (neodeskapp/neodesk#1297).
+// (neo-stk/neodesk#1297).
 func TestSignedAnswerCarriesSealsRuleReads(t *testing.T) {
 	nonce := strings.Repeat("n", 32)
 	query := "?nonce=" + base64.RawURLEncoding.EncodeToString([]byte(nonce))

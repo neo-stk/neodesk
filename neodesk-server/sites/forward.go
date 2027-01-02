@@ -5,7 +5,7 @@ import (
 	"net"
 	"slices"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // RouteForwarded is Route for a connection in which one or both peers

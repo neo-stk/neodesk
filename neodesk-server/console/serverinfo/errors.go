@@ -4,7 +4,7 @@ import (
 	"errors"
 	"syscall"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/uverror"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/uverror"
 )
 
 // FileError is a failed file operation with a message in the form Node

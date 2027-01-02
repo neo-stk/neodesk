@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/pgpool"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/pgpool"
 )
 
 // Env is the environment variable that asks for one connection.

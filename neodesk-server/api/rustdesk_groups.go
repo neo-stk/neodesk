@@ -3,14 +3,14 @@ package api
 import (
 	"context"
 	"fmt"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
+	"github.com/neo-stk/neodesk/neodesk-server/console/devicefields"
 	"log"
 	"net/http"
 	"sort"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 type rustDeskGroup struct {

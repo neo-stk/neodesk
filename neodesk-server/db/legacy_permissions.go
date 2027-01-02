@@ -3,7 +3,7 @@ package db
 import (
 	"fmt"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
 )
 
 // legacyPermissionStatements rewrite role overrides that name an older

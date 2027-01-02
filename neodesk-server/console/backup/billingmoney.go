@@ -1,8 +1,8 @@
 package backup
 
 import (
-	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
-	"github.com/neodeskapp/neodesk/neodesk-server/money"
+	"github.com/neo-stk/neodesk/neodesk-server/console/branding"
+	"github.com/neo-stk/neodesk/neodesk-server/money"
 )
 
 // floatMoney are the float columns of the billing tables in a backup made
