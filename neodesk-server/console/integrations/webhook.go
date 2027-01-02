@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/textproto"
@@ -166,6 +167,18 @@ type endpoints struct{ s *Service }
 
 func (e *endpoints) Name() string { return endpointsSink }
 
+// routeWait is how long an event waits for the channels it names (Router)
+// while they can't be read: about six tries, one each claimStale. Then it
+// goes to the targets that subscribe to it.
+const routeWait = 30 * time.Minute
+
+// waitedForRoutes reports whether an event is in the queue for routeWait.
+func (e *endpoints) waitedForRoutes(ctx context.Context, id string) bool {
+	var queued int64
+	err := e.s.o.DB.QueryRow(ctx, `SELECT created_ms FROM integration_events WHERE id = ?`, id).Scan(&queued)
+	return err == nil && e.s.o.Now().Sub(time.UnixMilli(queued)) >= routeWait
+}
+
 func (e *endpoints) Targets(ctx context.Context, ev Event) ([]string, error) {
 	if ev.Type == WebhookTest {
 		return nil, nil // the test goes to its one target directly
@@ -184,13 +197,25 @@ func (e *endpoints) Targets(ctx context.Context, ev Event) ([]string, error) {
 		all = append(all, t)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	// targets an event names (Router) get it without subscribing, within
 	// their limit (part). Audit entries and sign-ins name accounts and
 	// actions of the whole console, so they go to a target of the whole
 	// console only, named or not.
 	named := map[string]bool{}
 	for _, route := range e.s.routers() {
-		for _, id := range route(ctx, ev) {
+		ids, err := route(ctx, ev)
+		if err != nil {
+			err = fmt.Errorf("find the channels of %s %s: %w", ev.Type, ev.ID, err)
+			if !e.waitedForRoutes(ctx, ev.ID) {
+				return nil, err
+			}
+			e.s.logError("Sent without the channels it names, after "+routeWait.String()+":", err)
+			continue
+		}
+		for _, id := range ids {
 			named[id] = true
 		}
 	}

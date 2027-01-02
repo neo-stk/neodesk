@@ -208,8 +208,10 @@ func (s *Service) AddSink(k Sink) {
 // subscribe to its type or not: the channels of the alert rule that
 // raised an alert, the channels a workflow step picked. The ids of
 // targets that don't exist or are switched off are skipped; a target
-// that also subscribes gets the event once.
-type Router func(ctx context.Context, ev Event) []string
+// that also subscribes gets the event once. After an error the event
+// waits in the queue for up to routeWait, so that it doesn't miss a
+// channel.
+type Router func(ctx context.Context, ev Event) ([]string, error)
 
 // AddRouter registers a router. Call it at the console's start.
 func (s *Service) AddRouter(r Router) {

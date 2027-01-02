@@ -125,22 +125,18 @@ func ForgetRule(ctx context.Context, db *store.DB, ruleID string) {
 // workflow's "Send alert" and "Send message" steps the channels picked in
 // the step. Register it with integrations.Service.AddRouter.
 func Router(db *store.DB) integrations.Router {
-	return func(ctx context.Context, ev integrations.Event) []string {
+	return func(ctx context.Context, ev integrations.Event) ([]string, error) {
 		switch ev.Type {
 		case integrations.AlertRaised, integrations.AlertSummary:
 			rule := str(ev.Data["rule_id"])
 			if rule == "" {
-				return nil
+				return nil, nil
 			}
-			ids, err := RuleChannels(ctx, db, rule)
-			if err != nil {
-				return nil
-			}
-			return ids
+			return RuleChannels(ctx, db, rule)
 		case integrations.WorkflowAlert, integrations.WorkflowMessage:
-			return list(ev.Data["channels"])
+			return list(ev.Data["channels"]), nil
 		}
-		return nil
+		return nil, nil
 	}
 }
 

@@ -100,6 +100,45 @@ func TestAlertGoesToItsRulesChannelsOnce(t *testing.T) {
 	})
 }
 
+// An alert waits while the channels of its rule can't be read. Sent without
+// them, it would reach the subscribers only and nobody would notice.
+func TestAnAlertWaitsForItsRulesChannels(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		s := service(t, db)
+		if err := Ensure(ctx, db); err != nil {
+			t.Fatal(err)
+		}
+		s.AddRouter(Router(db))
+		named := newHook(t, http.StatusOK)
+		ch := channel(t, s, named, "only-named")
+		if _, err := SetRuleChannels(ctx, s, "4", []string{ch.ID}); err != nil {
+			t.Fatal(err)
+		}
+		rename := func(from, to string) {
+			t.Helper()
+			if _, err := db.Exec(ctx, "ALTER TABLE "+from+" RENAME TO "+to); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rename("channel_rule_targets", "away")
+		s.Emit(ctx, alertOf("4"))
+		s.Step(ctx, nil, nil)
+		if n := named.count(); n != 0 {
+			t.Fatalf("%d messages while the channels can't be read", n)
+		}
+		rename("away", "channel_rule_targets")
+		// The event is taken up again once its claim is old
+		if _, err := db.Exec(ctx, `UPDATE integration_events SET claimed_ms = 0`); err != nil {
+			t.Fatal(err)
+		}
+		s.Step(ctx, nil, nil)
+		if n := named.count(); n != 1 {
+			t.Errorf("%d messages once the channels can be read, want 1", n)
+		}
+	})
+}
+
 // TestRuleChannelsAreChannelsThatExist: a rule names neither a webhook nor
 // an id that isn't there, and a refused change leaves the stored list
 // alone.

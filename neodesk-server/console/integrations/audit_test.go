@@ -3,6 +3,7 @@ package integrations
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"sort"
 	"strconv"
 	"strings"
@@ -322,7 +323,7 @@ func TestNamedTargetsGetAuditEntriesOnlyWithoutAScope(t *testing.T) {
 			return tg.ID
 		}
 		whole, scoped := create("whole", nil, nil), create("org", new(ScopeOrganization), new("org1"))
-		s.AddRouter(func(context.Context, Event) []string { return []string{whole, scoped} })
+		s.AddRouter(func(context.Context, Event) ([]string, error) { return []string{whole, scoped}, nil })
 		sink := &endpoints{s: s}
 		for ty, want := range map[Type]string{
 			AuditEntry:      whole,
@@ -481,7 +482,7 @@ func TestNamedTargetsGetAlertsOnlyInTheirScope(t *testing.T) {
 			return tg.ID
 		}
 		whole, scoped := create("whole", nil, nil), create("org", new(ScopeOrganization), new("org1"))
-		s.AddRouter(func(context.Context, Event) []string { return []string{whole, scoped} })
+		s.AddRouter(func(context.Context, Event) ([]string, error) { return []string{whole, scoped}, nil })
 		sink := &endpoints{s: s}
 		for _, tc := range []struct {
 			name string
@@ -555,6 +556,35 @@ func TestAlertsAreScopedAsTheyGoOut(t *testing.T) {
 		}
 		if got := subjects(whole); strings.Join(got, ",") != "from wazuh,own" {
 			t.Errorf("the whole console's target got %v", got)
+		}
+	})
+}
+
+// An event waits while the channels it names can't be read, but not for
+// ever: after routeWait it goes to the targets that subscribe to it.
+func TestAnEventWaitsOnlySoLongForTheChannelsItNames(t *testing.T) {
+	each(t, func(t *testing.T, db *store.DB) {
+		c := &clock{t: time.Unix(1_800_000_000, 0)}
+		s := newService(t, db, c, &audit{})
+		subscriber := newReceiver(t, 200)
+		webhook(t, s, subscriber.srv.URL, AlertRaised)
+		tries := 0
+		s.AddRouter(func(context.Context, Event) ([]string, error) { tries++; return nil, errors.New("no database") })
+		s.Emit(context.Background(), Event{Type: AlertRaised})
+		for waited := time.Duration(0); waited < routeWait; waited += claimStale + time.Second {
+			step(s)
+			if n := subscriber.count(); n != 0 {
+				t.Fatalf("sent %d times after %v", n, waited)
+			}
+			c.add(claimStale + time.Second)
+		}
+		if tries != 6 {
+			t.Errorf("%d tries, want 6", tries)
+		}
+		step(s)
+		step(s)
+		if n := subscriber.count(); n != 1 {
+			t.Errorf("sent %d times after %v, want once", n, routeWait)
 		}
 	})
 }
