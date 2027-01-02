@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
-	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
 	"github.com/neo-stk/neodesk/neodesk-server/console/weburl"
 	"github.com/neo-stk/neodesk/neodesk-server/internal/envvar"
 )
@@ -79,23 +78,9 @@ var (
 // the key trimmed and the value read by EnvValue. Comments, blank lines
 // and lines without a key are skipped; a key set twice has its last value.
 func ParseEnvFile(content string) map[string]string {
-	out := map[string]string{}
-	for _, line := range jsbind.Lines(content) {
-		trimmed := httpx.TrimJS(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-		eq := strings.IndexByte(trimmed, '=')
-		if eq <= 0 {
-			continue
-		}
-		key := httpx.TrimJS(trimmed[:eq])
-		if key == "__proto__" {
-			continue
-		}
-		out[key] = EnvValue(trimmed[eq+1:])
-	}
-	return out
+	values := ParseEnvLines(content).values
+	delete(values, "__proto__")
+	return values
 }
 
 // readEnvFileMap reads an env file. A missing or unreadable file is empty.
