@@ -8717,7 +8717,7 @@ do_diagnostics() {
             print_info "Testing external port accessibility..."
             echo ""
             
-            for port in 21115 21116 21117; do
+            for port in $(firewall_ports | sed -n 's#/tcp$##p'); do
                 printf "  Port %s: " "$port"
                 if timeout 3 bash -c "echo >/dev/tcp/$server_ip/$port" 2>/dev/null; then
                     echo -e "${GREEN}REACHABLE${NC}"
