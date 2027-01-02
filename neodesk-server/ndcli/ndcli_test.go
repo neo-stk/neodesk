@@ -206,6 +206,28 @@ func TestACommandBuildsItsRequest(t *testing.T) {
 	}
 }
 
+// A command's own flag of one letter is written with two dashes. It is not
+// the short form of an option every command has.
+func TestAFlagOfOneLetterIsTheCommandsOwn(t *testing.T) {
+	f := newFake(t)
+	env := map[string]string{"NEODESK_URL": f.srv.URL, "NEODESK_TOKEN": testToken}
+	if code, _, stderr := runCLI(t, env, "", "neopbx", "contacts", "--q", "vogel", "-q", "limit=5"); code != 0 {
+		t.Fatalf("contacts --q: %d %s", code, stderr)
+	}
+	if q := f.reqs[0].URL.Query(); q.Get("q") != "vogel" || q.Get("limit") != "5" {
+		t.Errorf("query %v, want q=vogel and limit=5", q)
+	}
+	// --y is a place on the screen, not a yes
+	if code, _, stderr := runCLI(t, env, "", "device-control", "mouse", "123", "--x", "10", "--y", "-5"); code != 0 {
+		t.Fatalf("mouse --y: %d %s", code, stderr)
+	}
+	var body map[string]any
+	json.Unmarshal([]byte(f.body[1]), &body)
+	if body["x"] != 10.0 || body["y"] != -5.0 {
+		t.Errorf("body %s", f.body[1])
+	}
+}
+
 func TestMistakesAreUsageErrorsAndSendNothing(t *testing.T) {
 	f := newFake(t)
 	env := map[string]string{"NEODESK_URL": f.srv.URL, "NEODESK_TOKEN": testToken}

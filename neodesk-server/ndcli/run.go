@@ -144,7 +144,11 @@ func parseOptions(args []string, cmd *Command) (*options, error) {
 			i++
 			return args[i], nil
 		}
-		if long, ok := globalBool[name]; ok {
+		// -y and -q are short for --yes and --query, --y and --q may be the
+		// command's own
+		_, own := specs[name]
+		own = own && len(name) == 1 && strings.HasPrefix(arg, "--")
+		if long, ok := globalBool[name]; ok && !own {
 			on := true
 			if has {
 				switch strings.ToLower(value) {
@@ -173,7 +177,7 @@ func parseOptions(args []string, cmd *Command) (*options, error) {
 			}
 			continue
 		}
-		if long, ok := globalValue[name]; ok {
+		if long, ok := globalValue[name]; ok && !own {
 			v, err := next()
 			if err != nil {
 				return nil, err
