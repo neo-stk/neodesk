@@ -779,6 +779,23 @@ func TestRESTBridge(t *testing.T) {
 		}
 		r.hasValue(id, "doorbell", at)
 	}
+	// A webhook without the field the widget shows leaves the widget alone.
+	updates := r.proxy.count("state_update")
+	req, err := http.NewRequest(http.MethodPost, url, strings.NewReader(`{"event":"ring"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+webhookSecret)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	ring("2026-11-22T10:03:00Z", func(q *http.Request, _ string) { q.Header.Set("Authorization", "Bearer "+webhookSecret) })
+	r.hasValue(id, "doorbell", "2026-11-22T10:03:00Z")
+	if n := r.proxy.count("state_update") - updates; n != 1 {
+		t.Errorf("a webhook without the field and one with it sent %d updates, want 1", n)
+	}
 	r.waitFor("the doorbell alert under Active alerts", func() bool { return r.firing(id, "wh_doorbell") != nil })
 	if a := r.firing(id, "wh_doorbell"); a.Severity != "info" || a.Message != "Doorbell rang" {
 		t.Fatalf("doorbell alert %+v", a)
