@@ -8970,7 +8970,7 @@ do_configure_ssl() {
                 return
             fi
 
-            apply_console_protocol_mode https "$ssl_dir/neodesk.crt" "$ssl_dir/neodesk.key" true true
+            apply_console_protocol_mode https "$ssl_dir/neodesk.crt" "$ssl_dir/neodesk.key" false true
             ssl_tls_active="yes"
 
             print_success "Enterprise TLS configured successfully!"

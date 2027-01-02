@@ -520,6 +520,27 @@ test_failed_rebuild_goes_back() (
     rm -rf "$TEST_DIR"
 )
 
+# Enterprise TLS makes a self-signed certificate, which RustDesk clients
+# refuse, so the client API port stays on HTTP.
+test_enterprise_tls_keeps_the_client_api_on_http() (
+    load
+    print_header() { :; }
+    press_enter() { :; }
+    menu_choose() { MENU_CHOICE=5; }
+    get_public_ip() { echo 203.0.113.7; }
+    ip() { :; }
+    openssl() { :; }
+    run_as_service_user() { "$@"; }
+    deploy_ssl_material_to_rustdesk_dir() { :; }
+    sync_go_server_signal_relay_tls() { :; }
+    maybe_offer_standard_https_port() { :; }
+    confirm() { return 1; }
+    : > "$CONSOLE_PATH/.env"
+    do_configure_ssl > "$TEST_DIR/out" 2>&1 <<< "" || fail "Enterprise TLS failed: $(cat "$TEST_DIR/out")"
+    grep -qx 'RUSTDESK_API_TLS=false' "$CONSOLE_PATH/.env" || fail "the client API port takes the self-signed certificate: $(cat "$CONSOLE_PATH/.env")"
+    rm -rf "$TEST_DIR"
+)
+
 # A fresh .env gives the server the admin password the console shows
 # (INIT_ADMIN_PASS): the server makes the first admin before the console
 # starts, and the console keeps an admin it did not make.
@@ -3755,6 +3776,7 @@ test_kill_stale_processes
 test_given_folders_are_used
 test_refused_iptables_rules_do_not_end_the_install
 test_failed_rebuild_goes_back
+test_enterprise_tls_keeps_the_client_api_on_http
 test_fresh_env_admin_password
 test_database_url_only
 test_update_channel_in_env
