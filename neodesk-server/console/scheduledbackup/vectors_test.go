@@ -97,14 +97,14 @@ func putSetting(t *testing.T, db *store.DB, key string, value *string) {
 
 func storedSetting(t *testing.T, s *Service, key string) *string {
 	t.Helper()
-	v, err := s.getSetting(context.Background(), key)
+	v, ok, err := store.Setting(context.Background(), s.o.Store, key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !v.Valid {
+	if !ok {
 		return nil
 	}
-	return &v.String
+	return &v
 }
 
 func same(a, b *string) bool {

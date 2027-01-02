@@ -108,8 +108,7 @@ func ChangeResponseFence(ctx context.Context, db *store.DB, from, to ResponseFen
 			if value == stored[key] {
 				continue
 			}
-			if _, err := tx.Exec(ctx, `INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-				key, value); err != nil {
+			if err := store.SetSetting(ctx, tx, key, value); err != nil {
 				return err
 			}
 		}

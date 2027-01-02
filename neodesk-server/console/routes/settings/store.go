@@ -2,9 +2,7 @@ package settings
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
@@ -45,28 +43,4 @@ func auditLogs(ctx context.Context, db *store.DB, view auditlog.View, limit, off
 		kit.NumberEntries(view, rows, float64(total-int64(offset)))
 	}
 	return reports.Stringify(anylist.Of(rows)), nil
-}
-
-// getSetting is db.getSetting(key): the stored value, ok false when the
-// key has none.
-func getSetting(ctx context.Context, db *store.DB, key string) (value string, ok bool, err error) {
-	err = db.QueryRow(ctx, `SELECT value FROM settings WHERE key = ?`, key).Scan(&value)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", false, nil
-	}
-	if err != nil {
-		return "", false, fmt.Errorf("read setting %s: %w", key, err)
-	}
-	return value, true, nil
-}
-
-// setSetting is db.setSetting(key, value).
-func setSetting(ctx context.Context, db *store.DB, key, value string) error {
-	now := store.NowSQL(db.Dialect())
-	_, err := db.Exec(ctx, `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, `+now+`)
-                ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = `+now, key, value)
-	if err != nil {
-		return fmt.Errorf("store setting %s: %w", key, err)
-	}
-	return nil
 }

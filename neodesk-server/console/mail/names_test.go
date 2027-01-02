@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
 
@@ -17,7 +18,7 @@ func TestEnsureNamesConvertsTheStoredSMTPConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	old := `{"host":"mail.example.org","port":465,"secure":true,"user":"u","pass":"p","from":"f@example.org","alert_email":"","tlsVerify":false}`
-	if err := setSetting(ctx, db, settingKey, old); err != nil {
+	if err := store.SetSetting(ctx, db, settingKey, old); err != nil {
 		t.Fatal(err)
 	}
 	want := `{"host":"mail.example.org","port":465,"secure":true,"user":"u","pass":"p","from":"f@example.org","alert_email":"","tls_verify":false}`
@@ -46,7 +47,7 @@ func TestEnsureNamesKeepsTheNewName(t *testing.T) {
 	if err := EnsureNames(ctx, db); err != nil {
 		t.Fatalf("no row: %v", err)
 	}
-	if err := setSetting(ctx, db, settingKey, `{"host":"h","tls_verify":true,"tlsVerify":false}`); err != nil {
+	if err := store.SetSetting(ctx, db, settingKey, `{"host":"h","tls_verify":true,"tlsVerify":false}`); err != nil {
 		t.Fatal(err)
 	}
 	if err := EnsureNames(ctx, db); err != nil {

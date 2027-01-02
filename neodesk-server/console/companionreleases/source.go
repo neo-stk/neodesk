@@ -3,7 +3,6 @@ package companionreleases
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +18,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // The places a release can be imported from. GitHub keeps using the repo
@@ -56,24 +56,12 @@ type ImportSource struct {
 	URL    string `json:"url,omitempty"`
 }
 
-// SettingsStore reads and writes a settings row; *store.DB and *store.Tx
-// both satisfy it, so the import source uses the same store the rollout row
-// uses.
-type SettingsStore interface {
-	QueryRow(ctx context.Context, query string, args ...any) *sql.Row
-	Exec(ctx context.Context, query string, args ...any) (sql.Result, error)
-}
-
 // LoadImportSource reads the import source from the settings store the
 // rollout row uses, defaulting to GitHub when the row is absent or empty.
-func LoadImportSource(ctx context.Context, db SettingsStore) (ImportSource, error) {
+func LoadImportSource(ctx context.Context, db store.Querier) (ImportSource, error) {
 	src := ImportSource{Source: SourceGithub}
-	var raw string
-	err := db.QueryRow(ctx, "SELECT value FROM settings WHERE key = ?", ImportSourceKey).Scan(&raw)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return src, nil
-		}
+	raw, ok, err := store.Setting(ctx, db, ImportSourceKey)
+	if err != nil || !ok {
 		return src, err
 	}
 	if err := json.Unmarshal([]byte(raw), &src); err != nil {
@@ -86,13 +74,12 @@ func LoadImportSource(ctx context.Context, db SettingsStore) (ImportSource, erro
 }
 
 // SaveImportSource writes the import source to the settings store.
-func SaveImportSource(ctx context.Context, db SettingsStore, src ImportSource) error {
+func SaveImportSource(ctx context.Context, db store.Querier, src ImportSource) error {
 	raw, err := json.Marshal(src)
 	if err != nil {
 		return err
 	}
-	_, err = db.Exec(ctx, "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", ImportSourceKey, string(raw))
-	return err
+	return store.SetSetting(ctx, db, ImportSourceKey, string(raw))
 }
 
 // Available is a release a source offers.

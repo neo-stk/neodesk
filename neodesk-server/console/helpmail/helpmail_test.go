@@ -191,7 +191,7 @@ func TestEventVectors(t *testing.T) {
 				t.Fatal(err)
 			}
 			if run.Stored != nil {
-				if err := setSetting(ctx, db, ConfigKey, *run.Stored); err != nil {
+				if err := store.SetSetting(ctx, db, ConfigKey, *run.Stored); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -263,7 +263,7 @@ func describe(s *string) string {
 func TestRunMailsEachRequestOnce(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx, cancel := context.WithCancel(context.Background())
-		if err := setSetting(ctx, db, "smtp_config", `{"host":"127.0.0.1","port":1,"alert_email":" ops@example.com "}`); err != nil {
+		if err := store.SetSetting(ctx, db, "smtp_config", `{"host":"127.0.0.1","port":1,"alert_email":" ops@example.com "}`); err != nil {
 			t.Fatal(err)
 		}
 		sink := &mailtest.Outbox{}

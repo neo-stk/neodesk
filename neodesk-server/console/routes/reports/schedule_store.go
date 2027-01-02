@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -92,27 +91,9 @@ type ScheduleStatus struct {
 
 func settingKey(prefix string, id int64) string { return prefix + strconv.FormatInt(id, 10) }
 
-func getSetting(ctx context.Context, db *store.DB, key string) (string, bool, error) {
-	var v sql.NullString
-	err := db.QueryRow(ctx, `SELECT value FROM settings WHERE key = ?`, key).Scan(&v)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", false, nil
-	}
-	return v.String, err == nil, err
-}
-
-func setSetting(ctx context.Context, db *store.DB, key, value string) error {
-	_, err := db.Exec(ctx, db.Pick(
-		`INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
-		 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
-		`INSERT INTO settings (key, value, updated_at) VALUES (?, ?, NOW())
-		 ON CONFLICT(key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`), key, value)
-	return err
-}
-
 // loadSchedule reads the schedule of a saved report; nil when it has none.
 func loadSchedule(ctx context.Context, db *store.DB, id int64) (*Schedule, error) {
-	text, found, err := getSetting(ctx, db, settingKey(scheduleKeyPrefix, id))
+	text, found, err := store.Setting(ctx, db, settingKey(scheduleKeyPrefix, id))
 	if err != nil || !found {
 		return nil, err
 	}
@@ -132,14 +113,14 @@ func storeSchedule(ctx context.Context, db *store.DB, id int64, s Schedule) erro
 	if err != nil {
 		return err
 	}
-	return setSetting(ctx, db, settingKey(scheduleKeyPrefix, id), string(raw))
+	return store.SetSetting(ctx, db, settingKey(scheduleKeyPrefix, id), string(raw))
 }
 
 // loadStatus reads how the last run went; the zero status before the
 // first.
 func loadStatus(ctx context.Context, db *store.DB, id int64) (ScheduleStatus, error) {
 	var st ScheduleStatus
-	text, found, err := getSetting(ctx, db, settingKey(statusKeyPrefix, id))
+	text, found, err := store.Setting(ctx, db, settingKey(statusKeyPrefix, id))
 	if err != nil || !found {
 		return st, err
 	}
@@ -152,7 +133,7 @@ func storeStatus(ctx context.Context, db *store.DB, id int64, st ScheduleStatus)
 	if err != nil {
 		return err
 	}
-	return setSetting(ctx, db, settingKey(statusKeyPrefix, id), string(raw))
+	return store.SetSetting(ctx, db, settingKey(statusKeyPrefix, id), string(raw))
 }
 
 // forgetSchedule removes the schedule of a saved report with its status
@@ -208,7 +189,7 @@ func allSchedules(ctx context.Context, db *store.DB) ([]storedSchedule, error) {
 // lastRunSlot is the slot of the schedule's last run; the zero time before
 // the first.
 func lastRunSlot(ctx context.Context, db *store.DB, id int64) (time.Time, error) {
-	text, found, err := getSetting(ctx, db, settingKey(runKeyPrefix, id))
+	text, found, err := store.Setting(ctx, db, settingKey(runKeyPrefix, id))
 	if err != nil || !found {
 		return time.Time{}, err
 	}

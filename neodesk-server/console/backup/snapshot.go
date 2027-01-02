@@ -2,9 +2,7 @@ package backup
 
 import (
 	"context"
-	"database/sql"
 	"errors"
-	"fmt"
 	"strconv"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
@@ -137,15 +135,11 @@ func keepPassword(ctx context.Context, db *store.DB, key string, value any) (any
 	if !ok || config.Has(member) {
 		return value, nil
 	}
-	var stored sql.NullString
-	err := db.QueryRow(ctx, `SELECT value FROM settings WHERE key = ?`, key).Scan(&stored)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && !stored.Valid) {
-		return value, nil
-	}
+	stored, _, err := store.Setting(ctx, db, key)
 	if err != nil {
-		return nil, fmt.Errorf("load the stored setting %s: %w", key, err)
+		return nil, err
 	}
-	current, ok := settingObject(stored.String)
+	current, ok := settingObject(stored)
 	if !ok {
 		return value, nil
 	}

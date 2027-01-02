@@ -41,5 +41,5 @@ func EnsureNames(ctx context.Context, db *store.DB) error {
 		}
 		out = out.With(key, member)
 	}
-	return setSetting(ctx, db, settingKey, stringify(out))
+	return store.SetSetting(ctx, db, settingKey, stringify(out))
 }

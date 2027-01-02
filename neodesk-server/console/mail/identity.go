@@ -11,6 +11,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/brandmode"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // identityKey is the settings row of the mail identity.
@@ -108,7 +109,7 @@ func (s *Service) SaveIdentity(ctx context.Context, i Identity) (Identity, error
 	if s.opts.DB == nil {
 		return i, errors.New("no database")
 	}
-	return i, setSetting(ctx, s.opts.DB, identityKey, string(text))
+	return i, store.SetSetting(ctx, s.opts.DB, identityKey, string(text))
 }
 
 // clientBranding reads the client branding's company name, e-mail and

@@ -19,7 +19,6 @@ package neopbx
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -73,16 +72,12 @@ func ViewOf(s Settings) View {
 
 // Load reads the settings; a server without them has the zero value.
 func Load(ctx context.Context, db *store.DB) (Settings, error) {
-	var raw sql.NullString
-	err := db.QueryRow(ctx, "SELECT value FROM settings WHERE key = ?", settingsKey).Scan(&raw)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && !raw.Valid) {
-		return Settings{}, nil
-	}
-	if err != nil {
-		return Settings{}, fmt.Errorf("neopbx: read settings: %w", err)
+	raw, ok, err := store.Setting(ctx, db, settingsKey)
+	if err != nil || !ok {
+		return Settings{}, err
 	}
 	var s Settings
-	if err := json.Unmarshal([]byte(raw.String), &s); err != nil {
+	if err := json.Unmarshal([]byte(raw), &s); err != nil {
 		return Settings{}, fmt.Errorf("neopbx: settings: %w", err)
 	}
 	return s, nil
@@ -94,13 +89,7 @@ func Save(ctx context.Context, db *store.DB, s Settings) error {
 	if err != nil {
 		return err
 	}
-	now := db.Pick("datetime('now')", "NOW()")
-	_, err = db.Exec(ctx, "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, "+now+") "+
-		"ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = "+now, settingsKey, string(b))
-	if err != nil {
-		return fmt.Errorf("neopbx: write settings: %w", err)
-	}
-	return nil
+	return store.SetSetting(ctx, db, settingsKey, string(b))
 }
 
 // Seal seals the link's token for its field, bound to the server's

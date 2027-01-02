@@ -829,8 +829,7 @@ func ResumeWazuhRule(ctx context.Context, db *store.DB, ruleID int64) (bool, err
 			`SELECT to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`)).Scan(&now); err != nil {
 			return fmt.Errorf("read the database's time: %w", err)
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, resumedKey(ruleID), now)
-		return err
+		return store.SetSetting(ctx, tx, resumedKey(ruleID), now)
 	})
 	return ended > 0, err
 }
@@ -886,9 +885,12 @@ func (e *Engine) brake(ctx context.Context, rule Rule, wr *WazuhRule, a WazuhAle
 			stop = true
 			return nil
 		}
-		resumed := "1970-01-01T00:00:00.000Z"
-		if err := tx.QueryRow(ctx, `SELECT value FROM settings WHERE key = ?`, resumedKey(ruleID)).Scan(&resumed); err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("read when the rule was resumed: %w", err)
+		resumed, ok, err := store.Setting(ctx, tx, resumedKey(ruleID))
+		if err != nil {
+			return err
+		}
+		if !ok {
+			resumed = "1970-01-01T00:00:00.000Z"
 		}
 		linked := "IS NOT NULL"
 		if a.DeviceID == "" {

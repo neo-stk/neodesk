@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // Device scope, availability history, enrollment and the sessions of
@@ -83,7 +84,7 @@ func (g *general) setDeviceScope(w http.ResponseWriter, r *http.Request) {
 		changes = append(changes, change{access.TicketsWithoutDeviceSetting, rule, "Tickets without a device: " + rule})
 	}
 	for _, c := range changes {
-		if err := setSetting(r.Context(), g.d.Store, c.key, c.value); err != nil {
+		if err := store.SetSetting(r.Context(), g.d.Store, c.key, c.value); err != nil {
 			g.serverError(w, r, "Set device scope setting error", err)
 			return
 		}
@@ -294,12 +295,12 @@ type enrollmentWithPending struct {
 
 // enrollmentToggles reads the two switches of the approval dialog.
 func (g *general) enrollmentToggles(r *http.Request) (rich, tags bool, err error) {
-	value, set, err := getSetting(r.Context(), g.d.Store, enrollmentRichKey)
+	value, set, err := store.Setting(r.Context(), g.d.Store, enrollmentRichKey)
 	if err != nil {
 		return false, false, err
 	}
 	rich = parseBoolSetting(value, set)
-	value, set, err = getSetting(r.Context(), g.d.Store, enrollmentTagPickerKey)
+	value, set, err = store.Setting(r.Context(), g.d.Store, enrollmentTagPickerKey)
 	if err != nil {
 		return false, false, err
 	}
@@ -396,7 +397,7 @@ func (g *general) setEnrollment(w http.ResponseWriter, r *http.Request) {
 		if !body.Has(toggle.field) {
 			continue
 		}
-		if err := setSetting(r.Context(), g.d.Store, toggle.key, strconv.FormatBool(body.Get(toggle.field) == true)); err != nil {
+		if err := store.SetSetting(r.Context(), g.d.Store, toggle.key, strconv.FormatBool(body.Get(toggle.field) == true)); err != nil {
 			g.serverError(w, r, "Set enrollment settings error", err)
 			return
 		}

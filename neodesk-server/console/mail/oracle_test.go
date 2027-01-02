@@ -281,7 +281,7 @@ func (r *replay) setState(step oracleStep) {
 		if _, err := r.db.Exec(ctx, "DELETE FROM settings WHERE key = ?", settingKey); err != nil {
 			r.t.Fatal(err)
 		}
-	} else if err := setSetting(ctx, r.db, settingKey, *step.Stored); err != nil {
+	} else if err := store.SetSetting(ctx, r.db, settingKey, *step.Stored); err != nil {
 		r.t.Fatal(err)
 	}
 	r.setEnv(step.Env)
@@ -1020,7 +1020,7 @@ func (r *replay) run(i int, step oracleStep) {
 			}
 			r.counts["#667: a save keeps what it leaves out"]++
 			if step.StoredAfter != nil {
-				err = setSetting(ctx, r.db, settingKey, *step.StoredAfter)
+				err = store.SetSetting(ctx, r.db, settingKey, *step.StoredAfter)
 			} else {
 				_, err = r.db.Exec(ctx, "DELETE FROM settings WHERE key = ?", settingKey)
 			}
@@ -1040,7 +1040,7 @@ func (r *replay) run(i int, step oracleStep) {
 				t.Fatalf("step %d put %s: a refused save changed the row to %q (%v), audit %+v, logs %q", i, show(step.Request), after, err, answer.Audit, r.log.lines)
 			}
 			r.counts["RV33: the stored password kept for another account"]++
-			if err := setSetting(ctx, r.db, settingKey, *step.StoredAfter); err != nil {
+			if err := store.SetSetting(ctx, r.db, settingKey, *step.StoredAfter); err != nil {
 				t.Fatal(err)
 			}
 			r.service.ResetTransporter()
@@ -1078,7 +1078,7 @@ func (r *replay) run(i int, step oracleStep) {
 			// BUGS RV40: Node kept the stored password for an empty one. The
 			// replay goes on from the row Node stored.
 			r.counts["RV40: an empty password removes the stored one"]++
-			if err := setSetting(ctx, r.db, settingKey, *step.StoredAfter); err != nil {
+			if err := store.SetSetting(ctx, r.db, settingKey, *step.StoredAfter); err != nil {
 				t.Fatal(err)
 			}
 			r.service.ResetTransporter()

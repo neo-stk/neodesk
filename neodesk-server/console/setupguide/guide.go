@@ -158,7 +158,7 @@ func (s *Service) Begin(ctx context.Context) error {
 	if s.o.DB == nil {
 		return nil
 	}
-	if _, found, err := s.read(ctx, installKey); err != nil || found {
+	if _, found, err := store.Setting(ctx, s.o.DB, installKey); err != nil || found {
 		return err
 	}
 	if !s.o.DB.NewInstall() {
@@ -283,7 +283,7 @@ func (s *Service) addressSet(ctx context.Context) (bool, error) {
 	if byAdmin {
 		return true, nil
 	}
-	raw, found, err := s.read(ctx, installKey)
+	raw, found, err := store.Setting(ctx, s.o.DB, installKey)
 	if err != nil {
 		return false, err
 	}
@@ -309,7 +309,7 @@ func reachableHost(host string) bool {
 // seen reports whether something happened once: noted before, or found
 // now by look, and then noted.
 func (s *Service) seen(ctx context.Context, key string, look func(ctx context.Context) (bool, error)) (bool, error) {
-	if _, found, err := s.read(ctx, key); err != nil || found {
+	if _, found, err := store.Setting(ctx, s.o.DB, key); err != nil || found {
 		return found, err
 	}
 	happened, err := look(ctx)
@@ -341,7 +341,7 @@ func (s *Service) backupSeen(ctx context.Context) (bool, error) {
 	if err != nil || found {
 		return found, err
 	}
-	raw, ok, err := s.read(ctx, "scheduled_backup_status")
+	raw, ok, err := store.Setting(ctx, s.o.DB, "scheduled_backup_status")
 	if err != nil || !ok {
 		return false, err
 	}
@@ -392,7 +392,7 @@ func OwnsSetting(key string) bool {
 // opened for it.
 func (s *Service) user(ctx context.Context, id int64) (userState, bool, error) {
 	var state userState
-	raw, found, err := s.read(ctx, userKey(id))
+	raw, found, err := store.Setting(ctx, s.o.DB, userKey(id))
 	if err != nil || !found {
 		return state, found, err
 	}
@@ -407,25 +407,7 @@ func (s *Service) write(ctx context.Context, key string, value any) error {
 	if err != nil {
 		return fmt.Errorf("store %s: %w", key, err)
 	}
-	now := store.NowSQL(s.o.DB.Dialect())
-	_, err = s.o.DB.Exec(ctx, `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, `+now+`)
-		ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = `+now, key, string(text))
-	if err != nil {
-		return fmt.Errorf("store %s: %w", key, err)
-	}
-	return nil
-}
-
-func (s *Service) read(ctx context.Context, key string) (string, bool, error) {
-	var value sql.NullString
-	err := s.o.DB.QueryRow(ctx, `SELECT value FROM settings WHERE key = ?`, key).Scan(&value)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", false, nil
-	}
-	if err != nil {
-		return "", false, fmt.Errorf("read %s: %w", key, err)
-	}
-	return value.String, true, nil
+	return store.SetSetting(ctx, s.o.DB, key, string(text))
 }
 
 type account struct {

@@ -323,7 +323,7 @@ func TestUnsubscribedListThatCannotBeRead(t *testing.T) {
 	storeConfig(t, db, fullConfig)
 	s, transport, _ := newTestService(db, map[string]string{"PANEL_PUBLIC_URL": "https://console.example.org"}, Options{})
 	const broken = `{"alert":["a@example.org"`
-	if err := setSetting(ctx, db, unsubscribedRow, broken); err != nil {
+	if err := store.SetSetting(ctx, db, unsubscribedRow, broken); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetUnsubscribed(ctx, NotifyAlert, "b@example.org", true); err == nil {

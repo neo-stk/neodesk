@@ -13,6 +13,7 @@ import (
 	"os"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -97,16 +98,13 @@ type rolloutDoc struct {
 	RequireApproval bool
 }
 
-type rolloutReader interface {
-	QueryRow(context.Context, string, ...any) *sql.Row
-	Query(context.Context, string, ...any) (*sql.Rows, error)
-}
-
-func readDoc(ctx context.Context, db rolloutReader) (rolloutDoc, error) {
+func readDoc(ctx context.Context, db store.Querier) (rolloutDoc, error) {
 	doc := rolloutDoc{Groups: pins{}}
-	var raw string
-	err := db.QueryRow(ctx, "SELECT value FROM settings WHERE key = ?", rolloutKey).Scan(&raw)
-	if err == nil {
+	raw, ok, err := store.Setting(ctx, db, rolloutKey)
+	if err != nil {
+		return doc, err
+	}
+	if ok {
 		var m pins
 		if err := json.Unmarshal([]byte(raw), &m); err != nil {
 			return rolloutDoc{Groups: pins{}}, err
@@ -114,16 +112,12 @@ func readDoc(ctx context.Context, db rolloutReader) (rolloutDoc, error) {
 		if m != nil {
 			doc.Groups = m
 		}
-	} else if !errors.Is(err, sql.ErrNoRows) {
+	}
+	approval, _, err := store.Setting(ctx, db, approvalKey)
+	if err != nil {
 		return doc, err
 	}
-	var approval string
-	err = db.QueryRow(ctx, "SELECT value FROM settings WHERE key = ?", approvalKey).Scan(&approval)
-	if err == nil {
-		doc.RequireApproval = approval == "true"
-	} else if !errors.Is(err, sql.ErrNoRows) {
-		return doc, err
-	}
+	doc.RequireApproval = approval == "true"
 	return doc, nil
 }
 
@@ -151,12 +145,7 @@ func (s *Service) changeDoc(ctx context.Context, change func(*store.Tx, *rollout
 		if _, err := tx.Exec(ctx, "UPDATE settings SET value = ? WHERE key = ?", string(raw), rolloutKey); err != nil {
 			return err
 		}
-		approval := "false"
-		if doc.RequireApproval {
-			approval = "true"
-		}
-		_, err = tx.Exec(ctx, "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", approvalKey, approval)
-		return err
+		return store.SetSetting(ctx, tx, approvalKey, strconv.FormatBool(doc.RequireApproval))
 	})
 }
 
@@ -311,7 +300,7 @@ func (s *Service) checkDevice(ctx context.Context, q store.Querier, pin releaseP
 	return nil
 }
 
-func (s *Service) rolloutDevices(ctx context.Context, db rolloutReader, filter string, args ...any) ([]RolloutDevice, error) {
+func (s *Service) rolloutDevices(ctx context.Context, db store.Querier, filter string, args ...any) ([]RolloutDevice, error) {
 	// Match the enrolled key as well as the device ID. Deleted devices and
 	// a new enrollment reusing an ID cannot inherit a rollout assignment.
 	live := s.opts.Store.Pick("COALESCE(p.is_deleted, 0) = 0 AND COALESCE(p.is_banned, 0) = 0",

@@ -2,12 +2,11 @@ package network
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/netmonitor"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // monitorKey is the row of the settings table that keeps whether the
@@ -27,13 +26,7 @@ func (h *handlers) saveMonitor(ctx context.Context) {
 		h.logError("save the network monitor's state:", err)
 		return
 	}
-	query := h.db.Pick(
-		`INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
-		 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
-		`INSERT INTO settings (key, value, updated_at) VALUES (?, ?, NOW())
-		 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = NOW()`,
-	)
-	if _, err := h.db.Exec(ctx, query, monitorKey, string(value)); err != nil {
+	if err := store.SetSetting(ctx, h.db, monitorKey, string(value)); err != nil {
 		h.logError("save the network monitor's state:", err)
 	}
 }
@@ -54,16 +47,12 @@ func (h *handlers) savedMonitor(ctx context.Context) (saved monitorSaved, ok boo
 	if h.db == nil {
 		return saved, false
 	}
-	var value sql.NullString
-	err := h.db.QueryRow(ctx, "SELECT value FROM settings WHERE key = ?", monitorKey).Scan(&value)
-	if errors.Is(err, sql.ErrNoRows) {
-		return saved, false
-	}
+	value, _, err := store.Setting(ctx, h.db, monitorKey)
 	if err != nil {
 		h.logError("read the network monitor's state:", err)
 		return saved, false
 	}
-	if json.Unmarshal([]byte(value.String), &saved) != nil {
+	if json.Unmarshal([]byte(value), &saved) != nil {
 		return saved, false
 	}
 	if saved.IntervalMs < minPollMs || saved.IntervalMs > maxMs {
