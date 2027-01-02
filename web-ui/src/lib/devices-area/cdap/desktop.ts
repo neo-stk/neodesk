@@ -109,8 +109,8 @@ export function canvasPoint(
 	const scale = Math.min(rect.width / width, rect.height / height);
 	const offX = (rect.width - width * scale) / 2;
 	const offY = (rect.height - height * scale) / 2;
-	const x = Math.round((clientX - rect.left - offX) / scale);
-	const y = Math.round((clientY - rect.top - offY) / scale);
+	const x = Math.floor((clientX - rect.left - offX) / scale);
+	const y = Math.floor((clientY - rect.top - offY) / scale);
 	return { x: Math.min(width - 1, Math.max(0, x)), y: Math.min(height - 1, Math.max(0, y)) };
 }
 
