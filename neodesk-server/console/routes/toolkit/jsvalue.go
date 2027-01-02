@@ -218,46 +218,13 @@ func parseInt(v middleware.Value) float64 {
 
 // writeJSON is JSON.stringify(v) for a parsed JSON value.
 func writeJSON(b *strings.Builder, v any) {
-	switch x := v.(type) {
-	case nil:
+	jsjson.Write(b, v, func(b *strings.Builder, v any) {
+		if o, ok := v.(*object); ok {
+			jsjson.WriteObject(b, o.keys(), func(k string) any { return o.m[k] }, writeJSON)
+			return
+		}
 		b.WriteString("null")
-	case bool:
-		if x {
-			b.WriteString("true")
-		} else {
-			b.WriteString("false")
-		}
-	case float64:
-		if math.IsNaN(x) || math.IsInf(x, 0) {
-			b.WriteString("null")
-		} else {
-			b.WriteString(httpx.JSNumberString(x))
-		}
-	case string:
-		jsjson.WriteQuoted(b, x)
-	case []any:
-		b.WriteByte('[')
-		for i, e := range x {
-			if i > 0 {
-				b.WriteByte(',')
-			}
-			writeJSON(b, e)
-		}
-		b.WriteByte(']')
-	case *object:
-		b.WriteByte('{')
-		for i, k := range x.keys() {
-			if i > 0 {
-				b.WriteByte(',')
-			}
-			jsjson.WriteQuoted(b, k)
-			b.WriteByte(':')
-			writeJSON(b, x.m[k])
-		}
-		b.WriteByte('}')
-	default:
-		b.WriteString("null")
-	}
+	})
 }
 
 const hexDigits = "0123456789abcdef"
