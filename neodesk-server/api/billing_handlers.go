@@ -685,27 +685,39 @@ func (s *Server) handleBillingPackagePreview(w http.ResponseWriter, r *http.Requ
 	includedUsed := 0
 	overageMin := 0
 	var overage money.Totals
-	limitSnapshot := pkg.IncludedMinutes
+	limit, remaining, counted := 0, 0, 0
 	isCurrent := period == current
 
 	for _, c := range contracts {
 		if c.PackageID != id || named != nil && !named[c.ID] {
 			continue
 		}
+		// The minutes belong to the contract: each has the month's limit for
+		// itself, and the package's month is their sum
+		own, used := pkg.IncludedMinutes, 0
 		pt, _ := s.db.GetBillingPeriodTotal(c.ID, period)
 		if pt != nil {
-			includedUsed += pt.IncludedMinutesUsed
+			used = pt.IncludedMinutesUsed
 			overageMin += pt.OverageMinutes
 			overage.Add(pt.Currency, pt.AmountOverageMinor)
 			if pt.IncludedLimitSnapshot > 0 {
-				limitSnapshot = pt.IncludedLimitSnapshot
+				own = pt.IncludedLimitSnapshot
 			}
-		} else if isCurrent {
-			used := pkg.IncludedMinutes - c.RemainingMinutes
-			if used < 0 {
-				used = 0
+		}
+		left := own - used
+		// A contract still in an earlier month gets its minutes anew with its
+		// next session
+		if isCurrent && (c.CurrentPeriodYM == "" || c.CurrentPeriodYM == period) {
+			left = c.RemainingMinutes
+			if pt == nil {
+				used = max(own-left, 0)
 			}
-			includedUsed += used
+		}
+		includedUsed += used
+		if pt != nil || isCurrent || string(billing.PeriodYMAt(c.CreatedAt.Time, loc)) <= period {
+			limit += own
+			remaining += max(left, 0)
+			counted++
 		}
 
 		gi := groupInfo{
@@ -759,12 +771,9 @@ func (s *Server) handleBillingPackagePreview(w http.ResponseWriter, r *http.Requ
 		periodList = append(periodList, p.PeriodYM)
 	}
 
-	remaining := limitSnapshot - includedUsed
-	if remaining < 0 {
-		remaining = 0
-	}
-	if isCurrent && len(groups) == 1 {
-		remaining = groups[0].Remaining
+	// A month without a contract shows what the package includes
+	if counted == 0 {
+		limit, remaining = pkg.IncludedMinutes, pkg.IncludedMinutes
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -774,7 +783,7 @@ func (s *Server) handleBillingPackagePreview(w http.ResponseWriter, r *http.Requ
 		"companies":             uniqueStrings(companyNames),
 		"groups":                groups,
 		"device_count":          len(deviceSet),
-		"included_limit":        limitSnapshot,
+		"included_limit":        limit,
 		"included_minutes_used": includedUsed,
 		"remaining_minutes":     remaining,
 		"overage_minutes":       overageMin,

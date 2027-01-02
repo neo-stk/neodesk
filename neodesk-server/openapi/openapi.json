@@ -124845,13 +124845,15 @@
       "description": "Devices in the package's device groups"
      },
      "included_limit": {
-      "type": "integer"
+      "type": "integer",
+      "description": "The included minutes of the month, added up over the contracts: each has its own"
      },
      "included_minutes_used": {
       "type": "integer"
      },
      "remaining_minutes": {
-      "type": "integer"
+      "type": "integer",
+      "description": "What each contract has left of its included minutes, added up"
      },
      "overage_minutes": {
       "type": "integer"
