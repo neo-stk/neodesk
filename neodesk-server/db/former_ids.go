@@ -26,7 +26,7 @@ type idTx struct {
 	each func(query string, row func(scan func(dest ...any) error) error) error
 	// at is a time column as the database compares times
 	at    func(column string) string
-	there map[string]bool
+	there columns
 	pg    bool
 }
 
@@ -39,7 +39,7 @@ func (s *SQLiteDB) clearFormerIDs() {
 			return err
 		}
 		defer tx.Rollback()
-		there, err := sqliteColumns(tx)
+		there, err := s.columns(tx)
 		if err != nil {
 			return err
 		}
@@ -97,7 +97,7 @@ func clearFormerIDs(tx idTx) error {
 		steps = append(steps, `DELETE FROM gone_ids WHERE EXISTS (SELECT 1 FROM device_tokens t WHERE t.peer_id = `+peer+`
 			AND t.status NOT IN ('revoked', 'expired') AND NOT COALESCE(`+tx.at("t.created_at")+` < until, FALSE))`)
 	}
-	if tx.there["peer.id"] {
+	if tx.there(consoleDeviceID) {
 		steps = append(steps, `DELETE FROM gone_ids WHERE EXISTS (SELECT 1 FROM peer p WHERE p.id = gone_ids.id
 			AND NOT COALESCE(`+tx.at("p.created_at")+` < until, FALSE))`)
 	}
@@ -111,7 +111,7 @@ func clearFormerIDs(tx idTx) error {
 	}
 	ids, rows := map[string]bool{}, int64(0)
 	for _, c := range movedColumns {
-		if c.made == "" || !tx.there[c.table+"."+c.column] || !tx.there[c.table+"."+c.made] {
+		if c.made == "" || !tx.there(c.table+"."+c.column) || !tx.there(c.table+"."+c.made) {
 			continue
 		}
 		where := ` WHERE EXISTS (SELECT 1 FROM gone_ids g WHERE g.id = ` + c.table + `.` + c.column +
@@ -161,7 +161,7 @@ func (tx idTx) pick(sqlite, postgres string) string {
 	return sqlite
 }
 
-func sqliteIDTx(tx *sql.Tx, there map[string]bool) idTx {
+func sqliteIDTx(tx *sql.Tx, there columns) idTx {
 	return idTx{
 		exec: func(query string, args ...any) (int64, error) {
 			res, err := tx.Exec(query, args...)
@@ -189,7 +189,7 @@ func sqliteIDTx(tx *sql.Tx, there map[string]bool) idTx {
 	}
 }
 
-func pgIDTx(ctx context.Context, tx pgx.Tx, there map[string]bool) idTx {
+func pgIDTx(ctx context.Context, tx pgx.Tx, there columns) idTx {
 	return idTx{
 		exec: func(query string, args ...any) (int64, error) {
 			tag, err := tx.Exec(ctx, rebind(query), args...)
