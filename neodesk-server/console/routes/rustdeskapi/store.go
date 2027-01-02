@@ -6,13 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"regexp"
-	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -33,14 +31,7 @@ type clientStore struct {
 	db  *store.DB
 	log *kit.Logger
 	now func() time.Time
-
-	// The copy of the signal server's devices into peer runs at most every
-	// 30 seconds (syncGoPeers).
-	syncMu   sync.Mutex
-	lastSync time.Time
 }
-
-const peerSyncInterval = 30 * time.Second
 
 // args binds request values for a statement with n placeholders.
 func (s *clientStore) args(n int, values ...jsbind.Value) ([]any, error) {
@@ -67,77 +58,6 @@ func (s *clientStore) boundText(ctx context.Context, arg any) (string, error) {
 }
 
 // ---- Rows ----
-
-// readRows runs a query and returns its rows as the old drivers gave them:
-// the columns in order, times and big integers as their value types.
-func readRows(ctx context.Context, q store.Querier, query string, args ...any) ([]*goapi.Object, error) {
-	rows, err := store.Select(ctx, q, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	types, err := rows.ColumnTypes()
-	if err != nil {
-		return nil, err
-	}
-	out := []*goapi.Object{}
-	for rows.Next() {
-		dest := make([]any, len(types))
-		for i, t := range types {
-			dest[i] = columnValue(q.Dialect(), t.DatabaseTypeName())
-			if store.IsTimeColumnOf(t.Name(), t.DatabaseTypeName()) {
-				dest[i] = new(store.Time)
-			}
-		}
-		if err := rows.Scan(dest...); err != nil {
-			return nil, err
-		}
-		row := goapi.NewObject()
-		for i, t := range types {
-			row.Set(t.Name(), deref(dest[i]))
-		}
-		out = append(out, row)
-	}
-	return out, rows.Err()
-}
-
-func readRow(ctx context.Context, q store.Querier, query string, args ...any) (*goapi.Object, error) {
-	rows, err := readRows(ctx, q, query, args...)
-	if err != nil || len(rows) == 0 {
-		return nil, err
-	}
-	return rows[0], nil
-}
-
-func columnValue(dialect store.Dialect, typeName string) any {
-	switch strings.ToUpper(typeName) {
-	case "TIMESTAMPTZ", "TIMESTAMP", "DATE", "DATETIME":
-		return new(store.Time)
-	case "INT8", "NUMERIC":
-		if dialect == store.Postgres {
-			return new(store.Int64String)
-		}
-	case "JSON", "JSONB":
-		if dialect == store.Postgres {
-			return new(store.JSONText)
-		}
-	}
-	return new(jsbind.Cell)
-}
-
-func deref(v any) any {
-	switch x := v.(type) {
-	case *store.Time:
-		return *x
-	case *store.Int64String:
-		return *x
-	case *store.JSONText:
-		return *x
-	case *jsbind.Cell:
-		return *x
-	}
-	return v
-}
 
 // plain is a row value as JavaScript held it: nil, bool, float64, string,
 // []any or *goapi.Object.
@@ -326,27 +246,16 @@ func asText(v any) string {
 	return ""
 }
 
-// The texts parsePeer threw on a row (BUGS RP4).
-var (
-	errNullInfo    = errors.New("Cannot read properties of null (reading 'hostname')")
-	errTagsNotText = errors.New("row.tags.split is not a function")
-)
-
-// listedPeer is what GET /api/devices reads of a device of getAllPeers().
+// listedPeer is what GET /api/devices reads of a device.
 type listedPeer struct {
 	id   any
 	uuid any
 }
 
-// allPeers is getAllPeers({}): after the copy of the signal server's
-// devices, the devices of the console's table that are not deleted, by
-// id. A row parsePeer threw on fails the whole call.
-func (s *clientStore) allPeers(ctx context.Context) ([]listedPeer, error) {
-	s.syncGoPeers(ctx)
-	rows, err := s.db.Query(ctx, s.db.Pick(
-		`SELECT id, uuid, info, tags FROM peer WHERE is_deleted = 0 ORDER BY id`,
-		`SELECT id, uuid, info, NULL FROM peer WHERE NOT is_deleted ORDER BY id`,
-	))
+// listedPeers are the devices of the console's table that are not deleted,
+// by id.
+func (s *clientStore) listedPeers(ctx context.Context) ([]listedPeer, error) {
+	rows, err := s.db.Query(ctx, `SELECT id, uuid FROM peer WHERE `+s.db.Pick(`is_deleted = 0`, `NOT is_deleted`)+` ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("load the devices: %w", err)
 	}
@@ -354,187 +263,12 @@ func (s *clientStore) allPeers(ctx context.Context) ([]listedPeer, error) {
 	out := []listedPeer{}
 	for rows.Next() {
 		var p listedPeer
-		var info, tags any
-		if err := rows.Scan(&p.id, &p.uuid, &info, &tags); err != nil {
+		if err := rows.Scan(&p.id, &p.uuid); err != nil {
 			return nil, fmt.Errorf("load the devices: %w", err)
-		}
-		if err := s.checkParsePeer(info, tags); err != nil {
-			return nil, err
 		}
 		out = append(out, p)
 	}
 	return out, rows.Err()
-}
-
-// checkParsePeer fails where parsePeer threw: info that is the JSON null,
-// and on SQLite tags that are no text.
-func (s *clientStore) checkParsePeer(info, tags any) error {
-	if s.db.IsPostgres() {
-		raw, ok := info.([]byte)
-		if !ok {
-			if text, isText := info.(string); isText {
-				raw = []byte(text)
-			} else {
-				return nil
-			}
-		}
-		parsed, err := goapi.Parse(raw)
-		if err != nil {
-			return nil
-		}
-		// jsonb holding a string is parsed a second time
-		if inner, isText := parsed.(string); isText {
-			again, err := goapi.Parse([]byte(inner))
-			if err == nil && again == nil {
-				return errNullInfo
-			}
-		}
-		return nil
-	}
-	if jsTruthyDriver(info) {
-		if parsed, err := goapi.Parse([]byte(asText(info))); err == nil && parsed == nil {
-			return errNullInfo
-		}
-	}
-	if jsTruthyDriver(tags) {
-		if _, isText := tags.(string); !isText {
-			return errTagsNotText
-		}
-	}
-	return nil
-}
-
-// syncGoPeers copies the signal server's devices into the console's peer
-// table and removes the old ids of renamed devices; at most every 30
-// seconds. Failures are logged
-// (a missing table quietly) and never returned.
-func (s *clientStore) syncGoPeers(ctx context.Context) {
-	s.syncMu.Lock()
-	now := s.now()
-	if now.Sub(s.lastSync) < peerSyncInterval {
-		s.syncMu.Unlock()
-		return
-	}
-	s.lastSync = now
-	s.syncMu.Unlock()
-	missing := "no such table"
-	if s.db.IsPostgres() {
-		missing = "does not exist"
-	}
-	if err := s.copyGoPeers(ctx); err != nil && !strings.Contains(jsbind.Message(err), missing) {
-		s.log.Warn("[DB] syncGoPeers error:", jsbind.Message(err))
-	}
-}
-
-func (s *clientStore) tableExists(ctx context.Context, name string) (bool, error) {
-	var found string
-	err := s.db.QueryRow(ctx, `SELECT name FROM sqlite_master WHERE type='table' AND name=?`, name).Scan(&found)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
-	return err == nil, err
-}
-
-func (s *clientStore) copyGoPeers(ctx context.Context) error {
-	if s.db.IsPostgres() {
-		if _, err := s.db.Exec(ctx, `
-                INSERT INTO peer (id, uuid, pk, info, ip, "user", status_online, last_online, created_at,
-                                  is_deleted, is_banned, banned_at, banned_reason)
-                SELECT
-                    p.id,
-                    COALESCE(p.uuid, ''),
-                    p.pk,
-                    json_build_object(
-                        'hostname', COALESCE(p.hostname, ''),
-                        'os',       COALESCE(p.os, ''),
-                        'platform', COALESCE(p.os, ''),
-                        'version',  COALESCE(p.version, '')
-                    )::jsonb,
-                    COALESCE(p.ip, ''),
-                    COALESCE(p."user", ''),
-                    (p.status = 'ONLINE'),
-                    p.last_online,
-                    COALESCE(p.created_at, NOW()),
-                    FALSE,
-                    COALESCE(p.banned, FALSE),
-                    p.banned_at,
-                    COALESCE(p.ban_reason, '')
-                FROM peers p
-                WHERE NOT p.soft_deleted
-                ON CONFLICT(id) DO UPDATE SET
-                    status_online = EXCLUDED.status_online,
-                    last_online   = COALESCE(EXCLUDED.last_online, peer.last_online),
-                    info          = CASE WHEN peer.info IS NULL OR peer.info = '{}' THEN EXCLUDED.info ELSE peer.info END,
-                    is_deleted    = FALSE
-            `); err != nil {
-			return err
-		}
-		if _, err := s.db.Exec(ctx, `
-                DELETE FROM peer WHERE id IN (
-                    SELECT h.old_id FROM id_change_history h
-                    LEFT JOIN peers p ON p.id = h.old_id
-                    WHERE p.id IS NULL
-                )
-            `); err != nil {
-			return err
-		}
-		return nil
-	}
-	if ok, err := s.tableExists(ctx, "peers"); err != nil || !ok {
-		return err
-	}
-	if _, err := s.db.Exec(ctx, `
-                INSERT INTO peer (id, uuid, pk, info, ip, "user", status_online, last_online, created_at,
-                                  is_deleted, is_banned, banned_at, banned_reason, tags)
-                SELECT
-                    p.id,
-                    COALESCE(p.uuid, ''),
-                    p.pk,
-                    json_object(
-                        'hostname', COALESCE(p.hostname, ''),
-                        'os',       COALESCE(p.os, ''),
-                        'platform', COALESCE(p.os, ''),
-                        'version',  COALESCE(p.version, '')
-                    ),
-                    COALESCE(p.ip, ''),
-                    COALESCE(p."user", ''),
-                    CASE WHEN p.status = 'ONLINE' THEN 1 ELSE 0 END,
-                    p.last_online,
-                    COALESCE(p.created_at, datetime('now')),
-                    0,
-                    CASE WHEN p.banned THEN 1 ELSE 0 END,
-                    p.banned_at,
-                    COALESCE(p.ban_reason, ''),
-                    COALESCE(p.tags, '')
-                FROM peers p
-                WHERE NOT p.soft_deleted
-                ON CONFLICT(id) DO UPDATE SET
-                    status_online = excluded.status_online,
-                    last_online   = COALESCE(excluded.last_online, last_online),
-                    info          = CASE WHEN info IS NULL OR info = '{}' OR info = '' THEN excluded.info ELSE info END,
-                    is_deleted    = 0,
-                    tags          = excluded.tags
-            `); err != nil {
-		return err
-	}
-	history, err := s.tableExists(ctx, "id_change_history")
-	if err != nil || !history {
-		return err
-	}
-	result, err := s.db.Exec(ctx, `
-                    DELETE FROM peer WHERE id IN (
-                        SELECT h.old_id FROM id_change_history h
-                        LEFT JOIN peers p ON p.id = h.old_id
-                        WHERE p.id IS NULL
-                    )
-                `)
-	if err != nil {
-		return err
-	}
-	if n, _ := result.RowsAffected(); n > 0 {
-		s.log.Info(fmt.Sprintf("[DB] syncGoPeersSqlite: cleaned up %d ghost peer(s) from ID changes", n))
-	}
-	return nil
 }
 
 // resolvePeerAssignmentKey is resolvePeerAssignmentKey: the guid of the
@@ -594,47 +328,29 @@ func randomUUID() (string, error) {
 
 // ---- Folder assignments ----
 
-// folderAssignment is one entry of getAllFolderAssignments(): the folder
-// as Number() made it, or the stored value when that is no number.
-type folderAssignment struct {
-	deviceID string
-	folderID any
-}
-
-// folderAssignments is getAllFolderAssignments() in the order
-// Object.entries lists its keys: ids that are array indexes first, by
-// value, then the others in the order of the rows. A later row of the
-// same device replaces the folder and keeps the place.
-func (s *clientStore) folderAssignments(ctx context.Context) ([]folderAssignment, error) {
+// folderAssignments are the folders of the devices by device id: a number
+// as Number() made it, or the stored value when that is no number. Keys
+// gives the ids in the order of a JavaScript object, and a later row of the
+// same device keeps the place of the first.
+func (s *clientStore) folderAssignments(ctx context.Context) (*goapi.Object, error) {
 	rows, err := s.db.Query(ctx, `SELECT device_id, folder_id FROM device_folder_assignments`)
 	if err != nil {
 		return nil, fmt.Errorf("load folder assignments: %w", err)
 	}
 	defer rows.Close()
-	at := map[string]int{}
-	var out []folderAssignment
+	out := goapi.NewObject()
 	for rows.Next() {
 		var device, folder any
 		if err := rows.Scan(&device, &folder); err != nil {
 			return nil, fmt.Errorf("load folder assignments: %w", err)
 		}
-		key := strOr(plain(jsbind.DriverValue(device)))
 		value := plain(jsbind.DriverValue(folder))
 		if n := numberOf(value); isFinite(n) {
 			value = n
 		}
-		if i, ok := at[key]; ok {
-			out[i].folderID = value
-			continue
-		}
-		at[key] = len(out)
-		out = append(out, folderAssignment{deviceID: key, folderID: value})
+		out.Set(strOr(plain(jsbind.DriverValue(device))), value)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	sortObjectKeys(out)
-	return out, nil
+	return out, rows.Err()
 }
 
 // numberOf is Number(v).
@@ -655,46 +371,9 @@ func numberOf(v any) float64 {
 	return math.NaN()
 }
 
-var arrayIndexKey = regexp.MustCompile(`^(0|[1-9][0-9]*)$`)
-
-func arrayIndex(key string) (uint64, bool) {
-	if !arrayIndexKey.MatchString(key) {
-		return 0, false
-	}
-	n, err := strconv.ParseUint(key, 10, 64)
-	if err != nil || n >= 1<<32-1 {
-		return 0, false
-	}
-	return n, true
-}
-
-// sortObjectKeys puts the entries in the order a JavaScript object keeps
-// its keys.
-func sortObjectKeys(entries []folderAssignment) {
-	var indexes, others []folderAssignment
-	for _, e := range entries {
-		if _, ok := arrayIndex(e.deviceID); ok {
-			indexes = append(indexes, e)
-		} else {
-			others = append(others, e)
-		}
-	}
-	for i := 1; i < len(indexes); i++ {
-		for j := i; j > 0; j-- {
-			a, _ := arrayIndex(indexes[j-1].deviceID)
-			b, _ := arrayIndex(indexes[j].deviceID)
-			if a <= b {
-				break
-			}
-			indexes[j-1], indexes[j] = indexes[j], indexes[j-1]
-		}
-	}
-	copy(entries, append(indexes, others...))
-}
-
 // ---- System information and metrics ----
 
-// sysinfoUpdatedAt is getPeerSysinfo(id).updated_at as an instant (parseDate);
+// sysinfoUpdatedAt is when the device's system information was written;
 // found is false when the device has no row, ok is false for a time that
 // does not read (NaN).
 func (s *clientStore) sysinfoUpdatedAt(ctx context.Context, id string) (at time.Time, found, ok bool, err error) {
@@ -706,11 +385,7 @@ func (s *clientStore) sysinfoUpdatedAt(ctx context.Context, id string) (at time.
 	if err != nil {
 		return time.Time{}, false, false, fmt.Errorf("load the system information of %q: %w", id, err)
 	}
-	if s.db.IsPostgres() {
-		at, ok = updated.Instant()
-		return at, true, ok, nil
-	}
-	at, ok = parseDate(updated.Text())
+	at, ok = updated.Instant()
 	return at, true, ok, nil
 }
 
@@ -726,47 +401,6 @@ func (s *clientStore) sysinfoRaw(ctx context.Context, id string) (raw string, fo
 		return "", false, fmt.Errorf("load the system information of %q: %w", id, err)
 	}
 	return text.String, text.Valid, nil
-}
-
-var (
-	dateOnly   = regexp.MustCompile(`^(\d{4})-(\d{2})-(\d{2})$`)
-	dateTimeJS = regexp.MustCompile(`^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?(Z|[+-]\d{2}:\d{2})?$`)
-)
-
-// parseDate reads the forms the column holds as new Date(text) does, but
-// for a time without a zone: a date alone is UTC midnight, a date and
-// time with Z or an offset is that instant, and one without is UTC, the
-// zone datetime('now') writes in, whatever zone the console runs in.
-func parseDate(text string) (time.Time, bool) {
-	if m := dateOnly.FindStringSubmatch(text); m != nil {
-		t, err := time.Parse("2006-01-02", text)
-		return t, err == nil
-	}
-	m := dateTimeJS.FindStringSubmatch(text)
-	if m == nil {
-		return time.Time{}, false
-	}
-	num := func(s string) int {
-		n, _ := strconv.Atoi(s)
-		return n
-	}
-	ms := 0
-	if m[7] != "" {
-		ms = num((m[7] + "00")[:3])
-	}
-	loc := time.UTC
-	if zone := m[8]; zone != "" && zone != "Z" {
-		sign := 1
-		if zone[0] == '-' {
-			sign = -1
-		}
-		loc = time.FixedZone("", sign*(num(zone[1:3])*3600+num(zone[4:6])*60))
-	}
-	t := time.Date(num(m[1]), time.Month(num(m[2])), num(m[3]), num(m[4]), num(m[5]), num(m[6]), ms*int(time.Millisecond), loc)
-	if t.Month() != time.Month(num(m[2])) || t.Day() != num(m[3]) || num(m[4]) > 24 || num(m[5]) > 59 || num(m[6]) > 59 {
-		return time.Time{}, false
-	}
-	return t, true
 }
 
 // sysinfo is the system information a client reported, in the order of
@@ -918,7 +552,7 @@ func (s *clientStore) auditRows(ctx context.Context, table string, view auditlog
 	if err != nil {
 		return nil, err
 	}
-	rows, err := readRows(ctx, s.db, `SELECT * FROM `+table+` WHERE 1=1`+seen+where+` ORDER BY created_at DESC LIMIT ? OFFSET ?`, append(seenArgs, args...)...)
+	rows, err := devicegroups.Rows(ctx, s.db, `SELECT * FROM `+table+` WHERE 1=1`+seen+where+` ORDER BY created_at DESC LIMIT ? OFFSET ?`, append(seenArgs, args...)...)
 	for _, row := range rows {
 		// what the server keeps for itself (db.AuditRecord)
 		row.Delete("record_id")
@@ -1005,7 +639,7 @@ func safeJSONParse(v any) any {
 
 // allStrategies is getAllStrategies().
 func (s *clientStore) allStrategies(ctx context.Context) ([]*goapi.Object, error) {
-	rows, err := readRows(ctx, s.db, `SELECT * FROM strategies ORDER BY name ASC`)
+	rows, err := devicegroups.Rows(ctx, s.db, `SELECT * FROM strategies ORDER BY name ASC`)
 	if err != nil {
 		return nil, err
 	}
@@ -1017,7 +651,7 @@ func (s *clientStore) allStrategies(ctx context.Context) ([]*goapi.Object, error
 
 // strategyByGUID is getStrategyByGuid; nil when there is none.
 func (s *clientStore) strategyByGUID(ctx context.Context, guid string) (*goapi.Object, error) {
-	row, err := readRow(ctx, s.db, `SELECT * FROM strategies WHERE guid = ?`, guid)
+	row, err := devicegroups.Row(ctx, s.db, `SELECT * FROM strategies WHERE guid = ?`, guid)
 	if err != nil || row == nil {
 		return nil, err
 	}
@@ -1063,7 +697,7 @@ func (s *clientStore) createStrategy(ctx context.Context, data strategyData) (*g
                 INSERT INTO strategies (guid, name, user_group_guid, device_group_guid, enabled, permissions)
                 VALUES (?, ?, ?, ?, ?, ?)`
 	if s.db.IsPostgres() {
-		return readRow(ctx, s.db, insert+` RETURNING *`, args...)
+		return devicegroups.Row(ctx, s.db, insert+` RETURNING *`, args...)
 	}
 	if _, err := s.db.Exec(ctx, insert, args...); err != nil {
 		return nil, err
@@ -1102,7 +736,7 @@ func (s *clientStore) updateStrategy(ctx context.Context, guid string, data stra
 	}
 	update := `UPDATE strategies SET ` + strings.Join(sets, ", ") + ` WHERE guid = ?`
 	if s.db.IsPostgres() {
-		return readRow(ctx, s.db, update+` RETURNING *`, args...)
+		return devicegroups.Row(ctx, s.db, update+` RETURNING *`, args...)
 	}
 	if _, err := s.db.Exec(ctx, update, args...); err != nil {
 		return nil, err

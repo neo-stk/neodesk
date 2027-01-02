@@ -45,7 +45,7 @@ func (s *Service) FolderByID(ctx context.Context, id jsbind.Value) (*goapi.Objec
 	if err != nil {
 		return nil, err
 	}
-	row, err := readRow(ctx, s.db, `SELECT * FROM folders WHERE id = ?`, args...)
+	row, err := Row(ctx, s.db, `SELECT * FROM folders WHERE id = ?`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("load folder: %w", err)
 	}
@@ -322,7 +322,7 @@ func (s *Service) AllDeviceGroups(ctx context.Context) ([]*goapi.Object, error) 
 // DeviceGroupByGUID returns the device group with the guid, its kind and
 // its access lists, or nil.
 func (s *Service) DeviceGroupByGUID(ctx context.Context, guid string) (*goapi.Object, error) {
-	group, err := readRow(ctx, s.db, `SELECT * FROM device_groups WHERE guid = ?`, guid)
+	group, err := Row(ctx, s.db, `SELECT * FROM device_groups WHERE guid = ?`, guid)
 	if err != nil {
 		return nil, fmt.Errorf("load device group %q: %w", guid, err)
 	}
@@ -381,7 +381,7 @@ func (s *Service) CreateDeviceGroup(ctx context.Context, data GroupData) (*goapi
 	}
 	const insert = `INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES (?, ?, ?, ?, ?, ?)`
 	if s.db.IsPostgres() {
-		row, err := readRow(ctx, s.db, insert+` RETURNING *`, args...)
+		row, err := Row(ctx, s.db, insert+` RETURNING *`, args...)
 		if err != nil {
 			return nil, fmt.Errorf("create device group: %w", err)
 		}
@@ -390,7 +390,7 @@ func (s *Service) CreateDeviceGroup(ctx context.Context, data GroupData) (*goapi
 	if _, err := s.db.Exec(ctx, insert, args...); err != nil {
 		return nil, fmt.Errorf("create device group: %w", err)
 	}
-	return readRow(ctx, s.db, `SELECT * FROM device_groups WHERE guid = ?`, args[0])
+	return Row(ctx, s.db, `SELECT * FROM device_groups WHERE guid = ?`, args[0])
 }
 
 // UpdateDeviceGroup writes the fields of data that are not undefined and
@@ -444,7 +444,7 @@ func (s *Service) UpdateDeviceGroup(ctx context.Context, guid string, data Group
 	}
 	update := `UPDATE device_groups SET ` + strings.Join(sets, ", ") + ` WHERE guid = ?`
 	if s.db.IsPostgres() {
-		row, err := readRow(ctx, s.db, update+` RETURNING *`, args...)
+		row, err := Row(ctx, s.db, update+` RETURNING *`, args...)
 		if err != nil {
 			return nil, fmt.Errorf("update device group %q: %w", guid, err)
 		}
@@ -453,7 +453,7 @@ func (s *Service) UpdateDeviceGroup(ctx context.Context, guid string, data Group
 	if _, err := s.db.Exec(ctx, update, args...); err != nil {
 		return nil, fmt.Errorf("update device group %q: %w", guid, err)
 	}
-	return readRow(ctx, s.db, `SELECT * FROM device_groups WHERE guid = ?`, guid)
+	return Row(ctx, s.db, `SELECT * FROM device_groups WHERE guid = ?`, guid)
 }
 
 // groupID is the id of the device group with the guid; ok is false when
@@ -568,7 +568,7 @@ func (s *Service) AllUserGroups(ctx context.Context) ([]*goapi.Object, error) {
 
 // UserGroupByGUID returns the user group with the guid, or nil.
 func (s *Service) UserGroupByGUID(ctx context.Context, guid string) (*goapi.Object, error) {
-	row, err := readRow(ctx, s.db, `SELECT * FROM user_groups WHERE guid = ?`, guid)
+	row, err := Row(ctx, s.db, `SELECT * FROM user_groups WHERE guid = ?`, guid)
 	if err != nil {
 		return nil, fmt.Errorf("load user group %q: %w", guid, err)
 	}
@@ -598,7 +598,7 @@ func (s *Service) CreateUserGroup(ctx context.Context, data UserGroupData) (*goa
 	}
 	const insert = `INSERT INTO user_groups (guid, name, note, team_id) VALUES (?, ?, ?, ?)`
 	if s.db.IsPostgres() {
-		row, err := readRow(ctx, s.db, insert+` RETURNING *`, args...)
+		row, err := Row(ctx, s.db, insert+` RETURNING *`, args...)
 		if err != nil {
 			return nil, fmt.Errorf("create user group: %w", err)
 		}
@@ -607,7 +607,7 @@ func (s *Service) CreateUserGroup(ctx context.Context, data UserGroupData) (*goa
 	if _, err := s.db.Exec(ctx, insert, args...); err != nil {
 		return nil, fmt.Errorf("create user group: %w", err)
 	}
-	return readRow(ctx, s.db, `SELECT * FROM user_groups WHERE guid = ?`, args[0])
+	return Row(ctx, s.db, `SELECT * FROM user_groups WHERE guid = ?`, args[0])
 }
 
 // UpdateUserGroup writes the fields of data that are not undefined and
@@ -634,7 +634,7 @@ func (s *Service) UpdateUserGroup(ctx context.Context, guid string, data UserGro
 	}
 	update := `UPDATE user_groups SET ` + strings.Join(sets, ", ") + ` WHERE guid = ?`
 	if s.db.IsPostgres() {
-		row, err := readRow(ctx, s.db, update+` RETURNING *`, args...)
+		row, err := Row(ctx, s.db, update+` RETURNING *`, args...)
 		if err != nil {
 			return nil, fmt.Errorf("update user group %q: %w", guid, err)
 		}
@@ -643,7 +643,7 @@ func (s *Service) UpdateUserGroup(ctx context.Context, guid string, data UserGro
 	if _, err := s.db.Exec(ctx, update, args...); err != nil {
 		return nil, fmt.Errorf("update user group %q: %w", guid, err)
 	}
-	return readRow(ctx, s.db, `SELECT * FROM user_groups WHERE guid = ?`, guid)
+	return Row(ctx, s.db, `SELECT * FROM user_groups WHERE guid = ?`, guid)
 }
 
 // DeleteUserGroup deletes a user group with its members and the device

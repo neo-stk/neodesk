@@ -26,7 +26,7 @@ func lookups(db *store.DB) *Service {
 // folderOf is the folder of a device as its assignment holds it (see
 // folderValue); ok is false when the device is in no folder.
 func (s *Service) folderOf(ctx context.Context, deviceID string) (folder any, ok bool, err error) {
-	row, err := readRow(ctx, s.db, `SELECT folder_id FROM device_folder_assignments WHERE device_id = ?`, deviceID)
+	row, err := Row(ctx, s.db, `SELECT folder_id FROM device_folder_assignments WHERE device_id = ?`, deviceID)
 	if err != nil {
 		return nil, false, fmt.Errorf("load the folder of device %s: %w", deviceID, err)
 	}
@@ -127,7 +127,7 @@ func ResolveOperatorUsernamesForDevice(ctx context.Context, db *store.DB, device
 // has none on PostgreSQL). A deleted device, one the table does not have,
 // and a database without the table have none.
 func (s *Service) deviceTags(ctx context.Context, deviceID string) ([]string, error) {
-	row, err := readRow(ctx, s.db, `SELECT tags FROM peers WHERE id = ? AND NOT soft_deleted`, deviceID)
+	row, err := Row(ctx, s.db, `SELECT tags FROM peers WHERE id = ? AND NOT soft_deleted`, deviceID)
 	if err != nil {
 		if message := err.Error(); strings.Contains(message, "no such table") || strings.Contains(message, "does not exist") {
 			return nil, nil

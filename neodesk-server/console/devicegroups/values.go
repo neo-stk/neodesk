@@ -53,8 +53,8 @@ func Rows(ctx context.Context, q store.Querier, query string, args ...any) ([]*g
 	return out, nil
 }
 
-// readRow is Rows for at most one row; nil when there is none.
-func readRow(ctx context.Context, q store.Querier, query string, args ...any) (*goapi.Object, error) {
+// Row is Rows for at most one row; nil when there is none.
+func Row(ctx context.Context, q store.Querier, query string, args ...any) (*goapi.Object, error) {
 	rows, err := Rows(ctx, q, query, args...)
 	if err != nil || len(rows) == 0 {
 		return nil, err

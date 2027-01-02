@@ -119,6 +119,20 @@ func scopedWorldIn(t *testing.T, db *store.DB, mode string, api *routetest.API) 
 	return w
 }
 
+// TestTheDeviceListFollowsTheServer: a device the server knows under a new
+// id is listed under that one, without another list having been read first.
+func TestTheDeviceListFollowsTheServer(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := scopedWorld(t, db)
+		mustExec(t, db, `UPDATE peers SET id = 'D1-NEW' WHERE id = 'D1'`)
+		mustExec(t, db, `INSERT INTO id_change_history (old_id, new_id) VALUES ('D1', 'D1-NEW')`)
+		got := w.SignedOut().Do("GET", "/api/devices", "", clientToken(t, w, "super_admin")...)
+		if have := strings.Join(ids(t, got.Body, "data"), " "); have != "D1-NEW D2" {
+			t.Errorf("the devices are %q: %d %s", have, got.Status, got.Body)
+		}
+	})
+}
+
 // ids lists the "id" members of a JSON list at a path of members.
 func ids(t *testing.T, body string, path ...string) []string {
 	t.Helper()
