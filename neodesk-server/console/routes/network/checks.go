@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
 	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 	"github.com/neo-stk/neodesk/neodesk-server/console/middleware"
@@ -24,8 +25,8 @@ func (h *handlers) checkTarget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	checked := h.monitor.CheckTarget(detached(r), target)
-	answer := object{{"target_id", checked.TargetID}}.result(checked.Result)
-	kit.JSON(w, r, http.StatusOK, append(answer, member{"status", checked.Status}))
+	answer := addResult(goapi.NewObject("target_id", checked.TargetID), checked.Result)
+	kit.JSON(w, r, http.StatusOK, answer.Set("status", checked.Status))
 }
 
 // history answers GET /targets/{id}/history: the target's checks, the
@@ -173,7 +174,7 @@ func (h *handlers) ping(w http.ResponseWriter, r *http.Request) {
 	if name, isString := host.Str(); isString {
 		result = h.monitor.PingHost(toolContext(r), name, timeout)
 	}
-	kit.JSON(w, r, http.StatusOK, object{{"host", stringify(host)}}.result(result))
+	kit.JSON(w, r, http.StatusOK, addResult(goapi.NewObject("host", stringify(host)), result))
 }
 
 // tcp answers POST /tcp with the body {host, port, timeout_ms}.
@@ -194,7 +195,7 @@ func (h *handlers) tcp(w http.ResponseWriter, r *http.Request) {
 	if name, isString := host.Str(); isString {
 		result = h.monitor.CheckTCPPort(toolContext(r), name, port, timeout)
 	}
-	kit.JSON(w, r, http.StatusOK, object{{"host", stringify(host)}, {"port", port}}.result(result))
+	kit.JSON(w, r, http.StatusOK, addResult(goapi.NewObject("host", stringify(host), "port", port), result))
 }
 
 // httpCheck answers POST /http with the body {url, timeout_ms}.
@@ -214,7 +215,7 @@ func (h *handlers) httpCheck(w http.ResponseWriter, r *http.Request) {
 	if rawURL, isString := target.Str(); isString {
 		result = h.monitor.CheckHTTP(toolContext(r), rawURL, timeout)
 	}
-	kit.JSON(w, r, http.StatusOK, object{{"url", stringify(target)}}.result(result))
+	kit.JSON(w, r, http.StatusOK, addResult(goapi.NewObject("url", stringify(target)), result))
 }
 
 type resolved struct {

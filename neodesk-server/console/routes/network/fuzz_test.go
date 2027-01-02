@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
 	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
 	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 	"github.com/neo-stk/neodesk/neodesk-server/console/middleware"
@@ -46,7 +47,7 @@ func FuzzBodyValues(f *testing.F) {
 				if out := stringify(v); !json.Valid(out) {
 					t.Fatalf("%s: member %s goes back as %s", raw, key, out)
 				}
-				answer, err := object{{"host", stringify(v)}, {"port", parseInt(v)}}.MarshalJSON()
+				answer, err := goapi.NewObject("host", stringify(v), "port", parseInt(v)).MarshalJSON()
 				if err != nil || !json.Valid(answer) {
 					t.Fatalf("%s: answer %s, %v", raw, answer, err)
 				}
