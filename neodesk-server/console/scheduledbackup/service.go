@@ -83,9 +83,6 @@ type Options struct {
 	Now func() time.Time
 	// Ticker gives the job its minute; nil is time.NewTicker.
 	Ticker func(d time.Duration) (<-chan time.Time, func())
-	// Location is the zone a time of day is read in; nil is the server's
-	// time zone, read each time.
-	Location *time.Location
 	// Lease reports whether this instance runs the schedule of Run for the
 	// installation; a minute while it is false runs nothing. Nil always
 	// runs it.
@@ -751,7 +748,7 @@ func (s *Service) nextRun(c Config, status any) time.Time {
 	}
 	if attempted {
 		days := max(int(c.IntervalHours)/24-1, 0)
-		if after := s.slotAfter(time.UnixMilli(last).In(s.location()).AddDate(0, 0, days), c.TimeOfDay); after.After(next) {
+		if after := s.slotAfter(time.UnixMilli(last).In(serverzone.Location()).AddDate(0, 0, days), c.TimeOfDay); after.After(next) {
 			next = after
 		}
 	}
@@ -763,7 +760,7 @@ func (s *Service) nextRun(c Config, status any) time.Time {
 func (s *Service) slotAfter(t time.Time, timeOfDay string) time.Time {
 	hour, _ := strconv.Atoi(timeOfDay[:2])
 	minute, _ := strconv.Atoi(timeOfDay[3:])
-	zone := s.location()
+	zone := serverzone.Location()
 	local := t.In(zone)
 	slot := time.Date(local.Year(), local.Month(), local.Day(), hour, minute, 0, 0, zone)
 	for !slot.After(t) {
@@ -773,18 +770,10 @@ func (s *Service) slotAfter(t time.Time, timeOfDay string) time.Time {
 	return slot
 }
 
-// location is Options.Location, else the server's time zone.
-func (s *Service) location() *time.Location {
-	if s.o.Location != nil {
-		return s.o.Location
-	}
-	return serverzone.Location()
-}
-
 // TimeZone names the zone a backup's time of day is read in: "UTC",
 // "Europe/Berlin".
 func (s *Service) TimeZone() string {
-	return s.location().String()
+	return serverzone.Location().String()
 }
 
 // parseDate is Date.parse(v || "") for the times this service writes.

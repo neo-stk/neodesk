@@ -19,7 +19,6 @@ package reports
 import (
 	"context"
 	"errors"
-	"math"
 	"net/http"
 	"time"
 
@@ -157,17 +156,6 @@ func filtersOf(body middleware.JSONObject) engine.Filters {
 // maxID is the largest id an id column holds: SERIAL on PostgreSQL.
 const maxID = 1<<31 - 1
 
-// savedID is Number(req.params.id). ok is false for a value that is no
-// whole number or lies beyond what an id column holds, which names no
-// row on either database.
-func savedID(r *http.Request) (id jsbind.Value, ok bool) {
-	n := jsbind.ParseNumber(r.PathValue("id"))
-	if n != math.Trunc(n) || math.Abs(n) > maxID {
-		return jsbind.Undefined, false
-	}
-	return jsbind.Number(n), true
-}
-
 // types answers GET /api/reports/types.
 func (h *handlers) types(w http.ResponseWriter, r *http.Request) {
 	kit.JSON(w, r, http.StatusOK, engine.ListTypes())
@@ -299,12 +287,12 @@ func (h *handlers) savedReport(r *http.Request, id jsbind.Value) (*goapi.Object,
 // payload parsed. A payload that is text and no JSON is {}. A report the
 // account may not read is not found.
 func (h *handlers) getSaved(w http.ResponseWriter, r *http.Request) {
-	id, ok := savedID(r)
+	id, ok := reportID(r)
 	if !ok {
 		kit.FailText(w, r, http.StatusNotFound, "Saved report not found")
 		return
 	}
-	report, scope, err := h.savedReport(r, id)
+	report, scope, err := h.savedReport(r, jsbind.Number(float64(id)))
 	if err != nil {
 		h.log.Error("get saved/:id error:", err)
 		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch report")
@@ -372,12 +360,12 @@ type deleted struct {
 
 // deleteSaved answers DELETE /api/reports/saved/{id}.
 func (h *handlers) deleteSaved(w http.ResponseWriter, r *http.Request) {
-	id, ok := savedID(r)
+	id, ok := reportID(r)
 	if !ok {
 		kit.FailText(w, r, http.StatusNotFound, "Report not found")
 		return
 	}
-	removed, err := deleteSavedReport(r.Context(), h.db, id)
+	removed, err := deleteSavedReport(r.Context(), h.db, jsbind.Number(float64(id)))
 	if err != nil {
 		h.log.Error("delete saved error:", err)
 		kit.FailText(w, r, http.StatusInternalServerError, "Failed to delete report")
@@ -388,10 +376,8 @@ func (h *handlers) deleteSaved(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// its schedule goes with it
-	if n, ok := reportID(r); ok {
-		if err := forgetSchedule(r.Context(), h.db, n); err != nil {
-			h.log.Error("delete saved error:", err)
-		}
+	if err := forgetSchedule(r.Context(), h.db, id); err != nil {
+		h.log.Error("delete saved error:", err)
 	}
 	kit.JSON(w, r, http.StatusOK, deleted{OK: true})
 }

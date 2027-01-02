@@ -285,10 +285,6 @@ func (e *Engine) devices(ctx context.Context, f Filters) (*goapi.Object, error) 
 	if err != nil {
 		return nil, err
 	}
-	stats, err := e.peerStats(ctx, f.Scope)
-	if err != nil {
-		return nil, err
-	}
 	platforms := newTally()
 	var online, banned float64
 	for _, p := range peers {
@@ -307,7 +303,7 @@ func (e *Engine) devices(ctx context.Context, f Filters) (*goapi.Object, error) 
 		"offline", total-online,
 		"banned", banned,
 		"platform_distribution", platforms.counts,
-		"stats", stats,
+		"stats", goapi.NewObject("total", total, "online", online, "banned", banned, "offline", total-online),
 	)
 	if f.Fields.active() {
 		text, err := e.deviceFieldsOf(ctx, f.Fields, peers, data)

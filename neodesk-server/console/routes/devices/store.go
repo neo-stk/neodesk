@@ -30,22 +30,11 @@ func sysinfo(ctx context.Context, db *store.DB, peerID string) (*goapi.Object, e
 	}
 	row := rows[0]
 	get := func(name string) any { return devicegroups.Plain(row.Get(name)) }
-	// The PostgreSQL adapter read the two sizes with unary plus: a NULL is 0
+	// A size that is NULL on PostgreSQL is 0, as the old console read it
 	number := func(name string) any {
 		v := get(name)
-		if !db.IsPostgres() {
-			return v
-		}
-		switch t := v.(type) {
-		case nil:
+		if v == nil && db.IsPostgres() {
 			return float64(0)
-		case bool:
-			if t {
-				return float64(1)
-			}
-			return float64(0)
-		case string:
-			return jsreq.Number(t)
 		}
 		return v
 	}

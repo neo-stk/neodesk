@@ -6,6 +6,7 @@ import (
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/access"
 	"github.com/neo-stk/neodesk/neodesk-server/console/auditlog"
+	"github.com/neo-stk/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
 	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
@@ -22,33 +23,13 @@ type deviceCounts struct {
 }
 
 // GetStats counts the devices in the console's table that are not
-// deleted: {total, online, banned, offline}. The device layer falls back
+// deleted (devicegroups.CountPeers). The device layer falls back
 // on it when the server gives no statistics.
 func (c deviceCounts) GetStats(ctx context.Context) (any, error) {
 	if c.sync != nil {
 		c.sync(ctx)
 	}
-	query := c.db.Pick(
-		`SELECT
-			(SELECT COUNT(*) FROM peer WHERE is_deleted = 0),
-			(SELECT COUNT(*) FROM peer WHERE is_deleted = 0 AND status_online = 1),
-			(SELECT COUNT(*) FROM peer WHERE is_deleted = 0 AND is_banned = 1)`,
-		`SELECT
-			COUNT(*) FILTER (WHERE NOT is_deleted),
-			COUNT(*) FILTER (WHERE NOT is_deleted AND status_online),
-			COUNT(*) FILTER (WHERE NOT is_deleted AND is_banned)
-		FROM peer`,
-	)
-	var total, online, banned int64
-	if err := c.db.QueryRow(ctx, query).Scan(&total, &online, &banned); err != nil {
-		return nil, fmt.Errorf("count the devices: %w", err)
-	}
-	return goapi.NewObject(
-		"total", float64(total),
-		"online", float64(online),
-		"banned", float64(banned),
-		"offline", float64(total-online),
-	), nil
+	return devicegroups.CountPeers(ctx, c.db)
 }
 
 // scopedCounts counts the devices of the server's list that are in the

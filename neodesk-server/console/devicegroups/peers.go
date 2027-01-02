@@ -276,7 +276,13 @@ func (s *Service) cleanupStaleServerPeers(ctx context.Context, thresholdSeconds 
 // offline}.
 func (s *Service) PeerStats(ctx context.Context) (*goapi.Object, error) {
 	s.SyncServerPeers(ctx)
-	query := s.db.Pick(
+	return CountPeers(ctx, s.db)
+}
+
+// CountPeers counts the devices of the console's table that are not
+// deleted, as the table is: {total, online, banned, offline}.
+func CountPeers(ctx context.Context, db *store.DB) (*goapi.Object, error) {
+	query := db.Pick(
 		`SELECT
 			(SELECT COUNT(*) FROM peer WHERE is_deleted = 0),
 			(SELECT COUNT(*) FROM peer WHERE is_deleted = 0 AND status_online = 1),
@@ -288,7 +294,7 @@ func (s *Service) PeerStats(ctx context.Context) (*goapi.Object, error) {
 		FROM peer`,
 	)
 	var total, online, banned int64
-	if err := s.db.QueryRow(ctx, query).Scan(&total, &online, &banned); err != nil {
+	if err := db.QueryRow(ctx, query).Scan(&total, &online, &banned); err != nil {
 		return nil, fmt.Errorf("count the devices: %w", err)
 	}
 	return goapi.NewObject(

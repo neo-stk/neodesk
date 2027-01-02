@@ -2,6 +2,7 @@ package avatars
 
 import (
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"strings"
 
@@ -199,25 +200,19 @@ func base64Value(c byte) int {
 	return -1
 }
 
-// decodeBase64 decodes base64 text the forgiving way: both alphabets may
-// be mixed, padding is optional, and the bits left over in a last group
-// are dropped. A lone character at the end gives no byte. The text ends
-// at the first "=".
+// urlAlphabet turns the characters of the URL alphabet into those of the
+// standard one.
+var urlAlphabet = strings.NewReplacer("-", "+", "_", "/")
+
+// decodeBase64 decodes the text of a data URL as splitDataURL gives it,
+// the forgiving way: both alphabets may be mixed, padding is optional,
+// and the bits left over in a last group are dropped. A lone character at
+// the end gives no byte.
 func decodeBase64(text string) []byte {
-	out := make([]byte, 0, len(text)*3/4)
-	var acc, bits uint
-	for i := 0; i < len(text); i++ {
-		v := base64Value(text[i])
-		if v < 0 {
-			break
-		}
-		acc = acc<<6 | uint(v)
-		bits += 6
-		if bits >= 8 {
-			bits -= 8
-			out = append(out, byte(acc>>bits))
-			acc &= 1<<bits - 1
-		}
+	text = urlAlphabet.Replace(strings.TrimRight(text, "="))
+	if len(text)%4 == 1 {
+		text = text[:len(text)-1]
 	}
-	return out
+	data, _ := base64.RawStdEncoding.DecodeString(text)
+	return data
 }

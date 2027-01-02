@@ -378,7 +378,7 @@ func (j *tableJob) noteAccess(ctx context.Context, tx *store.Tx) error {
 	if j.access == nil {
 		return nil
 	}
-	j.unread = inSavepoint(ctx, tx, func() error { return j.access.note(ctx, runnerOf(tx), "") })
+	j.unread = store.InSavepoint(ctx, tx, func() error { return j.access.note(ctx, runnerOf(tx), "") })
 	return ctx.Err()
 }
 
@@ -649,7 +649,7 @@ func replacePostgresTables(ctx context.Context, db *store.DB, jobs []*tableJob, 
 			for _, u := range unit {
 				saved[u] = true
 			}
-			if err := inSavepoint(ctx, tx, func() error { return save(unit) }); err != nil {
+			if err := store.InSavepoint(ctx, tx, func() error { return save(unit) }); err != nil {
 				fail(unit, err)
 			}
 		}
@@ -658,7 +658,7 @@ func replacePostgresTables(ctx context.Context, db *store.DB, jobs []*tableJob, 
 			if unit[len(unit)-1] != j || j.err != nil || unit[0].err != nil {
 				continue // a unit is written at its last member
 			}
-			err := inSavepoint(ctx, tx, func() error {
+			err := store.InSavepoint(ctx, tx, func() error {
 				for _, u := range unit {
 					if err := writeRows(ctx, tx, u); err != nil {
 						return fmt.Errorf("%s: %w", u.name, err)
@@ -676,7 +676,7 @@ func replacePostgresTables(ctx context.Context, db *store.DB, jobs []*tableJob, 
 				continue
 			}
 			fail(unit, err)
-			if rerr := inSavepoint(ctx, tx, func() error {
+			if rerr := store.InSavepoint(ctx, tx, func() error {
 				for _, u := range unit {
 					if _, err := tx.Exec(ctx, `INSERT INTO `+quoteIdent(u.name)+` SELECT * FROM `+kept(at[u])); err != nil {
 						return err
@@ -689,23 +689,6 @@ func replacePostgresTables(ctx context.Context, db *store.DB, jobs []*tableJob, 
 		}
 		return last(tx)
 	})
-}
-
-// inSavepoint runs fn in a savepoint, which is rolled back when fn fails,
-// so that the transaction goes on.
-func inSavepoint(ctx context.Context, tx *store.Tx, fn func() error) error {
-	if _, err := tx.Exec(ctx, `SAVEPOINT backup_table`); err != nil {
-		return err
-	}
-	if err := fn(); err != nil {
-		if _, rerr := tx.Exec(ctx, `ROLLBACK TO SAVEPOINT backup_table`); rerr != nil {
-			return errors.Join(err, rerr)
-		}
-		_, _ = tx.Exec(ctx, `RELEASE SAVEPOINT backup_table`)
-		return err
-	}
-	_, err := tx.Exec(ctx, `RELEASE SAVEPOINT backup_table`)
-	return err
 }
 
 // parentsFirst orders the tables of jobs so that a table comes after the

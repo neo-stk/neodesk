@@ -4,16 +4,15 @@ import (
 	"cmp"
 	"encoding/json"
 	"math"
-	"net"
 	"os"
 	"regexp"
 	"runtime"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/neo-stk/neodesk/neodesk-server/console/discovery"
 	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
 )
@@ -266,80 +265,28 @@ var (
 )
 
 // networkAddresses lists the addresses of the interfaces that are up and
-// not loopback ones, in the order os.networkInterfaces() gave them:
-// interface names that are numbers first, then the others in the order
-// the system lists them.
+// not loopback ones, in the order os.networkInterfaces() gave them
+// (discovery.NodeOrder).
 func networkAddresses() []NetAddress {
-	ifaces, err := net.Interfaces()
+	ifaces, err := discovery.SystemInterfaces()
 	if err != nil {
 		return nil
 	}
-	type group struct {
-		name  string
-		addrs []NetAddress
-	}
-	var groups []group
-	for _, iface := range ifaces {
-		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagRunning == 0 || iface.Flags&net.FlagLoopback != 0 {
-			continue
-		}
-		addrs, err := iface.Addrs()
-		if err != nil {
-			continue
-		}
-		hw := make(net.HardwareAddr, 6)
-		copy(hw, iface.HardwareAddr)
-		g := group{name: iface.Name}
-		for _, addr := range addrs {
-			ipnet, ok := addr.(*net.IPNet)
-			if !ok {
+	var out []NetAddress
+	for _, iface := range discovery.NodeOrder(ifaces) {
+		for _, a := range iface.Entries {
+			// 0 is an address without a network, as Windows lists for an
+			// anycast address
+			if a.Internal || a.Prefix == 0 {
 				continue
 			}
-			family, ip := "IPv6", ipnet.IP
-			if v4 := ip.To4(); v4 != nil {
-				family, ip = "IPv4", v4
-			}
-			ones, _ := ipnet.Mask.Size()
-			g.addrs = append(g.addrs, NetAddress{
-				Name: iface.Name, Family: family, Address: ip.String(), MAC: hw.String(),
-				CIDR: ip.String() + "/" + strconv.Itoa(ones),
+			out = append(out, NetAddress{
+				Name: iface.Name, Family: a.Family, Address: a.Address, MAC: a.MAC,
+				CIDR: a.Address + "/" + strconv.Itoa(a.Prefix),
 			})
 		}
-		if len(g.addrs) > 0 {
-			groups = append(groups, g)
-		}
-	}
-	sort.SliceStable(groups, func(a, b int) bool {
-		ia, aok := arrayIndex(groups[a].name)
-		ib, bok := arrayIndex(groups[b].name)
-		if aok && bok {
-			return ia < ib
-		}
-		return aok && !bok
-	})
-	var out []NetAddress
-	for _, g := range groups {
-		out = append(out, g.addrs...)
 	}
 	return out
-}
-
-// arrayIndex reports whether a property name is an array index in
-// JavaScript, which an object lists before its other keys.
-func arrayIndex(name string) (uint64, bool) {
-	if name == "" || (len(name) > 1 && name[0] == '0') {
-		return 0, false
-	}
-	for i := 0; i < len(name); i++ {
-		if name[i] < '0' || name[i] > '9' {
-			return 0, false
-		}
-	}
-	n, err := strconv.ParseUint(name, 10, 64)
-	if err != nil || n >= 1<<32-1 {
-		return 0, false
-	}
-	return n, true
 }
 
 // hostname is os.hostname().

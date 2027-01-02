@@ -299,16 +299,13 @@ func (s txStore) guarded(ctx context.Context, what string, check func() (bool, e
 	if s.tx.Dialect() != store.Postgres {
 		return check()
 	}
-	if _, err := s.tx.Exec(ctx, "SAVEPOINT alert_check"); err != nil {
-		return false, fmt.Errorf("%s: %w", what, err)
-	}
-	found, err := check()
-	end := "RELEASE SAVEPOINT alert_check"
+	var found bool
+	err := store.InSavepoint(ctx, s.tx, func() (err error) {
+		found, err = check()
+		return err
+	})
 	if err != nil {
-		end = "ROLLBACK TO SAVEPOINT alert_check"
-	}
-	if _, endErr := s.tx.Exec(ctx, end); endErr != nil && err == nil {
-		err = fmt.Errorf("%s: %w", what, endErr)
+		err = fmt.Errorf("%s: %w", what, err)
 	}
 	return found, err
 }
