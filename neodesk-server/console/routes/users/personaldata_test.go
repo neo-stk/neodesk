@@ -99,6 +99,10 @@ func newPDWorld(t *testing.T, o routetest.Options) *pdWorld {
 	exec(t, w.World, `INSERT INTO chat_canned (owner_id, title, body, created_by, updated_ms) VALUES (?, 'Mine', 'My canned reply', ?, 1)`, pdOperator, pdOperator)
 	pdRecording(t, w.World, "aa11aa11aa11aa11", pdOperator, "e2e_operator")
 	pdRecording(t, w.World, "bb22bb22bb22bb22", 6, "e2e_viewer")
+	// A strategy is assigned by the account's guid, also after a rename
+	exec(t, w.World, `UPDATE users SET guid = 'guid-olga' WHERE id = ?`, pdOperator)
+	exec(t, w.World, `INSERT INTO strategies (guid, name) VALUES ('st-field', 'Field staff')`)
+	exec(t, w.World, `INSERT INTO strategy_assignments (target_type, target_key, strategy_guid) VALUES ('user', 'guid-olga', 'st-field'), ('user', 'guid-other', 'st-other')`)
 	return w
 }
 
@@ -163,7 +167,7 @@ func personalDataExport(t *testing.T, w *pdWorld) {
 	want := map[string][]string{
 		"README.txt":         {"account 5 (e2e_operator)", "sign-in.json", "recordings.json"},
 		"account.json":       {`"username": "e2e_operator"`, `"email": "olga@example.test"`, `"first_name": "Olga"`},
-		"memberships.json":   {`"organizations"`, `"user_groups"`},
+		"memberships.json":   {`"organizations"`, `"user_groups"`, `"strategy_guid": "st-field"`},
 		"sign-in.json":       {`"password_set": true`, `"authenticator_app"`, `"Olga laptop"`, `"nightly script"`, `"198.51.100.7"`},
 		"audit-log.json":     {"Olga Operova renamed device 900100001", "Changed e2e_operator: email"},
 		"sessions.json":      {`"console_sessions"`},
@@ -183,6 +187,9 @@ func personalDataExport(t *testing.T, w *pdWorld) {
 				t.Errorf("%s lacks %q:\n%s", name, part, body)
 			}
 		}
+	}
+	if strings.Contains(files["memberships.json"], "st-other") {
+		t.Error("the export holds another account's strategy")
 	}
 	if strings.Contains(files["recordings.json"], "bb22bb22bb22bb22") {
 		t.Error("the export holds another account's recording")
@@ -254,6 +261,7 @@ func erasure(t *testing.T, w *pdWorld, choice string) {
 		"reactions":                   `SELECT COUNT(*) FROM chat_reactions WHERE who = 'u:5'`,
 		"read marks":                  `SELECT COUNT(*) FROM chat_reads WHERE reader = 'u:5'`,
 		"memberships":                 `SELECT COUNT(*) FROM chat_members WHERE account_id = 5`,
+		"the strategy assignment":     `SELECT COUNT(*) FROM strategy_assignments WHERE target_key = 'guid-olga'`,
 		"canned replies":              `SELECT COUNT(*) FROM chat_canned WHERE owner_id = 5`,
 		"tickets by name":             `SELECT COUNT(*) FROM tickets WHERE created_by = 'e2e_operator' OR assigned_to = 'e2e_operator'`,
 		"comments by name":            `SELECT COUNT(*) FROM ticket_comments WHERE author = 'e2e_operator'`,
@@ -272,6 +280,7 @@ func erasure(t *testing.T, w *pdWorld, choice string) {
 		}
 	}
 	stays := map[string]string{
+		"another account's strategy":   `SELECT COUNT(*) FROM strategy_assignments WHERE target_key = 'guid-other'`,
 		"the support message's text":   `SELECT COUNT(*) FROM chat_messages WHERE text = 'Your printer is fixed' AND from_name = 'Erased account'`,
 		"the group's message":          `SELECT COUNT(*) FROM chat_messages WHERE text = 'team meeting moved'`,
 		"the ticket opened":            `SELECT COUNT(*) FROM tickets WHERE title = 'Printer jams' AND created_by = 'Erased account'`,
