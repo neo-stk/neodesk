@@ -613,6 +613,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /api/peers/{id}/reach", s.requirePermission(auth.PermDeviceView, s.handlePeerReach))
 	mux.HandleFunc("POST /api/peers/{id}/unblock", s.requirePermission(auth.PermDeviceDelete, s.handleUnblockPeer))
 	mux.HandleFunc("POST /api/peers/{id}/change-id", s.requirePermission(auth.PermDeviceChangeID, s.handleChangePeerID))
+	mux.HandleFunc("POST /api/peers/{id}/release-former-id", s.requirePermission(auth.PermDeviceChangeID, s.handleReleaseFormerID))
 
 	// Detailed device status (enhanced in Phase 4).
 	//
@@ -1935,7 +1936,9 @@ func (s *Server) handleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	var err error
 	if hard {
 		s.responseDeviceGone(id)
-		err = s.db.HardDeletePeer(id)
+		// An administrator deletes the device for good, so the ID it had is kept
+		// in former_peer_ids and is given out again only by an administrator.
+		err = s.db.HardDeletePeerReserving(id)
 	} else {
 		err = s.db.DeletePeer(id)
 	}
@@ -2040,7 +2043,8 @@ func (s *Server) deleteLinkedPeer(ctx context.Context, id string, hard, revoke b
 	var err error
 	if hard {
 		s.responseDeviceGone(id)
-		if err = s.db.HardDeletePeer(id); err == nil {
+		// Cascaded from an administrator's delete, so this ID is kept too.
+		if err = s.db.HardDeletePeerReserving(id); err == nil {
 			s.forgetSecureDeviceState(id)
 		}
 	} else {
@@ -2203,6 +2207,9 @@ func (s *Server) handleChangePeerID(w http.ResponseWriter, r *http.Request) {
 
 	var body struct {
 		NewID string `json:"new_id"`
+		// AllowFormerID lets an administrator give an ID another device had to
+		// this one. Without it such an ID is refused, as one in use is.
+		AllowFormerID bool `json:"allow_former_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.NewID == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "new_id is required"})
@@ -2229,6 +2236,27 @@ func (s *Server) handleChangePeerID(w http.ResponseWriter, r *http.Request) {
 	case db.PeerIDSoftDeleted:
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "This ID belongs to a deleted device. Restore or permanently delete that device before reusing the ID."})
 		return
+	case db.PeerIDFormer:
+		// Handing on an ID another device had is only for an account that isn't
+		// limited to an organization or groups. A limited account gets the plain
+		// "already exists", without the date, and can't hand the ID on.
+		if !s.unlimitedActor(r) {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "Device ID already exists"})
+			return
+		}
+		if !body.AllowFormerID {
+			former, ferr := s.db.GetFormerPeerID(body.NewID)
+			if ferr != nil {
+				writeInternalError(w, ferr, "GetFormerPeerID")
+				return
+			}
+			out := map[string]string{"error": "This ID belonged to another device", "code": "former_id"}
+			if former != nil {
+				out["given_up_at"] = former.GivenUpAt.String()
+			}
+			writeJSON(w, http.StatusConflict, out)
+			return
+		}
 	}
 
 	if err := s.db.ChangePeerID(oldID, body.NewID, "panel"); err != nil {
@@ -2273,6 +2301,52 @@ func (s *Server) handleChangePeerID(w http.ResponseWriter, r *http.Request) {
 		"old_id": oldID,
 		"new_id": body.NewID,
 	})
+}
+
+// unlimitedActor reports whether the caller is an account that isn't limited to
+// an organization or to device groups — a super admin or a global admin, as in
+// deviceInScope. Handing on or releasing an ID another device had is only for
+// such an account, so it can't give one organization's former ID to another's
+// device.
+func (s *Server) unlimitedActor(r *http.Request) bool {
+	role := getRoleFromCtx(r)
+	return auth.IsSuperAdminRole(role) || role == auth.RoleGlobalAdmin
+}
+
+// handleReleaseFormerID frees an ID that another device had, so any device may
+// take it again. An administrator does it deliberately, for a reinstalled
+// fleet; there is no time limit. Only an unlimited administrator releases it.
+// An ID that is not a former one returns 404.
+// POST /api/peers/{id}/release-former-id
+func (s *Server) handleReleaseFormerID(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !s.deviceInScope(w, r, id) {
+		return
+	}
+	if !s.unlimitedActor(r) {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Only a super admin or global admin can release an ID"})
+		return
+	}
+
+	former, err := s.db.GetFormerPeerID(id)
+	if err != nil {
+		writeInternalError(w, err, "GetFormerPeerID")
+		return
+	}
+	if former == nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "This ID is not held for another device"})
+		return
+	}
+	if err := s.db.ReleaseFormerPeerID(id); err != nil {
+		writeInternalError(w, err, "ReleaseFormerPeerID")
+		return
+	}
+	if s.auditLog != nil {
+		s.auditLog.Log(audit.ActionPeerFormerIDReleased, s.eventActor(r), id, map[string]string{
+			"given_up_at": former.GivenUpAt.String(),
+		})
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "released", "id": id})
 }
 
 func (s *Server) handleGetConfig(w http.ResponseWriter, r *http.Request) {

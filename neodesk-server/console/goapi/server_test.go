@@ -105,7 +105,7 @@ func TestAgainstAPIServer(t *testing.T) {
 		wantAt(t, "GetAuditEvents", c.GetAuditEvents(ctx, 1.0), `"peer_banned"`, "data", "events", 0, "action")
 		wantJSON(t, "UnbanPeer", c.UnbanPeer(ctx, "PEERBBB2"), `{"success":true,"data":{"id":"PEERBBB2","status":"unbanned"}}`)
 
-		wantJSON(t, "ChangePeerID to a taken id", c.ChangePeerID(ctx, "PEERBBB2", "PEERAAA1"), `{"success":false,"error":"Device ID already exists"}`)
+		wantJSON(t, "ChangePeerID to a taken id", c.ChangePeerID(ctx, "PEERBBB2", "PEERAAA1", false), `{"success":false,"error":"Device ID already exists"}`)
 		wantJSON(t, "RestorePeer of an unknown id", c.RestorePeer(ctx, "NOSUCH99"), `{"success":false,"error":"peer not found"}`)
 
 		wantAt(t, "DeletePeer", c.DeletePeer(ctx, "PEERBBB2", DeleteOptions{}), `"deleted"`, "data", "status")
@@ -418,7 +418,7 @@ func TestAgainstAPIServer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantAt(t, "ChangePeerID", c.ChangePeerID(ctx, "PEERBBB2", "PEERBBB9"), `"changed"`, "data", "status")
+		wantAt(t, "ChangePeerID", c.ChangePeerID(ctx, "PEERBBB2", "PEERBBB9", false), `"changed"`, "data", "status")
 		frame := nextFrame(t, frames)
 		if frame.Str("type") != "peer_id_changed" || toJSON(t, frame.Get("data")) != `{"new_id":"PEERBBB9","old_id":"PEERBBB2","source":"panel"}` {
 			t.Errorf("frame = %s", toJSON(t, frame))

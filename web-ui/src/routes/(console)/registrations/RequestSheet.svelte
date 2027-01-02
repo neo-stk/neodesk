@@ -16,6 +16,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { ApiError } from '#lib/api/client.ts';
 	import type { Folder, DeviceGroup } from '#lib/api/devices.ts';
 	import {
 		approveEnrollment,
@@ -33,6 +34,7 @@
 		type RequestRow
 	} from '#lib/clients/registrations.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
+	import { formatDateTime, parseDate } from '#lib/i18n/format.ts';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
@@ -131,19 +133,68 @@
 				group_guids: v.groups
 			};
 			if (isGo) {
-				await plainly(
-					() =>
-						approveEnrollment(row.rowId, {
-							...body,
-							sync_mode: v.sync_mode,
-							...(row.service_key ? { service_key: row.service_key } : {})
-						}),
-					'registrations.approve_failed'
-				);
+				// An ID another device had is handed on only on the operator's word,
+				// with allow_former_id; approving names this request, never carries it
+				// along unseen.
+				let allowFormer = false;
+				if (row.formerUntil) {
+					if (!(await confirmFormer(row.formerUntil))) throw new Cancelled();
+					allowFormer = true;
+				}
+				if (!(await approveGo(body, v.sync_mode, allowFormer))) throw new Cancelled();
 			} else if (!(await approveLanRequest(body))) throw new Cancelled();
 			onapproved(body.display_name || name);
 		}
 	});
+
+	/**
+	 * Approves through the Go API, handing on a former ID only on the operator's
+	 * confirm. When the waiting list was older than the reservation the first
+	 * approve comes back former_id; then ask with the date and approve again with
+	 * allow_former_id, the same way change-id does it. false when the operator
+	 * said no to that question.
+	 */
+	async function approveGo(body: ApproveInput, syncMode: SyncMode, allowFormer: boolean): Promise<boolean> {
+		const extra = row.service_key ? { service_key: row.service_key } : {};
+		try {
+			await approveEnrollment(row.rowId, {
+				...body,
+				sync_mode: syncMode,
+				...extra,
+				...(allowFormer ? { allow_former_id: true } : {})
+			});
+			return true;
+		} catch (err) {
+			if (allowFormer || !(err instanceof ApiError) || err.code !== 'former_id') {
+				throw failure(err, 'registrations.approve_failed');
+			}
+			if (!(await confirmFormer(formerGivenUp(err.data)))) return false;
+			await plainly(
+				() => approveEnrollment(row.rowId, { ...body, sync_mode: syncMode, ...extra, allow_former_id: true }),
+				'registrations.approve_failed'
+			);
+			return true;
+		}
+	}
+
+	/** Asks before an ID another device had is handed on to this request. */
+	function confirmFormer(givenUpAt: string | null | undefined): Promise<boolean> {
+		const d = parseDate(givenUpAt);
+		return confirm({
+			title: t('registrations.former_confirm_title'),
+			message: d
+				? t('registrations.former_confirm_text', { date: formatDateTime(d.getTime()) })
+				: t('registrations.former_confirm_text_nodate'),
+			confirmLabel: t('registrations.former_confirm_btn'),
+			confirmIcon: ICONS.approve
+		});
+	}
+
+	/** The given_up_at time from a former_id error body, or null. */
+	function formerGivenUp(data: unknown): string | null {
+		const at = data && typeof data === 'object' ? (data as { given_up_at?: unknown }).given_up_at : null;
+		return typeof at === 'string' && at !== '' ? at : null;
+	}
 
 	/** Asks a second time, naming the device the request's ID already is */
 	function confirmExisting(device: ExistingDevice): Promise<boolean> {

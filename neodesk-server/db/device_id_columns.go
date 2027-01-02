@@ -213,6 +213,7 @@ var otherDeviceIDColumns = map[string]string{
 	"relay_sessions.initiator_id":  "nothing writes the table",
 	"relay_sessions.target_id":     "nothing writes the table",
 	"wazuh_removals.device_id":     "says which registration Wazuh still has to lose",
+	"former_peer_ids.id":           "the ID another device had; it is given out again only by an administrator, and the row goes when the ID is in use again",
 }
 
 // DeviceIDColumns are the columns with IDs of devices, as table.column, and
@@ -422,18 +423,11 @@ func sqliteLeftovers(tx *sql.Tx, there columns, id string, at moment) error {
 }
 
 // clearForNewDevice clears what a device of before left under id for one
-// that registers under it (idJoined). When it is the same computer, the
-// sign-in on it has the ID again.
-func (s *SQLiteDB) clearForNewDevice(id, uuid string) error {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	there, err := s.columns(tx)
-	if err != nil {
-		return err
-	}
+// that registers under it (idJoined), in the caller's transaction so it is
+// one write with the insert that takes the ID. When it is the same computer,
+// the sign-in on it has the ID again; a console device still under the id
+// keeps the leftovers.
+func clearForNewDevice(tx *sql.Tx, there columns, id, uuid string) error {
 	if there(clientSessionUUID) {
 		rows, err := tx.Query(formerSessions, formerPattern(id))
 		if err != nil {
@@ -456,28 +450,16 @@ func (s *SQLiteDB) clearForNewDevice(id, uuid string) error {
 			return err
 		}
 		if n > 0 {
-			return tx.Commit()
+			return nil
 		}
 	}
-	if err := sqliteLeftovers(tx, there, id, idJoined); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return sqliteLeftovers(tx, there, id, idJoined)
 }
 
-// clearForNewDevice is the same on PostgreSQL.
-func (pg *PostgresDB) clearForNewDevice(id, uuid string) error {
-	tx, err := pg.pool.Begin(pg.ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(pg.ctx)
-	there, err := pgColumns(pg.ctx, tx)
-	if err != nil {
-		return err
-	}
+// clearForNewDevicePG is clearForNewDevice for PostgreSQL.
+func clearForNewDevicePG(ctx context.Context, tx pgx.Tx, there columns, id, uuid string) error {
 	if there(clientSessionUUID) {
-		rows, err := tx.Query(pg.ctx, rebind(formerSessions), formerPattern(id))
+		rows, err := tx.Query(ctx, rebind(formerSessions), formerPattern(id))
 		if err != nil {
 			return err
 		}
@@ -487,24 +469,21 @@ func (pg *PostgresDB) clearForNewDevice(id, uuid string) error {
 			return err
 		}
 		for _, session := range same {
-			if _, err := tx.Exec(pg.ctx, rebind(sessionAgain), id, session); err != nil {
+			if _, err := tx.Exec(ctx, rebind(sessionAgain), id, session); err != nil {
 				return err
 			}
 		}
 	}
 	if there(consoleDeviceID) {
 		var n int
-		if err := tx.QueryRow(pg.ctx, rebind(consoleKnows), id).Scan(&n); err != nil {
+		if err := tx.QueryRow(ctx, rebind(consoleKnows), id).Scan(&n); err != nil {
 			return err
 		}
 		if n > 0 {
-			return tx.Commit(pg.ctx)
+			return nil
 		}
 	}
-	if err := pgLeftovers(pg.ctx, tx, there, id, idJoined); err != nil {
-		return err
-	}
-	return tx.Commit(pg.ctx)
+	return pgLeftovers(ctx, tx, there, id, idJoined)
 }
 
 // The columns clearForNewDevice itself needs.
@@ -657,6 +636,8 @@ var askedColumns = sync.OnceValues(func() (tables, named []string) {
 	}
 	ask(clientSessionUUID)
 	ask(consoleDeviceID)
+	// clearFormerIDs backfills this table; its columns are asked too (fillFormerPeerIDs).
+	ask("former_peer_ids.id")
 	slices.Sort(tables)
 	slices.Sort(named)
 	return slices.Compact(tables), slices.Compact(named)

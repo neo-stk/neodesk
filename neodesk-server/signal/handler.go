@@ -264,8 +264,10 @@ func (s *Server) targetAcceptsInboundSession(targetID string) bool {
 		return false
 	}
 	// A target that was never stored by the NeoDesk inventory can still use
-	// compatibility signaling in open mode; a known soft-deleted ID cannot.
-	return state != db.PeerIDSoftDeleted
+	// compatibility signaling in open mode; a known soft-deleted ID cannot, and
+	// neither can an ID another device gave up — it takes no session until an
+	// administrator gives it out again.
+	return state != db.PeerIDSoftDeleted && state != db.PeerIDFormer
 }
 
 // isPendingEnrollment reports whether a managed device is waiting for
@@ -994,6 +996,9 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 	}
 	allowed := true
 	if existingPeer == nil {
+		// A former ID always waits, whatever key the app shows.
+		// checkEnrollmentPermission holds the rule, the same for a heartbeat and
+		// for RegisterPk.
 		if allowed, err = s.checkEnrollmentPermission(id, clientHost); err != nil {
 			log.Printf("[signal] Failed to check the enrollment of %s before RegisterPk: %v", id, err)
 			return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
@@ -1142,6 +1147,17 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 		LastOnline: httpx.TimeOf(time.Now()),
 	}
 	if err := s.db.UpsertPeer(dbPeer); err != nil {
+		if errors.Is(err, db.ErrPeerIDFormer) {
+			// The ID became one another device had between the enrollment check
+			// and this write — another server gave it up, or an ID change landed
+			// on it. UpsertPeer refuses to take a former ID, so undo the live
+			// registration and let the device wait for an administrator, with the
+			// request in the list, exactly as a new device under a former ID does.
+			s.recordPendingEnrollment(id, clientHost, pendingEnrollmentMeta{})
+			s.peers.Remove(id)
+			s.enrollmentLogf(id, "Enrollment: %s from %s waits for approval (ID became a former one during registration)", id, clientHost)
+			return registerPkResponse(pb.RegisterPkResponse_NOT_DEPLOYED)
+		}
 		log.Printf("[signal] Failed to upsert peer %s: %v", id, err)
 	} else {
 		// Bind peers.user when an active RustDesk client login exists for this device.
@@ -1271,7 +1287,11 @@ func (s *Server) processIDChange(msg *pb.RegisterPk, addrStr string) *pb.Rendezv
 		log.Printf("[signal] Failed to check target ID %s before ID change: %v", newID, err)
 		return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
 	}
-	if targetState == db.PeerIDActive || targetState == db.PeerIDSoftDeleted {
+	// An ID in use, a deleted one, or one another device had all answer the
+	// same: an app can't change its ID into any of them. An ID another device
+	// had is given out again only by an administrator, so even the computer
+	// that had the ID gets ID_EXISTS here.
+	if targetState == db.PeerIDActive || targetState == db.PeerIDSoftDeleted || targetState == db.PeerIDFormer {
 		return registerPkResponse(pb.RegisterPkResponse_ID_EXISTS)
 	}
 
@@ -3975,70 +3995,84 @@ func (s *Server) rejectIfPeerSoftDeleted(id, clientHost string) bool {
 	return false
 }
 
-// checkEnrollmentPermission implements the Dual Key System enrollment policy.
-// Returns true if the peer is allowed to register, false otherwise.
-//
-// Modes:
-//   - "open" (default): All devices can register
-//   - "managed": New devices need to be pre-approved (exist in DB) or have a token
-//   - "locked": Only devices with a valid token binding can register
-//
-// While the database can't say whether the device or a token of it exists,
-// it returns the error and queues nothing: the device asks again.
+// checkEnrollmentPermission decides whether a device that isn't known yet may
+// register, for all three ways in: a heartbeat over UDP or WebSocket and
+// RegisterPk. Modes: "open" admits any device, "managed" needs a pre-bound
+// token or operator approval, "locked" needs a valid token. It also holds the
+// rule for an ID another device gave up: only an administrator gives it out
+// again, so every way waits for approval where its mode would otherwise let the
+// device in, and the mode's own refusal comes first. Even the computer that had
+// the ID waits. While the database can't say whether the device or a token
+// exists, it returns the error and queues nothing: the device asks again.
 func (s *Server) checkEnrollmentPermission(peerID, clientIP string) (bool, error) {
 	mode := s.cfg.EnrollmentMode
 	if mode == "" {
 		mode = config.EnrollmentModeOpen
 	}
 
-	// Open mode — always allow (backward compatible)
-	if mode == config.EnrollmentModeOpen {
-		s.closePendingEnrollmentInOpenMode(peerID, clientIP)
-		return true, nil
-	}
-
-	// Check if peer already exists in database (re-registration is always allowed)
+	// Re-registration of a known device is always allowed (no former lookup for
+	// a device already in the inventory).
 	existingPeer, err := s.db.GetPeer(peerID)
 	if err != nil {
 		return false, fmt.Errorf("load device: %w", err)
 	}
 	if existingPeer != nil {
+		if mode == config.EnrollmentModeOpen {
+			s.closePendingEnrollmentInOpenMode(peerID, clientIP)
+		}
 		return true, nil
 	}
 
-	// Managed mode — allow if there's a pending token with this peer ID pre-bound
-	// Admin can pre-bind tokens to specific peer IDs before they register
-	if mode == config.EnrollmentModeManaged {
-		token, err := s.db.GetDeviceTokenByPeerID(peerID)
-		if err != nil {
-			return false, fmt.Errorf("load its token: %w", err)
-		}
-		if token != nil {
-			if token.Status == db.TokenStatusPending || token.Status == db.TokenStatusActive {
-				// Token is valid — activate and bind to peer
-				log.Printf("[signal] Enrollment: peer %s matched token %s (managed mode)", peerID, token.Name)
-				return true, nil
-			}
-		}
-		// In managed mode, unknown devices are placed into the pending
-		// enrollment queue so an operator can review and approve/reject them.
-		// The connection is still denied until approval.
+	former, err := s.db.GetFormerPeerID(peerID)
+	if err != nil {
+		return false, fmt.Errorf("check a former ID: %w", err)
+	}
+	formerWaits := former != nil
+
+	waits := func(modeName string) (bool, error) {
 		s.recordPendingEnrollment(peerID, clientIP, pendingEnrollmentMeta{})
-		s.enrollmentLogf(peerID, "Enrollment: %s from %s waits for approval (managed mode)", peerID, clientIP)
+		s.enrollmentLogf(peerID, "Enrollment: %s from %s waits for approval (%s mode)", peerID, clientIP, modeName)
 		return false, nil
 	}
 
-	// Locked mode — only devices with a valid token binding can register
-	if mode == config.EnrollmentModeLocked {
+	switch mode {
+	case config.EnrollmentModeOpen:
+		if formerWaits {
+			return waits("open")
+		}
+		s.closePendingEnrollmentInOpenMode(peerID, clientIP)
+		return true, nil
+
+	case config.EnrollmentModeManaged:
+		// A token pre-bound by an admin admits the device, unless the ID is a
+		// former one: then even a token waits, since handing on that ID is the
+		// admin's decision.
 		token, err := s.db.GetDeviceTokenByPeerID(peerID)
 		if err != nil {
 			return false, fmt.Errorf("load its token: %w", err)
 		}
-		if token != nil {
-			if token.Status == db.TokenStatusPending || token.Status == db.TokenStatusActive {
-				log.Printf("[signal] Enrollment: peer %s matched token %s (locked mode)", peerID, token.Name)
-				return true, nil
+		if !formerWaits && token != nil && (token.Status == db.TokenStatusPending || token.Status == db.TokenStatusActive) {
+			log.Printf("[signal] Enrollment: peer %s matched token %s (managed mode)", peerID, token.Name)
+			return true, nil
+		}
+		// Unknown devices (and former IDs) wait for operator approval; the
+		// connection is denied until then.
+		return waits("managed")
+
+	case config.EnrollmentModeLocked:
+		// Only a valid token admits a device. The refusal of a device without
+		// one comes first, so a former ID in locked mode looks like any other
+		// device without a token.
+		token, err := s.db.GetDeviceTokenByPeerID(peerID)
+		if err != nil {
+			return false, fmt.Errorf("load its token: %w", err)
+		}
+		if token != nil && (token.Status == db.TokenStatusPending || token.Status == db.TokenStatusActive) {
+			if formerWaits {
+				return waits("locked")
 			}
+			log.Printf("[signal] Enrollment: peer %s matched token %s (locked mode)", peerID, token.Name)
+			return true, nil
 		}
 		s.enrollmentLogf(peerID, "Enrollment: rejected peer %s from %s (locked mode, no valid token)", peerID, clientIP)
 		return false, nil

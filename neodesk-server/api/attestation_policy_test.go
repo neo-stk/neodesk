@@ -186,7 +186,7 @@ func TestEnrollmentAndKeyReplacementNeedAFreshProof(t *testing.T) {
 	verified := attestRecord{ChipPub: "chip", LastVerified: time.Now().UTC().Format(time.RFC3339), Status: attestStateVerified}
 	for name, register := range map[string]func(srv *Server, id string, key []byte) error{
 		"enrollment": func(srv *Server, id string, key []byte) error {
-			return srv.createPeerFromEnrollment(&EnrollmentRequest{DeviceID: id, UUID: "u-" + id}, "198.51.100.7", true)
+			return srv.createPeerFromEnrollment(&EnrollmentRequest{DeviceID: id, UUID: "u-" + id}, "198.51.100.7", true, false)
 		},
 		"key replaced": func(srv *Server, id string, key []byte) error {
 			return srv.replaceDeviceKey(id, base64.StdEncoding.EncodeToString(key))

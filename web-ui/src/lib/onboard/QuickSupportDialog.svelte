@@ -187,6 +187,9 @@
 			? describeFailure(current.end_reason, { name: computer, canUnblock: mayUnblock })
 			: null
 	);
+	// The computer asked for an ID another device had: it waits for an
+	// administrator, who approves it or releases the ID under Waiting to join.
+	const needsAdmin = $derived(current?.ended_by === 'refused' && current.end_reason === 'needs_admin');
 
 	async function unblock() {
 		if (!current || unblocking) return;
@@ -269,6 +272,9 @@
 							>
 						</div>
 					{/if}
+				{/if}
+				{#if needsAdmin}
+					<p class="refused-what">{t('registrations.former_join_waiting')}</p>
 				{/if}
 				{#if current.status === 'allowed' && current.password_ready}
 					<p class="hint">{t('onboard.support.state_allowed_hint')}</p>

@@ -870,6 +870,13 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// An ID that another device gave up is handed out again only by an
+	// administrator. The check sits at each point a device would be admitted
+	// below (createPeerFromEnrollment refuses it with ErrPeerIDFormer), so the
+	// mode's own refusal — a locked device without a token, an invalid token —
+	// comes first. A former ID always waits for approval, in every mode, the
+	// same computer too, until an administrator hands it back.
+
 	switch mode {
 	case "open":
 		// A valid enrollment token admits the device as in the other modes,
@@ -882,6 +889,11 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 				resp.DeviceToken = deviceToken
 				w.Header().Set("Content-Type", "application/json")
 				json.NewEncoder(w).Encode(resp)
+				return
+			}
+			// An ID another device had waits for approval, even with a token.
+			if refusal == enrollmentFormerWaits {
+				s.enqueueWaiting(w, &req, clientIP)
 				return
 			}
 			// Admitted without its token now, the device would stay out of
@@ -897,8 +909,12 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		req.Tags = place.tags
-		// Auto-approve: create peer immediately
-		if err := s.createPeerFromEnrollment(&req, clientIP, true); err != nil {
+		// Auto-approve: create peer immediately, unless the ID is one another
+		// device had — then it waits for approval like any other new device.
+		if err := s.createPeerFromEnrollment(&req, clientIP, true, false); errors.Is(err, db.ErrPeerIDFormer) {
+			s.enqueueWaiting(w, &req, clientIP)
+			return
+		} else if err != nil {
 			http.Error(w, "Failed to enroll device", http.StatusInternalServerError)
 			return
 		}
@@ -941,6 +957,10 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 				json.NewEncoder(w).Encode(resp)
 				return
 			}
+			if refusal == enrollmentFormerWaits {
+				s.enqueueWaiting(w, &req, clientIP)
+				return
+			}
 			if refusal != "" {
 				s.refuseEnrollmentToken(w, &req, refusal, clientIP, "managed")
 				return
@@ -973,46 +993,7 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 		}
 		// Each Companion installation registers without a shared bundle token.
 		// Operator approval issues a unique device_token per device.
-		news, err := s.storePendingDevice(&req, clientIP)
-		if errors.Is(err, errWaitingFull) {
-			// Not "rejected": the computer asks again by itself
-			w.Header().Set("Retry-After", "300")
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{
-				"error":   errWaitingFull.Error(),
-				"message": "Too many computers wait for approval on this server",
-			})
-			return
-		} else if errors.Is(err, errWaitingUnread) {
-			enrollmentUnchecked(w, req.DeviceID, err)
-			return
-		} else if err != nil {
-			resp := EnrollmentResponse{
-				Status:            "rejected",
-				DeviceID:          req.DeviceID,
-				Error:             "identity_conflict",
-				Message:           "Device ID is already pending for a different machine",
-				SuggestedDeviceID: suggestAlternateDeviceID(req.DeviceID),
-				ServerTime:        time.Now().UnixMilli(),
-			}
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusConflict)
-			json.NewEncoder(w).Encode(resp)
-			return
-		}
-		resp := EnrollmentResponse{
-			Status:       "pending",
-			DeviceID:     req.DeviceID,
-			ServerTime:   time.Now().UnixMilli(),
-			HeartbeatSec: 5, // Poll faster while pending
-			Message:      "Waiting for operator approval",
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusAccepted)
-		json.NewEncoder(w).Encode(resp)
-
-		if news {
-			s.announceWaiting(&req, clientIP)
-		}
+		s.enqueueWaiting(w, &req, clientIP)
 
 	case "locked":
 		// Only allow enrollment with a valid token
@@ -1023,6 +1004,10 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 				resp.DeviceToken = deviceToken
 				w.Header().Set("Content-Type", "application/json")
 				json.NewEncoder(w).Encode(resp)
+				return
+			}
+			if refusal == enrollmentFormerWaits {
+				s.enqueueWaiting(w, &req, clientIP)
 				return
 			}
 			if refusal != "" {
@@ -1079,6 +1064,14 @@ func (s *Server) admitByEnrollmentToken(req *EnrollmentRequest, rawToken, client
 	if tok.PeerID != "" && tok.PeerID != req.DeviceID {
 		return false, "", ""
 	}
+	// An ID another device had waits for approval before the token is bound to
+	// it: otherwise a rejected request would leave the token stuck on an ID
+	// nobody may use.
+	if former, ferr := s.db.GetFormerPeerID(req.DeviceID); ferr != nil {
+		return false, "", enrollmentUncheckedCode
+	} else if former != nil {
+		return false, "", enrollmentFormerWaits
+	}
 	if waits, err := s.anotherComputerWaits(req, tokenName(tok)); err != nil {
 		return false, "", enrollmentUncheckedCode
 	} else if waits {
@@ -1102,7 +1095,12 @@ func (s *Server) admitByEnrollmentToken(req *EnrollmentRequest, rawToken, client
 			return false, "", ""
 		}
 	}
-	if err := s.createPeerFromEnrollment(req, clientIP, true); err != nil {
+	if err := s.createPeerFromEnrollment(req, clientIP, true, false); err != nil {
+		if errors.Is(err, db.ErrPeerIDFormer) {
+			// The token names an ID another device had: it waits for approval
+			// and the token is not used up (IncrementTokenUse below is skipped).
+			return false, "", enrollmentFormerWaits
+		}
 		log.Printf("[API] Failed to enroll %s by token: %v", req.DeviceID, err)
 		return false, "", notCreatedCode(err)
 	}
@@ -1437,6 +1435,15 @@ type pendingEnrollmentMeta struct {
 	// ServiceKey is the fingerprint of the key a Mac's background service
 	// waits with, for the list (service_key.go)
 	ServiceKey string `json:"service_key,omitempty"`
+	// FormerUntil is set, only for an account that may hand the ID on (an
+	// unlimited one), when this ID was another device's until it was given up:
+	// the time it was given up, so the list can tell the operator "Another
+	// device had this ID until <date>" before they approve. Computed at read
+	// time, never stored.
+	FormerUntil string `json:"former_until,omitempty"`
+	// FormerNeedsAdmin is set for an account that may not hand the ID on: it
+	// sees only that an administrator has to approve the request, not the date.
+	FormerNeedsAdmin bool `json:"former_needs_admin,omitempty"`
 }
 
 // parsePendingEnrollmentMeta reads a waiting request. The type of a quick
@@ -1542,7 +1549,7 @@ func enrollmentRejectAuditPeer(peerRow *db.Peer, rejectedRaw, decisionRaw string
 // handleListPendingDevices returns all pending enrollment requests.
 // GET /api/enrollment/pending
 func (s *Server) handleListPendingDevices(w http.ResponseWriter, r *http.Request) {
-	pending := s.listPendingDevices()
+	pending := s.listPendingDevices(s.unlimitedActor(r))
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
@@ -1676,6 +1683,9 @@ func (s *Server) handleApproveDevice(w http.ResponseWriter, r *http.Request) {
 		// ServiceKey is the fingerprint of the background service's key that
 		// is approved with the computer
 		ServiceKey string `json:"service_key"`
+		// AllowFormerID hands on an ID another device had; without it such an
+		// ID returns 409 former_id, as change-id does.
+		AllowFormerID bool `json:"allow_former_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
@@ -1697,6 +1707,29 @@ func (s *Server) handleApproveDevice(w http.ResponseWriter, r *http.Request) {
 	if pendingJSON == "" {
 		http.Error(w, "Device not found in pending list", http.StatusNotFound)
 		return
+	}
+
+	// Approving hands the ID to the waiting device. An ID another device had is
+	// handed on the same way change-id does it: only an unlimited account may go
+	// on, and only with allow_former_id. The permission is checked first, so a
+	// limited direct-API caller gets a plain 403 without the date; the console
+	// calls with the unlimited bridge identity and enforces the signed-in
+	// account's scope itself.
+	if former, ferr := s.db.GetFormerPeerID(deviceID); ferr != nil {
+		writeInternalError(w, ferr, "GetFormerPeerID")
+		return
+	} else if former != nil {
+		if !s.unlimitedActor(r) {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Only a super admin or global admin can approve an ID that another device had"})
+			return
+		}
+		if !req.AllowFormerID {
+			writeJSON(w, http.StatusConflict, map[string]string{
+				"error": "This ID belonged to another device", "code": "former_id",
+				"given_up_at": former.GivenUpAt.String(),
+			})
+			return
+		}
 	}
 
 	pending := parsePendingEnrollmentMeta(pendingJSON)
@@ -1744,7 +1777,7 @@ func (s *Server) handleApproveDevice(w http.ResponseWriter, r *http.Request) {
 		RendezvousPK: registeredKey,
 		decided:      true,
 	}
-	if err := s.createPeerFromEnrollment(enrollment, pending.IP, true); err != nil {
+	if err := s.createPeerFromEnrollment(enrollment, pending.IP, true, true); err != nil {
 		http.Error(w, "Failed to approve device", http.StatusInternalServerError)
 		return
 	}
@@ -1754,7 +1787,9 @@ func (s *Server) handleApproveDevice(w http.ResponseWriter, r *http.Request) {
 	blockedWas := s.blockedReason(deviceID)
 	unblocked := blockedWas != "" && s.blocklist != nil && s.blocklist.UnblockID(deviceID)
 
-	// Store sync mode and display name
+	// Store sync mode and display name. If another device had this ID,
+	// createPeerFromEnrollment above cleared the former-ID reservation once the
+	// approved device took it, so the ID is now given on.
 	s.db.SetConfig("device_sync_mode_"+deviceID, syncMode)
 	if req.DisplayName != "" {
 		s.db.SetConfig("device_display_name_"+deviceID, req.DisplayName)
@@ -1868,14 +1903,71 @@ func (s *Server) handleRejectDevice(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("[API] handleRejectDevice: GetPeer %s: %v", deviceID, err)
 	}
-	// The ban creates the device row a pending request has none of yet;
-	// clearing the rejection removes the row again only then.
-	auditPeer := req.Ban && existing == nil
 
 	// Remove from pending
 	s.db.DeleteConfig(pendingDevicePrefix + deviceID)
 	if existing == nil {
 		s.db.DeleteConfig(serviceKeyPrefix + deviceID)
+	}
+
+	// Optionally ban so the device shows as banned. A pending request often has
+	// no peers row yet, so the ban needs one created first for the audit. That
+	// row must not stand on an ID another device had: creating it would both
+	// free the reservation and keep the rejected device's key under the ID, so
+	// a former ID is left alone and not banned — it already waits for an
+	// administrator in every mode, so a ban adds nothing. The check is read
+	// here first (the upsert's own refusal stays as the safety net); a read
+	// that fails skips the creation too. auditPeer records whether a row was
+	// created, so unrejecting removes exactly what the ban added; banned records
+	// whether the ban actually happened, so the marker, the history and the
+	// audit say what was done, not what was asked.
+	auditPeer := false
+	banned := false
+	if req.Ban {
+		banRow := existing != nil
+		if existing == nil {
+			former, ferr := s.db.GetFormerPeerID(deviceID)
+			switch {
+			case ferr != nil:
+				log.Printf("[API] handleRejectDevice: could not check whether %s is a former ID; not creating an audit peer: %v", deviceID, ferr)
+			case former != nil:
+				log.Printf("[API] handleRejectDevice: %s belonged to another device; leaving its reservation and not banning", deviceID)
+			default:
+				if err := s.createPeerFromEnrollment(&EnrollmentRequest{
+					DeviceID:   pending.DeviceID,
+					UUID:       pending.UUID,
+					Hostname:   pending.Hostname,
+					Platform:   pending.Platform,
+					Version:    pending.Version,
+					DeviceType: pending.DeviceType,
+					BundleID:   pending.BundleID,
+					Tags:       pending.Tags,
+					PublicKey:  pending.PublicKey,
+					decided:    true,
+				}, pending.IP, false, false); err != nil {
+					// ErrPeerIDFormer is the safety net if the ID became a former
+					// one between the read and here; any error leaves the ban off.
+					log.Printf("[API] handleRejectDevice: not banning %s, audit peer not created: %v", deviceID, err)
+				} else {
+					banRow = true
+					auditPeer = true
+				}
+			}
+		}
+		if banRow {
+			if err := s.db.BanPeer(deviceID, enrollmentRejectBanReason); err != nil {
+				log.Printf("[API] handleRejectDevice: failed to ban %s: %v", deviceID, err)
+			} else {
+				banned = true
+				// As in handleBanPeer: only a connected computer was last seen now
+				if s.peers != nil && s.peers.Get(deviceID) != nil {
+					s.peers.Remove(deviceID)
+					_ = s.db.UpdatePeerStatus(deviceID, "OFFLINE", "", "admin")
+				} else {
+					_ = s.db.BatchUpdatePeerStatus([]string{deviceID}, "OFFLINE", "admin")
+				}
+			}
+		}
 	}
 
 	// Store rejection marker with metadata (status poll + history UI).
@@ -1891,43 +1983,11 @@ func (s *Server) handleRejectDevice(w http.ResponseWriter, r *http.Request) {
 		"tags":        pending.Tags,
 		"ip":          pending.IP,
 		"created_at":  pending.CreatedAt,
-		"banned":      req.Ban,
+		"banned":      banned,
 		"audit_peer":  auditPeer,
 		"decided_at":  timeNowISO(),
 	})
 	s.db.SetConfig(rejectedDevicePrefix+deviceID, string(rejectedPayload))
-
-	// Optionally ban so the device shows as banned.
-	// Pending enrollments often have no peers row yet — create one first.
-	if req.Ban {
-		if existing == nil {
-			if err := s.createPeerFromEnrollment(&EnrollmentRequest{
-				DeviceID:   pending.DeviceID,
-				UUID:       pending.UUID,
-				Hostname:   pending.Hostname,
-				Platform:   pending.Platform,
-				Version:    pending.Version,
-				DeviceType: pending.DeviceType,
-				BundleID:   pending.BundleID,
-				Tags:       pending.Tags,
-				PublicKey:  pending.PublicKey,
-				decided:    true,
-			}, pending.IP, false); err != nil {
-				log.Printf("[API] handleRejectDevice: failed to create audit peer %s: %v", deviceID, err)
-			}
-		}
-		if err := s.db.BanPeer(deviceID, enrollmentRejectBanReason); err != nil {
-			log.Printf("[API] handleRejectDevice: failed to ban %s: %v", deviceID, err)
-		} else {
-			// As in handleBanPeer: only a connected computer was last seen now
-			if s.peers != nil && s.peers.Get(deviceID) != nil {
-				s.peers.Remove(deviceID)
-				_ = s.db.UpdatePeerStatus(deviceID, "OFFLINE", "", "admin")
-			} else {
-				_ = s.db.BatchUpdatePeerStatus([]string{deviceID}, "OFFLINE", "admin")
-			}
-		}
-	}
 
 	actor := actorFromCtx(r)
 	s.storeEnrollmentDecision(enrollmentDecision{
@@ -1941,7 +2001,7 @@ func (s *Server) handleRejectDevice(w http.ResponseWriter, r *http.Request) {
 		Tags:       pending.Tags,
 		IP:         pending.IP,
 		Status:     "rejected",
-		Banned:     req.Ban,
+		Banned:     banned,
 		DecidedAt:  timeNowISO(),
 		CreatedAt:  pending.CreatedAt,
 		Actor:      actor,
@@ -1950,7 +2010,7 @@ func (s *Server) handleRejectDevice(w http.ResponseWriter, r *http.Request) {
 	if s.auditLog != nil {
 		s.auditLog.Log("device_rejected", s.eventActor(r), deviceID, map[string]string{
 			"device_id": deviceID,
-			"banned":    strconv.FormatBool(req.Ban),
+			"banned":    strconv.FormatBool(banned),
 		})
 	}
 
@@ -1959,13 +2019,13 @@ func (s *Server) handleRejectDevice(w http.ResponseWriter, r *http.Request) {
 			Type: "device_rejected",
 			Data: map[string]string{
 				"device_id": deviceID,
-				"banned":    strconv.FormatBool(req.Ban),
+				"banned":    strconv.FormatBool(banned),
 			},
 		})
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "banned": req.Ban})
+	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "banned": banned})
 }
 
 // handleClearEnrollmentRejection removes the rejection lock so the device can
@@ -2112,7 +2172,12 @@ func (s *Server) issueEnrollmentDeviceToken(deviceID string) (string, error) {
 	return plainToken, nil
 }
 
-func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP string, resetSecureState bool) error {
+// createPeerFromEnrollment makes or updates the device's peer row. takeFormerID
+// is set only by an administrator's approval: then an ID another device gave up
+// is taken and its reservation cleared (UpsertPeerTakingID). For every other
+// caller, an enrollment under a former ID is refused with ErrPeerIDFormer, in
+// UpsertPeer's own write, and the caller turns that into a "waiting" answer.
+func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP string, resetSecureState, takeFormerID bool) error {
 	if req == nil || req.DeviceID == "" {
 		return fmt.Errorf("device enrollment requires a device ID")
 	}
@@ -2132,6 +2197,16 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 			}
 		case db.PeerIDSoftDeleted:
 			return db.ErrPeerIDSoftDeleted
+		case db.PeerIDFormer:
+			// Refuse early unless this is an approval; UpsertPeerTakingID below
+			// clears the reservation for an approval.
+			if !takeFormerID {
+				return db.ErrPeerIDFormer
+			}
+			fresh = true
+			if err := s.resetSecureDeviceState(req.DeviceID); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -2173,7 +2248,7 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 		// Notes that a known device had gone, which the upsert doesn't
 		s.db.UpdatePeerStatus(req.DeviceID, status, clientIP, "status")
 	}
-	if err := s.db.UpsertPeer(&db.Peer{
+	peerRow := &db.Peer{
 		ID:         req.DeviceID,
 		UUID:       req.UUID,
 		PK:         req.RendezvousPK,
@@ -2185,7 +2260,12 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 		Tags:       tags,
 		Status:     status,
 		LastOnline: seen,
-	}); err != nil {
+	}
+	upsert := s.db.UpsertPeer
+	if takeFormerID {
+		upsert = s.db.UpsertPeerTakingID
+	}
+	if err := upsert(peerRow); err != nil {
 		if fresh && req.PublicKey != "" {
 			if derr := s.db.DeleteConfig(ndMgmtPublicKeyConfigPref + req.DeviceID); derr != nil {
 				log.Printf("[API] The key of %s stays although the device wasn't created: %v", req.DeviceID, derr)
@@ -2256,6 +2336,53 @@ var errWaitingFull = errors.New("enrollment_queue_full")
 // errWaitingUnread is a list of waiting computers the database could not
 // give: nothing was queued, and the computer can ask again.
 var errWaitingUnread = errors.New("the waiting computers could not be read")
+
+// enqueueWaiting places a device in the operator-approval queue and answers it
+// with the standard "waiting for approval" response. A plain managed-mode
+// device and a device that asked for a former ID take the very same path, so
+// neither can tell from the answer why it waits.
+func (s *Server) enqueueWaiting(w http.ResponseWriter, req *EnrollmentRequest, clientIP string) {
+	news, err := s.storePendingDevice(req, clientIP)
+	if errors.Is(err, errWaitingFull) {
+		// Not "rejected": the computer asks again by itself
+		w.Header().Set("Retry-After", "300")
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{
+			"error":   errWaitingFull.Error(),
+			"message": "Too many computers wait for approval on this server",
+		})
+		return
+	} else if errors.Is(err, errWaitingUnread) {
+		enrollmentUnchecked(w, req.DeviceID, err)
+		return
+	} else if err != nil {
+		resp := EnrollmentResponse{
+			Status:            "rejected",
+			DeviceID:          req.DeviceID,
+			Error:             "identity_conflict",
+			Message:           "Device ID is already pending for a different machine",
+			SuggestedDeviceID: suggestAlternateDeviceID(req.DeviceID),
+			ServerTime:        time.Now().UnixMilli(),
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		json.NewEncoder(w).Encode(resp)
+		return
+	}
+	resp := EnrollmentResponse{
+		Status:       "pending",
+		DeviceID:     req.DeviceID,
+		ServerTime:   time.Now().UnixMilli(),
+		HeartbeatSec: 5, // Poll faster while pending
+		Message:      "Waiting for operator approval",
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusAccepted)
+	json.NewEncoder(w).Encode(resp)
+
+	if news {
+		s.announceWaiting(req, clientIP)
+	}
+}
 
 // storePendingDevice keeps the first identity submission immutable. Otherwise
 // a later unauthenticated retry could replace the public key used to recover a
@@ -2356,7 +2483,7 @@ func (s *Server) queuePendingDevice(req *EnrollmentRequest, clientIP string) err
 	return s.db.SetConfig(pendingDevicePrefix+req.DeviceID, string(data))
 }
 
-func (s *Server) listPendingDevices() []pendingEnrollmentMeta {
+func (s *Server) listPendingDevices(showFormerDate bool) []pendingEnrollmentMeta {
 	var result []pendingEnrollmentMeta
 
 	configs, err := s.db.ListConfigByPrefix(pendingDevicePrefix)
@@ -2376,6 +2503,16 @@ func (s *Server) listPendingDevices() []pendingEnrollmentMeta {
 			info.ServiceKey = ""
 			if request := s.loadServiceKey(id).Request; request != nil && !request.Refused {
 				info.ServiceKey = fingerprintOf(request.Key)
+			}
+			// An ID another device gave up shows an account that may hand it on
+			// when it was given up, so an approval is a knowing one; an account
+			// that may not sees only that an administrator has to approve it.
+			if former, ferr := s.db.GetFormerPeerID(id); ferr == nil && former != nil {
+				if showFormerDate {
+					info.FormerUntil = former.GivenUpAt.String()
+				} else {
+					info.FormerNeedsAdmin = true
+				}
 			}
 			result = append(result, info)
 		}

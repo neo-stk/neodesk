@@ -28,7 +28,7 @@ var dispatch = map[string]func(c *Client, ctx context.Context, a []any) any{
 		return c.SetConnectionMode(ctx, str(a, 0), arg(a, 1))
 	},
 	"restorePeer":      func(c *Client, ctx context.Context, a []any) any { return c.RestorePeer(ctx, str(a, 0)) },
-	"changePeerId":     func(c *Client, ctx context.Context, a []any) any { return c.ChangePeerID(ctx, str(a, 0), str(a, 1)) },
+	"changePeerId":     func(c *Client, ctx context.Context, a []any) any { return c.ChangePeerID(ctx, str(a, 0), str(a, 1), false) },
 	"getPeerTelemetry": func(c *Client, ctx context.Context, a []any) any { return c.GetPeerTelemetry(ctx, str(a, 0)) },
 	"refreshPeerHardware": func(c *Client, ctx context.Context, a []any) any {
 		return c.RefreshPeerHardware(ctx, str(a, 0))

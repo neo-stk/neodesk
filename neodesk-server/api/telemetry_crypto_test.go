@@ -247,7 +247,7 @@ func TestFreshEnrollmentClearsOrphanedSecureSequence(t *testing.T) {
 	if err := srv.createPeerFromEnrollment(&EnrollmentRequest{
 		DeviceID: deviceID,
 		UUID:     deviceUUID,
-	}, "", true); err != nil {
+	}, "", true, false); err != nil {
 		t.Fatalf("fresh enrollment: %v", err)
 	}
 	if stored, err := srv.db.GetConfig(telemetrySequenceConfigPrefix + deviceID); err != nil {
@@ -285,7 +285,7 @@ func TestFreshEnrollmentDoesNotResetActiveOrDeletedPeerState(t *testing.T) {
 		if err := srv.createPeerFromEnrollment(&EnrollmentRequest{
 			DeviceID: deviceID,
 			UUID:     deviceUUID,
-		}, "", true); err != nil {
+		}, "", true, false); err != nil {
 			t.Fatalf("active enrollment: %v", err)
 		}
 		if stored, err := srv.db.GetConfig(telemetrySequenceConfigPrefix + deviceID); err != nil {
@@ -306,7 +306,7 @@ func TestFreshEnrollmentDoesNotResetActiveOrDeletedPeerState(t *testing.T) {
 		if err := srv.createPeerFromEnrollment(&EnrollmentRequest{
 			DeviceID: deviceID,
 			UUID:     deviceUUID,
-		}, "", true); !errors.Is(err, db.ErrPeerIDSoftDeleted) {
+		}, "", true, false); !errors.Is(err, db.ErrPeerIDSoftDeleted) {
 			t.Fatalf("soft-deleted enrollment error = %v, want %v", err, db.ErrPeerIDSoftDeleted)
 		}
 		if stored, err := srv.db.GetConfig(telemetrySequenceConfigPrefix + deviceID); err != nil {

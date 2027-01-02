@@ -44,6 +44,19 @@ export interface RequestRow {
 	existing: ExistingDevice | null;
 	/** The fingerprint of the key its background service waits with, '' for none */
 	service_key: string;
+	/**
+	 * Set when this ID was another device's until then: approving hands the ID
+	 * on, so the request is marked and the approval is confirmed. '' for an ID
+	 * no other device had, and '' for an account that may not hand the ID on
+	 * (it gets formerNeedsAdmin instead).
+	 */
+	formerUntil: string;
+	/**
+	 * Set for an account that may not hand the ID on: the request's ID was
+	 * another device's, and the account is told only that an administrator has
+	 * to approve it, without the date.
+	 */
+	formerNeedsAdmin: boolean;
 }
 
 function status(s: string): RequestStatus {
@@ -69,7 +82,9 @@ export function fromLan(item: LanRegistration): RequestRow {
 		banned: false,
 		blocked: false,
 		existing: st === 'pending' ? item.existing_device : null,
-		service_key: ''
+		service_key: '',
+		formerUntil: '',
+		formerNeedsAdmin: false
 	};
 }
 
@@ -91,7 +106,9 @@ export function fromPending(item: PendingEnrollment): RequestRow {
 		banned: false,
 		blocked: item.blocked,
 		existing: null,
-		service_key: item.service_key
+		service_key: item.service_key,
+		formerUntil: item.former_until,
+		formerNeedsAdmin: item.former_needs_admin
 	};
 }
 
@@ -114,7 +131,9 @@ export function fromHistory(item: EnrollmentDecision): RequestRow {
 		banned: item.banned,
 		blocked: false,
 		existing: null,
-		service_key: ''
+		service_key: '',
+		formerUntil: '',
+		formerNeedsAdmin: false
 	};
 }
 
@@ -243,6 +262,9 @@ export type RowAction = 'approve' | 'reject' | 'open' | 'allow-again';
  * earlier can be allowed again.
  */
 export function rowActions(row: RequestRow, decidedHere: boolean): RowAction[] {
+	// An ID another device had, shown to an account that may not hand it on:
+	// it can't approve, only reject or leave it for an administrator.
+	if (row.status === 'pending' && !decidedHere && row.formerNeedsAdmin) return ['reject'];
 	if (row.status === 'pending' && !decidedHere) return ['approve', 'reject'];
 	if (row.status === 'approved') return ['open'];
 	if (row.status === 'rejected' && row.source === SOURCE_ENROLLMENT && !decidedHere) return ['allow-again'];

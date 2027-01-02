@@ -37,6 +37,12 @@ const enrollmentIDTaken = "id_taken"
 // again.
 const enrollmentUncheckedCode = "database_busy"
 
+// enrollmentFormerWaits is the internal code for a registration under an ID
+// another device gave up: the caller puts the device in the approval queue and
+// answers it "waiting", like any other new device. The token, code or admission
+// is not used up.
+const enrollmentFormerWaits = "former_waits"
+
 // rolloutRefusalMessages are the messages of those refusals. The NeoDesk
 // app shows the message of a refused registration in its status line.
 var rolloutRefusalMessages = map[string]string{
@@ -73,6 +79,13 @@ func (s *Server) rolloutRefusal(tokenHash string) string {
 // device token. A join that fails after the claim gives the place back.
 // The result is that of admitByEnrollmentToken.
 func (s *Server) admitByRolloutToken(req *EnrollmentRequest, tok *db.DeviceToken, clientIP, mode string) (bool, string, string) {
+	// An ID another device had waits before a rollout place is taken, so a
+	// rejected request doesn't spend a place on an ID nobody may use.
+	if former, ferr := s.db.GetFormerPeerID(req.DeviceID); ferr != nil {
+		return false, "", enrollmentUncheckedCode
+	} else if former != nil {
+		return false, "", enrollmentFormerWaits
+	}
 	if waits, err := s.anotherComputerWaits(req, tokenName(tok)); err != nil {
 		return false, "", enrollmentUncheckedCode
 	} else if waits {
@@ -96,11 +109,16 @@ func (s *Server) admitByRolloutToken(req *EnrollmentRequest, tok *db.DeviceToken
 		}
 		return false, "", refusal
 	}
-	if err := s.createPeerFromEnrollment(req, clientIP, true); err != nil {
-		log.Printf("[API] Failed to enroll %s by rollout token %d: %v", req.DeviceID, tok.ID, err)
-		if err := s.db.ReleaseRolloutJoin(tok.ID); err != nil {
-			log.Printf("[API] Give back the place of rollout token %d: %v", tok.ID, err)
+	if err := s.createPeerFromEnrollment(req, clientIP, true, false); err != nil {
+		if rerr := s.db.ReleaseRolloutJoin(tok.ID); rerr != nil {
+			log.Printf("[API] Give back the place of rollout token %d: %v", tok.ID, rerr)
 		}
+		if errors.Is(err, db.ErrPeerIDFormer) {
+			// The ID is one another device had: it waits for approval and the
+			// rollout place is given back, so the token is not used up.
+			return false, "", enrollmentFormerWaits
+		}
+		log.Printf("[API] Failed to enroll %s by rollout token %d: %v", req.DeviceID, tok.ID, err)
 		return false, "", notCreatedCode(err)
 	}
 	s.placeEnrolledDevice(tok, req.DeviceID, place.folder)

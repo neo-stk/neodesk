@@ -11762,7 +11762,7 @@
    "post": {
     "operationId": "devicesChangeId",
     "summary": "Give a device a new ID (6 to 16 letters, digits, - and _)",
-    "description": "Refuses an ID another device holds, also a deleted one. The console's folders, groups and other records follow the new ID.",
+    "description": "Refuses an ID another device holds, also a deleted one. An ID that another device had and gave up is handed on only with allow_former_id true: without it the call returns 409 with code former_id and given_up_at, the time the other device gave the ID up. The console's folders, groups and other records follow the new ID.",
     "tags": [
      "devices"
     ],
@@ -11789,6 +11789,10 @@
           "minLength": 6,
           "maxLength": 16,
           "pattern": "^[A-Za-z0-9_-]+$"
+         },
+         "allow_former_id": {
+          "type": "boolean",
+          "description": "Hand on an ID that another device had and gave up. Without it such an ID returns 409 with code former_id."
          }
         },
         "required": [
@@ -11828,6 +11832,32 @@
      },
      "404": {
       "$ref": "#/components/responses/ConsoleNotFound"
+     },
+     "409": {
+      "description": "The new ID belonged to another device that gave it up; send allow_former_id to hand it on",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": false
+          },
+          "code": {
+           "const": "former_id"
+          },
+          "given_up_at": {
+           "type": "string",
+           "format": "date-time",
+           "description": "When the other device gave the ID up"
+          },
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
      }
     },
     "security": [
@@ -11841,6 +11871,70 @@
     ],
     "x-permission": "device.change_id",
     "x-command": "neodesk devices change-id"
+   }
+  },
+  "/api/devices/{id}/release-former-id": {
+   "post": {
+    "operationId": "devicesReleaseFormerId",
+    "summary": "Free an ID that another device had, so any device may take it again",
+    "description": "An ID that another device gave up (by an ID change or a permanent delete) is held until an administrator frees it. Frees the ID, so that any device can take it. There is no time limit. Only an administrator does it. Returns 404 when the ID is not held for another device.",
+    "tags": [
+     "devices"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The device ID another device had"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Freed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          }
+         },
+         "required": [
+          "success"
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/ConsoleBadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/ConsoleNotFound"
+     }
+    },
+    "security": [
+     {
+      "apiToken": []
+     },
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "device.change_id",
+    "x-command": "neodesk devices release-former-id"
    }
   },
   "/api/devices/{id}/clipboard": {
@@ -16414,7 +16508,7 @@
    "post": {
     "operationId": "enrollmentApprove",
     "summary": "Approve a waiting device",
-    "description": "The server API adds the device. Then the device goes into the folder and the device groups. When those can't be assigned, the device stays approved and the route answers 500. On a failed call to the server API the answer is still 200, with success false and an error such as \"Request failed with status code 404\".",
+    "description": "The server API adds the device. Then the device goes into the folder and the device groups. When those can't be assigned, the device stays approved and the route answers 500. On a failed call to the server API the answer is still 200, with success false and an error such as \"Request failed with status code 404\". If the ID was another device's and given up, approving hands it on, which only a super admin or global admin may do; any other account gets 403. The console decides this itself, so there is no request field for it.",
     "tags": [
      "enrollment"
     ],
@@ -91653,6 +91747,10 @@
          "tags": {
           "type": "string",
           "description": "Comma-separated tags that replace the ones the device asked for"
+         },
+         "allow_former_id": {
+          "type": "boolean",
+          "description": "Hand on an ID that another device had and gave up. Without it such an ID returns 409 with code former_id. Only a super admin or global admin may set it."
          }
         }
        }
@@ -91704,6 +91802,29 @@
        "text/plain": {
         "schema": {
          "type": "string"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "The ID belonged to another device that gave it up; send allow_former_id (only a super admin or global admin may) to hand it on",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "error": {
+           "type": "string"
+          },
+          "code": {
+           "const": "former_id"
+          },
+          "given_up_at": {
+           "type": "string",
+           "format": "date-time",
+           "description": "When the other device gave the ID up"
+          }
+         }
         }
        }
       }
@@ -107319,6 +107440,91 @@
      }
     },
     "x-permission": "device.view",
+    "security": [
+     {
+      "serverApiKey": []
+     },
+     {
+      "serverSignIn": []
+     }
+    ]
+   }
+  },
+  "/peers/{id}/release-former-id": {
+   "servers": [
+    {
+     "url": "{scheme}://{host}:21114/api",
+     "description": "The server API",
+     "variables": {
+      "scheme": {
+       "default": "http",
+       "enum": [
+        "http",
+        "https"
+       ]
+      },
+      "host": {
+       "default": "localhost",
+       "description": "The server's address; 21121 in place of 21114 in Docker"
+      }
+     }
+    }
+   ],
+   "post": {
+    "operationId": "serverPostPeersIdReleaseFormerId",
+    "summary": "Free an ID that another device had",
+    "description": "Frees the ID, so that any device can take it. There is no time limit. Frees an ID held in former_peer_ids without approving one waiting request; only a super admin or global admin may do this, a limited account gets 403. An ID that is not a former one answers 404.",
+    "tags": [
+     "server devices"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The device ID",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Freed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "status": {
+           "type": "string",
+           "enum": [
+            "released"
+           ]
+          },
+          "id": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "status",
+          "id"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ServerUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ServerForbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/ServerNotFound"
+     }
+    },
+    "x-permission": "device.change_id",
     "security": [
      {
       "serverApiKey": []
@@ -130789,6 +130995,15 @@
      "created_at": {
       "type": "string",
       "format": "date-time"
+     },
+     "former_until": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Set, only for an account that may hand the ID on (a super admin or global admin), when this ID was another device's until it gave it up: the time it was given up. Approving the request hands the ID on."
+     },
+     "former_needs_admin": {
+      "type": "boolean",
+      "description": "Set for an account that may not hand the ID on: the ID was another device's, and only that an administrator has to approve the request is shown, not the date."
      }
     },
     "description": "A device waiting in the server API's enrollment queue."

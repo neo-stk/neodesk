@@ -20,7 +20,29 @@ import (
 // enrollmentPending answers GET /api/enrollment/pending with what the
 // API client returned.
 func (h *handlers) enrollmentPending(w http.ResponseWriter, r *http.Request) {
-	kit.JSON(w, r, http.StatusOK, h.d.GoAPI.GetEnrollmentPending(r.Context()))
+	pending := h.d.GoAPI.GetEnrollmentPending(r.Context())
+	// The API answered as the bridge, so it put the date on every former ID.
+	// An account that may not hand an ID on sees only that an administrator has
+	// to approve the request, never the date.
+	if !access.UnlimitedFormerID(kit.Access(r).Role) {
+		if list, ok := pending.Get("data").([]any); ok {
+			for _, it := range list {
+				switch m := it.(type) {
+				case *goapi.Object:
+					if v, _ := m.Get("former_until").(string); v != "" {
+						m.Delete("former_until")
+						m.Set("former_needs_admin", true)
+					}
+				case map[string]any:
+					if v, _ := m["former_until"].(string); v != "" {
+						delete(m, "former_until")
+						m["former_needs_admin"] = true
+					}
+				}
+			}
+		}
+	}
+	kit.JSON(w, r, http.StatusOK, pending)
 }
 
 // enrollmentHistory answers GET /api/enrollment/history?status=. A status
@@ -68,7 +90,31 @@ func (h *handlers) enrollmentApprove(w http.ResponseWriter, r *http.Request) {
 	}
 	// The fingerprint of its background service's key, approved with it
 	serviceKey, _ := field("service_key").(string)
-	result := h.d.GoAPI.ApproveEnrollmentWith(r.Context(), deviceID, field("display_name"), syncMode, tags, strings.TrimSpace(serviceKey))
+	// Handing on an ID another device had is only for an account that isn't
+	// limited, and only on a deliberate confirm, the same way change-id does it
+	// (the console calls the API with the bridge identity, so the check is here
+	// on the signed-in account). Without allow_former_id in the body the approve
+	// of a former ID comes back former_id: a limited account is told an
+	// administrator must approve it, an unlimited one is shown the date and the
+	// dialog re-approves with allow_former_id. So approving several never carries
+	// a former ID along unseen.
+	allowFormer := goapi.Truthy(field("allow_former_id"))
+	unlimited := access.UnlimitedFormerID(kit.Access(r).Role)
+	result := h.d.GoAPI.ApproveEnrollmentWith(r.Context(), deviceID, field("display_name"), syncMode, tags, strings.TrimSpace(serviceKey), allowFormer && unlimited)
+	if !result.Bool("success") {
+		if code, _ := result.Get("code").(string); code == "former_id" {
+			if !unlimited {
+				failure(w, r, http.StatusForbidden, kit.T(r, "registrations.former_needs_admin", nil))
+				return
+			}
+			givenUp, _ := result.Get("given_up_at").(string)
+			kit.JSON(w, r, http.StatusConflict, goapi.NewObject(
+				"success", false, "code", "former_id",
+				"given_up_at", givenUp,
+				"error", kit.T(r, "devices.id_former", nil)))
+			return
+		}
+	}
 	var unassigned []string
 	if result.Bool("success") {
 		if err := h.assignFolder(r, deviceID, field("folder_id")); err != nil {

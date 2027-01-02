@@ -161,12 +161,16 @@ const (
 	PeerIDMissing     PeerIDState = "missing"
 	PeerIDActive      PeerIDState = "active"
 	PeerIDSoftDeleted PeerIDState = "soft_deleted"
+	// PeerIDFormer: another device had the ID (former_peer_ids).
+	PeerIDFormer PeerIDState = "former"
 )
 
 var (
 	ErrPeerNotFound      = errors.New("db: peer not found")
 	ErrPeerIDExists      = errors.New("db: peer ID already exists")
 	ErrPeerIDSoftDeleted = errors.New("db: peer ID belongs to a deleted peer")
+	// ErrPeerIDFormer: the ID was another device's (former_peer_ids).
+	ErrPeerIDFormer = errors.New("db: peer ID was another device's")
 	// ErrUsernameTaken is returned by CreateUser and RenameUser when another
 	// account has the name, in any letter case.
 	ErrUsernameTaken = errors.New("db: username already exists")
@@ -637,17 +641,34 @@ type Database interface {
 	// Peer operations
 	GetPeer(id string) (*Peer, error)
 	GetPeerIDState(id string) (PeerIDState, error)
+	// GetFormerPeerID reads what is kept of an ID another device had, nil when
+	// the ID is free or in use.
+	GetFormerPeerID(id string) (*FormerPeerID, error)
+	// ReleaseFormerPeerID frees such an ID for everybody (an administrator).
+	ReleaseFormerPeerID(id string) error
+	// ClearFormerPeerID removes the reservation when the ID is in use again.
+	ClearFormerPeerID(id string) error
 	// GetPeersByIDs returns active (non-soft-deleted) peers for the given IDs.
 	// Missing IDs are omitted; an empty ids slice returns an empty map.
 	GetPeersByIDs(ids []string) (map[string]*Peer, error)
 	GetPeerByUUID(uuid string) (*Peer, error)
 	UpsertPeer(p *Peer) error
+	// UpsertPeerTakingID is UpsertPeer for a caller allowed to take an ID
+	// another device gave up (an administrator's approval, a MeshAgent): it
+	// clears the former-ID reservation in the same step. Plain UpsertPeer fails
+	// a new row under such an ID with ErrPeerIDFormer.
+	UpsertPeerTakingID(p *Peer) error
 	// SetPeerKey replaces a device's signing key and, in the same
 	// transaction, ends what was bound to the old key (a Wazuh agent
 	// install waiting for the device).
 	SetPeerKey(id string, pk []byte) error
 	DeletePeer(id string) error     // soft delete
 	HardDeletePeer(id string) error // permanent delete
+	// HardDeletePeerReserving is a permanent delete by an administrator that
+	// keeps the ID in former_peer_ids, so another computer gets it only by an
+	// administrator. Automatic deletes (quick support, enrollment stubs) use
+	// HardDeletePeer and keep nothing.
+	HardDeletePeerReserving(id string) error
 	ListPeers(includeDeleted bool) ([]*Peer, error)
 	// ListPeersPaginated returns peers with SQL LIMIT/OFFSET plus total row count.
 	// limit <= 0 returns all rows (offset still applied).

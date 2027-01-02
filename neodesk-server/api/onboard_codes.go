@@ -110,6 +110,16 @@ const (
 	blockedRefusal = "This computer's ID is blocked on this server. An administrator can unblock it in the console."
 )
 
+// needsAdminRefusal refuses a computer that asks for an ID another device had.
+// It waits in the list for an administrator to approve it or release the ID;
+// the code is not spent, so it works again after that. The apps don't know the
+// needs_admin code, so they show this message.
+const needsAdminRefusal = "An administrator has to approve this computer first. Then try again."
+
+// enrollmentQueueFullRefusal refuses a join while too many computers wait for
+// approval. The computer asks again later.
+const enrollmentQueueFullRefusal = "Too many computers wait for approval on this server. Try again later."
+
 // refusalCode is the machine-readable reason of a refusal, which the
 // console and NeoDesk Desktop turn into their own words
 // (console/reasons): device_revoked, device_blocked, device_banned,
@@ -731,7 +741,30 @@ func (s *Server) admitOnboardDevice(r *http.Request, dev *onboardDevice, proved 
 	}
 	switch {
 	case existing == nil:
-		if err := s.createPeerFromEnrollment(req, s.remoteIP(r), true); err != nil {
+		if err := s.createPeerFromEnrollment(req, s.remoteIP(r), true, false); errors.Is(err, db.ErrPeerIDFormer) {
+			// The ID is one another device had; a code can't hand it on. Put the
+			// computer in the waiting list so an administrator can approve the
+			// request in the console or release the ID, and refuse with
+			// needs_admin. A refused join spends nothing, so the same code works
+			// after the approval or the release.
+			news, serr := s.storePendingDevice(req, s.remoteIP(r))
+			switch {
+			case errors.Is(serr, errWaitingFull):
+				return false, &refusedJoin{reason: enrollmentQueueFullRefusal, code: "queue_full"}
+			case errors.Is(serr, errWaitingUnread):
+				return false, fmt.Errorf("queue the waiting computer: %w", serr)
+			case serr != nil:
+				// Another computer already waits under this ID: the uuid or the
+				// key of the waiting request is not this one's, so this request
+				// can't join it. Refuse as the other ways do when a machine is
+				// not the ID's (the apps know other_machine).
+				return false, &refusedJoin{reason: otherMachineRefusal, code: refusalCode(otherMachineRefusal)}
+			}
+			if news {
+				s.announceWaiting(req, s.remoteIP(r))
+			}
+			return false, &refusedJoin{reason: needsAdminRefusal, code: "needs_admin"}
+		} else if err != nil {
 			return false, fmt.Errorf("create device: %w", err)
 		}
 		created = true
@@ -804,7 +837,7 @@ func (s *Server) restartTemporaryDevice(req *EnrollmentRequest, ip string) error
 	if s.peers != nil {
 		s.peers.Remove(req.DeviceID)
 	}
-	return s.createPeerFromEnrollment(req, ip, true)
+	return s.createPeerFromEnrollment(req, ip, true, false)
 }
 
 // handleOnboardRedeem spends one use of a code of the kind. With a

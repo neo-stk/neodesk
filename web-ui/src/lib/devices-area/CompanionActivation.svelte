@@ -11,16 +11,19 @@
   browser is still asking for permission.
 -->
 <script lang="ts">
+	import { ApiError } from '#lib/api/client.ts';
 	import { activateCompanion, listPendingCompanions } from '#lib/api/dashboard.ts';
 	import { listFolders, type Folder } from '#lib/api/devices.ts';
 	import { readPairingCode } from '#lib/devices-area/dashboard.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
+	import { formatDateTime, parseDate } from '#lib/i18n/format.ts';
 	import { link } from '#lib/nav.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
+	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/icons.ts';
 
@@ -170,11 +173,24 @@
 		busy = true;
 		say(t('dashboard.activate_companion_submitting'));
 		try {
-			await activateCompanion({
+			const activation = {
 				device_id: deviceId,
 				display_name: name.trim(),
 				folder_id: Number(folderId) || 0
-			});
+			};
+			try {
+				await activateCompanion(activation);
+			} catch (err) {
+				// The ID belonged to another device: hand it on only on a confirm,
+				// with allow_former_id, the same way change-id and approve do it.
+				if (!(err instanceof ApiError) || err.code !== 'former_id') throw err;
+				if (!(await confirmFormer(err.data))) {
+					busy = false;
+					say(t('dashboard.activate_companion_ready'));
+					return;
+				}
+				await activateCompanion({ ...activation, allow_former_id: true });
+			}
 			done = true;
 			say(t('dashboard.activate_companion_success'));
 			setTimeout(() => {
@@ -187,6 +203,20 @@
 		} finally {
 			busy = false;
 		}
+	}
+
+	/** Asks before an ID another device had is handed on to this Companion. */
+	function confirmFormer(data: unknown): Promise<boolean> {
+		const at = data && typeof data === 'object' ? (data as { given_up_at?: unknown }).given_up_at : null;
+		const d = typeof at === 'string' ? parseDate(at) : null;
+		return confirm({
+			title: t('registrations.former_confirm_title'),
+			message: d
+				? t('registrations.former_confirm_text', { date: formatDateTime(d.getTime()) })
+				: t('registrations.former_confirm_text_nodate'),
+			confirmLabel: t('registrations.former_confirm_btn'),
+			confirmIcon: ICONS.approve
+		});
 	}
 
 	function close() {

@@ -22,6 +22,7 @@
 		listDeviceGroups,
 		listFolders,
 		listTags,
+		releaseFormerDeviceId,
 		type DeviceGroup,
 		type Folder
 	} from '#lib/api/devices.ts';
@@ -52,7 +53,7 @@
 		type StatusFilter
 	} from '#lib/clients/registrations.ts';
 	import { waitingServiceKeys, type WaitingServiceKey } from '#lib/api/service-keys.ts';
-	import { formatNumber, formatRelative } from '#lib/i18n/format.ts';
+	import { formatNumber, formatRelative, formatDateTime, parseDate } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import { live, loadRegistrationCount, onPanelEvents } from '#lib/shell/live-events.svelte.ts';
@@ -252,6 +253,15 @@
 	}
 
 	const shown = $derived(visibleRows(rows, decided, filter, search));
+	// "Another device had this ID until <date>": the tooltip of the former mark
+	// on a waiting request whose ID another device gave up.
+	function formerHint(at: string): string {
+		const d = parseDate(at);
+		return d
+			? t('registrations.former_hint', { date: formatDateTime(d.getTime()) })
+			: t('registrations.former_hint_nodate');
+	}
+
 	const partError = $derived(waitingError ?? (filter !== 'pending' ? historyError : null));
 	const waiting = $derived(waitingRows(rows, decided));
 	const sources = $derived(bySource(waiting));
@@ -381,6 +391,26 @@
 		}
 	}
 
+	async function releaseFormer(row: RequestRow) {
+		const d = parseDate(row.formerUntil);
+		const ok = await confirm({
+			title: t('registrations.release_former_title'),
+			message: d
+				? t('registrations.release_former_text', { date: formatDateTime(d.getTime()) })
+				: t('registrations.release_former_text_nodate'),
+			confirmLabel: t('registrations.release_former_btn'),
+			confirmIcon: ICONS.release
+		});
+		if (!ok) return;
+		try {
+			await releaseFormerDeviceId(row.device_id);
+			toast.success(t('registrations.release_former_done', { id: row.device_id }));
+			void load();
+		} catch (err) {
+			toast.error(failure(err, 'registrations.release_former_failed').message);
+		}
+	}
+
 	async function copyId(row: RequestRow) {
 		if (await copyText(row.device_id)) toast.success(t('registrations.id_copied', { id: row.device_id }));
 		else toast.error(t('registrations.copy_failed'));
@@ -397,6 +427,9 @@
 	/** Approving, rejecting, allowing again and deleting need Registrations at write */
 	const canEdit = $derived(canWrite('enrollment.approve'));
 	const canManage = $derived(canEdit && can('enrollment.manage'));
+	// Freeing an ID another device had is the same privileged decision as
+	// changing a device's ID, so it needs device.change_id.
+	const canReleaseFormer = $derived(can('device.change_id'));
 
 	const columns = $derived<Column<RequestRow>[]>([
 		{
@@ -447,6 +480,10 @@
 			/></span
 		>{/if}{#if r.blocked && r.status === 'pending' && !decided.has(r.key)}<span class="existing-mark"
 			><Tag label={t('registrations.blocked_mark')} title={t('registrations.blocked_hint')} /></span
+		>{/if}{#if r.formerUntil && r.status === 'pending' && !decided.has(r.key)}<span class="existing-mark"
+			><Tag label={t('registrations.former_mark')} title={formerHint(r.formerUntil)} /></span
+		>{/if}{#if r.formerNeedsAdmin && r.status === 'pending' && !decided.has(r.key)}<span class="existing-mark"
+			><Tag label={t('registrations.former_mark')} title={t('registrations.former_needs_admin')} /></span
 		>{/if}{/snippet}
 
 {#snippet platformCell(r: RequestRow)}<Platform platform={r.platform} />{#if r.version}{@const [pre, post] =
@@ -517,6 +554,11 @@
 		<MenuItem class="act-copy" icon={ICONS.copy} onselect={() => void copyId(r)}
 			>{t('registrations.copy_id')}</MenuItem
 		>
+		{#if r.formerUntil && r.status === 'pending' && !decided.has(r.key) && canReleaseFormer}
+			<MenuItem class="act-release-former" icon={ICONS.release} onselect={() => void releaseFormer(r)}
+				>{t('registrations.release_former')}</MenuItem
+			>
+		{/if}
 		{#if canDeleteRecord(r, canManage)}
 			<MenuDivider />
 			<MenuItem class="act-delete" icon={ICONS.delete} danger onselect={() => void removeRecord(r)}

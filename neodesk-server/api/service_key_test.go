@@ -190,7 +190,7 @@ func TestAComputerAndItsServiceAreApprovedTogether(t *testing.T) {
 	if got := ask(service.seal(1, nil, pub)); got["service_key"] != serviceKeyWaiting {
 		t.Fatalf("the service of a waiting computer got %v", got)
 	}
-	listed := srv.listPendingDevices()
+	listed := srv.listPendingDevices(true)
 	if len(listed) != 1 || listed[0].ServiceKey != service.fingerprint() {
 		t.Fatalf("the list names %+v", listed)
 	}

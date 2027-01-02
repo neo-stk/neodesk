@@ -74,12 +74,12 @@ func (c *Client) enrollmentList(ctx context.Context, path string, opts ...CallOp
 // {display_name, sync_mode, tags}; sync_mode is "standard" when empty. W or
 // F1.
 func (c *Client) ApproveEnrollment(ctx context.Context, deviceID string, displayName, syncMode, tags any) *Object {
-	return c.ApproveEnrollmentWith(ctx, deviceID, displayName, syncMode, tags, "")
+	return c.ApproveEnrollmentWith(ctx, deviceID, displayName, syncMode, tags, "", false)
 }
 
 // ApproveEnrollmentWith approves the key of the computer's background service
 // along with it: the one with the fingerprint serviceKey, none for "".
-func (c *Client) ApproveEnrollmentWith(ctx context.Context, deviceID string, displayName, syncMode, tags any, serviceKey string) *Object {
+func (c *Client) ApproveEnrollmentWith(ctx context.Context, deviceID string, displayName, syncMode, tags any, serviceKey string, allowFormer bool) *Object {
 	body := NewObject(
 		"display_name", Or(displayName, ""),
 		"sync_mode", Or(syncMode, "standard"),
@@ -88,7 +88,30 @@ func (c *Client) ApproveEnrollmentWith(ctx context.Context, deviceID string, dis
 	if serviceKey != "" {
 		body.Set("service_key", serviceKey)
 	}
-	return c.wrapped(ctx, f1, http.MethodPost, "/enrollment/approve/"+seg(deviceID), Body(body))
+	if allowFormer {
+		// Hand on an ID another device had; the console sets this only for an
+		// account that may, so the API answers 409 former_id otherwise.
+		body.Set("allow_former_id", true)
+	}
+	// Keep the whole error body on failure, not just the message, so the console
+	// sees code "former_id" and decides on the signed-in account.
+	data, e := c.data(ctx, http.MethodPost, "/enrollment/approve/"+seg(deviceID), Body(body))
+	if e != nil {
+		if e.Response != nil {
+			if raw := e.Response.Data(); Truthy(raw) {
+				if o, ok := raw.(*Object); ok && o != nil && o.Has("code") {
+					out := NewObject("success", false, "error", o.Get("error"))
+					out.Set("code", o.Get("code"))
+					if o.Has("given_up_at") {
+						out.Set("given_up_at", o.Get("given_up_at"))
+					}
+					return out
+				}
+			}
+		}
+		return NewObject("success", false, "error", e.Message)
+	}
+	return wrap(data)
 }
 
 // RejectEnrollment calls POST /api/enrollment/reject/{deviceID} with {ban}.

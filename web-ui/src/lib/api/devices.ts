@@ -244,11 +244,16 @@ export function restoreDevice(id: string) {
 	return api(Ok, `/api/devices/${encodeURIComponent(id)}/restore`, { method: 'POST' });
 }
 
-export function changeDeviceId(id: string, newId: string) {
+export function changeDeviceId(id: string, newId: string, allowFormer = false) {
 	return api(Ok, `/api/devices/${encodeURIComponent(id)}/change-id`, {
 		method: 'POST',
-		body: { new_id: newId }
+		body: allowFormer ? { new_id: newId, allow_former_id: true } : { new_id: newId }
 	});
+}
+
+/** Frees an ID that another device had, so any device may take it again */
+export function releaseFormerDeviceId(id: string) {
+	return api(Ok, `/api/devices/${encodeURIComponent(id)}/release-former-id`, { method: 'POST' });
 }
 
 /**

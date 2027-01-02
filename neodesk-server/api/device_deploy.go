@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -26,6 +27,10 @@ const (
 	deployIDTaken      = "ID_TAKEN"
 	deployInvalidInput = "INVALID_INPUT"
 	deployNotEnabled   = "NOT_ENABLED"
+	// deployWaitsForApproval is shown to whoever ran `rustdesk --deploy` when
+	// the ID is one another device had: the computer waits in the operator
+	// queue until an administrator hands the ID on.
+	deployWaitsForApproval = "Waiting for an administrator to approve this computer"
 )
 
 // deployMaxUUID is the longest uuid RegisterPk takes, in bytes.
@@ -246,6 +251,44 @@ func (s *Server) handleDeviceDeploy(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// An ID another device had waits for approval before a token is bound or a
+	// rollout place is taken, so a rejected request doesn't leave either spent
+	// on an ID nobody may use. The answer is the ordinary "waiting".
+	if former, ferr := s.db.GetFormerPeerID(id); ferr != nil {
+		internalError("check a former ID", ferr)
+		return
+	} else if former != nil {
+		// The ID is one another device had: the computer waits in the operator
+		// queue, and the token or rollout place is not spent. `rustdesk --deploy`
+		// reads {"result"|"error"}, so the answer is a result, not the
+		// enrollment's pending JSON.
+		waiting := &EnrollmentRequest{
+			DeviceID: id, UUID: rendezvousUUIDHex(uuidRaw),
+			Hostname: pending.Hostname, Platform: pending.Platform, Version: pending.Version, Tags: pending.Tags,
+		}
+		news, serr := s.storePendingDevice(waiting, clientIP)
+		switch {
+		case errors.Is(serr, errWaitingFull):
+			// Not a conflict: the queue is full, the computer asks again.
+			w.Header().Set("Retry-After", "300")
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{
+				"error": errWaitingFull.Error(), "message": "Too many computers wait for approval on this server"})
+			return
+		case errors.Is(serr, errWaitingUnread):
+			// The list could not be read: a failure, not another machine.
+			internalError("queue the waiting computer", serr)
+			return
+		case serr != nil:
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "This device ID is already waiting for a different machine"})
+			return
+		}
+		if news {
+			s.announceWaiting(waiting, clientIP)
+		}
+		writeDeployResult(w, http.StatusAccepted, deployWaitsForApproval)
+		return
+	}
+
 	if tok.IsRollout() {
 		// A rollout token takes a place instead of binding (A278)
 		claimed, err := s.db.ClaimRolloutJoin(tok.ID)
@@ -287,10 +330,12 @@ func (s *Server) handleDeviceDeploy(w http.ResponseWriter, r *http.Request) {
 		Tags:         pending.Tags,
 		RendezvousPK: pk,
 	}
-	if err := s.createPeerFromEnrollment(enrollment, clientIP, true); err != nil {
+	if err := s.createPeerFromEnrollment(enrollment, clientIP, true, false); err != nil {
 		if tok.IsRollout() {
 			_ = s.db.ReleaseRolloutJoin(tok.ID)
 		}
+		// A former ID is already caught above, before the token or place is
+		// spent, so it does not reach here.
 		internalError("create peer", err)
 		return
 	}

@@ -65,8 +65,12 @@ func TestADeviceIsReachedWhereItRegisteredLast(t *testing.T) {
 		srv.peers.TouchHeartbeat("SWITCH002")
 		overUDP("SWITCH002")
 
-		// Back for the next kind of app
+		// Back for the next kind of app. The change reserves SWITCH002 as a
+		// former ID; free it so the next app can change into it again.
 		if err := srv.db.ChangePeerID("SWITCH002", "SWITCH001", "client"); err != nil {
+			t.Fatal(err)
+		}
+		if err := srv.db.ClearFormerPeerID("SWITCH002"); err != nil {
 			t.Fatal(err)
 		}
 		srv.peers.Rename("SWITCH002", "SWITCH001")

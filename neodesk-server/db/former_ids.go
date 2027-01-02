@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
-	"slices"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -80,15 +79,11 @@ func clearFormerIDs(tx idTx) error {
 	}); err != nil || ran {
 		return err
 	}
-	// The IDs that no device has, each with the time of the last delete or
-	// change away from it. An ID somebody was let in under since, or asks to
-	// be, is left alone.
+	if err := goneIDsSource(tx); err != nil {
+		return err
+	}
+	// An ID somebody was let in under since, or asks to be, is left alone.
 	steps := []string{
-		`CREATE TEMP TABLE gone_ids (id TEXT PRIMARY KEY, until ` + tx.pick("TEXT", "TIMESTAMPTZ") + `)`,
-		`INSERT INTO gone_ids (id, until) SELECT id, MAX(at) FROM (
-			SELECT old_id AS id, ` + tx.at("changed_at") + ` AS at FROM id_change_history
-			UNION ALL SELECT target, ` + tx.at("created_at") + ` FROM server_events WHERE action IN ('peer_deleted', 'peer_revoked')
-		) gone WHERE id <> '' AND at IS NOT NULL GROUP BY id`,
 		// One condition each, so that the database joins them
 		`DELETE FROM gone_ids WHERE id IN (SELECT id FROM peers)`,
 		`DELETE FROM gone_ids WHERE 'pending_device_' || id IN (SELECT key FROM server_config)`,
@@ -100,9 +95,6 @@ func clearFormerIDs(tx idTx) error {
 	if tx.there(consoleDeviceID) {
 		steps = append(steps, `DELETE FROM gone_ids WHERE EXISTS (SELECT 1 FROM peer p WHERE p.id = gone_ids.id
 			AND NOT COALESCE(`+tx.at("p.created_at")+` < until, FALSE))`)
-	}
-	if tx.pg {
-		steps = slices.Insert(steps, 2, `ANALYZE gone_ids`)
 	}
 	for _, step := range steps {
 		if _, err := tx.exec(step); err != nil {
@@ -212,4 +204,133 @@ func pgIDTx(ctx context.Context, tx pgx.Tx, there columns) idTx {
 		there: there,
 		pg:    true,
 	}
+}
+
+// formerPeerIDsFilled is the server_config key that notes the one-time backfill
+// ran. It is separate from formerIDsCleared: a server already on a version that
+// set formerIDsCleared still needs the backfill, and it must run only once, or
+// an ID an administrator released would come back at the next start.
+const formerPeerIDsFilled = "former_peer_ids_filled"
+
+// fillFormerPeerIDs writes, once, a former_peer_ids row for every ID no live or
+// binned device holds now and that the rename history or the audit log records
+// as given up, so the ID is given out again only by an administrator. A row
+// holds just the ID and the time it was given up. The reconcile at the top runs
+// every start, so an ID a live device holds again (for example after a restore)
+// never stays reserved.
+func (s *SQLiteDB) fillFormerPeerIDs() {
+	err := func() error {
+		tx, err := s.db.Begin()
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		there, err := s.columns(tx)
+		if err != nil {
+			return err
+		}
+		if err := fillFormerPeerIDs(sqliteIDTx(tx, there)); err != nil {
+			return err
+		}
+		return tx.Commit()
+	}()
+	if err != nil {
+		log.Printf("[db] WARN: backfill former device IDs, the next start tries again: %v", err)
+	}
+}
+
+func (pg *PostgresDB) fillFormerPeerIDs() {
+	err := pgx.BeginFunc(pg.ctx, pg.pool, func(tx pgx.Tx) error {
+		var first bool
+		if err := tx.QueryRow(pg.ctx, `SELECT pg_try_advisory_xact_lock(hashtext(current_schema() || $1))`, formerPeerIDsFilled).Scan(&first); err != nil || !first {
+			return err
+		}
+		there, err := pgColumns(pg.ctx, tx)
+		if err != nil {
+			return err
+		}
+		return fillFormerPeerIDs(pgIDTx(pg.ctx, tx, there))
+	})
+	if err != nil {
+		log.Printf("[db] WARN: backfill former device IDs, the next start tries again: %v", err)
+	}
+}
+
+// goneIDsSource creates the gone_ids temp table and fills it with every ID no
+// device has now, each with the time it was last given up, from the rename
+// history and the audit log: a change (id_change_history, and peer_id_changed
+// for a change whose history row a later delete took with it), a permanent
+// delete (peer_deleted) or a revoke (peer_revoked) all record the ID.
+// clearFormerIDs and fillFormerPeerIDs share this; each then excludes its own
+// and, for the fill, keeps IDs that have a waiting request.
+func goneIDsSource(tx idTx) error {
+	steps := []string{
+		// A temp table lives on its connection, so drop any that an earlier,
+		// failed run left there before making it again.
+		`DROP TABLE IF EXISTS gone_ids`,
+		`CREATE TEMP TABLE gone_ids (id TEXT PRIMARY KEY, until ` + tx.pick("TEXT", "TIMESTAMPTZ") + `)`,
+		`INSERT INTO gone_ids (id, until) SELECT id, MAX(at) FROM (
+			SELECT old_id AS id, ` + tx.at("changed_at") + ` AS at FROM id_change_history
+			UNION ALL SELECT target, ` + tx.at("created_at") + ` FROM server_events WHERE action IN ('peer_deleted', 'peer_revoked', 'peer_id_changed')
+		) gone WHERE id <> '' AND at IS NOT NULL GROUP BY id`,
+	}
+	if tx.pg {
+		steps = append(steps, `ANALYZE gone_ids`)
+	}
+	for _, step := range steps {
+		if _, err := tx.exec(step); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func fillFormerPeerIDs(tx idTx) error {
+	if !tx.there("former_peer_ids.id") {
+		return nil
+	}
+	// Every start: an ID a device holds now must not be reserved as a former
+	// one. A restore can bring a device row back for an ID that was reserved, or
+	// a full restore can carry both; drop the reservation so the live device
+	// keeps its ID.
+	if _, err := tx.exec(`DELETE FROM former_peer_ids WHERE id IN (SELECT id FROM peers)`); err != nil {
+		return err
+	}
+	done := false
+	if err := tx.each(`SELECT 1 FROM server_config WHERE key = '`+formerPeerIDsFilled+`'`, func(func(dest ...any) error) error {
+		done = true
+		return nil
+	}); err != nil {
+		return err
+	}
+	if done {
+		return nil
+	}
+	if err := goneIDsSource(tx); err != nil {
+		return err
+	}
+	// Exclude IDs in use or already kept, but keep one that only has a waiting
+	// request: a device waiting under a former ID still gets its row.
+	for _, step := range []string{
+		`DELETE FROM gone_ids WHERE id IN (SELECT id FROM peers)`,
+		`DELETE FROM gone_ids WHERE id IN (SELECT id FROM former_peer_ids)`,
+	} {
+		if _, err := tx.exec(step); err != nil {
+			return err
+		}
+	}
+	// Every gone ID becomes a former-ID row with the time it was given up. The
+	// time stays in SQL, so PostgreSQL's TIMESTAMPTZ is never scanned into a Go
+	// string. Nothing of the device is kept, so every computer waits for an
+	// administrator's approval to get such an ID.
+	if _, err := tx.exec(`INSERT INTO former_peer_ids (id, given_up_at) SELECT id, until FROM gone_ids`); err != nil {
+		return err
+	}
+	if _, err := tx.exec(`DROP TABLE gone_ids`); err != nil {
+		return err
+	}
+	if _, err := tx.exec(`INSERT INTO server_config (key, value) VALUES ('` + formerPeerIDsFilled + `', '1')`); err != nil {
+		return err
+	}
+	return nil
 }

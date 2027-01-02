@@ -138,7 +138,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "error": "This ID belongs to a deleted device. Restore that device or permanently delete it to release the ID for reuse.",
+     "error": "This ID belongs to a deleted device. Restore that device, or permanently delete it first.",
      "success": false
     }
    }

@@ -383,8 +383,13 @@ func (b *Backend) UpdateDevice(ctx context.Context, id string, data *Object) *Ob
 }
 
 // ChangePeerID is Client.ChangePeerID.
-func (b *Backend) ChangePeerID(ctx context.Context, oldID, newID string) *Object {
-	return b.api.ChangePeerID(ctx, oldID, newID)
+func (b *Backend) ChangePeerID(ctx context.Context, oldID, newID string, allowFormer bool) *Object {
+	return b.api.ChangePeerID(ctx, oldID, newID, allowFormer)
+}
+
+// ReleaseFormerID is Client.ReleaseFormerID.
+func (b *Backend) ReleaseFormerID(ctx context.Context, id string) *Object {
+	return b.api.ReleaseFormerID(ctx, id)
 }
 
 // SyncOnlineStatus is Client.SyncOnlineStatus: no call is made.

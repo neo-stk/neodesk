@@ -98,7 +98,7 @@ func TestAJoinAloneMakesNoComputerOnline(t *testing.T) {
 						t.Errorf("after %s: %d events, %v, want %d", after, len(noted), err, events)
 					}
 				}
-				if err := srv.createPeerFromEnrollment(&EnrollmentRequest{DeviceID: id, UUID: "uuid-" + id, decided: c.decided}, "198.51.100.7", false); err != nil {
+				if err := srv.createPeerFromEnrollment(&EnrollmentRequest{DeviceID: id, UUID: "uuid-" + id, decided: c.decided}, "198.51.100.7", false, false); err != nil {
 					t.Fatal(err)
 				}
 				check("the join", c.want, c.noted)

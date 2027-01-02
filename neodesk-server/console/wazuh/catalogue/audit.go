@@ -581,5 +581,7 @@ var auditRows = []def{
 	row(771, "server_withdrawn", Device, 5, tDeviceAccess, "Server no longer allowed full rights on a device, as the device reported").serverEvents(),
 	row(772, "database_repaired", Admin, 10, tBackup, "Repair of a damaged database carried out, or failed"),
 	row(773, "damaged_database_deleted", Admin, 5, tBackup, "Damaged database file of a repair deleted"),
+	row(774, "device_former_id_released", Device, 5, tDeviceChange, "An ID another device had was freed for reuse"),
+	row(775, "peer_former_id_released", Device, 5, tDeviceChange, "An ID another device had was freed for reuse").serverEvents(),
 	row(768, "signon_link_cleared", SignIn, 5, tAuthChange, "Single sign-on link of an account cleared by an admin").about(),
 }

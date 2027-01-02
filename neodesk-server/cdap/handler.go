@@ -100,6 +100,23 @@ func (g *Gateway) handleRegister(ctx context.Context, dc *DeviceConn) error {
 		return fmt.Errorf("device_id is registered by another principal")
 	}
 
+	// An ID that another device gave up is handed out again only by an
+	// administrator. A CDAP device arriving under such an ID is refused exactly
+	// as for an ID already held by another principal; the administrator releases
+	// the ID (or approves the device) before it can take it. A CDAP device
+	// cannot prove it is the computer that last held the ID, so it always waits.
+	if existing == nil {
+		if former, err := g.db.GetFormerPeerID(dc.ID); err != nil {
+			return fmt.Errorf("check device ID: %w", err)
+		} else if former != nil {
+			g.auditAction("cdap_register_refused", dc.ID, map[string]string{
+				"username": dc.Username,
+				"reason":   "device registered by another principal",
+			})
+			return fmt.Errorf("device_id is registered by another principal")
+		}
+	}
+
 	// Upsert the peer in the database: an empty value leaves the column as it
 	// is. The manifest sets tags, type, linked device and owner of a new
 	// device; later they are kept as the server's people set them, and the
@@ -125,6 +142,15 @@ func (g *Gateway) handleRegister(ctx context.Context, dc *DeviceConn) error {
 		}
 	}
 	if err := g.db.UpsertPeer(peer); err != nil {
+		if errors.Is(err, db.ErrPeerIDFormer) {
+			// The ID became one another device had between the check above and
+			// this write; refuse it the same way, never take it.
+			g.auditAction("cdap_register_refused", dc.ID, map[string]string{
+				"username": dc.Username,
+				"reason":   "device registered by another principal",
+			})
+			return fmt.Errorf("device_id is registered by another principal")
+		}
 		return fmt.Errorf("save peer: %w", err)
 	}
 

@@ -173,6 +173,11 @@ func (pg *PostgresDB) Migrate() error {
 		`CREATE INDEX IF NOT EXISTS idx_id_history_old ON id_change_history(old_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_id_history_new ON id_change_history(new_id)`,
 
+		`CREATE TABLE IF NOT EXISTS former_peer_ids (
+			id           TEXT PRIMARY KEY,
+			given_up_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		)`,
+
 		`CREATE TABLE IF NOT EXISTS users (
 			id                   BIGSERIAL PRIMARY KEY,
 			username             TEXT UNIQUE NOT NULL,
@@ -1005,6 +1010,7 @@ func (pg *PostgresDB) Migrate() error {
 		return err
 	}
 	pg.clearFormerIDs()
+	pg.fillFormerPeerIDs()
 	return nil
 }
 
@@ -1103,6 +1109,9 @@ func (pg *PostgresDB) GetPeerIDState(id string) (PeerIDState, error) {
 	err := pg.pool.QueryRow(pg.ctx,
 		`SELECT soft_deleted FROM peers WHERE id = $1`, id).Scan(&deleted)
 	if err == pgx.ErrNoRows {
+		if former, ferr := pg.formerState(id); ferr != nil || former {
+			return PeerIDFormer, ferr
+		}
 		return PeerIDMissing, nil
 	}
 	if err != nil {
@@ -1164,7 +1173,16 @@ func (pg *PostgresDB) GetPeerByUUID(uuid string) (*Peer, error) {
 }
 
 // UpsertPeer inserts or updates a peer record (PostgreSQL ON CONFLICT).
-func (pg *PostgresDB) UpsertPeer(p *Peer) error {
+// UpsertPeer is SQLiteDB.UpsertPeer: a new row under an ID another device gave
+// up fails with ErrPeerIDFormer; a heartbeat (an existing row) is unaffected.
+func (pg *PostgresDB) UpsertPeer(p *Peer) error { return pg.upsertPeer(p, false) }
+
+// UpsertPeerTakingID is SQLiteDB.UpsertPeerTakingID: for a caller allowed to
+// take a former ID (an approval, a MeshAgent), clearing the reservation in the
+// same step.
+func (pg *PostgresDB) UpsertPeerTakingID(p *Peer) error { return pg.upsertPeer(p, true) }
+
+func (pg *PostgresDB) upsertPeer(p *Peer, take bool) error {
 	var lastOnline *time.Time
 	if !p.LastOnline.IsZero() {
 		lastOnline = &p.LastOnline.Time
@@ -1177,19 +1195,42 @@ func (pg *PostgresDB) UpsertPeer(p *Peer) error {
 		SELECT id, ip, $1 FROM peers WHERE id = $2 AND soft_deleted = FALSE AND ip <> '' AND ip <> $3
 		ON CONFLICT (device_id, ip) DO UPDATE SET last_seen = EXCLUDED.last_seen`, time.Now().UTC().Format(time.RFC3339), p.ID, p.IP)
 
+	tx, err := pg.pool.Begin(pg.ctx)
+	if err != nil {
+		return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
+	}
+	defer tx.Rollback(pg.ctx)
+
 	// A device the server doesn't know: what one of before left under the ID
-	// isn't its own
+	// isn't its own.
 	var n int
-	if err := pg.pool.QueryRow(pg.ctx, `SELECT COUNT(*) FROM peers WHERE id = $1`, p.ID).Scan(&n); err != nil {
+	if err := tx.QueryRow(pg.ctx, `SELECT COUNT(*) FROM peers WHERE id = $1`, p.ID).Scan(&n); err != nil {
 		return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
 	}
 	if n == 0 {
-		if err := pg.clearForNewDevice(p.ID, p.UUID); err != nil {
+		// An ID another device gave up is given out again only by an
+		// administrator. The early look refuses the usual case cheaply and
+		// clears nothing; the reservation is only cleared after the insert.
+		if former, err := formerReserved(tx.QueryRow(pg.ctx, `SELECT 1 FROM former_peer_ids WHERE id = $1`, p.ID)); err != nil {
+			return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
+		} else if former && !take {
+			return ErrPeerIDFormer
+		}
+		there, err := pgColumns(pg.ctx, tx)
+		if err != nil {
+			return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
+		}
+		if err := clearForNewDevicePG(pg.ctx, tx, there, p.ID, p.UUID); err != nil {
 			return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
 		}
 	}
 
-	_, err := pg.pool.Exec(pg.ctx, `
+	// RETURNING (xmax = 0) is true when this made a new row, false when it
+	// updated one — so a known device's heartbeat takes the cheap path and
+	// skips the look below, while an ID that was renamed away between the
+	// count and the insert (an ID change on another connection) is caught.
+	var inserted bool
+	if err := tx.QueryRow(pg.ctx, `
 		INSERT INTO peers (id, uuid, pk, ip, "user", hostname, os, version,
 		                    status, nat_type, last_online, disabled, note, tags, heartbeat_seq,
 		                    device_type, linked_peer_id, display_name)
@@ -1211,18 +1252,36 @@ func (pg *PostgresDB) UpsertPeer(p *Peer) error {
 			heartbeat_seq = EXCLUDED.heartbeat_seq,
 			device_type   = COALESCE(NULLIF(EXCLUDED.device_type, ''), peers.device_type),
 			linked_peer_id = COALESCE(NULLIF(EXCLUDED.linked_peer_id, ''), peers.linked_peer_id),
-			display_name  = COALESCE(NULLIF(EXCLUDED.display_name, ''), peers.display_name)`,
+			display_name  = COALESCE(NULLIF(EXCLUDED.display_name, ''), peers.display_name)
+		RETURNING (xmax = 0)`,
 		/* SECURITY (GHSA-3v82-3gf8-fxx8): UpsertPeer MUST NOT silently clear
 		   soft_deleted/deleted_at on conflict. Restoration is now an explicit
 		   operation — see RestorePeer. */
 		p.ID, p.UUID, p.PK, p.IP, p.User, p.Hostname, p.OS, p.Version,
 		p.Status, p.NATType, lastOnline, p.Disabled, p.Note, p.Tags, p.HeartbeatSeq,
 		p.DeviceType, p.LinkedPeerID, p.DisplayName,
-	)
-	if err != nil {
+	).Scan(&inserted); err != nil {
 		return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
 	}
-	return nil
+
+	// A new row must still not stand on an ID another device had: a
+	// reservation can appear between the count and the insert (another server,
+	// or an ID change that renamed the row away). Look once more, in this same
+	// transaction, and for a permitted caller clear it; a plain caller rolls
+	// back with ErrPeerIDFormer, so a reservation that appeared is kept.
+	if inserted {
+		if former, err := formerReserved(tx.QueryRow(pg.ctx, `SELECT 1 FROM former_peer_ids WHERE id = $1`, p.ID)); err != nil {
+			return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
+		} else if former {
+			if !take {
+				return ErrPeerIDFormer
+			}
+			if _, err := tx.Exec(pg.ctx, `DELETE FROM former_peer_ids WHERE id = $1`, p.ID); err != nil {
+				return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
+			}
+		}
+	}
+	return tx.Commit(pg.ctx)
 }
 
 // SetPeerKey replaces a device's signing key and ends what was bound to
@@ -1277,7 +1336,12 @@ func (pg *PostgresDB) DeletePeer(id string) error {
 // HardDeletePeer deletes a device for good, with everything the server and
 // the console keep of it (leftoverStatements). Its device tokens end, and
 // its ID is free. Its tickets, its chat and the like stay for people to read.
-func (pg *PostgresDB) HardDeletePeer(id string) error {
+func (pg *PostgresDB) HardDeletePeer(id string) error { return pg.hardDeletePeer(id, false) }
+
+// HardDeletePeerReserving keeps the ID of the deleted device (former_peer_ids).
+func (pg *PostgresDB) HardDeletePeerReserving(id string) error { return pg.hardDeletePeer(id, true) }
+
+func (pg *PostgresDB) hardDeletePeer(id string, reserve bool) error {
 	tx, err := pg.pool.Begin(pg.ctx)
 	if err != nil {
 		return err
@@ -1288,8 +1352,17 @@ func (pg *PostgresDB) HardDeletePeer(id string) error {
 	if err := pgWazuh(pg.ctx, tx, wazuhDeviceDeleted, id, time.Now().Add(-wazuhReportFresh)); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(pg.ctx, `DELETE FROM peers WHERE id = $1`, id); err != nil {
+	tag, err := tx.Exec(pg.ctx, `DELETE FROM peers WHERE id = $1`, id)
+	if err != nil {
 		return err
+	}
+	// Reserve the ID only when a device actually held it: deleting an ID that
+	// never had a peers row (a stray call) keeps nothing. A repeat delete finds
+	// no row and leaves the first reservation's time as it was.
+	if reserve && tag.RowsAffected() > 0 {
+		if err := pgRecordFormerID(pg.ctx, tx, id, time.Now()); err != nil {
+			return err
+		}
 	}
 	if err := pgEndDeviceTokens(pg.ctx, tx, id); err != nil {
 		return err
@@ -1839,6 +1912,12 @@ func (pg *PostgresDB) RestorePeer(id string) error {
 	_, err := pg.pool.Exec(pg.ctx,
 		`UPDATE peers SET soft_deleted = FALSE, deleted_at = NULL WHERE id = $1`,
 		id)
+	if err != nil {
+		return err
+	}
+	// The device holds its ID again, so it is no longer a former one. A device
+	// in the bin keeps no former row, but a restore clears one defensively.
+	_, err = pg.pool.Exec(pg.ctx, `DELETE FROM former_peer_ids WHERE id = $1`, id)
 	return err
 }
 
@@ -1990,6 +2069,13 @@ func (pg *PostgresDB) ChangePeerID(oldID, newID, reason string) error {
 		`INSERT INTO id_change_history (old_id, new_id, reason) VALUES ($1, $2, $3)`,
 		oldID, newID, reason); err != nil {
 		return fmt.Errorf("db: ChangePeerID history: %w", err)
+	}
+
+	if err := pgRecordFormerID(pg.ctx, tx, oldID, time.Now()); err != nil {
+		return fmt.Errorf("db: ChangePeerID record former: %w", err)
+	}
+	if err := pgClearFormerID(pg.ctx, tx, newID); err != nil {
+		return fmt.Errorf("db: ChangePeerID clear former: %w", err)
 	}
 
 	return tx.Commit(pg.ctx)

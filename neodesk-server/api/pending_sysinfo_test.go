@@ -55,7 +55,7 @@ func TestWaitingRequestShowsTheNameFromSysinfo(t *testing.T) {
 		t.Fatalf("a later sysinfo replaced the name: %v", request())
 	}
 	// The listing shows it
-	pending := srv.listPendingDevices()
+	pending := srv.listPendingDevices(true)
 	if len(pending) != 1 || pending[0].Hostname != "office-pc" || pending[0].Platform != "Linux / Ubuntu 24.04" {
 		t.Fatalf("pending list %+v", pending)
 	}

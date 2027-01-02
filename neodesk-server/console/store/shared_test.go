@@ -55,8 +55,8 @@ func TestSharedDatabaseStartOrders(t *testing.T) {
 				// precision (BUGS AE4); access_tokens has token_kind (BUGS
 				// RV1)
 				want := readCatalog(t, reference).without(sessionTable).wideConditionValue().withTokenKind(db.IsPostgres()).withLater(db.IsPostgres())
-				if n := len(want.tables()); n != 133+len(goTables) {
-					t.Fatalf("the shared dump and the Go tables are %d tables besides %s, want %d", n, sessionTable, 133+len(goTables))
+				if n := len(want.tables()); n != 134+len(goTables) {
+					t.Fatalf("the shared dump and the Go tables are %d tables besides %s, want %d", n, sessionTable, 134+len(goTables))
 				}
 				requireSameCatalog(t, "shared database against the dump", want, got)
 

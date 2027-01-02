@@ -70,7 +70,7 @@ var repairTables = func() map[string]repairClass {
 			"agent_bundles", "agent_templates", "blocklist_entries", "device_connection_mode_commands", "device_connection_policies",
 			"device_password_policies", "device_passwords", "device_response_actions", "device_response_addresses",
 			"device_response_auto", "device_response_state", "device_sealed_signin", "device_signin", "device_tokens",
-			"headless_devices", "id_change_history", "peer", "peers", "pending_registrations", "relay_nodes", "relay_sessions",
+			"former_peer_ids", "headless_devices", "id_change_history", "peer", "peers", "pending_registrations", "relay_nodes", "relay_sessions",
 			"remote_targets", "site_enrollment_tokens", "site_networks", "site_pins", "sites",
 			// rules that protect, and who is told
 			"alert_rule_fields", "alert_rule_wazuh", "alert_rules", "channel_rule_targets", "device_field_defs", "device_field_presets",
