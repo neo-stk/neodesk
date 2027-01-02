@@ -262,10 +262,11 @@ func (s *Server) handleUpdateBillingContract(w http.ResponseWriter, r *http.Requ
 			existing.Status = status
 		}
 	}
+	pool := false
 	if raw, ok := patch["remaining_minutes"]; ok {
 		var mins int
 		if err := json.Unmarshal(raw, &mins); err == nil {
-			existing.RemainingMinutes = mins
+			existing.RemainingMinutes, pool = mins, true
 		}
 	}
 	if raw, ok := patch["overage_rate_minor"]; ok {
@@ -307,7 +308,7 @@ func (s *Server) handleUpdateBillingContract(w http.ResponseWriter, r *http.Requ
 			existing.ValidUntil = httpx.TimePtr(t)
 		}
 	}
-	if err := s.db.UpdateBillingContract(existing); err != nil {
+	if err := s.db.UpdateBillingContract(existing, pool); err != nil {
 		writeInternalError(w, err, "UpdateBillingContract")
 		return
 	}

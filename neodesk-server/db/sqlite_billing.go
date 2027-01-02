@@ -306,13 +306,13 @@ func (s *SQLiteDB) ListBillingContracts(filter BillingContractFilter) ([]*Billin
 	return out, rows.Err()
 }
 
-func (s *SQLiteDB) UpdateBillingContract(c *BillingContract) error {
+func (s *SQLiteDB) UpdateBillingContract(c *BillingContract, pool bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, err := s.db.Exec(
-		`UPDATE billing_contracts SET status=?, remaining_minutes=?, overage_rate_minor=?, hourly_rate_minor=?, valid_from=?, valid_until=?, current_period_ym=?, updated_at=datetime('now') WHERE id=?`,
-		c.Status, c.RemainingMinutes, c.OverageRateMinor, c.HourlyRateMinor,
-		formatSQLiteTimePtr(c.ValidFrom.Std()), formatSQLiteTimePtr(c.ValidUntil.Std()), c.CurrentPeriodYM, c.ID,
+		`UPDATE billing_contracts SET status=?, remaining_minutes=CASE WHEN ? THEN ? ELSE remaining_minutes END, overage_rate_minor=?, hourly_rate_minor=?, valid_from=?, valid_until=?, updated_at=datetime('now') WHERE id=?`,
+		c.Status, pool, c.RemainingMinutes, c.OverageRateMinor, c.HourlyRateMinor,
+		formatSQLiteTimePtr(c.ValidFrom.Std()), formatSQLiteTimePtr(c.ValidUntil.Std()), c.ID,
 	)
 	return err
 }

@@ -228,12 +228,12 @@ func (pg *PostgresDB) ListBillingContracts(filter BillingContractFilter) ([]*Bil
 	return out, rows.Err()
 }
 
-func (pg *PostgresDB) UpdateBillingContract(c *BillingContract) error {
+func (pg *PostgresDB) UpdateBillingContract(c *BillingContract, pool bool) error {
 	_, err := pg.pool.Exec(pg.ctx,
-		`UPDATE billing_contracts SET status = $1, remaining_minutes = $2, overage_rate_minor = $3, hourly_rate_minor = $4,
-		 valid_from = $5, valid_until = $6, current_period_ym = $7, updated_at = NOW() WHERE id = $8`,
+		`UPDATE billing_contracts SET status = $1, remaining_minutes = CASE WHEN $7 THEN $2 ELSE remaining_minutes END, overage_rate_minor = $3, hourly_rate_minor = $4,
+		 valid_from = $5, valid_until = $6, updated_at = NOW() WHERE id = $8`,
 		c.Status, c.RemainingMinutes, c.OverageRateMinor, c.HourlyRateMinor,
-		c.ValidFrom, c.ValidUntil, c.CurrentPeriodYM, c.ID,
+		c.ValidFrom, c.ValidUntil, pool, c.ID,
 	)
 	return err
 }
