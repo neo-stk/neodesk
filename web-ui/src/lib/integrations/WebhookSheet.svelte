@@ -41,6 +41,7 @@
 		type WebhookValues
 	} from './webhooks.ts';
 	import { problemText, refusedText } from './words.ts';
+	import './integrations.css';
 
 	let {
 		target,
@@ -175,13 +176,13 @@
 		/>
 
 		<FormSection title={tf('webhooks.headers', 'Custom headers')}>
-			<p class="section-hint" id="{uid}-headers-hint">
+			<p class="integration-hint" id="{uid}-headers-hint">
 				{tf(
 					'webhooks.headers_hint',
 					'Sent with every delivery, such as Authorization for a system that wants a token. Saved values show as ********; leave them as they are to keep them.'
 				)}
 			</p>
-			{#if form.errors.headers}<p class="field-error" role="alert">{form.errors.headers}</p>{/if}
+			{#if form.errors.headers}<p class="integration-error" role="alert">{form.errors.headers}</p>{/if}
 			{#if v.headers.length}
 				<div class="headers" id="{uid}-headers" role="group" aria-describedby="{uid}-headers-hint">
 					{#each form.values.headers as h, i (i)}
@@ -234,7 +235,7 @@
 		<FormSection title={tf('webhooks.section_more', 'Signing and state')}>
 			{#if !creating}
 				<div class="secret-row">
-					<p class="section-hint">
+					<p class="integration-hint">
 						{tf(
 							'webhooks.secret_kept',
 							'The signing secret is stored encrypted and was shown once. Make a new one if it got lost or leaked; the old one stops working then.'
@@ -247,7 +248,7 @@
 					{/if}
 				</div>
 			{:else}
-				<p class="section-hint">
+				<p class="integration-hint">
 					{tf(
 						'webhooks.secret_made',
 						'The server makes the signing secret and shows it once, after you add the webhook.'
@@ -282,17 +283,6 @@
 <style>
 	form :global(.form-input.mono) {
 		font-family: var(--mono);
-	}
-	.section-hint {
-		margin: 0;
-		max-width: var(--measure);
-		color: var(--text-muted);
-		font-size: var(--text-sm);
-	}
-	.field-error {
-		margin: 0;
-		color: var(--danger-text, var(--danger));
-		font-size: var(--text-sm);
 	}
 	.headers {
 		display: flex;

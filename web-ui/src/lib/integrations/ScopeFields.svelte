@@ -21,6 +21,7 @@
 	import States from '#lib/ui/States.svelte';
 	import ChoiceSegments from '#lib/ui/settings/ChoiceSegments.svelte';
 	import type { ScopeType } from './webhooks.ts';
+	import './integrations.css';
 
 	let {
 		idPrefix,
@@ -86,7 +87,7 @@
 			value={scopeType}
 			onchange={setType}
 		/>
-		<p class="section-hint" id="{uid}-scope-hint">
+		<p class="integration-hint" id="{uid}-scope-hint">
 			{tf(
 				'webhooks.scope_hint',
 				'With a scope, events that belong to no device or organization (such as a new ticket without a device) are not sent.'
@@ -121,11 +122,5 @@
 	.scope-label {
 		margin: 0;
 		font-weight: var(--strong);
-	}
-	.section-hint {
-		margin: 0;
-		max-width: var(--measure);
-		color: var(--text-muted);
-		font-size: var(--text-sm);
 	}
 </style>

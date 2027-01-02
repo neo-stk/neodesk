@@ -1,0 +1,45 @@
+/*
+ * What the notification channels and the webhooks share: the two lists
+ * and the parts of their sheets. The sheets are drawn in a portal, so
+ * there is no common parent to scope these to.
+ */
+.integration-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+	padding: var(--space-3) var(--row-pad-x);
+	min-width: 0;
+}
+.integration-state {
+	margin: 0;
+	color: var(--text-muted);
+}
+.integration-cell {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.integration-name {
+	font-weight: var(--strong);
+}
+.integration-sub {
+	color: var(--text-muted);
+	font-size: var(--text-sm);
+}
+.integration-table :is(td, th).col-name {
+	min-width: 18ch;
+}
+.integration-table .time {
+	white-space: nowrap;
+}
+.integration-hint {
+	margin: 0;
+	max-width: var(--measure);
+	color: var(--text-muted);
+	font-size: var(--text-sm);
+}
+.integration-error {
+	margin: 0;
+	color: var(--danger-text, var(--danger));
+	font-size: var(--text-sm);
+}
