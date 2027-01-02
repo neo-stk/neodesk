@@ -204,18 +204,6 @@ func TestMailsInTheReadersLanguage(t *testing.T) {
 	}
 }
 
-// The English words the mails use without language files are the English
-// language file's.
-func TestEnglishMailWordsAreTheLanguageFiles(t *testing.T) {
-	b := i18n.New(filepath.Join("..", "static", "files", "lang"), "en")
-	b.Load()
-	for key, text := range englishMailWords {
-		if got := b.Translate("en", key, nil); got != text {
-			t.Errorf("%s is %q in en.json, %q in the mail", key, got, text)
-		}
-	}
-}
-
 // Every mail goes out with a display name in From (the server's name, or
 // the one set in the mail settings), replies to the mail's person or the
 // support address, and a Message-ID domain someone owns.

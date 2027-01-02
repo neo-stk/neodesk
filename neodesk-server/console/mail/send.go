@@ -3,13 +3,16 @@ package mail
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/netip"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/brandmail"
 	"github.com/neo-stk/neodesk/neodesk-server/console/i18n"
@@ -18,6 +21,7 @@ import (
 	"github.com/neo-stk/neodesk/neodesk-server/console/mail/message"
 	"github.com/neo-stk/neodesk/neodesk-server/console/mail/smtpwire"
 	"github.com/neo-stk/neodesk/neodesk-server/console/people"
+	"github.com/neo-stk/neodesk/neodesk-server/console/static"
 	"github.com/neo-stk/neodesk/neodesk-server/internal/anylist"
 )
 
@@ -79,7 +83,7 @@ func (w mailWords) translate() brandmail.Translate {
 func (s *Service) words() mailWords { return s.wordsIn("") }
 
 // wordsIn are the texts of a language the console has, else of its
-// default language, else English (englishMailWords).
+// default language, else English (english).
 func (s *Service) wordsIn(lang string) mailWords {
 	var b *i18n.Bundle
 	if s.opts.Texts != nil {
@@ -87,7 +91,7 @@ func (s *Service) wordsIn(lang string) mailWords {
 	}
 	if b == nil {
 		return mailWords{lang: "en", say: func(key string, pairs ...string) string {
-			text := englishMailWords[key]
+			text := english()(key)
 			for i := 0; i+1 < len(pairs); i += 2 {
 				text = strings.ReplaceAll(text, "{"+pairs[i]+"}", pairs[i+1])
 			}
@@ -110,6 +114,32 @@ func (s *Service) wordsIn(lang string) mailWords {
 	}
 	return mailWords{lang: lang, say: say}
 }
+
+// english gives the texts of the console's English file for a service without
+// language files, which only tests have.
+var english = sync.OnceValue(func() func(key string) string {
+	files, err := static.Files()
+	if err != nil {
+		panic(err)
+	}
+	raw, err := fs.ReadFile(files, "lang/en.json")
+	if err != nil {
+		panic(err)
+	}
+	var texts map[string]any
+	if err := json.Unmarshal(raw, &texts); err != nil {
+		panic(err)
+	}
+	return func(key string) string {
+		at := any(texts)
+		for _, name := range strings.Split(key, ".") {
+			group, _ := at.(map[string]any)
+			at = group[name]
+		}
+		text, _ := at.(string)
+		return text
+	}
+})
 
 // Translator gives the texts of a language for a mail, the console's
 // default language for one it doesn't have, and its code.
