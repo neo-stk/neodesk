@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -219,26 +218,8 @@ func (l *Limiter) Middleware(next http.Handler) http.Handler {
 // are read up to the first other letter, and a value that is not a number
 // or is zero gives the fallback.
 func parseIntOr(s string, fallback int64) int64 {
-	s = strings.TrimLeft(s, " \t\n\v\f\r")
-	negative := false
-	if s != "" && (s[0] == '+' || s[0] == '-') {
-		negative = s[0] == '-'
-		s = s[1:]
+	if n, ok := httpx.ParseJSInt64(s); ok && n != 0 {
+		return n
 	}
-	const ceiling = int64(1) << 53
-	var n int64
-	digits := 0
-	for digits < len(s) && s[digits] >= '0' && s[digits] <= '9' {
-		if n < ceiling {
-			n = n*10 + int64(s[digits]-'0')
-		}
-		digits++
-	}
-	if digits == 0 || n == 0 {
-		return fallback
-	}
-	if negative {
-		n = -n
-	}
-	return n
+	return fallback
 }

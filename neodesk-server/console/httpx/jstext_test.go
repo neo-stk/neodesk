@@ -56,3 +56,24 @@ func TestJavaScriptNumbers(t *testing.T) {
 		}
 	}
 }
+
+func TestParseJSInt64(t *testing.T) {
+	for text, want := range map[string]int64{
+		" \t\ufeff+42px":                     42,
+		"-7.9":                               -7,
+		"0x10":                               0,
+		"9007199254740991":                   1<<53 - 1,
+		"9007199254740992":                   1 << 53,
+		"9223372036854775808":                1 << 53,
+		"-" + strings.Repeat("9", 400) + "s": -1 << 53,
+	} {
+		if got, ok := ParseJSInt64(text); !ok || got != want {
+			t.Errorf("%.30q: %d %v, want %d", text, got, ok, want)
+		}
+	}
+	for _, text := range []string{"", "px", "+-1", "٣", "- 1"} {
+		if got, ok := ParseJSInt64(text); ok || got != 0 {
+			t.Errorf("%q: %d %v, want none", text, got, ok)
+		}
+	}
+}

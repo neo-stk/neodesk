@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
@@ -149,7 +150,7 @@ func planUpgrade(text, envFile, supervisor string) (upgradePlan, error) {
 		// the console's. Without one the server's default applies (3375
 		// since 3.6.0-rc.5, DECISIONS A250): the old console's default,
 		// 5000, is not written down
-		if n, ok := parseIntPrefix(values["PORT"]); ok && n != 0 {
+		if n, ok := httpx.ParseJSInt64(values["PORT"]); ok && n != 0 {
 			if n < 1 || n > 65535 {
 				return upgradePlan{}, fmt.Errorf("PORT=%s: %w", values["PORT"], errNotAPort)
 			}

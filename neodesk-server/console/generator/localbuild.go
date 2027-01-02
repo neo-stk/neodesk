@@ -209,7 +209,7 @@ func (b *localBuilder) ensureBuildCapacity(outputDir string) error {
 // minFreeMB is the space in MB a build needs, from the setting's text:
 // at least 512, and 3072 when the setting is empty or no number.
 func minFreeMB(raw string) int64 {
-	n, ok := jsParseInt(raw)
+	n, ok := httpx.ParseJSInt64(raw)
 	if !ok {
 		return 3072
 	}

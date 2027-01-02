@@ -73,6 +73,16 @@ func ParseJSInt(s string) (value float64, ok bool) {
 	return value, true
 }
 
+// ParseJSInt64 is ParseJSInt as a whole number of Go. One beyond 2^53, from
+// where on a double leaves numbers out, is held there.
+func ParseJSInt64(s string) (value int64, ok bool) {
+	f, ok := ParseJSInt(s)
+	if !ok {
+		return 0, false
+	}
+	return int64(max(-1<<53, min(f, 1<<53))), true
+}
+
 // ParseJSIntOr is parseInt(s, 10) || fallback.
 func ParseJSIntOr(s string, fallback float64) float64 {
 	if value, ok := ParseJSInt(s); ok && value != 0 {
