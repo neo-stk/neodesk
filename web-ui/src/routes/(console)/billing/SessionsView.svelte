@@ -34,7 +34,6 @@
 	import {
 		filterByDevice,
 		formatMinutes,
-		mergeEnded,
 		STATUS_TONE,
 		serverMonth,
 		usageRows,
@@ -50,7 +49,6 @@
 	import MenuButton from '#lib/ui/MenuButton.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Meter from '#lib/ui/Meter.svelte';
-	import Notice from '#lib/ui/Notice.svelte';
 	import RowList from '#lib/ui/RowList.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import States from '#lib/ui/States.svelte';
@@ -105,7 +103,6 @@
 	let sessions = $state.raw<BillingSession[] | null>(null);
 	let reports = $state.raw<Record<string, WorkReport>>({});
 	let sessionsError = $state<string | null>(null);
-	let runningMissing = $state(false);
 	let loading = $state(false);
 
 	let inflight = 0;
@@ -115,27 +112,13 @@
 		const f = filter;
 		loading = true;
 		try {
-			const list = listSessions(f).then(
-				(d) => ({ list: d, missing: false }),
-				async (err: unknown) => {
-					if (!(err instanceof ApiError && err.status >= 500) || f.status === 'active') throw err;
-					const rest: SessionFilter = { ...f };
-					delete rest.status;
-					const lists = await Promise.all(
-						['pending_report', 'closed'].map((st) => listSessions({ ...rest, status: st }))
-					);
-					return { list: mergeEnded(lists), missing: !f.status };
-				}
-			);
-			const [s, r] = await Promise.all([list, listReports().catch(() => [] as WorkReport[])]);
+			const [s, r] = await Promise.all([listSessions(f), listReports().catch(() => [] as WorkReport[])]);
 			if (mine !== inflight) return;
 			reports = Object.fromEntries(r.map((x) => [x.session_id, x]));
-			sessions = filterByDevice(s.list, f.device_id ?? '');
-			runningMissing = s.missing;
+			sessions = filterByDevice(s, f.device_id ?? '');
 			sessionsError = null;
 		} catch (err) {
 			if (mine !== inflight) return;
-			runningMissing = false;
 			sessions = null;
 			sessionsError =
 				err instanceof ApiError && err.status >= 500
@@ -446,9 +429,6 @@
 				{/if}
 			</div>
 		</div>
-		{#if runningMissing}
-			<Notice tone="warning" message={t('commercialization.ui.running_unreadable')} />
-		{/if}
 		<div class="count" aria-live="polite">
 			{#if sessions?.length}
 				<CountLine

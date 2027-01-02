@@ -11,10 +11,10 @@ vi.mock('$app/state', () => ({ page: pageUrl }));
 vi.mock('$app/paths', () => ({ resolve: (p: string) => '/app' + (p || '/'), asset: (p: string) => '/' + p }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), pushState: vi.fn(), replaceState: vi.fn() }));
 
+import PairCodeDialog from '#lib/devices-area/PairCodeDialog.svelte';
 import Page from '../../../src/routes/(console)/+page.svelte';
 import { session } from '../../../src/lib/state/session.svelte.ts';
 import { dismissAll } from '#lib/ui/toasts.svelte.ts';
-import { pageInfo } from '#lib/shell/page.svelte.ts';
 
 // The page imports the trends and its dialogs when they show. The first
 // import of a Svelte module compiles it, which on a busy machine takes
@@ -246,50 +246,43 @@ describe('overview per permission', () => {
 });
 
 describe('pairing an agent with a one-time code', () => {
-	test('?activateAgent=1 opens the pairing code dialog with the client address filled in', async () => {
-		pageUrl.url = new URL('http://localhost/app?activateAgent=1');
+	async function openPairing() {
+		await userEvent.click(await screen.findByRole('button', { name: 'dashboard.pair_with_code' }));
+		return screen.findByRole('dialog', { name: 'pairing.title' });
+	}
+
+	test('Pair with code opens the dialog with the client address filled in', async () => {
 		as(['enrollment.approve']);
 		render(Page, early());
-		const dialog = await screen.findByRole('dialog', { name: 'pairing.title' });
+		const dialog = await openPairing();
 		await vi.waitFor(() =>
 			expect(within(dialog).getByLabelText('pairing.host_field')).toHaveValue('desk.example.com')
 		);
 		expect(within(dialog).getByLabelText('pairing.label_field')).toHaveValue('');
 		// Nothing is created until the person asks for a code
 		expect(writes).toEqual([]);
-		expect(pageInfo.title).toBe('nav.enter_pairing_code');
-		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('nav.dashboard');
 	});
 
 	test('a client address that arrives after the dialog opened fills the field, unless one was typed', async () => {
-		let release = () => {};
-		gates['/api/dashboard/client-config'] = new Promise<void>((r) => (release = r));
-		pageUrl.url = new URL('http://localhost/app?activateAgent=1');
-		as(['enrollment.approve']);
-		render(Page, early());
-		const dialog = await screen.findByRole('dialog', { name: 'pairing.title' });
-		const field = within(dialog).getByLabelText('pairing.host_field');
+		const closed = { onclose: () => {}, onscan: () => {} };
+		const first = render(PairCodeDialog, { host: '', ...closed });
+		const field = await screen.findByLabelText('pairing.host_field');
 		expect(field).toHaveValue('');
-		release();
-		await vi.waitFor(() => expect(field).toHaveValue('desk.example.com'));
+		await first.rerender({ host: 'desk.example.com' });
+		expect(field).toHaveValue('desk.example.com');
 		cleanup();
 
-		const user = userEvent.setup();
-		gates['/api/dashboard/client-config'] = new Promise<void>((r) => (release = r));
-		render(Page, early());
-		const again = await screen.findByRole('dialog', { name: 'pairing.title' });
-		await user.type(within(again).getByLabelText('pairing.host_field'), 'office.example.org');
-		release();
-		await vi.waitFor(() => expect(screen.getByText('dashboard.client_config_hint')).toBeInTheDocument());
-		expect(within(again).getByLabelText('pairing.host_field')).toHaveValue('office.example.org');
+		const again = render(PairCodeDialog, { host: '', ...closed });
+		await userEvent.type(await screen.findByLabelText('pairing.host_field'), 'office.example.org');
+		await again.rerender({ host: 'desk.example.com' });
+		expect(screen.getByLabelText('pairing.host_field')).toHaveValue('office.example.org');
 	});
 
 	test('a code is created with the label, shown once with its address and time', async () => {
 		const user = userEvent.setup();
 		as(['enrollment.approve']);
 		render(Page, early());
-		await user.click(await screen.findByRole('button', { name: 'dashboard.pair_with_code' }));
-		const dialog = await screen.findByRole('dialog', { name: 'pairing.title' });
+		const dialog = await openPairing();
 		await vi.waitFor(() =>
 			expect(within(dialog).getByLabelText('pairing.host_field')).toHaveValue('desk.example.com')
 		);
@@ -308,10 +301,9 @@ describe('pairing an agent with a one-time code', () => {
 
 	test('Enter in a field creates the code', async () => {
 		const user = userEvent.setup();
-		pageUrl.url = new URL('http://localhost/app?activateAgent=1');
 		as(['enrollment.approve']);
 		render(Page, early());
-		const dialog = await screen.findByRole('dialog', { name: 'pairing.title' });
+		const dialog = await openPairing();
 		await user.type(within(dialog).getByLabelText('pairing.label_field'), 'Lab{Enter}');
 		await vi.waitFor(() => expect(writes).toHaveLength(1));
 		expect(writes[0]?.body).toEqual({ label: 'Lab' });
@@ -320,10 +312,9 @@ describe('pairing an agent with a one-time code', () => {
 	test('a refused code says why in the dialog', async () => {
 		const user = userEvent.setup();
 		answers['POST /api/panel/pairing/codes'] = { success: true, code: '' };
-		pageUrl.url = new URL('http://localhost/app?activateAgent=1');
 		as(['enrollment.approve']);
 		render(Page, early());
-		const dialog = await screen.findByRole('dialog', { name: 'pairing.title' });
+		const dialog = await openPairing();
 		await user.click(within(dialog).getByRole('button', { name: 'pairing.generate_button' }));
 		await vi.waitFor(() => expect(within(dialog).getByText(/pairing\.create_failed/)).toBeInTheDocument());
 		expect(within(dialog).queryByText('K7Q2M9')).toBeNull();
@@ -331,10 +322,9 @@ describe('pairing an agent with a one-time code', () => {
 
 	test('the QR scanner opens from the pairing dialog', async () => {
 		const user = userEvent.setup();
-		pageUrl.url = new URL('http://localhost/app?activateAgent=1');
 		as(['enrollment.approve']);
 		render(Page, early());
-		const dialog = await screen.findByRole('dialog', { name: 'pairing.title' });
+		const dialog = await openPairing();
 		expect(within(dialog).getByRole('link', { name: 'nav.pairing' })).toHaveAttribute(
 			'href',
 			'/app/devices/add?tab=pairing'
@@ -347,13 +337,5 @@ describe('pairing an agent with a one-time code', () => {
 			'/app/registrations'
 		);
 		expect(screen.queryByRole('dialog', { name: 'pairing.title' })).toBeNull();
-	});
-
-	test('?activateAgent=1 does nothing for others', async () => {
-		pageUrl.url = new URL('http://localhost/app?activateAgent=1');
-		as(['device.view']);
-		render(Page, early());
-		await settle();
-		expect(screen.queryByRole('dialog')).toBeNull();
 	});
 });

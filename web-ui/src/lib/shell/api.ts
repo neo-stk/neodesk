@@ -68,17 +68,10 @@ export const Notification = v.pipe(
 	}))
 );
 
-/** `{ items, unread_count }`, or a bare array from older servers */
-export const NotificationList = v.union([
-	v.looseObject({
-		items: v.optional(v.array(Notification), []),
-		unread_count: v.optional(v.nullable(v.unknown()))
-	}),
-	v.pipe(
-		v.array(Notification),
-		v.transform((items) => ({ items, unread_count: null as unknown }))
-	)
-]);
+export const NotificationList = v.looseObject({
+	items: v.optional(v.array(Notification), []),
+	unread_count: v.number()
+});
 
 export const NOTIFICATION_LIMIT = 10;
 
@@ -86,12 +79,7 @@ export async function listNotifications(): Promise<{ items: Notification[]; unre
 	const out = await api(NotificationList, '/api/nd/notifications', {
 		query: { limit: NOTIFICATION_LIMIT }
 	});
-	const n = Number(out.unread_count);
-	const unread =
-		out.unread_count !== null && out.unread_count !== undefined && Number.isFinite(n) && n >= 0
-			? n
-			: out.items.filter((i) => !i.read).length;
-	return { items: out.items, unread };
+	return { items: out.items, unread: out.unread_count };
 }
 
 export function markNotificationRead(id: string): Promise<unknown> {

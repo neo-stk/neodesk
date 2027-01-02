@@ -143,12 +143,13 @@ describe('time of day', () => {
 	test('the next backup is the time the server names', () => {
 		const now = Date.parse('2026-11-10T10:00:00Z');
 		const s = { ...stored, destination_path: '' };
-		expect(nextBackup(s, null, now, '2026-11-11T02:00:00.000Z')).toEqual({
+		expect(nextBackup(s, '2026-11-11T02:00:00.000Z', now)).toEqual({
 			kind: 'at',
 			at: new Date('2026-11-11T02:00:00.000Z')
 		});
-		expect(nextBackup(s, null, now, '2026-11-10T10:00:20.000Z')).toEqual({ kind: 'soon' });
-		expect(nextBackup({ ...s, enabled: false }, null, now, null)).toEqual({ kind: 'off' });
+		expect(nextBackup(s, '2026-11-10T10:00:20.000Z', now)).toEqual({ kind: 'soon' });
+		expect(nextBackup({ ...s, enabled: false }, null, now)).toEqual({ kind: 'off' });
+		expect(nextBackup(null, null, now)).toEqual({ kind: 'unknown' });
 	});
 });
 

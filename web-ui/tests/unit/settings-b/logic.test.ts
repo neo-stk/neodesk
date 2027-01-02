@@ -12,7 +12,6 @@ import { groupFiles, restartHintKey, showsRestart } from '../../../src/lib/setti
 import {
 	canRestore,
 	fileKind,
-	nextBackup,
 	restoreFields,
 	restoreHint,
 	restoreNeedsRestart,
@@ -181,38 +180,6 @@ describe('backup', () => {
 			expect(restoreSignsOut('archive', new Set([part]))).toBe(true);
 		}
 		expect(restoreSignsOut('json', new Set(['restore_database']))).toBe(false);
-	});
-
-	test('next scheduled backup', () => {
-		const now = Date.parse('2026-11-09T12:00:00Z');
-		const on = {
-			enabled: true,
-			interval_hours: 6,
-			retention_count: 7,
-			destination_type: 'local' as const,
-			destination_path: ''
-		};
-		expect(nextBackup(null, null, now)).toEqual({ kind: 'unknown' });
-		expect(nextBackup({ ...on, enabled: false }, null, now)).toEqual({ kind: 'off' });
-		// Never ran: due now
-		expect(
-			nextBackup(on, { last_attempt_at: null, last_success_at: null, last_file: null, last_error: null }, now)
-		).toEqual({
-			kind: 'soon'
-		});
-		const at = nextBackup(
-			on,
-			{ last_attempt_at: '2026-11-09T10:00:00Z', last_success_at: null, last_file: null, last_error: null },
-			now
-		);
-		expect(at).toEqual({ kind: 'at', at: new Date('2026-11-09T16:00:00Z') });
-		// Due within the minute the server waits between checks
-		const soon = nextBackup(
-			on,
-			{ last_attempt_at: '2026-11-09T06:00:30Z', last_success_at: null, last_file: null, last_error: null },
-			now
-		);
-		expect(soon).toEqual({ kind: 'soon' });
 	});
 });
 

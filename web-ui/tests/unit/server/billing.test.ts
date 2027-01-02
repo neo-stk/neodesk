@@ -11,7 +11,6 @@ import {
 	filterContracts,
 	filterPackages,
 	formatMinutes,
-	mergeEnded,
 	minutesFromAmount,
 	newContractBody,
 	rateValid,
@@ -291,13 +290,6 @@ describe('sessions', () => {
 		];
 		expect(filterByDevice(list, 'SALES').map((s) => s.device_id)).toEqual(['900100017']);
 		expect(filterByDevice(list, '0001')).toHaveLength(2);
-	});
-	test('ended sessions from two lists, newest first', () => {
-		const merged = mergeEnded([
-			[{ started_at: '2026-11-01T10:00:00Z' }],
-			[{ started_at: '2026-11-05T10:00:00Z' }, { started_at: '2026-11-03T10:00:00Z' }]
-		]);
-		expect(merged.map((s) => s.started_at.slice(8, 10))).toEqual(['05', '03', '01']);
 	});
 });
 

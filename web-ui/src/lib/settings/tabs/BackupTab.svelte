@@ -252,7 +252,7 @@
 	});
 
 	// ── When the next scheduled backup runs ──
-	const next = $derived(nextBackup(savedSchedule, scheduleStatus, Date.now(), serverNext));
+	const next = $derived(nextBackup(savedSchedule, serverNext));
 	const nextWords = $derived(
 		next.kind === 'at'
 			? // In the server's zone, with its name: "15 Mar 2026, 02:00 Pacific/Auckland"
