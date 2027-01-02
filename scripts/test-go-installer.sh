@@ -442,6 +442,30 @@ test_kill_stale_processes() (
     rm -rf "$TEST_DIR"
 )
 
+# A rebuilt server that does not come up gives way to the one before.
+test_failed_rebuild_goes_back() (
+    load
+    print_header() { :; }
+    press_enter() { :; }
+    detect_installation() { INSTALL_STATUS=complete; }
+    detect_architecture() { :; }
+    graceful_stop_services() { :; }
+    journalctl() { :; }
+    systemctl() { :; }
+    room_for_binary() { :; }
+    put_binary_back() { mv "$1" "$RUSTDESK_PATH/neodesk-server"; }
+    install_staged_binary() { mv "$RUSTDESK_PATH/neodesk-server" "$RUSTDESK_PATH/neodesk-server$1"; cp "$STAGED_SERVER_BINARY" "$RUSTDESK_PATH/neodesk-server"; }
+    start_services_with_verification() { [ "$(cat "$RUSTDESK_PATH/neodesk-server")" = before ]; }
+    GO_SERVER_SOURCE="$TEST_DIR/source"
+    mkdir "$GO_SERVER_SOURCE"
+    compile_go_server() { echo broken > "$GO_SERVER_SOURCE/neodesk-server"; }
+    echo before > "$RUSTDESK_PATH/neodesk-server"
+    do_rebuild_go_server > "$TEST_DIR/out" 2>&1
+    [ "$(cat "$RUSTDESK_PATH/neodesk-server")" = before ] || fail "the broken server stays: $(cat "$TEST_DIR/out")"
+    grep -q 'Rollback successful' "$TEST_DIR/out" || fail "the way back is not reported: $(cat "$TEST_DIR/out")"
+    rm -rf "$TEST_DIR"
+)
+
 # A fresh .env gives the server the admin password the console shows
 # (INIT_ADMIN_PASS): the server makes the first admin before the console
 # starts, and the console keeps an admin it did not make.
@@ -3674,6 +3698,7 @@ test_no_upgrade_from_the_node_console
 test_failed_update_puts_the_previous_binary_back
 test_update_on_a_small_disk
 test_kill_stale_processes
+test_failed_rebuild_goes_back
 test_fresh_env_admin_password
 test_database_url_only
 test_update_channel_in_env

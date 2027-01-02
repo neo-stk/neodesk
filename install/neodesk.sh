@@ -8108,9 +8108,7 @@ do_rebuild_go_server() {
 
     # Step 5: Start services and verify
     print_step "[5/5] Starting services..."
-    start_services_with_verification
-
-    if systemctl is-active --quiet neodesk-server 2>/dev/null; then
+    if start_services_with_verification; then
         echo ""
         print_success "Go server rebuilt and deployed successfully!"
         echo ""
@@ -8121,10 +8119,9 @@ do_rebuild_go_server() {
         echo ""
         echo -e "${YELLOW}Rolling back to previous binary...${NC}"
         if [ -f "${installed_binary}.backup.${ts}" ]; then
-            put_binary_back "${installed_binary}.backup.${ts}"
-            systemctl start neodesk-server 2>/dev/null || true
-            sleep 2
-            if systemctl is-active --quiet neodesk-server 2>/dev/null; then
+            systemctl stop neodesk-server 2>/dev/null || true
+            put_binary_back "${installed_binary}.backup.${ts}" || true
+            if start_services_with_verification; then
                 print_success "Rollback successful — previous binary restored"
             else
                 print_error "Rollback also failed. Check: journalctl -u neodesk-server -n 50"
