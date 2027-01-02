@@ -2,7 +2,7 @@
 
 <#
 .SYNOPSIS
-    NeoDesk Console Manager v27.1.1-dev.29 - All-in-One Interactive Tool for Windows
+    NeoDesk Console Manager v27.1.1-dev.30 - All-in-One Interactive Tool for Windows
 
 .DESCRIPTION
     Features:
@@ -248,7 +248,7 @@ $script:BOUND_PARAMETERS = @{} + $PSBoundParameters
 # Configuration
 #===============================================================================
 
-$script:VERSION = "27.1.1-dev.29"
+$script:VERSION = "27.1.1-dev.30"
 # Where people ask for help: the NeoDesk Discord
 $script:HELP_URL = "https://discord.gg/nwERSawufr"
 $script:ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
