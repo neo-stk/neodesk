@@ -139,11 +139,11 @@ export const LIMITATIONS: readonly { platform: string; status: Readiness; items:
 export function platformFamily(key: string): string {
 	const k = key.toLowerCase().trim();
 	if (!k) return 'unknown';
-	if (k.startsWith('win')) return 'windows';
+	if (/^(microsoft )?win/.test(k)) return 'windows';
 	if (/^(mac|darwin|osx|os x)/.test(k)) return 'macos';
 	if (k.startsWith('android')) return 'android';
 	if (/^(ios|ipados|iphone|ipad)/.test(k)) return 'ios';
-	if (/chrome ?os|cros/.test(k)) return 'chromeos';
+	if (/\b(chrome ?os|cros)\b/.test(k)) return 'chromeos';
 	if (
 		/^(linux|ubuntu|debian|fedora|centos|rhel|red hat|rocky|alma|arch|manjaro|mint|opensuse|suse|raspbian|pop|elementary|kali|gentoo|alpine|nixos)/.test(
 			k
