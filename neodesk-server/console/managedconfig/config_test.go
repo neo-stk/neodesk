@@ -101,14 +101,6 @@ func TestValidate(t *testing.T) {
 	if _, msg := validate(f.cfg, changes("DB_PATH", "/etc/letsencrypt/live/x/privkey.pem")); msg != "" && runtime.GOOS != "windows" {
 		t.Errorf("letsencrypt: %s", msg)
 	}
-	// STORE_ADMIN_CREDENTIALS is no switch the panel manages (upstream
-	// 0429c408, BN2): any value passes the general checks
-	compiled := New(Options{ConsoleDir: f.console, Getenv: func(string) string { return "" }})
-	for _, value := range []string{"maybe", "true", "0", "never"} {
-		if s, msg := validate(compiled, changes("STORE_ADMIN_CREDENTIALS", value)); msg != "" || s[0].Value != value {
-			t.Errorf("STORE_ADMIN_CREDENTIALS=%s: %v %q", value, s, msg)
-		}
-	}
 }
 
 func TestApplyAndRestore(t *testing.T) {
@@ -192,10 +184,10 @@ func TestEverySecretKeyOfTheAllowlistIsMasked(t *testing.T) {
 		"METRICS_HTTP", "METRICS_HTTP_BUCKETS", "METRICS_IP_ALLOWLIST", "METRICS_JOBS", "METRICS_LISTEN", "METRICS_PUBLIC",
 		"METRICS_RELAY", "METRICS_RENDEZVOUS", "METRICS_RUNTIME", "NODE_METRICS_PORT", "NODE_ENV", "NTP_SERVERS", "PANEL_PUBLIC_HOST", "PANEL_PUBLIC_URL", "PANEL_SIGNAL_PROXY_CIDRS",
 		"PANEL_TRUST_ALLOWED_HOSTS", "PORT", "PUBLIC_API_URL", "PUBLIC_RELAY_SERVER", "PUBLIC_SERVER_ID",
-		"PUB_KEY_PATH", "RUSTDESK_API_PROXY", "RUSTDESK_API_TLS", "RUSTDESK_DIR", "SERVER_BACKEND", "SERVER_TIMEZONE",
+		"PUB_KEY_PATH", "RUSTDESK_API_PROXY", "RUSTDESK_API_TLS", "RUSTDESK_DIR", "SERVER_TIMEZONE",
 		"SESSION_IDLE_TIMEOUT", "SESSION_IDLE_WARN_MS", "SESSION_MAX_AGE", "SESSION_MAX_PER_USER", "SESSION_REMEMBER_MAX_AGE", "SMTP_ALERT_EMAIL",
 		"SMTP_FROM", "SMTP_HOST", "SMTP_PORT", "SMTP_SECURE", "SMTP_TLS_VERIFY", "SMTP_USER", "SSL_CA_PATH",
-		"SSL_CERT_PATH", "SSL_KEY_PATH", "STORE_ADMIN_CREDENTIALS", "TRUSTED_PROXIES", "TRUST_PROXY",
+		"SSL_CERT_PATH", "SSL_KEY_PATH", "TRUSTED_PROXIES", "TRUST_PROXY",
 		"UPDATE_GITHUB_BRANCH", "UPDATE_MANIFEST_PUBLIC_KEY", "UPDATE_REQUIRE_SIGNED_MANIFEST", "WEB_UI_DIR",
 		"WS_ALLOWED_ORIGINS")
 	for _, key := range New(Options{}).AllowedKeys() {

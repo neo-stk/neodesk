@@ -76,6 +76,19 @@ func managementSetup(t *testing.T, c managementCase) (string, map[string]string)
 	return root, env
 }
 
+// noSetting is the first name of a run that Node took and this server
+// refuses, "" for none: __proto__, which Node dropped without a word, and
+// settings that nothing reads.
+func noSetting(args []string) string {
+	for _, arg := range args {
+		name, _, _ := strings.Cut(arg, "=")
+		if slices.Contains([]string{"__proto__", "SERVER_BACKEND", "STORE_ADMIN_CREDENTIALS"}, name) {
+			return name
+		}
+	}
+	return ""
+}
+
 // Every recorded "set" of management-cli.js: the same exit status, the
 // same JSON (the backup's time aside), the same message for a refused
 // change, the same env file and backup, byte for byte and with their mode.
@@ -100,10 +113,8 @@ func TestConfigSetLikeNode(t *testing.T) {
 		vars.Now = time.Now
 		status := Config(args, vars)
 		replayed++
-		if slices.Contains(c.Args, "__proto__=x") {
-			// Node dropped the name without a word, it is refused like any
-			// other that is no setting
-			if status != 1 || errOut.String() != "Environment key is not allowlisted: __proto__\n" {
+		if name := noSetting(c.Args); name != "" {
+			if status != 1 || errOut.String() != "Environment key is not allowlisted: "+name+"\n" {
 				t.Errorf("%s: exit %d, %q", c.Name, status, errOut.String())
 			}
 			continue
