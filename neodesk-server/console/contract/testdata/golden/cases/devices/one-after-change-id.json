@@ -49,9 +49,7 @@
     "guest_issuer",
     "viewer",
     "operator",
-    "server_admin",
-    "super_admin",
-    "admin"
+    "server_admin"
    ],
    "status": 404,
    "headers": {
@@ -90,7 +88,9 @@
   },
   {
    "roles": [
-    "global_admin"
+    "global_admin",
+    "super_admin",
+    "admin"
    ],
    "status": 200,
    "headers": {

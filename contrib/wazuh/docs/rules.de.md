@@ -638,3 +638,5 @@
 | 117771 | 5 | `audit.entry` | `server_withdrawn` | `neodesk`, `neodesk_device` | `hipaa_164.312.a.1`, `nist_800_53_AC.3`, `tsc_CC6.1` | – |
 | 117772 | 10 | `audit.entry` | `database_repaired` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | `pci_dss_10.2.2`, `nist_800_53_CP.9`, `tsc_A1.2` | – |
 | 117773 | 5 | `audit.entry` | `damaged_database_deleted` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | `pci_dss_10.2.2`, `nist_800_53_CP.9`, `tsc_A1.2` | – |
+| 117774 | 5 | `audit.entry` | `device_former_id_released` | `neodesk`, `neodesk_device`, `neodesk_audit_chain` | `nist_800_53_CM.8`, `tsc_CC6.1` | – |
+| 117775 | 5 | `audit.entry` | `peer_former_id_released` | `neodesk`, `neodesk_device` | `nist_800_53_CM.8`, `tsc_CC6.1` | – |

@@ -42,6 +42,7 @@ type onboardAnswer struct {
 	Error   string      `json:"error"`
 	Message string      `json:"message"`
 	Code    string      `json:"code"`
+	Reason  string      `json:"reason"`
 	Record  onboardCode `json:"record"`
 	Codes   []onboardCode
 	Created bool `json:"created"`

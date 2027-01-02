@@ -46,7 +46,8 @@
   {
    "roles": [
     "guest_issuer",
-    "viewer"
+    "viewer",
+    "server_admin"
    ],
    "status": 403,
    "headers": {
@@ -134,50 +135,10 @@
     "x-permitted-cross-domain-policies": "none",
     "x-xss-protection": "0"
    },
-   "volatile": [
-    "error"
-   ],
    "body": {
     "kind": "json",
     "json": {
-     "error": "<volatile>",
-     "success": false
-    }
-   }
-  },
-  {
-   "roles": [
-    "server_admin"
-   ],
-   "status": 403,
-   "headers": {
-    "cache-control": "no-store",
-    "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
-    "content-type": "application/json; charset=utf-8",
-    "cross-origin-resource-policy": "same-origin",
-    "etag": "<present>",
-    "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
-    "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax",
-    "x-content-type-options": "nosniff",
-    "x-dns-prefetch-control": "off",
-    "x-download-options": "noopen",
-    "x-frame-options": "DENY",
-    "x-permitted-cross-domain-policies": "none",
-    "x-xss-protection": "0"
-   },
-   "volatile": [
-    {
-     "path": "code",
-     "format": "aaaaa_aaaaaa_aaaaaa"
-    },
-    "error"
-   ],
-   "body": {
-    "kind": "json",
-    "json": {
-     "code": "<volatile>",
-     "error": "<volatile>",
+     "error": "This ID belongs to a deleted device. Restore that device, or permanently delete it first.",
      "success": false
     }
    }

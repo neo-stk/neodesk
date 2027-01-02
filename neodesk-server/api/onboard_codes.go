@@ -753,6 +753,12 @@ func (s *Server) admitOnboardDevice(r *http.Request, dev *onboardDevice, proved 
 				return false, &refusedJoin{reason: enrollmentQueueFullRefusal, code: "queue_full"}
 			case errors.Is(serr, errWaitingUnread):
 				return false, fmt.Errorf("queue the waiting computer: %w", serr)
+			case serr != nil:
+				// Another computer already waits under this ID: the uuid or the
+				// key of the waiting request is not this one's, so this request
+				// can't join it. Refuse as the other ways do when a machine is
+				// not the ID's (the apps know other_machine).
+				return false, &refusedJoin{reason: otherMachineRefusal, code: refusalCode(otherMachineRefusal)}
 			}
 			if news {
 				s.announceWaiting(req, s.remoteIP(r))

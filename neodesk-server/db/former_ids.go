@@ -215,10 +215,9 @@ const formerPeerIDsFilled = "former_peer_ids_filled"
 // fillFormerPeerIDs writes, once, a former_peer_ids row for every ID no live or
 // binned device holds now and that the rename history or the audit log records
 // as given up, so the ID is given out again only by an administrator. A row
-// holds just the ID and the time it was given up. IDs a device was deleted from
-// before this could run are not recorded anywhere, so they cannot be
-// backfilled. The reconcile at the top runs every start, so an ID a live device
-// holds again (for example after a restore) never stays reserved.
+// holds just the ID and the time it was given up. The reconcile at the top runs
+// every start, so an ID a live device holds again (for example after a restore)
+// never stays reserved.
 func (s *SQLiteDB) fillFormerPeerIDs() {
 	err := func() error {
 		tx, err := s.db.Begin()

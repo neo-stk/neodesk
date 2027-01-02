@@ -366,11 +366,14 @@ func init() {
 		contract.Case{Name: "change-id-unknown-device", Method: "POST", Path: "/api/devices/999999999/change-id", Body: map[string]any{"new_id": "contract-new-1"}},
 		contract.Case{Name: "change-id-taken", Method: "POST", Path: "/api/devices/900100019/change-id", Body: map[string]any{"new_id": "900100018"}},
 		contract.Case{Name: "change-id-deleted", Method: "POST", Path: "/api/devices/900100019/change-id", Body: map[string]any{"new_id": "900100030"}},
-		contract.Case{Name: "change-id", Method: "POST", Path: "/api/devices/900100019/change-id", Body: map[string]any{"new_id": "900199019"}},
+		// allow_former_id so the change succeeds for every role: the cases run
+		// once per role on the same device, so from the second role on 900199019
+		// is an ID another device (an earlier role) had.
+		contract.Case{Name: "change-id", Method: "POST", Path: "/api/devices/900100019/change-id", Body: map[string]any{"new_id": "900199019", "allow_former_id": true}},
 		// The id of its device group depends on how many groups the cases
 		// before made (the field groups of device-fields add some)
 		contract.Case{Name: "one-after-change-id", Path: "/api/devices/900199019", Volatile: []string{"~data.groups[*].id"}},
-		contract.Case{Name: "change-id-back", Method: "POST", Path: "/api/devices/900199019/change-id", Body: map[string]any{"new_id": "900100019"}, Volatile: []string{"given_up_at"}},
+		contract.Case{Name: "change-id-back", Method: "POST", Path: "/api/devices/900199019/change-id", Body: map[string]any{"new_id": "900100019"}},
 		contract.Case{Name: "change-id-back-allow", Method: "POST", Path: "/api/devices/900199019/change-id", Body: map[string]any{"new_id": "900100019", "allow_former_id": true}},
 		contract.Case{Name: "one-with-the-old-id", Path: "/api/devices/900199019"},
 		// 900199019 is now an ID another device had: free it, then it is gone.
