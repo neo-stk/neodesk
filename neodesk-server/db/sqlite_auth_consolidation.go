@@ -40,12 +40,32 @@ func RollbackSQLiteAuth(dbPath, backupPath string) error {
 	}
 	stamp := time.Now().UTC().Format("20060102T150405Z")
 	failedPath := targetPath + ".failed-auth-consolidation-" + stamp
-	if err := os.Rename(targetPath, failedPath); err != nil {
+	if err := renameSQLite(targetPath, failedPath); err != nil {
 		return fmt.Errorf("stage failed target database: %w", err)
 	}
 	if err := sqliteSnapshot(sourcePath, targetPath); err != nil {
-		_ = os.Rename(failedPath, targetPath)
+		if back := renameSQLite(failedPath, targetPath); back != nil {
+			return fmt.Errorf("restore snapshot: %w; the database is now %s: %w", err, failedPath, back)
+		}
 		return fmt.Errorf("restore snapshot: %w", err)
+	}
+	return nil
+}
+
+// renameSQLite renames a database that nobody has open, with its -wal and
+// -shm: after a server that didn't stop cleanly the last changes are only
+// in the -wal. When one can't be renamed, all keep their names.
+func renameSQLite(from, to string) error {
+	suffixes := []string{"", "-wal", "-shm"}
+	for i, suffix := range suffixes {
+		err := os.Rename(from+suffix, to+suffix)
+		if err == nil || suffix != "" && errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		for _, done := range suffixes[:i] {
+			_ = os.Rename(to+done, from+done)
+		}
+		return err
 	}
 	return nil
 }
