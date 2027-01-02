@@ -7460,7 +7460,10 @@ do_validate() {
     if [ "$(env_database_type "$CONSOLE_PATH/.env")" = "postgres" ]; then
         local pg_uri
         pg_uri=$(env_database_url "$CONSOLE_PATH/.env")
-        if [ -n "$pg_uri" ] && PGCONNECT_TIMEOUT=3 with_postgres "$pg_uri" psql {} -c "SELECT 1" &>/dev/null 2>&1; then
+        if [ -n "$pg_uri" ] && ! command -v psql >/dev/null 2>&1; then
+            echo -e "${YELLOW}! PostgreSQL, not checked (psql is not installed here)${NC}"
+            warnings=$((warnings + 1))
+        elif [ -n "$pg_uri" ] && PGCONNECT_TIMEOUT=3 with_postgres "$pg_uri" psql {} -c "SELECT 1" &>/dev/null 2>&1; then
             echo -e "${GREEN}✓ PostgreSQL${NC}"
             # Check tables in PostgreSQL
             echo -n "    - Table peers: "
@@ -7486,9 +7489,9 @@ do_validate() {
         
         # Check tables (Go uses 'peers', legacy uses 'peer')
         echo -n "    - Table peers: "
-        if run_as_service_user sqlite3 "$DB_PATH" "SELECT 1 FROM peers LIMIT 1" 2>/dev/null; then
+        if run_as_service_user sqlite3 "$DB_PATH" "SELECT 1 FROM peers LIMIT 1" &>/dev/null; then
             echo -e "${GREEN}✓${NC}"
-        elif run_as_service_user sqlite3 "$DB_PATH" "SELECT 1 FROM peer LIMIT 1" 2>/dev/null; then
+        elif run_as_service_user sqlite3 "$DB_PATH" "SELECT 1 FROM peer LIMIT 1" &>/dev/null; then
             echo -e "${YELLOW}! Legacy schema (peer)${NC}"
             warnings=$((warnings + 1))
         else
@@ -7497,7 +7500,7 @@ do_validate() {
         fi
         
         echo -n "    - Table users: "
-        if run_as_service_user sqlite3 "$DB_PATH" "SELECT 1 FROM users LIMIT 1" 2>/dev/null; then
+        if run_as_service_user sqlite3 "$DB_PATH" "SELECT 1 FROM users LIMIT 1" &>/dev/null; then
             echo -e "${GREEN}✓${NC}"
         else
             echo -e "${YELLOW}! Empty or not found (will be created on first start)${NC}"
