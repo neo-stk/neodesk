@@ -263,7 +263,7 @@ func (h *handlers) deviceGroups(ctx context.Context, user *tokenUser) []rustdesk
 	}
 	assignments, err := h.store.folderAssignments(ctx)
 	if err != nil {
-		assignments = nil
+		h.groupLog.Warn("Failed to read folder assignments:", err.Error())
 	}
 	if rows, err := h.d.DeviceGroups.AllDeviceGroups(ctx); err != nil {
 		h.groupLog.Warn("Failed to read device groups:", err.Error())
@@ -312,9 +312,9 @@ func (h *handlers) deviceGroups(ctx context.Context, user *tokenUser) []rustdesk
 		}
 		ids := []string{}
 		want := parseInt10(folderID)
-		for _, a := range assignments {
-			if parseInt10(a.folderID) == want && allowedDevice(limit, a.deviceID) {
-				ids = append(ids, a.deviceID)
+		for _, id := range assignments.Keys() {
+			if parseInt10(assignments.Get(id)) == want && allowedDevice(limit, id) {
+				ids = append(ids, id)
 			}
 		}
 		groups = append(groups, rustdeskGroup{guid: guid, name: col(folder, "name"), note: "", peerIDs: ids})
@@ -882,7 +882,8 @@ func (h *handlers) devices(w http.ResponseWriter, r *http.Request) {
 	if math.IsNaN(current) || current < 1 {
 		current = 1
 	}
-	peers, err := h.store.allPeers(ctx)
+	h.d.DeviceGroups.SyncServerPeers(ctx)
+	peers, err := h.store.listedPeers(ctx)
 	if err != nil {
 		h.log.Error("[API:DEVICES] List error:", err.Error())
 		kit.JSON(w, r, http.StatusOK, devicesAnswer{Data: []deviceRef{}})

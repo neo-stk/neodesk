@@ -3,6 +3,7 @@ package rustdeskapi
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/base64"
 	"fmt"
 	"net/http"
 	"strings"
@@ -40,43 +41,10 @@ func (h *handlers) fingerprint(w http.ResponseWriter, r *http.Request) {
 		kit.JSON(w, r, http.StatusOK, fingerprintAnswer{Algorithm: "SHA-256"})
 		return
 	}
-	sum := sha256.Sum256(decodeBase64Loose(string(key)))
+	// ResolvePublicKey gives only keys of this form
+	raw, _ := base64.RawStdEncoding.DecodeString(strings.TrimRight(string(key), "="))
+	sum := sha256.Sum256(raw)
 	kit.JSON(w, r, http.StatusOK, fingerprintAnswer{Fingerprint: strings.ReplaceAll(fmt.Sprintf("% X", sum[:]), " ", ":"), Algorithm: "SHA-256"})
-}
-
-// decodeBase64Loose is Buffer.from(text, 'base64'): both alphabets,
-// characters outside them skipped, the first "=" ends the data, and bits
-// that make no whole byte are dropped.
-func decodeBase64Loose(text string) []byte {
-	var out []byte
-	var acc, bits uint
-	for _, c := range text {
-		var v uint
-		switch {
-		case c >= 'A' && c <= 'Z':
-			v = uint(c - 'A')
-		case c >= 'a' && c <= 'z':
-			v = uint(c-'a') + 26
-		case c >= '0' && c <= '9':
-			v = uint(c-'0') + 52
-		case c == '+' || c == '-':
-			v = 62
-		case c == '/' || c == '_':
-			v = 63
-		case c == '=':
-			return out
-		default:
-			continue
-		}
-		acc = acc<<6 | v
-		bits += 6
-		if bits >= 8 {
-			bits -= 8
-			out = append(out, byte(acc>>bits))
-			acc &= 1<<bits - 1
-		}
-	}
-	return out
 }
 
 // hopByHop are the headers the pass-through does not hand on.

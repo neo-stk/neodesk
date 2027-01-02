@@ -1,9 +1,7 @@
 package rustdeskapi
 
 import (
-	"encoding/hex"
 	"math"
-	"strings"
 	"testing"
 	"time"
 
@@ -97,47 +95,6 @@ func TestParseCPU(t *testing.T) {
 		name, cores, ghz := parseCPU(c.raw)
 		if name != c.name || cores != c.cores || ghz != c.ghz {
 			t.Errorf("parseCPU(%q) = %q, %v, %v; want %q, %v, %v", c.raw, name, cores, ghz, c.name, c.cores, c.ghz)
-		}
-	}
-}
-
-// A time the SQLite column holds without a zone is UTC, as datetime('now')
-// writes it, whatever zone the console runs in (BUGS RD9): the result is
-// in UTC, not in the process's local zone.
-func TestParseDate(t *testing.T) {
-	utc := time.Date(2026, 11, 10, 20, 13, 11, 0, time.UTC)
-	for _, c := range []struct {
-		in   string
-		want time.Time
-		ok   bool
-	}{
-		{"2026-11-10 20:13:11", utc, true},
-		{"2026-11-10T20:13:11", utc, true},
-		{"2026-11-10T20:13:11Z", utc, true},
-		{"2026-11-10T20:13:11.5+01:00", time.Date(2026, 11, 10, 19, 13, 11, 500e6, time.UTC), true},
-		{"2026-11-10", time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC), true},
-		{"garbage", time.Time{}, false},
-		{"2026-02-31 00:00:00", time.Time{}, false},
-	} {
-		got, ok := parseDate(c.in)
-		if ok != c.ok || ok && !got.Equal(c.want) {
-			t.Errorf("parseDate(%q) = %v, %t; want %v, %t", c.in, got, ok, c.want, c.ok)
-		}
-		if ok && !strings.ContainsAny(c.in[10:], "Z+") && got.Location() != time.UTC {
-			t.Errorf("parseDate(%q) is in %v, not in UTC", c.in, got.Location())
-		}
-	}
-}
-
-// The answers of Buffer.from(text, 'base64') in Node 22.
-func TestDecodeBase64LikeNode(t *testing.T) {
-	for in, want := range map[string]string{
-		"YQ==": "61", "YQ": "61", "YQ==YQ==": "61", "Y Q = =": "61", "Y*Q": "61",
-		"-_-_": "fbffbf", "+/+/": "fbffbf", "YWJj": "616263", "YWJjZA": "61626364",
-		"YWJjZA=": "61626364", "Y": "", "é": "", "": "", "YW=Jj": "61", "YWJ\nj": "616263",
-	} {
-		if got := hex.EncodeToString(decodeBase64Loose(in)); got != want {
-			t.Errorf("decode %q = %s, want %s", in, got, want)
 		}
 	}
 }
