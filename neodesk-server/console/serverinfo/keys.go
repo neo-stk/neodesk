@@ -10,6 +10,7 @@ import (
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
 	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 )
 
 const (
@@ -27,9 +28,7 @@ func (s NullString) MarshalJSON() ([]byte, error) {
 	if s == "" {
 		return []byte("null"), nil
 	}
-	var b strings.Builder
-	jsonString(&b, string(s))
-	return []byte(b.String()), nil
+	return jsjson.AppendQuoted(nil, string(s)), nil
 }
 
 var (
@@ -285,18 +284,13 @@ func (s *Service) ResolveRustDeskConfigPayload(ctx context.Context, ep Endpoints
 // and "Import Server Config" take: the payload as JSON, in base64 without
 // the "=" at the end, written back to front.
 func EncodeRustDeskCliConfigString(p ConfigPayload) string {
-	var js strings.Builder
-	js.WriteString(`{"host":`)
-	jsonString(&js, p.Host)
-	js.WriteString(`,"relay":`)
-	jsonString(&js, p.Relay)
-	js.WriteString(`,"api":`)
-	jsonString(&js, p.API)
-	js.WriteString(`,"key":`)
-	jsonString(&js, p.Key)
-	js.WriteByte('}')
+	js := jsjson.AppendQuoted([]byte(`{"host":`), p.Host)
+	js = jsjson.AppendQuoted(append(js, `,"relay":`...), p.Relay)
+	js = jsjson.AppendQuoted(append(js, `,"api":`...), p.API)
+	js = jsjson.AppendQuoted(append(js, `,"key":`...), p.Key)
+	js = append(js, '}')
 
-	encoded := []byte(base64.RawStdEncoding.EncodeToString([]byte(js.String())))
+	encoded := []byte(base64.RawStdEncoding.EncodeToString(js))
 	for i, j := 0, len(encoded)-1; i < j; i, j = i+1, j-1 {
 		encoded[i], encoded[j] = encoded[j], encoded[i]
 	}
