@@ -1026,3 +1026,19 @@ func TestOpenRefusesWhatCantBeRead(t *testing.T) {
 		}
 	})
 }
+
+// A long reason and a long account name end at a character: PostgreSQL
+// refuses half of one, and the recording would not end.
+func TestLongTextsEndAtACharacter(t *testing.T) {
+	each(t, func(t *testing.T, s *Service, c *clock, dir string) {
+		ctx := context.Background()
+		long := strings.Repeat("x", 199) + "é"
+		r, err := s.Finish(ctx, begin(t, s, Start{DeviceID: "111", OrgID: "acme"}), StateFinished, long, 0)
+		if err != nil || r.EndReason != long[:199] {
+			t.Fatalf("the reason: %+v, %v", r, err)
+		}
+		if r, _, err = s.Hold(ctx, r, "Case", HoldBy{Name: long, ID: 7}); err != nil || r.HoldBy != long[:199] {
+			t.Errorf("the account of the hold: %+v, %v", r, err)
+		}
+	})
+}

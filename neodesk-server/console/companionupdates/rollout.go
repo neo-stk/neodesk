@@ -19,6 +19,7 @@ import (
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/companionreleases"
 	"github.com/neo-stk/neodesk/neodesk-server/console/generator"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
@@ -651,8 +652,8 @@ func (s *Service) rolloutAnswer(ctx context.Context, q Query) (*Update, bool) {
 }
 
 func (s *Service) observe(ctx context.Context, q Query) (RolloutDevice, error) {
-	d := RolloutDevice{DeviceID: q.DeviceID, Kind: q.Kind, Version: truncate(q.Version, 64),
-		bundle: truncate(q.Bundle, 128), Platform: q.Platform, arch: normalArch(q.Arch), format: q.Format}
+	d := RolloutDevice{DeviceID: q.DeviceID, Kind: q.Kind, Version: httpx.CutBytes(q.Version, 64),
+		bundle: httpx.CutBytes(q.Bundle, 128), Platform: q.Platform, arch: normalArch(q.Arch), format: q.Format}
 	switch {
 	case q.Kind == KindGeneric && q.Platform == "windows" && (q.Format == "exe" || q.Format == "msi"),
 		q.Kind == KindGeneric && q.Platform == "macos" && q.Format == "dmg",

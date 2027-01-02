@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/auditlog"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 	"github.com/neo-stk/neodesk/neodesk-server/internal/anylist"
 )
 
@@ -62,7 +63,7 @@ func (s *Service) Hold(ctx context.Context, r *Recording, reason string, by Hold
 	// Another console may have deleted it since it was read: then there is
 	// nothing left to hold, and the Get below answers ErrNotFound
 	_, err = s.db.Exec(ctx, `UPDATE recording_recordings SET hold_ms = ?, hold_reason = ?, hold_by = ?, hold_by_id = ? WHERE id = ? AND `+notDeletingSQL,
-		s.now().UnixMilli(), reason, truncate(by.Name, 200), byID, r.ID)
+		s.now().UnixMilli(), reason, httpx.CutBytes(by.Name, 200), byID, r.ID)
 	if err != nil {
 		return nil, false, fmt.Errorf("recordings: hold: %w", err)
 	}
