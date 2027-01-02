@@ -30,14 +30,16 @@ import (
 // person is the account an export or an erasure is about, with what
 // names it in the records that stay.
 type person struct {
-	ID          int64
-	Username    string
+	ID       int64
+	Username string
+	// GUID is what a strategy is assigned to the account by, "" for none.
+	GUID        string
 	Email       string
 	DisplayName string
 	Role        string
 	Provider    string
-	// err is why the display name could not be read: the export and the
-	// erasure stop on it, since they would miss it.
+	// err is why the display name or the guid could not be read: the export
+	// and the erasure stop on it, since they would miss it.
 	err error
 }
 
@@ -52,6 +54,11 @@ func (h *handlers) personOf(ctx context.Context, a *account) person {
 		var first, last sql.NullString
 		p.err = h.d.Store.QueryRow(ctx, `SELECT first_name, last_name FROM users WHERE id = ?`, p.ID).Scan(&first, &last)
 		p.DisplayName = strings.TrimSpace(strings.TrimSpace(first.String) + " " + strings.TrimSpace(last.String))
+	}
+	if c.has(ctx, "users", "guid") && p.err == nil {
+		var guid sql.NullString
+		p.err = h.d.Store.QueryRow(ctx, `SELECT guid FROM users WHERE id = ?`, p.ID).Scan(&guid)
+		p.GUID = guid.String
 	}
 	if c.err != nil {
 		p.err = c.err
@@ -255,7 +262,7 @@ func (h *handlers) exportMemberships(ctx context.Context, c *columns, p person) 
 		{"tenants", "tenant_users", `user_id = ?`, []string{"user_id"}, []any{p.ID}},
 		{"panel_access", "panel_access_policies", `subject_type = 'user' AND subject_id = ?`, []string{"subject_type", "subject_id"}, []any{id}},
 		{"client_features", "client_feature_policies", `subject_type = 'user' AND subject_id = ?`, []string{"subject_type", "subject_id"}, []any{id}},
-		{"strategy", "strategy_assignments", `target_type = 'user' AND target_key = ?`, []string{"target_type", "target_key"}, []any{p.Username}},
+		{"strategy", "strategy_assignments", `target_type = 'user' AND target_key = ?`, []string{"target_type", "target_key"}, []any{p.GUID}},
 	}
 	for _, s := range steps {
 		if err := out.rows(ctx, c, s.key, s.table, s.where, s.need, s.args...); err != nil {

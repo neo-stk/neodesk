@@ -545,7 +545,7 @@ func forgetOwn(ctx context.Context, c *columns, p person) (int64, error) {
 		{"user_peer_grants", `user_id = ?`, []string{"user_id"}, []any{p.ID}, false},
 		{"address_books", `user_id = ?`, []string{"user_id"}, []any{p.ID}, false},
 		{"client_feature_policies", `subject_type = 'user' AND subject_id = ?`, []string{"subject_type", "subject_id"}, []any{id}, false},
-		{"strategy_assignments", `target_type = 'user' AND target_key = ?`, []string{"target_type", "target_key"}, []any{p.Username}, false},
+		{"strategy_assignments", `target_type = 'user' AND target_key = ?`, []string{"target_type", "target_key"}, []any{p.GUID}, false},
 		{"settings", `key IN (?, ?)`, []string{"key"}, []any{"desktop_layout_" + id, "desktop_wallpaper_" + id}, false},
 		{"security_alert_items", `item_key LIKE ? ESCAPE '\'`, []string{"item_key"}, []any{"account:" + store.EscapeLike(strings.ToLower(p.Username)) + "@%"}, false},
 		{"security_alert_items", `kind = 'detection' AND item_key LIKE ?`, []string{"kind", "item_key"}, []any{"security.%:" + id + ":%"}, false},
