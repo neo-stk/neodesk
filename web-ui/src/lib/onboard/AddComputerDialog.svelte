@@ -67,6 +67,7 @@
 	import {
 		folderOptions,
 		inviteBody,
+		lifetimeOf,
 		lifetimeOptions,
 		usesOptions,
 		keepInvite,
@@ -157,6 +158,7 @@
 		finished = null;
 		keyApproved = '';
 		folder = next.invite.folder_id ?? 0;
+		hours = lifetimeOf(next.invite);
 		uses = next.invite.max_uses || UNLIMITED_USES;
 		keepInvite(next);
 		offer = null;
@@ -211,6 +213,7 @@
 			// The choices show the invite that is still there
 			if (made) {
 				folder = made.invite.folder_id ?? 0;
+				hours = lifetimeOf(made.invite);
 				uses = made.invite.max_uses;
 			}
 		} finally {

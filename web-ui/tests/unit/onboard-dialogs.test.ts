@@ -139,7 +139,7 @@ describe('Add a computer', () => {
 		folder_name: '',
 		email: '',
 		created_by: 'e2e_admin',
-		created_at: '2026-11-22T12:00:00Z',
+		created_at: '2999-11-22T12:00:00Z',
 		expires_at: '2999-11-29T12:00:00Z',
 		max_uses: 1000,
 		uses_left: 1000
@@ -228,6 +228,28 @@ describe('Add a computer', () => {
 		render(AddComputerDialog, { folders: [], onclose: () => {} });
 		expect(await screen.findByText(made.link)).toBeInTheDocument();
 		expect(calls.filter((c) => c.method === 'POST' && c.path === '/api/onboard/invites')).toHaveLength(1);
+	});
+
+	test('an invite shown again keeps its lifetime when another folder makes a new one', async () => {
+		const day = { ...invite, expires_at: '2999-11-23T12:00:00Z' };
+		sessionStorage.setItem('nd-add-computer', JSON.stringify({ ...made, invite: day }));
+		routes['GET /api/onboard/invites/0123456789abcdef'] = () => ({
+			body: { success: true, invite: day, devices: [], refused: null }
+		});
+		render(AddComputerDialog, {
+			folders: [{ id: 7, name: 'Office', color: '', icon: '' }],
+			onclose: () => {}
+		});
+		expect(await screen.findByText(made.link)).toBeInTheDocument();
+		expect(screen.getByLabelText('onboard.invite.lifetime')).toHaveValue('24');
+		await userEvent.setup().selectOptions(screen.getByLabelText('onboard.invite.folder'), '7');
+		await waitFor(() =>
+			expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+				folder_id: 7,
+				lifetime_hours: 24,
+				uses: 1000
+			})
+		);
 	});
 });
 
