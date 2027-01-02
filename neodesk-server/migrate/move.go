@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 
+	"github.com/neo-stk/neodesk/neodesk-server/console/authimport"
 	"github.com/neo-stk/neodesk/neodesk-server/console/schema"
 	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 	"github.com/neo-stk/neodesk/neodesk-server/db"
@@ -34,11 +35,6 @@ type moveOptions struct {
 	// the destination's schema lacks, instead of failing.
 	skipLeftovers bool
 }
-
-// authImportMarker is the row of neodesk_migrations that says an old
-// console's auth.db has been moved into the SQLite file (console/authimport,
-// db.SQLiteAuthConsolidated).
-const authImportMarker = "sqlite_auth_consolidation_v1"
 
 // sqliteOnlyTables are tables a SQLite install has that have no place on
 // PostgreSQL, with the reason.
@@ -396,7 +392,7 @@ func writeAuthImportMarker(ctx context.Context, tx *sql.Tx) error {
 			details TEXT NOT NULL DEFAULT ''
 		)`,
 		`INSERT OR REPLACE INTO neodesk_migrations (name, status, details)
-			VALUES ('` + authImportMarker + `', 'complete', '{"source":"migrate pg2sqlite"}')`,
+			VALUES ('` + authimport.MarkerName + `', 'complete', '{"source":"migrate pg2sqlite"}')`,
 	} {
 		if _, err := tx.ExecContext(ctx, stmt); err != nil {
 			return fmt.Errorf("write the auth.db import marker: %w", err)

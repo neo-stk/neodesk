@@ -185,24 +185,10 @@ func makeBackfillPlan(p *ownershipPreview, state tenantOwnershipState, review ow
 		case "device":
 			plan.resolveDevice(f, serverDevices[f.ID])
 		}
-		switch f.Disposition {
-		case ownershipDirect:
-			plan.Report.Counts.Direct++
-		case ownershipDecision:
-			plan.Report.Counts.OperatorDecisions++
-		case ownershipHold:
-			plan.Report.Counts.Hold++
-		}
+		plan.Report.Counts.add(f.Disposition, 1)
 	}
 	for _, g := range plan.Report.History {
-		switch g.Disposition {
-		case ownershipDirect:
-			plan.Report.Counts.Direct += int(g.Records)
-		case ownershipDecision:
-			plan.Report.Counts.OperatorDecisions += int(g.Records)
-		case ownershipHold:
-			plan.Report.Counts.Hold += int(g.Records)
-		}
+		plan.Report.Counts.add(g.Disposition, int(g.Records))
 	}
 
 	for _, grant := range review.PlatformGrants {

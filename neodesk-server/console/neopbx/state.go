@@ -223,7 +223,7 @@ func (s *StateCache) Get(ctx context.Context, c *Client) ([]Ringing, error) {
 		return s.calls, s.err
 	}
 	state, err := c.liveState(fetchCtx)
-	if isCanceled(err) {
+	if errors.Is(err, context.Canceled) {
 		return nil, err
 	}
 	s.calls, s.err = nil, err
@@ -265,14 +265,6 @@ func (c *Client) liveState(ctx context.Context) (liveState, error) {
 	var state liveState
 	err := c.do(ctx, http.MethodGet, "/api/call-control/state", nil, &state)
 	return state, err
-}
-
-func isCanceled(err error) bool {
-	if errors.Is(err, context.Canceled) {
-		return true
-	}
-	var e *Error
-	return errors.As(err, &e) && errors.Is(e.Err, context.Canceled)
 }
 
 // Reset forgets the shared answer and closes the events socket, after a change of the settings.

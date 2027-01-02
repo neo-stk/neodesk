@@ -50,14 +50,7 @@ func (p *ownershipPreview) addHistory(g historyGroup) {
 	if g.Records == 0 {
 		return
 	}
-	switch g.Disposition {
-	case ownershipDirect:
-		p.report.Counts.Direct += int(g.Records)
-	case ownershipDecision:
-		p.report.Counts.OperatorDecisions += int(g.Records)
-	case ownershipHold:
-		p.report.Counts.Hold += int(g.Records)
-	}
+	p.report.Counts.add(g.Disposition, int(g.Records))
 	p.report.History = append(p.report.History, g)
 }
 
