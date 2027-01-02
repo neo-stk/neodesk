@@ -22,6 +22,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 	"github.com/neodeskapp/neodesk/neodesk-server/metrics"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 	"github.com/neodeskapp/neodesk/neodesk-server/ratelimit"
@@ -798,25 +799,17 @@ func (c *idleTimeoutConn) Write(b []byte) (int, error) {
 func (s *Server) cleanupPending() {
 	defer s.wg.Done()
 
-	ticker := time.NewTicker(10 * time.Second)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-s.ctx.Done():
-			return
-		case <-ticker.C:
-			s.pending.Range(func(key, value any) bool {
-				pc := value.(*pendingConn)
-				if time.Since(pc.created) > config.RelayPairTimeout {
-					if _, loaded := s.pending.LoadAndDelete(key); loaded {
-						s.authorizations.Release(key.(string))
-						pc.close()
-						pc.markDone()
-					}
+	wait.Every(s.ctx.Done(), 10*time.Second, func() {
+		s.pending.Range(func(key, value any) bool {
+			pc := value.(*pendingConn)
+			if time.Since(pc.created) > config.RelayPairTimeout {
+				if _, loaded := s.pending.LoadAndDelete(key); loaded {
+					s.authorizations.Release(key.(string))
+					pc.close()
+					pc.markDone()
 				}
-				return true
-			})
-		}
-	}
+			}
+			return true
+		})
+	})
 }

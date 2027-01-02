@@ -9,6 +9,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // PersistedConfigKey is the server_config key used for panel-managed
@@ -101,16 +102,7 @@ func (s *Service) Stop() {
 func (s *Service) loop(ctx context.Context) {
 	defer s.wg.Done()
 	s.takeOSClock()
-	ticker := time.NewTicker(s.cfg.Interval)
-	defer ticker.Stop()
-	for {
-		s.check(ctx)
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
+	wait.NowAndEvery(ctx.Done(), s.cfg.Interval, func() { s.check(ctx) })
 }
 
 // takeOSClock sets the state from before the first check: synced when the

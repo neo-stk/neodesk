@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // A rollout's run: the facts of every device it selects, a verdict per
@@ -383,19 +384,12 @@ func (s *Service) RolloutDryRun(ctx context.Context, connID string, in RolloutIn
 // RunRollouts runs every rollout that is due, every minute, on the
 // instance that holds the lease wazuh-rollout, until ctx ends.
 func (s *Service) RunRollouts(ctx context.Context) {
-	t := time.NewTicker(time.Minute)
-	defer t.Stop()
-	for {
+	wait.NowAndEvery(ctx.Done(), time.Minute, func() {
 		if s.o.RolloutLease == nil || s.o.RolloutLease() {
 			s.FollowUpgrades(ctx)
 			s.RolloutsDue(ctx)
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-	}
+	})
 }
 
 // RolloutsDue runs each running rollout whose last run is RolloutEvery or

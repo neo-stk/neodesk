@@ -24,6 +24,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 	"github.com/neodeskapp/neodesk/neodesk-server/ratelimit"
 	"github.com/neodeskapp/neodesk/neodesk-server/security"
@@ -490,64 +491,48 @@ func (g *Gateway) messageLoop(ctx context.Context, dc *DeviceConn) {
 // and cleans up expired pending commands.
 func (g *Gateway) heartbeatMonitor() {
 	defer g.wg.Done()
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-g.ctx.Done():
-			return
-		case <-ticker.C:
-			now := time.Now()
-			g.devices.Range(func(key, value any) bool {
-				dc, ok := value.(*DeviceConn)
-				if !ok {
-					return true
-				}
-				// 3x heartbeat interval = stale
-				maxIdle := time.Duration(dc.HeartbeatInterval) * time.Second * 3
-				if maxIdle < 60*time.Second {
-					maxIdle = 60 * time.Second
-				}
-				if now.Sub(dc.LastHeartbeat) > maxIdle {
-					log.Printf("[cdap] %s: heartbeat timeout (last: %s ago)", dc.ID, now.Sub(dc.LastHeartbeat).Round(time.Second))
-					dc.Close(websocket.StatusPolicyViolation, "heartbeat timeout")
-					g.removeDevice(dc)
-				}
+	wait.Every(g.ctx.Done(), 30*time.Second, func() {
+		now := time.Now()
+		g.devices.Range(func(key, value any) bool {
+			dc, ok := value.(*DeviceConn)
+			if !ok {
 				return true
-			})
+			}
+			// 3x heartbeat interval = stale
+			maxIdle := time.Duration(dc.HeartbeatInterval) * time.Second * 3
+			if maxIdle < 60*time.Second {
+				maxIdle = 60 * time.Second
+			}
+			if now.Sub(dc.LastHeartbeat) > maxIdle {
+				log.Printf("[cdap] %s: heartbeat timeout (last: %s ago)", dc.ID, now.Sub(dc.LastHeartbeat).Round(time.Second))
+				dc.Close(websocket.StatusPolicyViolation, "heartbeat timeout")
+				g.removeDevice(dc)
+			}
+			return true
+		})
 
-			// Cleanup stale pending commands (>2 min without response)
-			g.pendingCommands.Range(func(key, value any) bool {
-				pc, ok := value.(*PendingCommand)
-				if !ok {
-					return true
-				}
-				if now.Sub(pc.SentAt) > 2*time.Minute {
-					g.pendingCommands.Delete(key)
-				}
+		// Cleanup stale pending commands (>2 min without response)
+		g.pendingCommands.Range(func(key, value any) bool {
+			pc, ok := value.(*PendingCommand)
+			if !ok {
 				return true
-			})
-		}
-	}
+			}
+			if now.Sub(pc.SentAt) > 2*time.Minute {
+				g.pendingCommands.Delete(key)
+			}
+			return true
+		})
+	})
 }
 
 // delegationCleaner periodically purges expired auth delegations.
 func (g *Gateway) delegationCleaner() {
 	defer g.wg.Done()
-	ticker := time.NewTicker(5 * time.Minute)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-g.ctx.Done():
-			return
-		case <-ticker.C:
-			if n := g.delegations.CleanExpired(); n > 0 {
-				log.Printf("[cdap] Cleaned %d expired delegation(s)", n)
-			}
+	wait.Every(g.ctx.Done(), 5*time.Minute, func() {
+		if n := g.delegations.CleanExpired(); n > 0 {
+			log.Printf("[cdap] Cleaned %d expired delegation(s)", n)
 		}
-	}
+	})
 }
 
 // removeDevice cleans up a device connection from the registry. Only the

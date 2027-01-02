@@ -24,6 +24,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/pack"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // Options configure a Service.
@@ -1206,18 +1207,11 @@ func (s *Service) PruneOrganizations(ctx context.Context) {
 // Run looks at the connections of organizations every minute, on the
 // instance that holds the lease, until ctx ends.
 func (s *Service) Run(ctx context.Context) {
-	t := time.NewTicker(time.Minute)
-	defer t.Stop()
-	for {
+	wait.NowAndEvery(ctx.Done(), time.Minute, func() {
 		if s.o.Lease == nil || s.o.Lease() {
 			s.PruneOrganizations(ctx)
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-	}
+	})
 }
 
 // password makes a password Wazuh's API takes (8 to 64 characters with

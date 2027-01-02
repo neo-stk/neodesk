@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // What an alert raised from Wazuh still has to send is work (W72): one
@@ -305,9 +306,7 @@ func WazuhWorkOf(ctx context.Context, q store.Querier, connectionID string) (Waz
 // RunWazuhWork does the work every few seconds while lease says this
 // instance does it, until ctx ends: all that is due, then a pause.
 func (e *Engine) RunWazuhWork(ctx context.Context, every time.Duration, lease func() bool) {
-	t := time.NewTicker(every)
-	defer t.Stop()
-	for {
+	wait.NowAndEvery(ctx.Done(), every, func() {
 		if lease == nil || lease() {
 			for ctx.Err() == nil {
 				n, err := e.RunWazuhWorkOnce(ctx)
@@ -316,12 +315,7 @@ func (e *Engine) RunWazuhWork(ctx context.Context, every time.Duration, lease fu
 				}
 			}
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-	}
+	})
 }
 
 // respond takes a rule's response action on the device the imported

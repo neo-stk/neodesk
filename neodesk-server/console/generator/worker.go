@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // The build queue (services/clientTemplateWorker.js). A bundle's
@@ -562,21 +563,12 @@ func (s *Service) Run(ctx context.Context) {
 	if interval <= 0 {
 		interval = time.Millisecond
 	}
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
 	defer func() {
 		s.worker.mu.Lock()
 		s.worker.startupReady = false
 		s.worker.mu.Unlock()
 	}()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			s.Tick(ctx)
-		}
-	}
+	wait.Every(ctx.Done(), interval, func() { s.Tick(ctx) })
 }
 
 // Tick claims and builds one queued build, unless one is running, the

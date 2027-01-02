@@ -26,6 +26,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // The permissions of the recordings.
@@ -135,18 +136,11 @@ func Register(d *kit.Deps) {
 
 	if d.Jobs != nil {
 		d.Jobs.Add("recordings sweep", func(ctx context.Context) {
-			tick := time.NewTicker(time.Minute)
-			defer tick.Stop()
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case <-tick.C:
-					if d.Held(kit.LeaseRecordingsSweep) {
-						h.sweep(ctx)
-					}
+			wait.Every(ctx.Done(), time.Minute, func() {
+				if d.Held(kit.LeaseRecordingsSweep) {
+					h.sweep(ctx)
 				}
-			}
+			})
 		})
 	}
 }

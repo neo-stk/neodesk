@@ -1766,16 +1766,7 @@ func cutText(text string, max int) string {
 // queued too long or that no answer ended, and removes the noted
 // registrations from Wazuh.
 func (s *Service) RunEnrolments(ctx context.Context) {
-	tick := time.NewTicker(5 * time.Minute)
-	defer tick.Stop()
-	for {
-		s.sweepJobs(ctx)
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-		}
-	}
+	ctxwait.NowAndEvery(ctx.Done(), 5*time.Minute, func() { s.sweepJobs(ctx) })
 }
 
 func (s *Service) sweepJobs(ctx context.Context) {

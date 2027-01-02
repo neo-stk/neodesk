@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jobs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // The refusals of a switch-on.
@@ -714,16 +715,9 @@ var maxAlertRows = MaxAlertRows
 // RunAlertRetention prunes the imported alerts once an hour, on the
 // instance that holds the lease wazuh-sync, until ctx ends.
 func (s *Service) RunAlertRetention(ctx context.Context) {
-	t := time.NewTicker(time.Hour)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
+	wait.Every(ctx.Done(), time.Hour, func() {
 		if s.o.SyncLease == nil || s.o.SyncLease() {
 			jobs.Ran(ctx, s.PruneAlerts(ctx))
 		}
-	}
+	})
 }

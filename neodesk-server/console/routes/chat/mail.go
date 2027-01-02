@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 	"net/url"
 	"strconv"
 	"strings"
@@ -62,21 +63,14 @@ func RunWaitMail(ctx context.Context, d *kit.Deps) {
 			})
 		}})
 	}
-	tick := time.NewTicker(time.Minute)
-	defer tick.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-		}
+	wait.Every(ctx.Done(), time.Minute, func() {
 		if d.Mail == nil || d.I18n == nil || d.I18n.Bundle == nil || !d.Held(kit.LeaseChatWaitMail) {
-			continue
+			return
 		}
 		if err := hub.mailWaiting(ctx, d.Mail, brandmail.Of(d.Branding).Name(), d.I18n.Bundle, time.Now()); err != nil {
 			logging.Logf("console", "WARN: [Chat] mail about waiting people: %v", err)
 		}
-	}
+	})
 }
 
 // mailWaiting sends the mails that are due at now: one per recipient,
