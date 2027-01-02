@@ -55,8 +55,8 @@ func randomName(prefix string) string {
 	return prefix + hex.EncodeToString(b)
 }
 
-// newInstall makes an empty install with the schema of both programs: a
-// copy of a template that is prepared once per test run.
+// newInstall makes an empty install with the schema of both programs, its
+// database a copy of a template that is prepared once per test run.
 func newInstall(t *testing.T, dialect string) *install {
 	t.Helper()
 	root := t.TempDir()
@@ -74,19 +74,12 @@ func newInstall(t *testing.T, dialect string) *install {
 	}
 	if dialect == "sqlite" {
 		in.dbPath = filepath.Join(in.keysPath, "db_v2.sqlite3")
-		tpl, err := os.ReadFile(sqliteTemplate(t))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(in.dbPath, tpl, 0o600); err != nil {
-			t.Fatal(err)
-		}
 		db, err := store.OpenSQLite(in.dbPath)
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = db.Close() })
-		in.db = db
+		in.db = storetest.Prepare(t, db, storetest.GoServerFirst)
 		if _, err := db.Inspect(context.Background()); err != nil {
 			t.Fatal(err)
 		}
@@ -99,38 +92,10 @@ func newInstall(t *testing.T, dialect string) *install {
 	return in
 }
 
-// The templates: one prepared database per kind for the whole run.
+// templates holds the prepared PostgreSQL database of the whole run.
 var templates struct {
 	mu       sync.Mutex
-	sqlite   string
 	postgres string
-}
-
-func sqliteTemplate(t *testing.T) string {
-	t.Helper()
-	templates.mu.Lock()
-	defer templates.mu.Unlock()
-	if templates.sqlite != "" {
-		return templates.sqlite
-	}
-	dir, err := os.MkdirTemp("", "backup-template-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(dir, "db_v2.sqlite3")
-	db, err := store.OpenSQLite(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	storetest.MigrateFrom(t, db, storetest.GoServerFirst)
-	if _, err := db.Exec(context.Background(), `PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	templates.sqlite = path
-	return path
 }
 
 func postgresTemplate(t *testing.T) string {
@@ -175,9 +140,6 @@ func postgresTemplate(t *testing.T) string {
 // TestMain removes the templates after the run.
 func TestMain(m *testing.M) {
 	code := m.Run()
-	if templates.sqlite != "" {
-		_ = os.RemoveAll(filepath.Dir(templates.sqlite))
-	}
 	if templates.postgres != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		if admin, err := pgxpool.New(ctx, os.Getenv(storetest.PostgresEnv)); err == nil {
