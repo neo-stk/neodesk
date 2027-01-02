@@ -2956,6 +2956,49 @@ function Test-ValidationTakesThePortsOfTheSettings {
     Remove-Item -Recurse -Force $dir
 }
 
+# The diagnostics ask the addresses the server has: the API's health, and
+# the console's over HTTPS when that is on (its HTTP port then only leads
+# there). A console that is off is not called unreachable.
+function Test-DiagnosticsAskTheServersAddresses {
+    $dir = New-TestInstall
+    $script:DB_PATH = Join-Path $dir 'none'
+    $envFile = Join-Path $script:CONSOLE_PATH '.env'
+    Set-Content -Path $envFile -Value @('CONSOLE_PORT=3375')
+    function Print-Header { }
+    function Print-Status { }
+    function Press-Enter { }
+    function Check-FirewallRules { }
+    function Check-PortStatus { param($Port, $Protocol, $ExpectedService) @{ Listening = $true; Conflict = $false; ProcessName = 'neodesk-server'; PID = 1 } }
+    function Invoke-MenuChoose { param($Title, $Subtitle, $Items, $Returns) $script:MENU_CHOICE = '0' }
+    function Get-Process { param($Name, $Id, $ErrorAction) }
+    function Invoke-WebRequest {
+        param($Uri, $TimeoutSec, [switch]$UseBasicParsing, $ErrorAction)
+        if ($Uri -notin $script:answering) { throw 'The remote server returned an error: (404) Not Found.' }
+        [pscustomobject]@{ StatusCode = 200 }
+    }
+    function Invoke-ServerCommand { param([string[]]$Arguments) $script:asked = $Arguments -join ' '; return $script:checkCode }
+    $script:checkCode = 0
+    $script:answering = @('http://127.0.0.1:21114/api/health', 'http://127.0.0.1:3375/health')
+    $out = (Do-Diagnostics 6>&1 | Out-String -Width 4096)
+    if ($out -match 'UNREACHABLE' -or ([regex]::Matches($out, 'OK \(HTTP 200\)')).Count -ne 2) { Fail "the diagnostics of a server that answers: $out" }
+    $script:answering = @()
+    $out = (Do-Diagnostics 6>&1 | Out-String -Width 4096)
+    if (([regex]::Matches($out, 'UNREACHABLE')).Count -ne 2) { Fail "the diagnostics of a server that does not answer: $out" }
+
+    $pem = Join-Path $dir 'x.pem'
+    Set-Content -Path $pem -Value 'x'
+    Set-Content -Path $envFile -Value @('CONSOLE_PORT=3375', 'HTTPS_ENABLED=true', 'HTTPS_PORT=5443', "SSL_CERT_PATH=$pem", "SSL_KEY_PATH=$pem")
+    $out = (Do-Diagnostics 6>&1 | Out-String -Width 4096)
+    if ($out -notmatch 'Web Console \(5443\):\s+OK' -or $script:asked -notmatch '--panel https://127\.0\.0\.1:5443/health --insecure') { Fail "the diagnostics of a console with HTTPS ($($script:asked)): $out" }
+    $script:checkCode = 1
+    $out = (Do-Diagnostics 6>&1 | Out-String -Width 4096)
+    if ($out -notmatch 'Web Console \(5443\):\s+UNREACHABLE') { Fail "the diagnostics of a console whose HTTPS does not answer: $out" }
+    Set-Content -Path $envFile -Value @('CONSOLE_PORT=0')
+    $out = (Do-Diagnostics 6>&1 | Out-String -Width 4096)
+    if ($out -notmatch 'Web Console: off') { Fail "the diagnostics of a server without its console: $out" }
+    Remove-Item -Recurse -Force $dir
+}
+
 Test-HeaderAndColours
 Test-MenuColours
 Test-InstallMakesTheWindowsService
@@ -3015,6 +3058,7 @@ Test-PostgresPasswordIsNotShown
 Test-HelpDownloadsAndWording
 Test-SelfSignedCertificateFromTheMenu
 Test-ValidationTakesThePortsOfTheSettings
+Test-DiagnosticsAskTheServersAddresses
 if ($script:failures -gt 0) { exit 1 }
 Write-Host 'Windows installer checks passed'
 # The stand-ins set LASTEXITCODE, and a caller such as GitHub's pwsh step

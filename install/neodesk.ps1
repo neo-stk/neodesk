@@ -5862,6 +5862,20 @@ function Configure-Firewall {
     return ($created -eq $MissingRules.Count)
 }
 
+# The label and whether the address answers. HTTPS is asked with the
+# server's check command, which takes the install's own certificate.
+function Write-AnswerStatus {
+    param([string]$Label, [string]$Url)
+    Write-Host "  $Label" -NoNewline
+    $answer = ""
+    if ($Url -like "https:*") {
+        if ((Invoke-ServerCommand -Arguments @("check", "--api=", "--panel", $Url, "--insecure") 6>$null) -eq 0) { $answer = "OK (HTTPS)" }
+    } else {
+        try { $answer = "OK (HTTP $((Invoke-WebRequest -Uri $Url -TimeoutSec 5 -UseBasicParsing -ErrorAction Stop).StatusCode))" } catch { }
+    }
+    if ($answer) { Write-Host $answer -ForegroundColor Green } else { Write-Host "UNREACHABLE" -ForegroundColor Red }
+}
+
 function Do-Diagnostics {
     Print-Header
     Write-Host "========== DIAGNOSTICS ==========" -ForegroundColor White
@@ -5986,25 +6000,10 @@ conn.close()
     Write-Host "=== API Connectivity ===" -ForegroundColor White
     Write-Host ""
     
-    $apiUrl = "http://127.0.0.1:$($script:GO_API_PORT)/api/server-info"
-    try {
-        $response = Invoke-WebRequest -Uri $apiUrl -TimeoutSec 5 -UseBasicParsing -ErrorAction Stop
-        Write-Host "  Server API ($($script:GO_API_PORT)): " -NoNewline
-        Write-Host "OK (HTTP $($response.StatusCode))" -ForegroundColor Green
-    } catch {
-        Write-Host "  Server API ($($script:GO_API_PORT)): " -NoNewline
-        Write-Host "UNREACHABLE" -ForegroundColor Red
-    }
-    
-    $consoleUrl = "http://127.0.0.1:$(Get-ConsoleHttpPort)/health"
-    try {
-        $response = Invoke-WebRequest -Uri $consoleUrl -TimeoutSec 5 -UseBasicParsing -ErrorAction Stop
-        Write-Host "  Web Console ($(Get-ConsoleHttpPort)):   " -NoNewline
-        Write-Host "OK (HTTP $($response.StatusCode))" -ForegroundColor Green
-    } catch {
-        Write-Host "  Web Console ($(Get-ConsoleHttpPort)):   " -NoNewline
-        Write-Host "UNREACHABLE" -ForegroundColor Red
-    }
+    Write-AnswerStatus -Label "Server API ($($script:GO_API_PORT)): " -Url "http://127.0.0.1:$($script:GO_API_PORT)/api/health"
+    $consoleUrl = Get-ConsoleHealthUrl
+    if ($consoleUrl) { Write-AnswerStatus -Label "Web Console ($(([uri]$consoleUrl).Port)):   " -Url $consoleUrl }
+    else { Write-Host "  Web Console: off (CONSOLE_PORT=0)" }
     
     # --- Diagnostics sub-menu ---
     Write-Host ""
