@@ -260,6 +260,38 @@ run_case "install-health-fail-auto-rollback" '
     grep -q "\"outcome\":\"rolled_back\"" "$NEODESK_DIR/updater/result.json"
 '
 
+# 8b. What the way back could not do is in the answer: the previous version
+# does not start either, or the data could not be put back.
+WAY_BACK='
+    server_version() { echo "neodesk-server 4.1.0"; }
+    keep_settings() { local d="$NEODESK_DIR/before"; mkdir -p "$d"; cp "$NEODESK_DIR/.env" "$NEODESK_DIR/docker-compose.yml" "$d/"; echo "$d"; }
+    container_image_id() { echo "sha256:oldimg"; }
+    docker() { echo "ghcr.io/neo-stk/neodesk:4.1.0"; }
+    write_settings() { return 0; }
+    write_compose_file() { return 0; }
+    pull_image() { return 0; }
+    set_data_path() { return 0; }
+    image_id() { echo "sha256:newimg"; }
+    compose() { return 0; }
+    compose_quiet() { return 0; }
+    backup_volumes() { echo "$NEODESK_DIR/backups/pre.tar.gz"; }
+    printf "{\"action\":\"install\",\"version\":\"4.2.0\"}\n" > "$NEODESK_DIR/updater/request.json"
+'
+run_case "way-back-does-not-start" "$WAY_BACK"'
+    restore_data() { return 0; }
+    wait_healthy() { return 1; }
+    if do_run_update_request 2>/dev/null; then exit 1; fi
+    [ ! -f "$NEODESK_DIR/updater/progress.json" ]
+    grep -q "\"outcome\":\"failed\".*does not start either.*pre.tar.gz" "$NEODESK_DIR/updater/result.json"
+'
+run_case "way-back-without-the-data" "$WAY_BACK"'
+    restore_data() { return 1; }
+    HEALTH_CALLS=0
+    wait_healthy() { HEALTH_CALLS=$((HEALTH_CALLS + 1)); [ "$HEALTH_CALLS" -gt 1 ]; }
+    if do_run_update_request 2>/dev/null; then exit 1; fi
+    grep -q "\"outcome\":\"rolled_back\".*could not be put back.*pre.tar.gz" "$NEODESK_DIR/updater/result.json"
+'
+
 # 9. go_back restores previous version and writes outcome went_back.
 run_case "go-back-success" '
     RESTORED_FILE="$NEODESK_DIR/restored.log"
@@ -288,6 +320,35 @@ run_case "go-back-success" '
     grep -q "restored:" "$RESTORED_FILE"
     grep -q "\"outcome\":\"went_back\"" "$NEODESK_DIR/updater/result.json"
     grep -q "\"previous_version\":\"\"" "$NEODESK_DIR/updater/helper.json"
+'
+
+# 9a. Going back without the data says so, and a failure names its reason.
+GO_BACK='
+    require_install() { return 0; }
+    server_version() { echo "neodesk-server 4.2.0"; }
+    compose() { return 0; }
+    compose_quiet() { return 0; }
+    docker() { return 0; }
+    save_failed_log() { echo failed.log; }
+    restore_data() { return 1; }
+    remember_applied() { return 0; }
+    setup_host_updater() { return 0; }
+    mkdir -p "$NEODESK_DIR/before" "$NEODESK_DIR/backups"
+    cp "$NEODESK_DIR/.env" "$NEODESK_DIR/docker-compose.yml" "$NEODESK_DIR/before/"
+    touch "$NEODESK_DIR/backups/pre.tar.gz"
+    save_rollback_state "4.1.0" "sha256:oldimg" "ghcr.io/neo-stk/neodesk:4.1.0" "$NEODESK_DIR/backups/pre.tar.gz" "$NEODESK_DIR/before"
+    printf "{\"action\":\"go_back\"}\n" > "$NEODESK_DIR/updater/request.json"
+'
+run_case "go-back-without-the-data" "$GO_BACK"'
+    wait_healthy() { return 0; }
+    do_run_update_request 2>/dev/null
+    grep -q "\"outcome\":\"went_back\".*could not be put back.*pre.tar.gz" "$NEODESK_DIR/updater/result.json"
+    [ -z "$(find "$NEODESK_DIR" -maxdepth 1 -name ".updater*")" ]
+'
+run_case "go-back-fails" "$GO_BACK"'
+    wait_healthy() { return 1; }
+    if do_run_update_request 2>/dev/null; then exit 1; fi
+    grep -q "\"outcome\":\"failed\".*did not get healthy after rollback" "$NEODESK_DIR/updater/result.json"
 '
 
 # 9b. After going back, the next update replaces a docker-compose.yml nobody
