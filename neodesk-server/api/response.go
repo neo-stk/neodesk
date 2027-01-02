@@ -21,6 +21,7 @@ import (
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/failures"
 )
 
 // Device response actions (docs/device-response.md). One-shot actions
@@ -150,9 +151,8 @@ type responseRuntime struct {
 	endpoints atomic.Pointer[func() (ResponseEndpoints, bool)]
 	// pruned is when finished actions were last pruned (unix nanoseconds)
 	pruned atomic.Int64
-	// unprotected is when the log last said that the protected addresses
-	// can't be read (unix nanoseconds), 0 while they can
-	unprotected atomic.Int64
+	// unprotected is the log of protected addresses that can't be read
+	unprotected failures.Log
 	audit       atomic.Pointer[func(ResponseAuditEvent)]
 	endAudit    atomic.Pointer[func(ResponseEndEvent)]
 }

@@ -2,7 +2,6 @@ package api
 
 import (
 	"bytes"
-	"errors"
 	"log"
 	"net"
 	"os"
@@ -159,12 +158,8 @@ func TestBanByRuleNeedsTheServersOwnAddresses(t *testing.T) {
 			t.Errorf("without the relay nodes: %+v", got)
 		}
 	}
-	if n := strings.Count(said.String(), "no address is banned"); n != 1 {
-		t.Errorf("the log says it %d times for three tries, want once", n)
-	}
-	srv.noteProtected(errors.New("still broken"), time.Now().Add(unprotectedLogEvery))
-	if n := strings.Count(said.String(), "no address is banned"); n != 2 {
-		t.Errorf("the log says it %d times after an hour, want twice", n)
+	if n := strings.Count(said.String(), "nothing is banned: read the relay nodes:"); n != 1 {
+		t.Errorf("the log says it %d times for three tries, want once: %s", n, said.String())
 	}
 	if _, err := raw.Exec(`ALTER TABLE away RENAME TO relay_nodes`); err != nil {
 		t.Fatal(err)
@@ -172,7 +167,7 @@ func TestBanByRuleNeedsTheServersOwnAddresses(t *testing.T) {
 	if got := ban(); got.Outcome != db.ResponseAutoIssued {
 		t.Errorf("with the relay nodes: %+v", got)
 	}
-	if !strings.Contains(said.String(), "can be read again") {
+	if !strings.Contains(said.String(), "nothing is banned: works again after 3 failed tries") {
 		t.Errorf("the log doesn't say that it's over: %s", said.String())
 	}
 }
