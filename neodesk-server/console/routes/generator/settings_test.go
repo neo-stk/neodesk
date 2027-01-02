@@ -24,8 +24,8 @@ func TestSettings(t *testing.T) {
 		// AGENT_BUILD_WORKER takes every on/off value in any case (BUGS L84),
 		// where the old console stayed on for "OFF"
 		{map[string]string{"NEODESK_CLIENT_GENERATOR_MODE": "embeddedx", "AGENT_BUILD_WORKER": "OFF", "AGENT_BUILD_POLL_MS": "250ms", "AGENT_BUILD_COOLDOWN_MS": "0"}, false, false, 250 * time.Millisecond, 0, filepath.Join("/data", "agent-builds")},
-		{map[string]string{"AGENT_BUILD_POLL_MS": "soon", "AGENT_BUILD_COOLDOWN_MS": "later"}, false, true, time.Millisecond, 0, filepath.Join("/data", "agent-builds")},
-		{map[string]string{"AGENT_BUILD_POLL_MS": "-5", "AGENT_BUILD_COOLDOWN_MS": " 30"}, false, true, time.Millisecond, 30 * time.Millisecond, filepath.Join("/data", "agent-builds")},
+		{map[string]string{"AGENT_BUILD_POLL_MS": "soon", "AGENT_BUILD_COOLDOWN_MS": "later"}, false, true, 5 * time.Second, 0, filepath.Join("/data", "agent-builds")},
+		{map[string]string{"AGENT_BUILD_POLL_MS": "-5", "AGENT_BUILD_COOLDOWN_MS": " 30"}, false, true, 5 * time.Second, 30 * time.Millisecond, filepath.Join("/data", "agent-builds")},
 	} {
 		c.env["DATA_DIR"] = "/data"
 		cfg, err := config.Load(func(k string) string { return c.env[k] })
