@@ -86,18 +86,8 @@ func (h *handlers) ownSecurityEvents(w http.ResponseWriter, r *http.Request) {
 // userSecurityEvents answers GET /api/users/{id}/security-events, for the
 // user's page.
 func (h *handlers) userSecurityEvents(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(r)
+	user, ok := h.pageTarget(w, r, "Security events error:")
 	if !ok {
-		invalidID(w, r)
-		return
-	}
-	user, err := accountByID(r.Context(), h.d.Store, id)
-	if err != nil {
-		kit.ServerError(w, r, h.log, "Security events error:", err)
-		return
-	}
-	if user == nil {
-		failKey(w, r, http.StatusNotFound, "users.not_found")
 		return
 	}
 	h.answerSecurityEvents(w, r, user.ID.V)

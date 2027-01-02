@@ -332,21 +332,29 @@ func (h *handlers) logError(what string, err error) {
 
 // getTarget answers GET /targets/{id}.
 func (h *handlers) getTarget(w http.ResponseWriter, r *http.Request) {
+	if target, ok := h.target(w, r); ok {
+		kit.JSON(w, r, http.StatusOK, target)
+	}
+}
+
+// target reads the target of the path. It answers 404 for one that is not
+// there and 500 when it can't be read.
+func (h *handlers) target(w http.ResponseWriter, r *http.Request) (*netmonitor.Target, bool) {
 	id, ok := pathID(r)
 	if !ok {
 		kit.FailText(w, r, http.StatusNotFound, targetNotFound)
-		return
+		return nil, false
 	}
 	target, err := netmonitor.GetTarget(r.Context(), h.db, id)
 	if err != nil {
 		kit.FailText(w, r, http.StatusInternalServerError, netmonitor.DriverMessage(err))
-		return
+		return nil, false
 	}
 	if target == nil {
 		kit.FailText(w, r, http.StatusNotFound, targetNotFound)
-		return
+		return nil, false
 	}
-	kit.JSON(w, r, http.StatusOK, target)
+	return target, true
 }
 
 // updateTarget answers PATCH /targets/{id}: it changes the members the
@@ -365,13 +373,8 @@ func (h *handlers) updateTarget(w http.ResponseWriter, r *http.Request) {
 	}
 	// A target keeps a host or a URL, as a new one needs
 	if changes.Host != nil || changes.URL != nil {
-		existing, err := netmonitor.GetTarget(r.Context(), h.db, id)
-		if err != nil {
-			kit.FailText(w, r, http.StatusInternalServerError, netmonitor.DriverMessage(err))
-			return
-		}
-		if existing == nil {
-			kit.FailText(w, r, http.StatusNotFound, targetNotFound)
+		existing, ok := h.target(w, r)
+		if !ok {
 			return
 		}
 		host, url := existing.Host.String, existing.URL.String

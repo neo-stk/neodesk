@@ -19,18 +19,8 @@ import (
 // check now, stores the result and answers {target_id, success, rtt_ms,
 // error, status}, with status_code for an HTTP check.
 func (h *handlers) checkTarget(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(r)
+	target, ok := h.target(w, r)
 	if !ok {
-		kit.FailText(w, r, http.StatusNotFound, targetNotFound)
-		return
-	}
-	target, err := netmonitor.GetTarget(r.Context(), h.db, id)
-	if err != nil {
-		kit.FailText(w, r, http.StatusInternalServerError, netmonitor.DriverMessage(err))
-		return
-	}
-	if target == nil {
-		kit.FailText(w, r, http.StatusNotFound, targetNotFound)
 		return
 	}
 	checked := h.monitor.CheckTarget(detached(r), target)

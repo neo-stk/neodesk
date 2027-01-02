@@ -332,12 +332,6 @@ func (h *handlers) sysinfo(w http.ResponseWriter, r *http.Request) {
 		}
 		return 0
 	}
-	firstSet := func(n float64, fallback func() float64) float64 {
-		if n == 0 || math.IsNaN(n) {
-			return fallback()
-		}
-		return n
-	}
 	list := func(name string, n int) []any {
 		items, ok := member(body, name).([]any)
 		if !ok {
@@ -361,9 +355,9 @@ func (h *handlers) sysinfo(w http.ResponseWriter, r *http.Request) {
 		platform:   sanitize(or(or(member(body, "platform"), member(body, "os")), ""), maxStringLen),
 		version:    text("version", 64),
 		cpuName:    cpuName,
-		cpuCores:   firstSet(cpuCores, func() float64 { return limited("cpu_num", 0, 1024) }),
-		cpuFreqGHz: firstSet(cpuGHz, func() float64 { return limited("cpu_freq", 0, 100) }),
-		memoryGB:   firstSet(memoryGB, func() float64 { return limited("memory_total", 0, 65536) }),
+		cpuCores:   orNaN(cpuCores, limited("cpu_num", 0, 1024)),
+		cpuFreqGHz: orNaN(cpuGHz, limited("cpu_freq", 0, 100)),
+		memoryGB:   orNaN(memoryGB, limited("memory_total", 0, 65536)),
 		osFull:     sanitize(or(or(member(body, "os"), member(body, "os_full")), ""), maxStringLen),
 		displays:   list("displays", 10),
 		encoding:   list("encoding", 20),

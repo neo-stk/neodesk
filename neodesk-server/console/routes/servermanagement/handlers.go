@@ -153,13 +153,9 @@ func clip(text string, n int) string {
 // the old route added: the active state and the sub state, "unknown" when
 // empty.
 type service struct {
-	Name        string  `json:"name"`
-	Load        *string `json:"load,omitempty"`
-	Active      string  `json:"active"`
-	Sub         string  `json:"sub"`
-	Description string  `json:"description"`
-	State       string  `json:"state"`
-	Status      string  `json:"status"`
+	servermgmt.Unit
+	State  string `json:"state"`
+	Status string `json:"status"`
 }
 
 func (h *handlers) services(w http.ResponseWriter, r *http.Request) {
@@ -173,7 +169,7 @@ func (h *handlers) services(w http.ResponseWriter, r *http.Request) {
 		if status == "" {
 			status = state
 		}
-		list = append(list, service{Name: u.Name, Load: u.Load, Active: u.Active, Sub: u.Sub, Description: u.Description, State: state, Status: status})
+		list = append(list, service{Unit: u, State: state, Status: status})
 	}
 	kit.JSON(w, r, http.StatusOK, struct {
 		Success  bool      `json:"success"`

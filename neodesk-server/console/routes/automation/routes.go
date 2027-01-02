@@ -388,23 +388,13 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 	}
 	if wz.isWazuh && (wz.changed || body.Has("condition_op") || body.Has("condition_value") || rule.text("condition_op") != "gte") {
 		// The comparison of a Wazuh alert rule is gte its lowest level
-		kept := changes[:0]
-		for _, c := range changes {
-			if c.column != "condition_op" && c.column != "condition_value" {
-				kept = append(kept, c)
-			}
-		}
-		changes = append(kept, change{"condition_op", jsbind.String("gte")}, change{"condition_value", jsbind.Number(float64(wz.part.MinLevel))})
+		changes = slices.DeleteFunc(changes, func(c change) bool { return c.column == "condition_op" || c.column == "condition_value" })
+		changes = append(changes, change{"condition_op", jsbind.String("gte")}, change{"condition_value", jsbind.Number(float64(wz.part.MinLevel))})
 	}
 	if date.isDate && (body.Has("condition_op") || rule.text("condition_op") != "lte") {
 		// The comparison of a date field rule is always lte
-		kept := changes[:0]
-		for _, c := range changes {
-			if c.column != "condition_op" {
-				kept = append(kept, c)
-			}
-		}
-		changes = append(kept, change{"condition_op", jsbind.String("lte")})
+		changes = slices.DeleteFunc(changes, func(c change) bool { return c.column == "condition_op" })
+		changes = append(changes, change{"condition_op", jsbind.String("lte")})
 	}
 	for _, field := range []string{"condition_value", "severity", "scope_device_id", "cooldown_seconds", "notify_emails"} {
 		if field == "condition_value" && wz.isWazuh {

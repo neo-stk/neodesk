@@ -55,12 +55,12 @@ func (e *StartError) Unwrap() error { return e.Err }
 
 // Unit is one service of the list.
 type Unit struct {
-	Name string
+	Name string `json:"name"`
 	// Load is systemd's load state; nil on Windows, which has none.
-	Load        *string
-	Active      string
-	Sub         string
-	Description string
+	Load        *string `json:"load,omitempty"`
+	Active      string  `json:"active"`
+	Sub         string  `json:"sub"`
+	Description string  `json:"description"`
 }
 
 // ListServices lists the allowed services the service manager knows:

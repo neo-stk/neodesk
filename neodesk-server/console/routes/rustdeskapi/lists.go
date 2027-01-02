@@ -402,14 +402,11 @@ func (h *handlers) peerRows(ctx context.Context, user *tokenUser, p filterParams
 	if err != nil {
 		folders = nil
 	}
-	requestedFolder, hasFolder, err := resolveRequestedFolderID(p, folders)
-	if err != nil {
-		return nil, err
-	}
 	requestedGroup, err := requestedGroupValue(p)
 	if err != nil {
 		return nil, err
 	}
+	requestedFolder, hasFolder := resolveRequestedFolderID(requestedGroup, folders)
 	requestedTags, err := requestedTagValues(p)
 	if err != nil {
 		return nil, err
@@ -556,27 +553,23 @@ func orNaN(n, fallback float64) float64 {
 }
 
 // resolveRequestedFolderID is resolveRequestedFolderId: the folder the
-// group parameters name, by number, by folder_<n>, or by name in any
+// requested group names, by number, by folder_<n>, or by name in any
 // letter case.
-func resolveRequestedFolderID(p filterParams, folders []*goapi.Object) (float64, bool, error) {
-	raw, err := requestedGroupValue(p)
-	if err != nil {
-		return 0, false, err
-	}
+func resolveRequestedFolderID(raw string, folders []*goapi.Object) (float64, bool) {
 	if id, ok := folderIDFromGroupGUID(raw); ok {
-		return id, true, nil
+		return id, true
 	}
 	normalized := jsbind.ToLower(jsbind.Trim(raw))
 	if normalized == "" {
-		return 0, false, nil
+		return 0, false
 	}
 	for _, f := range folders {
 		if jsbind.ToLower(jsbind.Trim(strOr(or(col(f, "name"), "")))) == normalized {
 			id := parseInt10(plain(f.Get("id")))
-			return id, isFinite(id), nil
+			return id, isFinite(id)
 		}
 	}
-	return 0, false, nil
+	return 0, false
 }
 
 // peers answers GET /api/peers with a bearer token.
