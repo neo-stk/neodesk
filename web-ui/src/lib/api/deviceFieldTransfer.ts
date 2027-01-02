@@ -9,7 +9,7 @@
  */
 
 import * as v from 'valibot';
-import { ApiError, api, clientMessages, wrapped } from './client.ts';
+import { api, download, wrapped } from './client.ts';
 import { List } from './lists.ts';
 
 const Text = v.optional(
@@ -56,30 +56,9 @@ export async function listFieldDefs(signal?: AbortSignal): Promise<{ fields: Fie
 
 export type Separator = 'comma' | 'semicolon';
 
-/**
- * The export as a file: every device the account sees, the fields it
- * sees. The name comes from Content-Disposition. Errors arrive as JSON.
- */
-export async function exportValues(sep: Separator): Promise<{ blob: Blob; filename: string }> {
-	let res: Response;
-	try {
-		res = await fetch(`/api/device-fields/export?sep=${sep}`, { credentials: 'same-origin' });
-	} catch {
-		throw new ApiError(clientMessages.network, 0);
-	}
-	if (!res.ok) {
-		let message = clientMessages.failed.replace('{status}', String(res.status));
-		try {
-			const body = (await res.json()) as { error?: unknown };
-			if (typeof body.error === 'string' && body.error) message = body.error;
-		} catch {
-			/* not JSON */
-		}
-		throw new ApiError(res.status === 403 ? clientMessages.permission : message, res.status);
-	}
-	const blob = await res.blob();
-	const match = (res.headers.get('Content-Disposition') ?? '').match(/filename="?([^";]+)"?/i);
-	return { blob, filename: match?.[1] || 'device-fields.csv' };
+/** The export as a file: every device the account sees, the fields it sees */
+export function exportValues(sep: Separator): Promise<{ blob: Blob; filename: string }> {
+	return download(`/api/device-fields/export?sep=${sep}`, 'device-fields.csv');
 }
 
 const Problem = v.looseObject({ key: Text, code: Text, error: Text, value: Text });

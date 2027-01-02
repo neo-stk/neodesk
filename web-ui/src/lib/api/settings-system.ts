@@ -8,7 +8,17 @@
 
 import { dayKey } from '#lib/i18n/format.ts';
 import * as v from 'valibot';
-import { ApiError, BoolLike, NumLike, Text, api, clientMessages, getCsrfToken, wrapped } from './client.ts';
+import {
+	ApiError,
+	BoolLike,
+	NumLike,
+	Text,
+	api,
+	clientMessages,
+	download,
+	getCsrfToken,
+	wrapped
+} from './client.ts';
 import { RestartItem } from './restart.ts';
 
 const Any = v.unknown();
@@ -182,38 +192,10 @@ export function restoreBackup(file: File, parts: Record<string, boolean>) {
 	return api(wrapped(RestoreResult), '/api/settings/restore', { method: 'POST', body: form });
 }
 
-/**
- * Download a full backup. The server builds the archive in memory and
- * answers with the file, so this waits for all of it; the name comes from
- * Content-Disposition. Errors arrive as JSON.
- */
-export async function downloadBackup(): Promise<{ blob: Blob; filename: string }> {
-	let res: Response;
-	try {
-		res = await fetch('/api/settings/backup', { credentials: 'same-origin' });
-	} catch {
-		throw new ApiError(clientMessages.network, 0);
-	}
-	if (!res.ok) {
-		// The usual error handling (403 sentence, 401 to the sign-in page)
-		let body: unknown = null;
-		try {
-			body = await res.json();
-		} catch {
-			/* not JSON */
-		}
-		const message =
-			res.status === 403
-				? clientMessages.permission
-				: body && typeof body === 'object' && typeof (body as { error?: unknown }).error === 'string'
-					? (body as { error: string }).error
-					: clientMessages.failed.replace('{status}', String(res.status));
-		throw new ApiError(message, res.status);
-	}
-	const blob = await res.blob();
-	const match = (res.headers.get('Content-Disposition') ?? '').match(/filename="?([^";]+)"?/i);
-	const filename = match?.[1] || `neodesk-backup-${dayKey(new Date(), { zone: 'server' })}.tar.gz`;
-	return { blob, filename };
+/** Download a full backup. The server builds the archive in memory first, so this waits for all of it */
+export function downloadBackup(): Promise<{ blob: Blob; filename: string }> {
+	const day = dayKey(new Date(), { zone: 'server' });
+	return download('/api/settings/backup', `neodesk-backup-${day}.tar.gz`);
 }
 
 // ── Updates ──

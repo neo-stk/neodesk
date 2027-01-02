@@ -5,7 +5,7 @@
  */
 
 import * as v from 'valibot';
-import { ApiError, api, clientMessages, getCsrfToken } from './client.ts';
+import { api, download } from './client.ts';
 
 const Str = v.optional(
 	v.pipe(
@@ -45,38 +45,12 @@ export interface InstallerInput {
 
 /**
  * The zip with the Companion's MSI and install.cmd. The token is in the
- * body, not the address, so it stays out of logs. Errors come as JSON
- * with the server's sentence.
+ * body, not the address, so it stays out of logs.
  */
-export async function downloadInstaller(body: InstallerInput): Promise<{ blob: Blob; filename: string }> {
-	let res: Response;
-	try {
-		res = await fetch('/api/panel/companion/installer', {
-			method: 'POST',
-			credentials: 'same-origin',
-			headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
-			body: JSON.stringify({ token: body.token, group: body.group || null, arch: body.arch })
-		});
-	} catch {
-		throw new ApiError(clientMessages.network, 0);
-	}
-	if (!res.ok) {
-		let data: unknown = null;
-		try {
-			data = await res.json();
-		} catch {
-			/* not JSON */
-		}
-		const o = (data && typeof data === 'object' ? data : {}) as { error?: unknown; code?: unknown };
-		const message =
-			res.status === 403
-				? clientMessages.permission
-				: typeof o.error === 'string' && o.error
-					? o.error
-					: clientMessages.failed.replace('{status}', String(res.status));
-		throw new ApiError(message, res.status, { code: typeof o.code === 'string' ? o.code : undefined, data });
-	}
-	const blob = await res.blob();
-	const match = (res.headers.get('Content-Disposition') ?? '').match(/filename="?([^";]+)"?/i);
-	return { blob, filename: match?.[1] || 'neodesk-companion.zip' };
+export function downloadInstaller(body: InstallerInput): Promise<{ blob: Blob; filename: string }> {
+	return download('/api/panel/companion/installer', 'neodesk-companion.zip', {
+		token: body.token,
+		group: body.group || null,
+		arch: body.arch
+	});
 }
