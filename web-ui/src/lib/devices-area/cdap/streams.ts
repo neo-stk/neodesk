@@ -213,18 +213,14 @@ export function base64Bytes(data: string): Uint8Array | null {
 	}
 }
 
-/** 16-bit signed little-endian PCM, interleaved, to one float array per channel */
-export function pcmToFloat(bytes: Uint8Array, channels: number): Float32Array[] {
-	const frames = Math.floor(bytes.length / 2 / channels);
-	const out = Array.from({ length: channels }, () => new Float32Array(Math.max(0, frames)));
-	out.forEach((samples, ch) => {
-		for (let i = 0; i < frames; i++) {
-			const idx = (i * channels + ch) * 2;
-			const s = (bytes[idx] ?? 0) | ((bytes[idx + 1] ?? 0) << 8);
-			samples[i] = (s > 32767 ? s - 65536 : s) / 32768;
-		}
-	});
-	return out;
+/** 16-bit signed little-endian PCM of one channel to floats */
+export function pcmToFloat(bytes: Uint8Array): Float32Array<ArrayBuffer> {
+	const samples = new Float32Array(Math.floor(bytes.length / 2));
+	for (let i = 0; i < samples.length; i++) {
+		const s = (bytes[i * 2] ?? 0) | ((bytes[i * 2 + 1] ?? 0) << 8);
+		samples[i] = (s > 32767 ? s - 65536 : s) / 32768;
+	}
+	return samples;
 }
 
 /** Root mean square of the samples, 0..1 */
@@ -305,13 +301,11 @@ export class AudioSession extends Channel {
 	#pcm(bytes: Uint8Array): void {
 		const ctx = this.#ctx;
 		if (!ctx) return;
-		const chans = pcmToFloat(bytes, AUDIO.channels);
-		const first = chans[0];
-		const n = first?.length ?? 0;
-		if (!first || !n) return;
-		const ab = ctx.createBuffer(AUDIO.channels, n, AUDIO.sampleRate);
-		chans.forEach((c, i) => ab.copyToChannel(c as Float32Array<ArrayBuffer>, i));
-		this.level = rms(first);
+		const samples = pcmToFloat(bytes);
+		if (!samples.length) return;
+		const ab = ctx.createBuffer(AUDIO.channels, samples.length, AUDIO.sampleRate);
+		ab.copyToChannel(samples, 0);
+		this.level = rms(samples);
 		this.#play(ab);
 	}
 
