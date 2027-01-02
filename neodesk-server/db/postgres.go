@@ -1871,7 +1871,7 @@ func (pg *PostgresDB) UpdatePeerFields(id string, fields map[string]string) erro
 
 // ── ID Change ─────────────────────────────────────────────────────────
 
-func (pg *PostgresDB) cascadePeerIDInTx(ctx context.Context, tx pgx.Tx, there map[string]bool, oldID, newID string) error {
+func (pg *PostgresDB) cascadePeerIDInTx(ctx context.Context, tx pgx.Tx, there columns, oldID, newID string) error {
 	stmts := []peerIDStatement{
 		// The saved sign-in is sealed for the device's ID: it does not open
 		// under another one, so it goes, and so does one the new ID left

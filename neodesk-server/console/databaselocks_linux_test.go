@@ -1,6 +1,7 @@
 package console
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -16,7 +17,7 @@ func TestNoPageDropsTheDatabaseLocks(t *testing.T) {
 	sdb := storetest.Migrated(t)
 	path := storetest.DSN(t, sdb)
 	w := newWorld(t, setup{db: sdb, configure: func(c *config.Config) { c.DBPath = path }, options: func(o *Options) { o.ServerDB = path },
-		env: map[string]string{"NEODESK_FILE_ALLOWED_ROOTS": path}})
+		env: map[string]string{"NEODESK_FILE_ALLOWED_ROOTS": filepath.Dir(path)}})
 	admin := w.agent().signIn("super_admin")
 	if !storetest.FileLocked(t, path) {
 		t.Fatal("the open database has no lock to lose")

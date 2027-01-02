@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -231,12 +232,12 @@ func DeviceIDColumns() map[string]string {
 // statements collects statements for the columns that are there
 // (sqliteColumns, pgColumns): the console makes some tables only once it ran.
 type statements struct {
-	there map[string]bool
+	there columns
 	all   []peerIDStatement
 }
 
 func (s *statements) add(column, query string, args ...any) {
-	if s.there[column] {
+	if s.there(column) {
 		s.all = append(s.all, peerIDStatement{query, args})
 	}
 }
@@ -244,7 +245,7 @@ func (s *statements) add(column, query string, args ...any) {
 // rows is the condition for the rows of the device whose ID is the next
 // parameter.
 func (s *statements) rows(c movedColumn) string {
-	if c.kind != "" && s.there[c.table+"."+c.kind] {
+	if c.kind != "" && s.there(c.table+"."+c.kind) {
 		return ` WHERE ` + c.kind + ` ` + c.where + ` AND ` + c.column + ` = ?`
 	}
 	return ` WHERE ` + c.column + ` = ?`
@@ -252,7 +253,7 @@ func (s *statements) rows(c movedColumn) string {
 
 // deviceIDStatements are the statements that take movedColumns from oldID to
 // newID.
-func deviceIDStatements(there map[string]bool, oldID, newID string) []peerIDStatement {
+func deviceIDStatements(there columns, oldID, newID string) []peerIDStatement {
 	s := &statements{there: there}
 	s.add("chat_reads.reader", `UPDATE chat_reads SET reader = ? WHERE reader = ?`, "d:"+newID, "d:"+oldID)
 	for _, c := range movedColumns {
@@ -263,7 +264,7 @@ func deviceIDStatements(there map[string]bool, oldID, newID string) []peerIDStat
 
 // leftoverStatements are the statements for what a device that is gone left
 // under id, so that the next one starts anew. former is the formerID.
-func leftoverStatements(there map[string]bool, id, former string, at moment) []peerIDStatement {
+func leftoverStatements(there columns, id, former string, at moment) []peerIDStatement {
 	s := &statements{there: there}
 	// Nothing waits for the device any more
 	s.add("device_telemetry_commands.device_id", `UPDATE device_telemetry_commands SET status = 'cancelled', completed_at = CURRENT_TIMESTAMP
@@ -322,9 +323,9 @@ var scopeColumns = []struct{ table, id, column, where string }{
 
 // scopeQuery reads the scopes that may name id, in the columns that are
 // there, and the names of the device groups.
-func scopeQuery(id string, there map[string]bool) (query string, args []any) {
+func scopeQuery(id string, there columns) (query string, args []any) {
 	for _, c := range scopeColumns {
-		if !there[c.table+"."+c.column] {
+		if !there(c.table + "." + c.column) {
 			continue
 		}
 		query += `SELECT '` + c.table + `', CAST(` + c.id + ` AS TEXT), ` + c.column + ` FROM ` + c.table + ` WHERE ` + c.column + ` LIKE ?`
@@ -334,7 +335,7 @@ func scopeQuery(id string, there map[string]bool) (query string, args []any) {
 		query += ` UNION ALL `
 		args = append(args, "%"+id+"%")
 	}
-	if !there["device_groups.name"] {
+	if !there("device_groups.name") {
 		return query + `SELECT 'group', '', '' WHERE 1 = 0`, args
 	}
 	return query + `SELECT 'group', CAST(id AS TEXT), name FROM device_groups`, args
@@ -402,7 +403,7 @@ func scopeEdits(rows interface {
 }
 
 // sqliteLeftovers clears what a device that is gone left under id.
-func sqliteLeftovers(tx *sql.Tx, there map[string]bool, id string, at moment) error {
+func sqliteLeftovers(tx *sql.Tx, there columns, id string, at moment) error {
 	former := formerID(id)
 	stmts := leftoverStatements(there, id, former, at)
 	if at == idTaken || at == idJoined {
@@ -429,11 +430,11 @@ func (s *SQLiteDB) clearForNewDevice(id, uuid string) error {
 		return err
 	}
 	defer tx.Rollback()
-	there, err := sqliteColumns(tx)
+	there, err := s.columns(tx)
 	if err != nil {
 		return err
 	}
-	if there["client_sessions.client_uuid"] {
+	if there(clientSessionUUID) {
 		rows, err := tx.Query(formerSessions, formerPattern(id))
 		if err != nil {
 			return err
@@ -449,7 +450,7 @@ func (s *SQLiteDB) clearForNewDevice(id, uuid string) error {
 			}
 		}
 	}
-	if there["peer.id"] {
+	if there(consoleDeviceID) {
 		var n int
 		if err := tx.QueryRow(consoleKnows, id).Scan(&n); err != nil {
 			return err
@@ -475,7 +476,7 @@ func (pg *PostgresDB) clearForNewDevice(id, uuid string) error {
 	if err != nil {
 		return err
 	}
-	if there["client_sessions.client_uuid"] {
+	if there(clientSessionUUID) {
 		rows, err := tx.Query(pg.ctx, rebind(formerSessions), formerPattern(id))
 		if err != nil {
 			return err
@@ -491,7 +492,7 @@ func (pg *PostgresDB) clearForNewDevice(id, uuid string) error {
 			}
 		}
 	}
-	if there["peer.id"] {
+	if there(consoleDeviceID) {
 		var n int
 		if err := tx.QueryRow(pg.ctx, rebind(consoleKnows), id).Scan(&n); err != nil {
 			return err
@@ -505,6 +506,12 @@ func (pg *PostgresDB) clearForNewDevice(id, uuid string) error {
 	}
 	return tx.Commit(pg.ctx)
 }
+
+// The columns clearForNewDevice itself needs.
+const (
+	clientSessionUUID = "client_sessions.client_uuid"
+	consoleDeviceID   = "peer.id"
+)
 
 // consoleKnows counts the console's rows of a device: one can register there
 // first.
@@ -549,7 +556,7 @@ func sessionsOf(rows interface {
 }
 
 // pgLeftovers is sqliteLeftovers for PostgreSQL.
-func pgLeftovers(ctx context.Context, tx pgx.Tx, there map[string]bool, id string, at moment) error {
+func pgLeftovers(ctx context.Context, tx pgx.Tx, there columns, id string, at moment) error {
 	former := formerID(id)
 	stmts := leftoverStatements(there, id, former, at)
 	if at == idTaken || at == idJoined {
@@ -573,7 +580,7 @@ func pgLeftovers(ctx context.Context, tx pgx.Tx, there map[string]bool, id strin
 	return results.Close()
 }
 
-func sqliteScopeEdits(tx *sql.Tx, there map[string]bool, oldID, newID string) ([]peerIDStatement, error) {
+func sqliteScopeEdits(tx *sql.Tx, there columns, oldID, newID string) ([]peerIDStatement, error) {
 	query, args := scopeQuery(oldID, there)
 	rows, err := tx.Query(query, args...)
 	if err != nil {
@@ -583,7 +590,7 @@ func sqliteScopeEdits(tx *sql.Tx, there map[string]bool, oldID, newID string) ([
 	return scopeEdits(rows, oldID, newID)
 }
 
-func pgScopeEdits(ctx context.Context, tx pgx.Tx, there map[string]bool, oldID, newID string) ([]peerIDStatement, error) {
+func pgScopeEdits(ctx context.Context, tx pgx.Tx, there columns, oldID, newID string) ([]peerIDStatement, error) {
 	query, args := scopeQuery(oldID, there)
 	rows, err := tx.Query(ctx, rebind(query), args...)
 	if err != nil {
@@ -593,25 +600,85 @@ func pgScopeEdits(ctx context.Context, tx pgx.Tx, there map[string]bool, oldID, 
 	return scopeEdits(rows, oldID, newID)
 }
 
-// sqliteColumns are the columns of the database, as table.column.
-func sqliteColumns(tx *sql.Tx) (map[string]bool, error) {
-	rows, err := tx.Query(`SELECT m.name || '.' || c.name FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table'`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return names(rows)
+// columns says whether the database has a column, named table.column. The
+// console's tables aren't in every database, and a newer version can add one
+// while this server runs.
+type columns func(name string) bool
+
+// sqliteSchema is what the SQLite file held when it was last looked at.
+// Reading it takes most of the time a new device needs, so it is read again
+// only when SQLite's own count of changes moved on, whoever made them.
+type sqliteSchema struct {
+	mu      sync.Mutex
+	version int64
+	found   map[string]bool
 }
 
-// pgColumns is sqliteColumns for the current schema of PostgreSQL.
-func pgColumns(ctx context.Context, tx pgx.Tx) (map[string]bool, error) {
+func (s *SQLiteDB) columns(tx *sql.Tx) (columns, error) {
+	var version int64
+	if err := tx.QueryRow(`PRAGMA schema_version`).Scan(&version); err != nil {
+		return nil, err
+	}
+	s.schema.mu.Lock()
+	defer s.schema.mu.Unlock()
+	if s.schema.found == nil || s.schema.version != version {
+		rows, err := tx.Query(`SELECT m.name || '.' || c.name FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table'`)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		found, err := names(rows)
+		if err != nil {
+			return nil, err
+		}
+		s.schema.version, s.schema.found = version, found
+	}
+	found := s.schema.found
+	return func(name string) bool { return found[name] }, nil
+}
+
+// askedColumns are the tables and the columns the statements above and
+// clearFormerIDs ask for: each is asked once whether it is there.
+var askedColumns = sync.OnceValues(func() (tables, named []string) {
+	ask := func(name string) bool {
+		table, column, _ := strings.Cut(name, ".")
+		tables, named = append(tables, table), append(named, column)
+		return true
+	}
+	deviceIDStatements(ask, "", "")
+	for _, at := range []moment{idFreed, idLeft, idTaken, idJoined} {
+		leftoverStatements(ask, "", "", at)
+	}
+	scopeQuery("", ask)
+	for _, c := range movedColumns {
+		if c.made != "" {
+			ask(c.table + "." + c.made)
+		}
+	}
+	ask(clientSessionUUID)
+	ask(consoleDeviceID)
+	slices.Sort(tables)
+	slices.Sort(named)
+	return slices.Compact(tables), slices.Compact(named)
+})
+
+// pgColumns reads which of the askedColumns are there. PostgreSQL has no count
+// of changes to ask for, and another server can change its tables at any time,
+// so nothing is remembered.
+func pgColumns(ctx context.Context, tx pgx.Tx) (columns, error) {
+	tables, named := askedColumns()
 	rows, err := tx.Query(ctx, `SELECT c.relname || '.' || a.attname FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid
-		WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped`)
+		WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped
+		AND c.relname = ANY($1) AND a.attname = ANY($2)`, tables, named)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	return names(rows)
+	found, err := names(rows)
+	if err != nil {
+		return nil, err
+	}
+	return func(name string) bool { return found[name] }, nil
 }
 
 func names(rows interface {

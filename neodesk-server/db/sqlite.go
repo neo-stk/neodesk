@@ -26,6 +26,8 @@ type SQLiteDB struct {
 	mu   sync.RWMutex // serialize writes (SQLite limitation)
 	gate *availabilityGate
 
+	schema sqliteSchema
+
 	// addressBooksByUserID says address_books has the web console's own
 	// SQLite shape, keyed by user_id instead of username: the table was
 	// there before this server made its own. Migrate reads it.
@@ -1395,7 +1397,7 @@ func (s *SQLiteDB) HardDeletePeer(id string) error {
 			return err
 		}
 	}
-	there, err := sqliteColumns(tx)
+	there, err := s.columns(tx)
 	if err != nil {
 		return err
 	}
@@ -2096,7 +2098,7 @@ func (s *SQLiteDB) UpdatePeerFields(id string, fields map[string]string) error {
 	return err
 }
 
-func (s *SQLiteDB) cascadePeerIDInTx(tx *sql.Tx, there map[string]bool, oldID, newID string) error {
+func (s *SQLiteDB) cascadePeerIDInTx(tx *sql.Tx, there columns, oldID, newID string) error {
 	stmts := []peerIDStatement{
 		// The saved sign-in is sealed for the device's ID: it does not open
 		// under another one, so it goes, and so does one the new ID left
@@ -2187,7 +2189,7 @@ func (s *SQLiteDB) ChangePeerID(oldID, newID, reason string) error {
 		return ErrPeerNotFound
 	}
 
-	there, err := sqliteColumns(tx)
+	there, err := s.columns(tx)
 	if err != nil {
 		return fmt.Errorf("db: ChangePeerID columns: %w", err)
 	}
