@@ -3021,9 +3021,10 @@ do_rollback() {
         docker tag "$prev_img" "$prev_ref" 2>/dev/null || true
     fi
 
+    local data_back=true
     if [ -n "$backup_file" ] && [ -f "$backup_file" ] && refuse_symlink "$backup_file"; then
         step "Putting the data back from $backup_file"
-        restore_data "$backup_file" || true
+        restore_data "$backup_file" || data_back=false
     fi
     trap - EXIT
     rm -rf "$before"
@@ -3039,6 +3040,11 @@ do_rollback() {
     remember_applied
     setup_host_updater
     ok "Rolled back to $(server_version)"
+    if [ "$data_back" != true ]; then
+        local lost="The data from before the update could not be put back; it is in $backup_file"
+        warn "$lost"
+        [ -z "$DIE_MESSAGE" ] || printf '%s\n' "$lost" > "$DIE_MESSAGE" || true
+    fi
 }
 
 do_run_update_request() {
@@ -3134,10 +3140,20 @@ do_run_update_request() {
                 docker tag "$old_image" "$old_ref" 2>/dev/null || true
             fi
             compose stop -t 10 neodesk >/dev/null 2>&1 || true
-            ( restore_data "$backup" ) >/dev/null 2>&1 || true
+            # What the way back could not do goes into the answer
+            local data_back=true
+            ( restore_data "$backup" ) || data_back=false
             compose_quiet up -d --force-recreate neodesk || true
-            wait_healthy >/dev/null 2>&1 || true
+            if ! wait_healthy; then
+                rm -f "$dir/progress.json"
+                write_result_json "$cur_v" "$ver" "failed" "Release $ver did not start, and the version from before does not start either. The data before the update: $backup" || true
+                return 1
+            fi
             rm -f "$dir/progress.json"
+            if [ "$data_back" != true ]; then
+                write_result_json "$cur_v" "$ver" "rolled_back" "New container failed health check and was rolled back. The data from before the update could not be put back; it is in $backup" || true
+                return 1
+            fi
             write_result_json "$cur_v" "$ver" "rolled_back" "New container failed health check and was rolled back." || true
             return 1
             ;;
@@ -3146,13 +3162,16 @@ do_run_update_request() {
             prev_v=$(read_previous_version)
             write_progress_json "go_back" "$prev_v" "go_back" "$started_at" || true
             ASSUME_YES=true
-            if ( do_rollback ); then
+            note=$(mktemp "$NEODESK_DIR/.updater.XXXXXX")
+            if ( DIE_MESSAGE="$note"; do_rollback ); then
                 rm -f "$dir/progress.json"
-                write_result_json "$cur_v" "$prev_v" "went_back" "" || true
+                write_result_json "$cur_v" "$prev_v" "went_back" "$(head -c 400 "$note")" || true
+                rm -f "$note"
                 return 0
             else
                 rm -f "$dir/progress.json"
-                write_result_json "$cur_v" "$prev_v" "failed" "Rollback failed." || true
+                write_result_json "$cur_v" "$prev_v" "failed" "Rollback failed. $(head -c 400 "$note")" || true
+                rm -f "$note"
                 return 1
             fi
             ;;
