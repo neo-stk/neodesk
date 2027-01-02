@@ -386,8 +386,7 @@ describe('video, files and audio sessions', () => {
 		expect(base64Bytes('aGk=')).toEqual(new Uint8Array([104, 105]));
 		expect(base64Bytes('not base64!')).toBeNull();
 		const pcm = new Uint8Array([0x00, 0x40, 0x00, 0xc0, 0xff, 0x7f]);
-		const [ch] = pcmToFloat(pcm, 1);
-		expect(Array.from(ch!)).toEqual([0.5, -0.5, 32767 / 32768]);
+		expect(Array.from(pcmToFloat(pcm))).toEqual([0.5, -0.5, 32767 / 32768]);
 		expect(rms(new Float32Array([0.5, -0.5]))).toBe(0.5);
 		expect(rms(new Float32Array())).toBe(0);
 	});

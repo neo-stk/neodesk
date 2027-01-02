@@ -599,15 +599,11 @@ export class RDFileTransfer {
 			transfer.captureResolve = null;
 			transfer.captureReject = null;
 		}
-		if (typeof transfer._folderWait === 'function') {
-			// A connection drop, a timeout or a disk/write failure comes through
-			// here, not the device's own per-file error: it ends the whole folder
-			// job (left as _lastChildError null so the loop re-throws), never a
-			// silent skip (#1464).
-			const resolve = transfer._folderWait;
-			transfer._folderWait = null;
-			resolve(false);
-		}
+		// A connection drop, a timeout or a disk/write failure comes through
+		// here, not the device's own per-file error: it ends the whole folder
+		// job (left as _lastChildError null so the loop re-throws), never a
+		// silent skip (#1464).
+		this._settleFolderWait(transfer, false);
 		if (resumable) {
 			transfer.status = 'error';
 			transfer.errorMessage = message || 'Transfer failed';
@@ -819,20 +815,11 @@ export class RDFileTransfer {
 				}
 			}, 5000);
 		};
-		if (this._ensureConnected) {
-			if (this._needsFileConnection()) {
-				this._emit('file_connecting');
-			}
-			this._ensureConnected()
-				.then(run)
-				.catch((err: unknown) => {
-					this._emit('file_connect_error', {
-						error: errorMessage(err) || String(err)
-					} satisfies RDFileConnectErrorEvent);
-				});
-		} else {
-			run();
-		}
+		this._runWithConnection(run).catch((err: unknown) => {
+			this._emit('file_connect_error', {
+				error: errorMessage(err) || String(err)
+			} satisfies RDFileConnectErrorEvent);
+		});
 	}
 
 	/**
@@ -1043,11 +1030,7 @@ export class RDFileTransfer {
 			folderJobId: transfer.folderJobId || null
 		} satisfies RDFileTransferCancelledEvent);
 		// The folder job waiting for this file goes on (it stops when it was cancelled itself)
-		if (typeof transfer._folderWait === 'function') {
-			const resolve = transfer._folderWait;
-			transfer._folderWait = null;
-			resolve(false);
-		}
+		this._settleFolderWait(transfer, false);
 	}
 
 	/**
@@ -1257,19 +1240,7 @@ export class RDFileTransfer {
 		job.status = 'transferring';
 		const run = job.type === 'upload' ? this._runFolderUpload(job) : this._runFolderDownload(job);
 		Promise.resolve(run).catch((err: unknown) => {
-			if (this._activeFolderJob && this._activeFolderJob.id === job.id) {
-				job.status = 'error';
-				this._emit('file_transfer_error', {
-					id: job.id,
-					fileName: job.fileName,
-					error: errorMessage(err) || String(err),
-					resumable: false,
-					type: job.type,
-					isFolder: true
-				} satisfies RDFileTransferErrorEvent);
-				this._activeFolderJob = null;
-				this._pumpFolderJobs();
-			}
+			if (this._activeFolderJob && this._activeFolderJob.id === job.id) this._failFolderJob(job, err);
 		});
 	}
 
@@ -1325,16 +1296,16 @@ export class RDFileTransfer {
 	}
 
 	/**
-	 * A short code for why the device left a folder child out, from the message
-	 * it sent, so the UI shows a translated reason rather than the raw sentence
-	 * (#1464): "blocked" for the data protection block, else "unreadable" on a
-	 * download / "unsendable" on an upload.
+	 * A file to leave out of its folder job, with a short code for why, so the
+	 * UI shows a translated reason rather than the device's sentence. Only a
+	 * file the device refused for itself (its own error) is left out. A dropped
+	 * connection, a timeout or a disk error throws, which ends the whole job, so
+	 * the result never looks complete when it isn't (#1464).
 	 */
-	_leftOutCode(deviceMessage: string | null | undefined, upload: boolean): string {
-		if (deviceMessage === DATA_PROTECTION_BLOCK_MESSAGE) {
-			return 'blocked';
-		}
-		return upload ? 'unsendable' : 'unreadable';
+	_leftOutChild(job: RDFolderJob, name: string): { name: string; reason: string } {
+		if (job._lastChildError == null) throw new Error(`Failed to ${job.type} ${name}`);
+		const refused = job.type === 'upload' ? 'unsendable' : 'unreadable';
+		return { name, reason: job._lastChildError === DATA_PROTECTION_BLOCK_MESSAGE ? 'blocked' : refused };
 	}
 
 	/**
@@ -1353,6 +1324,23 @@ export class RDFileTransfer {
 			isFolder: true,
 			skippedFiles: job.skippedChildren && job.skippedChildren.length ? job.skippedChildren : undefined
 		} satisfies RDFileTransferErrorEvent);
+		this._finishFolderJob(job, false);
+	}
+
+	/** Ends a folder job that broke off, naming the file it was at; a cancelled one only makes room for the next */
+	_failFolderJob(job: RDFolderJob, err: unknown): void {
+		if (!isCancelled(job)) {
+			job.status = 'error';
+			this._emit('file_transfer_error', {
+				id: job.id,
+				fileName: job.fileName,
+				error: errorMessage(err) || String(err),
+				resumable: false,
+				type: job.type,
+				isFolder: true,
+				currentFile: job.currentFile
+			} satisfies RDFileTransferErrorEvent);
+		}
 		this._finishFolderJob(job, false);
 	}
 
@@ -1392,6 +1380,15 @@ export class RDFileTransfer {
 			}
 			transfer._folderWait = resolve;
 		});
+	}
+
+	/** Tell the folder job waiting for this file how it went. False when none waits */
+	_settleFolderWait(transfer: RDTransfer, ok: boolean): boolean {
+		const resolve = transfer._folderWait;
+		if (!resolve) return false;
+		transfer._folderWait = null;
+		resolve(ok);
+		return true;
 	}
 
 	async _runFolderUpload(job: RDFolderUploadJob): Promise<void> {
@@ -1449,16 +1446,7 @@ export class RDFileTransfer {
 				job.childId = null;
 				if (isCancelled(job)) return this._finishFolderJob(job, false);
 				if (!ok) {
-					// Only a file the device refused for itself (its own error) is
-					// left out; a dropped connection, a timeout or a disk error ends
-					// the whole job, as before (#1464).
-					if (job._lastChildError == null) {
-						throw new Error('Failed to upload ' + rel);
-					}
-					job.skippedChildren.push({
-						name: rel,
-						reason: this._leftOutCode(job._lastChildError, true)
-					});
+					job.skippedChildren.push(this._leftOutChild(job, rel));
 					continue;
 				}
 				savedFiles++;
@@ -1475,18 +1463,7 @@ export class RDFileTransfer {
 			}
 			this._finishFolderJob(job, true);
 		} catch (err) {
-			if (isCancelled(job)) return this._finishFolderJob(job, false);
-			job.status = 'error';
-			this._emit('file_transfer_error', {
-				id: job.id,
-				fileName: job.fileName,
-				error: errorMessage(err) || String(err),
-				resumable: false,
-				type: 'upload',
-				isFolder: true,
-				currentFile: job.currentFile
-			} satisfies RDFileTransferErrorEvent);
-			this._finishFolderJob(job, false);
+			this._failFolderJob(job, err);
 		}
 	}
 
@@ -1568,17 +1545,7 @@ export class RDFileTransfer {
 				job.childId = null;
 				if (isCancelled(job)) return this._finishFolderJob(job, false);
 				if (!ok || !data) {
-					// Only a file the device refused for itself (its own error) is
-					// left out of the archive; a dropped connection, a timeout or a
-					// disk error ends the whole job, so the ZIP never looks complete
-					// when it isn't (#1464).
-					if (job._lastChildError == null) {
-						throw new Error('Failed to download ' + item.relativePath);
-					}
-					job.skippedChildren.push({
-						name: item.relativePath,
-						reason: this._leftOutCode(job._lastChildError, false)
-					});
+					job.skippedChildren.push(this._leftOutChild(job, item.relativePath));
 					continue;
 				}
 				entries.push({ path: `${root}/${item.relativePath}`, data, modifiedTime: item.modifiedTime });
@@ -1601,18 +1568,7 @@ export class RDFileTransfer {
 			}
 			this._finishFolderJob(job, true);
 		} catch (err) {
-			if (isCancelled(job)) return this._finishFolderJob(job, false);
-			job.status = 'error';
-			this._emit('file_transfer_error', {
-				id: job.id,
-				fileName: job.fileName,
-				error: errorMessage(err) || String(err),
-				resumable: false,
-				type: 'download',
-				isFolder: true,
-				currentFile: job.currentFile
-			} satisfies RDFileTransferErrorEvent);
-			this._finishFolderJob(job, false);
+			this._failFolderJob(job, err);
 		}
 	}
 
@@ -1808,40 +1764,13 @@ export class RDFileTransfer {
 			if (!digest.isUpload) return;
 			if (isIdentical) {
 				this._sendMessage(this._proto.buildFileSendConfirm(id, fileNum, true, 0));
-				if (typeof transfer._folderWait === 'function') {
-					const resolve = transfer._folderWait;
-					transfer._folderWait = null;
-					resolve(true);
-				} else {
-					this._emit('file_transfer_complete', {
-						id: id,
-						fileName: transfer.fileName,
-						fileSize: transfer.fileSize,
-						type: 'upload',
-						elapsed: (Date.now() - transfer.startTime) / 1000
-					} satisfies RDFileTransferCompleteEvent);
-				}
-				this._transfers.delete(id);
+				this._endUnsentUpload(transfer);
 				return;
 			}
 			const proceedUpload = (skip: boolean): void => {
 				if (skip) {
 					this._sendMessage(this._proto.buildFileSendConfirm(id, fileNum, true, 0));
-					if (typeof transfer._folderWait === 'function') {
-						const resolve = transfer._folderWait;
-						transfer._folderWait = null;
-						resolve(true);
-					} else {
-						this._emit('file_transfer_complete', {
-							id: id,
-							fileName: transfer.fileName,
-							fileSize: transfer.fileSize,
-							type: 'upload',
-							elapsed: (Date.now() - transfer.startTime) / 1000,
-							skipped: true
-						} satisfies RDFileTransferCompleteEvent);
-					}
-					this._transfers.delete(id);
+					this._endUnsentUpload(transfer, { skipped: true });
 					return;
 				}
 				this._sendMessage(this._proto.buildFileSendConfirm(id, fileNum, false, 0));
@@ -1885,6 +1814,21 @@ export class RDFileTransfer {
 		} satisfies RDFileTransferProgressEvent);
 	}
 
+	/** An upload that ends without its blocks: the device has the file, or keeps its own */
+	_endUnsentUpload(transfer: RDUploadTransfer, more?: { skipped: true }): void {
+		if (!this._settleFolderWait(transfer, true)) {
+			this._emit('file_transfer_complete', {
+				id: transfer.id,
+				fileName: transfer.fileName,
+				fileSize: transfer.fileSize,
+				type: 'upload',
+				elapsed: (Date.now() - transfer.startTime) / 1000,
+				...more
+			} satisfies RDFileTransferCompleteEvent);
+		}
+		this._transfers.delete(transfer.id);
+	}
+
 	/**
 	 * Handle FileAction.send_confirm from peer (upload ready to stream).
 	 */
@@ -1897,20 +1841,7 @@ export class RDFileTransfer {
 		transfer.fileNum = Number(confirm.fileNum != null ? confirm.fileNum : 0);
 
 		if (confirm.skip === true) {
-			if (typeof transfer._folderWait === 'function') {
-				const resolve = transfer._folderWait;
-				transfer._folderWait = null;
-				resolve(true);
-			} else {
-				this._emit('file_transfer_complete', {
-					id: id,
-					fileName: transfer.fileName,
-					fileSize: transfer.fileSize,
-					type: 'upload',
-					elapsed: (Date.now() - transfer.startTime) / 1000
-				} satisfies RDFileTransferCompleteEvent);
-			}
-			this._transfers.delete(id);
+			this._endUnsentUpload(transfer);
 			return;
 		}
 
@@ -2043,12 +1974,7 @@ export class RDFileTransfer {
 				} satisfies RDFileTransferCompleteEvent);
 			}
 
-			if (typeof transfer._folderWait === 'function') {
-				const resolve = transfer._folderWait;
-				transfer._folderWait = null;
-				resolve(true);
-			}
-
+			this._settleFolderWait(transfer, true);
 			this._transfers.delete(id);
 
 			if (transfer.type === 'upload' && !folderJobId) {
@@ -2088,11 +2014,7 @@ export class RDFileTransfer {
 					finishComplete();
 					return;
 				}
-				if (typeof transfer._folderWait === 'function') {
-					const resolve = transfer._folderWait;
-					transfer._folderWait = null;
-					resolve(false);
-				}
+				this._settleFolderWait(transfer, false);
 				this._transfers.delete(id);
 			});
 			return;
@@ -2158,12 +2080,8 @@ export class RDFileTransfer {
 			transfer.resumable =
 				!transfer.folderJobId &&
 				((transfer.type === 'download' ? transfer.receivedBytes : transfer.sentBytes) || 0) > 0;
-			if (typeof transfer._folderWait === 'function') {
-				this._noteFolderChildError(transfer, error.error || 'Unknown error');
-				const resolve = transfer._folderWait;
-				transfer._folderWait = null;
-				resolve(false);
-			}
+			if (transfer._folderWait) this._noteFolderChildError(transfer, error.error || 'Unknown error');
+			this._settleFolderWait(transfer, false);
 			if (!transfer.resumable) {
 				this._transfers.delete(id);
 			}
@@ -2272,11 +2190,7 @@ export class RDFileTransfer {
 			transfer.status = 'error';
 			transfer.resumable =
 				!transfer.folderJobId && (transfer.sentBytes || 0) > 0 && (transfer.sentBytes || 0) < file.size;
-			if (typeof transfer._folderWait === 'function') {
-				const resolve = transfer._folderWait;
-				transfer._folderWait = null;
-				resolve(false);
-			}
+			this._settleFolderWait(transfer, false);
 			this._emit('file_transfer_error', {
 				id: transfer.id,
 				fileName: transfer.fileName,

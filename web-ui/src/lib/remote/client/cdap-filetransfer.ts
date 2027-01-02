@@ -2,6 +2,7 @@
  * CDAP file transfer adapter — RDFileTransfer-compatible surface over the
  * existing /api/cdap/devices/:id/files WebSocket (same protocol as cdap-filebrowser.js).
  */
+import { fromBase64 } from '#lib/util/bytes.ts';
 import { fieldOf } from './fields.ts';
 import { foldersFirst } from './local-files.ts';
 
@@ -338,9 +339,7 @@ export class CDAPFileTransfer {
 						return;
 					}
 					try {
-						const binary = atob(String(msg.data));
-						const bytes = new Uint8Array(binary.length);
-						for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+						const bytes = fromBase64(String(msg.data));
 						const blob = new Blob([bytes]);
 						if (typeof this._saveDownload === 'function') {
 							// Same hook as RDFileTransfer: (fileName, blob)

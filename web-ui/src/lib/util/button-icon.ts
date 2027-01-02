@@ -5,6 +5,7 @@
  * names the type; this side checks the same before a save, for a quick
  * answer, and draws only data URLs of those types.
  */
+import { toBase64 } from './bytes.ts';
 
 /** The largest icon, as the server's MaxButtonIconBytes */
 export const BUTTON_ICON_MAX = 64_000;
@@ -29,14 +30,6 @@ export function buttonIconType(bytes: Uint8Array): string {
 	return /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(text) ? 'image/svg+xml' : '';
 }
 
-function base64(bytes: Uint8Array): string {
-	let binary = '';
-	for (let i = 0; i < bytes.length; i += 0x8000) {
-		binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-	}
-	return btoa(binary);
-}
-
 /** A picked file as an icon: its data URL, or why it can't be one */
 export async function readButtonIcon(
 	file: Blob
@@ -45,5 +38,5 @@ export async function readButtonIcon(
 	const bytes = new Uint8Array(await file.arrayBuffer());
 	const type = buttonIconType(bytes);
 	if (!type || bytes.length === 0) return { value: '', problem: 'type' };
-	return { value: `data:${type};base64,${base64(bytes)}`, problem: '' };
+	return { value: `data:${type};base64,${toBase64(bytes)}`, problem: '' };
 }

@@ -22,6 +22,7 @@
  * the old key is read while the new one is empty and removed once the new
  * one is written.
  */
+import { fromBase64, toBase64 } from '#lib/util/bytes.ts';
 
 export interface VaultBackend {
 	get(key: string): Promise<unknown>;
@@ -62,20 +63,6 @@ export const OLD_USERNAME_KEY = 'nd_rdclient_last_user';
 export const SIGN_OUT_KEY = 'neodesk.session.expired';
 const PEER_PREFIX = 'peer:';
 
-function b64(buf: ArrayBuffer | Uint8Array): string {
-	const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-	let bin = '';
-	for (const b of bytes) bin += String.fromCharCode(b);
-	return btoa(bin);
-}
-
-function unb64(text: string): Uint8Array<ArrayBuffer> {
-	const bin = atob(text);
-	const bytes = new Uint8Array(bin.length);
-	for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-	return bytes;
-}
-
 function isCryptoKey(v: unknown): v is CryptoKey {
 	return !!v && typeof v === 'object' && 'type' in v && 'algorithm' in v && 'usages' in v;
 }
@@ -89,7 +76,7 @@ export function createSecureStore(deps: SecureStoreDeps) {
 		const existing = (await db.get(KEY_ID)) as { cryptoKey?: unknown; key?: unknown } | undefined;
 		if (existing && isCryptoKey(existing.cryptoKey)) return existing.cryptoKey;
 		let raw: Uint8Array<ArrayBuffer>;
-		if (existing && typeof existing.key === 'string') raw = unb64(existing.key);
+		if (existing && typeof existing.key === 'string') raw = fromBase64(existing.key);
 		else raw = deps.random(new Uint8Array(32));
 		const key = await subtle.importKey('raw', raw, { name: 'AES-GCM', length: 256 }, false, [
 			'encrypt',
@@ -108,15 +95,15 @@ export function createSecureStore(deps: SecureStoreDeps) {
 	async function encrypt(key: CryptoKey, text: string): Promise<Encrypted> {
 		const iv = deps.random(new Uint8Array(12));
 		const data = await webCrypto().encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(text));
-		return { iv: b64(iv), data: b64(data) };
+		return { iv: toBase64(iv), data: toBase64(new Uint8Array(data)) };
 	}
 
 	async function decrypt(key: CryptoKey, payload: Partial<Encrypted> | null | undefined): Promise<string> {
 		if (!payload?.iv || !payload.data) return '';
 		const plain = await webCrypto().decrypt(
-			{ name: 'AES-GCM', iv: unb64(payload.iv) },
+			{ name: 'AES-GCM', iv: fromBase64(payload.iv) },
 			key,
-			unb64(payload.data)
+			fromBase64(payload.data)
 		);
 		return new TextDecoder().decode(plain);
 	}

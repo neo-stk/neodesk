@@ -3,6 +3,7 @@
  * fields, each `length.value`, with ',' between them and ';' at the end. The
  * length counts Unicode characters.
  */
+import { concat, fromBase64, toBase64 } from '#lib/util/bytes.ts';
 
 /** A Guacamole instruction: the opcode, then its arguments */
 export type GuacamoleInstruction = string[];
@@ -71,11 +72,7 @@ export function encodeInstruction(fields: unknown[]): string {
 
 /** The bytes of a stream; each blob is base64 of its own */
 export function blobBytes(chunks: string[]): Uint8Array<ArrayBuffer> {
-	const parts = chunks.map((chunk) => atob(chunk));
-	const bytes = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-	let at = 0;
-	for (const part of parts) for (let i = 0; i < part.length; i++) bytes[at++] = part.charCodeAt(i);
-	return bytes;
+	return concat(chunks.map(fromBase64));
 }
 
 /** How many bytes of a stream one blob carries: guacd takes no instruction over 32 KB */
@@ -85,7 +82,6 @@ const BLOB_BYTES = 6000;
 export function textBlobs(text: string): string[] {
 	const bytes = new TextEncoder().encode(text);
 	const blobs: string[] = [];
-	for (let i = 0; i < bytes.length; i += BLOB_BYTES)
-		blobs.push(btoa(Array.from(bytes.subarray(i, i + BLOB_BYTES), (b) => String.fromCharCode(b)).join('')));
+	for (let i = 0; i < bytes.length; i += BLOB_BYTES) blobs.push(toBase64(bytes.subarray(i, i + BLOB_BYTES)));
 	return blobs;
 }

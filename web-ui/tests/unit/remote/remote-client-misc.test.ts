@@ -76,7 +76,8 @@ describe('CDAP file download', () => {
 		expect(save).toHaveBeenCalledOnce();
 		const [name, blob] = save.mock.calls[0]!;
 		expect(name).toBe('report.txt');
-		expect(blob).toBeInstanceOf(Blob);
+		expect(await (blob as Blob).text()).toBe('abc');
+		expect(events).toEqual(['file_transfer_start', 'file_transfer_progress', 'file_transfer_complete']);
 	});
 });
 

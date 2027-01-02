@@ -3,6 +3,7 @@
  * Provides bidirectional audio streaming from CDAP devices via WebSocket.
  * Decodes Opus/PCM audio and renders using Web Audio API.
  */
+import { fromBase64, toBase64 } from '#lib/util/bytes.ts';
 import { fieldOf } from './fields.ts';
 import { page } from './page.ts';
 
@@ -217,11 +218,7 @@ function decodeAndPlay(session: CDAPAudioSession, msg: CDAPAudioMessage): void {
 	session._frameCount++;
 
 	try {
-		const raw = atob(String(msg.data));
-		const bytes = new Uint8Array(raw.length);
-		for (let i = 0; i < raw.length; i++) {
-			bytes[i] = raw.charCodeAt(i);
-		}
+		const bytes = fromBase64(String(msg.data));
 
 		if (msg.codec === 'pcm' || session.codec === 'pcm') {
 			playPCMFrame(session, bytes);
@@ -329,12 +326,7 @@ function initMicrophone(session: CDAPAudioSession): void {
 				}
 
 				// Encode to base64
-				const bytes = new Uint8Array(pcm.buffer);
-				let binary = '';
-				for (let i = 0; i < bytes.length; i++) {
-					binary += String.fromCharCode(bytes[i] ?? 0);
-				}
-				const b64 = btoa(binary);
+				const b64 = toBase64(new Uint8Array(pcm.buffer));
 
 				// Send as audio_input
 				if (session.ws && session.ws.readyState === WebSocket.OPEN) {

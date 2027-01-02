@@ -21,6 +21,7 @@
  */
 
 import { blake2b } from '@noble/hashes/blake2.js';
+import { concat } from '#lib/util/bytes.ts';
 import { HYBRID_PUBLIC_KEY_SIZE, hybridEncapsulate, hybridKey } from './hybrid.ts';
 
 export const KX_VERSION_LATEST = 1;
@@ -118,20 +119,14 @@ function deriveSubkey(key: Uint8Array, direction: number, t: KxTranscript): Uint
 	if (t.initiatorPk.length !== 32 || t.responderPk.length !== 32) {
 		throw new Error('key exchange transcript has a public key of the wrong length');
 	}
-	const parts = [
+	const data = concat([
 		SPLIT_CONTEXT,
 		Uint8Array.of(direction),
 		le32(t.advertised),
 		le32(t.picked),
 		t.initiatorPk,
 		t.responderPk
-	];
-	const data = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-	let at = 0;
-	for (const p of parts) {
-		data.set(p, at);
-		at += p.length;
-	}
+	]);
 	return blake2b(data, { key, dkLen: 32 });
 }
 
