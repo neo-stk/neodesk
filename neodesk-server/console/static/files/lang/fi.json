@@ -4621,7 +4621,7 @@
     "note": "Huomautus",
     "operators_hint": "Pilkuilla erotetut käyttäjänimet. Jätä tyhjäksi salliaksesi kaikki operaattorit.",
     "os_details": "Käyttöjärjestelmän kaikki tiedot",
-    "permanent_delete_confirm": "Poistetaanko laite {id} pysyvästi? Tunnus vapautuu eikä toimintoa voi perua.",
+    "permanent_delete_confirm": "Poistetaanko laite {id} pysyvästi? Toimintoa ei voi perua. Vain järjestelmänvalvoja voi antaa sen tunnuksen uudelleen.",
     "permanent_delete_success": "Laite poistettu pysyvästi",
     "permanent_delete_title": "Poista laite pysyvästi",
     "platform": "Alusta",

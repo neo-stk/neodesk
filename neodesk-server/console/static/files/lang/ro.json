@@ -4642,7 +4642,7 @@
     "note": "Notă",
     "operators_hint": "Nume de utilizator separate prin virgulă. Lăsați gol pentru a permite toți operatorii.",
     "os_details": "Detalii complete despre sistem",
-    "permanent_delete_confirm": "Ștergeți permanent dispozitivul {id}? Eliberează ID-ul și nu poate fi anulat.",
+    "permanent_delete_confirm": "Ștergeți permanent dispozitivul {id}? Această acțiune nu poate fi anulată. Doar un administrator îi poate atribui din nou ID-ul.",
     "permanent_delete_success": "Dispozitiv șters permanent",
     "permanent_delete_title": "Șterge permanent dispozitivul",
     "platform": "Platformă",

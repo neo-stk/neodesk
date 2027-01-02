@@ -4621,7 +4621,7 @@
     "note": "Megjegyzés",
     "operators_hint": "Vesszővel elválasztott felhasználónevek. Hagyja üresen az összes operátor engedélyezéséhez.",
     "os_details": "Az operációs rendszer összes adata",
-    "permanent_delete_confirm": "Véglegesen törli az {id} eszközt? Felszabadítja az azonosítót, és nem vonható vissza.",
+    "permanent_delete_confirm": "Véglegesen törli az {id} eszközt? Ezt nem lehet visszavonni. Az azonosítóját csak rendszergazda adhatja ki újra.",
     "permanent_delete_success": "Eszköz véglegesen törölve",
     "permanent_delete_title": "Eszköz végleges törlése",
     "platform": "Platform",

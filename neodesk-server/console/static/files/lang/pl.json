@@ -4657,7 +4657,7 @@
     "note": "Notatka",
     "operators_hint": "Nazwy użytkowników oddzielone przecinkiem. Pozostaw puste aby zezwolić wszystkim.",
     "os_details": "Pełne dane systemu",
-    "permanent_delete_confirm": "Trwale usunąć urządzenie {id}? To zwolni jego ID do ponownego użycia i nie można tego cofnąć.",
+    "permanent_delete_confirm": "Trwale usunąć urządzenie {id}? Tej operacji nie można cofnąć. Jego ID może ponownie przydzielić tylko administrator.",
     "permanent_delete_success": "Urządzenie trwale usunięte",
     "permanent_delete_title": "Trwale usuń urządzenie",
     "platform": "Platforma",

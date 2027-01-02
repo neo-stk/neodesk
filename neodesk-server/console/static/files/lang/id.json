@@ -4621,7 +4621,7 @@
     "note": "Catatan",
     "operators_hint": "Nama pengguna yang dipisahkan koma. Biarkan kosong untuk mengizinkan semua operator.",
     "os_details": "Detail OS lengkap",
-    "permanent_delete_confirm": "Hapus permanen perangkat {id}? ID akan dilepaskan dan tidak dapat dibatalkan.",
+    "permanent_delete_confirm": "Hapus permanen perangkat {id}? Tindakan ini tidak dapat dibatalkan. Hanya administrator yang dapat memberikan ID-nya lagi.",
     "permanent_delete_success": "Perangkat dihapus permanen",
     "permanent_delete_title": "Hapus perangkat permanen",
     "platform": "Platform",

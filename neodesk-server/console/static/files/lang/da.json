@@ -4621,7 +4621,7 @@
     "note": "Note",
     "operators_hint": "Kommaseparerede brugernavne. Lad stå tomt for at tillade alle operatører.",
     "os_details": "Fulde OS-detaljer",
-    "permanent_delete_confirm": "Slet enhed {id} permanent? Det frigiver ID'et og kan ikke fortrydes.",
+    "permanent_delete_confirm": "Slet enhed {id} permanent? Det kan ikke fortrydes. Kun en administrator kan tildele dens ID igen.",
     "permanent_delete_success": "Enhed slettet permanent",
     "permanent_delete_title": "Slet enhed permanent",
     "platform": "Platform",

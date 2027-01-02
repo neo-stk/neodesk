@@ -4615,7 +4615,7 @@
     "note": "备注",
     "operators_hint": "以逗号分隔的用户名。留空则允许所有操作员。",
     "os_details": "完整系统信息",
-    "permanent_delete_confirm": "永久删除设备 {id}？将释放其 ID，且无法撤销。",
+    "permanent_delete_confirm": "永久删除设备 {id}？此操作无法撤销。只有管理员才能再次分配其 ID。",
     "permanent_delete_success": "设备已永久删除",
     "permanent_delete_title": "永久删除设备",
     "platform": "平台",
