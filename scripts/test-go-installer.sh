@@ -478,6 +478,28 @@ test_given_folders_are_used() (
     rm -rf "$TEST_DIR"
 )
 
+# q or Esc in a menu goes back, and a menu without Back says so to its caller.
+# The SSL menu changes nothing then, and not after Enter alone either.
+test_cancel_in_a_menu_goes_back() (
+    load
+    tui_available() { return 0; }
+    tui_select() { TUI_RESULT=""; return 2; }
+    local _menu_items=(One Back) _menu_returns=( 1 0 )
+    menu_choose Title ""
+    [ "$MENU_CHOICE" = 0 ] || fail "q in a menu gives $MENU_CHOICE"
+    _menu_returns=( 1 2 )
+    if menu_choose Title ""; then fail "q in a menu without Back chose $MENU_CHOICE"; fi
+    print_header() { :; }
+    press_enter() { :; }
+    do_configure_reverse_proxy() { fail "q in the SSL menu sets up the reverse proxy"; }
+    confirm() { fail "q in the SSL menu goes on: $1"; }
+    : > "$CONSOLE_PATH/.env"
+    do_configure_ssl > /dev/null
+    tui_available() { return 1; }
+    do_configure_ssl > /dev/null <<< ""
+    rm -rf "$TEST_DIR"
+)
+
 # Where iptables can't add rules (a container without NET_ADMIN) the install
 # goes on and names the ports.
 test_refused_iptables_rules_do_not_end_the_install() (
@@ -3774,6 +3796,7 @@ test_failed_update_puts_the_previous_binary_back
 test_update_on_a_small_disk
 test_kill_stale_processes
 test_given_folders_are_used
+test_cancel_in_a_menu_goes_back
 test_refused_iptables_rules_do_not_end_the_install
 test_failed_rebuild_goes_back
 test_enterprise_tls_keeps_the_client_api_on_http

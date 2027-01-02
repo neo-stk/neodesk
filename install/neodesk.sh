@@ -1311,7 +1311,7 @@ tui_select() {
         printf '%b' "$buf"
 
         # Read a single keypress (with escape-sequence handling)
-        IFS= read -rsn1 key 2>/dev/null
+        IFS= read -rsn1 key 2>/dev/null || key=q
         if [[ "$key" == $'\033' ]]; then
             read -rsn2 -t 0.05 rest 2>/dev/null
             key+="$rest"
@@ -1356,8 +1356,8 @@ ui_panel_header() {
 # Caller must pre-populate two parallel arrays:
 #   _menu_items=( "Label\tDescription" ... )   # what the user sees
 #   _menu_returns=( "1" "2" ... "0" )          # value returned for each entry
-# The chosen value is stored in MENU_CHOICE. On cancel (q/Esc) the LAST entry's
-# value is returned (by convention the final item is "Back"/"Exit").
+# The chosen value is stored in MENU_CHOICE. On cancel (q/Esc) that is 0, the
+# value of the last entry, "Back"; a menu without one returns 1.
 # Uses the arrow-key TUI when available, otherwise a styled numeric menu.
 MENU_CHOICE=""
 menu_choose() {
@@ -1367,12 +1367,12 @@ menu_choose() {
     [ "$last_idx" -lt 0 ] && last_idx=0
 
     if tui_available; then
-        tui_select "$title" "$subtitle" "${_menu_items[@]}"
-        local rc=$?
-        if [ "$rc" -eq 0 ] && [ -n "$TUI_RESULT" ]; then
+        if tui_select "$title" "$subtitle" "${_menu_items[@]}" && [ -n "$TUI_RESULT" ]; then
             MENU_CHOICE="${_menu_returns[$TUI_RESULT]}"
+        elif [ "${_menu_returns[$last_idx]}" = 0 ]; then
+            MENU_CHOICE=0
         else
-            MENU_CHOICE="${_menu_returns[$last_idx]}"
+            return 1
         fi
         return 0
     fi
@@ -4380,7 +4380,8 @@ choose_database_type() {
         $'PostgreSQL (production)\tPooled SQL DB, multi-server / >100 devices / HA'
     )
     local _menu_returns=( 1 2 )
-    menu_choose "Select Database Type" "SQLite is recommended for most installs"
+    menu_choose "Select Database Type" "SQLite is recommended for most installs" \
+        || { print_info "Nothing was installed."; return 1; }
     local db_choice="${MENU_CHOICE:-1}"
     
     case $db_choice in
@@ -4393,7 +4394,7 @@ choose_database_type() {
                 $'An existing database\tOn this or another machine, given as a connection URI'
             )
             local _menu_returns=( 1 2 )
-            menu_choose "PostgreSQL" "Where the database is"
+            menu_choose "PostgreSQL" "Where the database is" || { choose_database_type; return; }
             if [ "${MENU_CHOICE:-1}" = 2 ]; then
                 local pg_uri=""
                 while [ -z "$pg_uri" ]; do
@@ -8791,12 +8792,14 @@ do_configure_ssl() {
         $'Disable SSL\tRevert the console to plain HTTP'
         $'Enterprise TLS\tPanel + signal + relay TLS (API stays HTTP)'
         $'External reverse proxy\tTLS at Caddy/Nginx — console HTTP on localhost'
+        $'Back\tReturn without changes'
     )
-    local _menu_returns=( 1 2 3 4 5 6 )
+    local _menu_returns=( 1 2 3 4 5 6 0 )
     menu_choose "SSL Certificate Configuration" "HTTPS for the console, or TLS at an external reverse proxy"
     local ssl_choice="$MENU_CHOICE"
 
-    case "${ssl_choice:-1}" in
+    case "${ssl_choice:-0}" in
+        0) return ;;
         1)
             echo ""
             read -p "Enter your domain name (e.g., neodesk.example.com): " domain
