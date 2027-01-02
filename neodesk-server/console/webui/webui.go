@@ -90,6 +90,8 @@ type Host struct {
 	secure     func(r *http.Request) bool
 	clientIP   func(r *http.Request) string
 	files      fileSystem
+	// static sends the files of the build
+	static *httpx.Static
 
 	mu   sync.Mutex
 	page *page
@@ -126,6 +128,9 @@ func newHost(opts Options, dir string, files fileSystem) *Host {
 		clientIP:   opts.ClientIP,
 		files:      files,
 	}
+	h.static = httpx.NewStatic(h.dir, httpx.StaticOptions{FS: files, OnError: func(w http.ResponseWriter, r *http.Request, status int, err error) {
+		h.fail(w, r, &httpError{status: status, message: err.Error(), cause: err})
+	}})
 	h.page = h.loadPage()
 	if h.page != nil {
 		h.base, _ = readBase(h.page.html)

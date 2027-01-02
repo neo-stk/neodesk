@@ -3,12 +3,16 @@ package webui
 import (
 	"compress/gzip"
 	"encoding/json"
+	"fmt"
+	"io/fs"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
@@ -163,41 +167,56 @@ func TestStaticTypeMatchesNode(t *testing.T) {
 	vectors := loadHelperVectors(t).ContentType
 	atLeast(t, len(vectors), 400)
 	for _, v := range vectors {
-		if got := staticType(v.Name); got != v.Type {
-			t.Errorf("staticType(%q) = %q, Node gives %q", v.Name, got, v.Type)
+		if got := httpx.StaticContentType(v.Name); got != v.Type {
+			t.Errorf("StaticContentType(%q) = %q, Node gives %q", v.Name, got, v.Type)
 		}
 	}
 }
 
-func TestParseRangeMatchesNode(t *testing.T) {
+// sizedFile is a file of a size, without content.
+type sizedFile struct {
+	fs.FileInfo
+	size int64
+}
+
+func (f sizedFile) Size() int64      { return f.size }
+func (sizedFile) ModTime() time.Time { return time.Unix(1_700_000_000, 0) }
+
+func TestRangesMatchNode(t *testing.T) {
 	vectors := loadHelperVectors(t).Ranges
 	atLeast(t, len(vectors), 2000)
-	kinds := map[string]int{}
+	static := httpx.NewStatic(t.TempDir(), httpx.StaticOptions{})
+	kinds := map[int]int{}
 	for _, v := range vectors {
-		ranges, satisfiable := parseRange(v.Size, v.Header)
-		var code int
-		if json.Unmarshal(v.Result, &code) == nil {
-			// -1: no range lies in the file; -2: not a range header
-			kinds["refused"]++
-			if (code == -1) != !satisfiable || (code == -2) != (satisfiable && ranges == nil) {
-				t.Errorf("parseRange(%d, %q) = %v, %v; Node gives %d", v.Size, v.Header, ranges, satisfiable, code)
+		// -1: no range lies in the file; -2: not a range header. More than
+		// one range gets the whole file, like no range.
+		status, contentRange := http.StatusOK, ""
+		var ranges [][2]int64
+		switch string(v.Result) {
+		case "-1":
+			status, contentRange = http.StatusRequestedRangeNotSatisfiable, fmt.Sprintf("bytes */%d", v.Size)
+		case "-2":
+		default:
+			if err := json.Unmarshal(v.Result, &ranges); err != nil {
+				t.Fatal(err)
 			}
-			continue
+			if len(ranges) == 1 {
+				status, contentRange = http.StatusPartialContent, fmt.Sprintf("bytes %d-%d/%d", ranges[0][0], ranges[0][1], v.Size)
+			}
 		}
-		var want [][2]int64
-		if err := json.Unmarshal(v.Result, &want); err != nil {
-			t.Fatal(err)
+		if !strings.HasPrefix(strings.TrimLeft(v.Header, " "), "bytes=") {
+			continue // the server looks at the ranges of bytes only
 		}
-		kinds["ranges"]++
-		got := make([][2]int64, 0, len(ranges))
-		for _, r := range ranges {
-			got = append(got, [2]int64{r.start, r.end})
+		r := httptest.NewRequest(http.MethodHead, "/file", nil)
+		r.Header.Set("Range", v.Header)
+		w := httptest.NewRecorder()
+		static.Send(w, r, "file", sizedFile{size: v.Size})
+		if w.Code != status || w.Header().Get("Content-Range") != contentRange {
+			t.Errorf("%q of %d bytes: %d %q, Node gives %s", v.Header, v.Size, w.Code, w.Header().Get("Content-Range"), v.Result)
 		}
-		if !satisfiable || !reflect.DeepEqual(got, want) {
-			t.Errorf("parseRange(%d, %q) = %v, %v; Node gives %v", v.Size, v.Header, got, satisfiable, want)
-		}
+		kinds[status]++
 	}
-	if kinds["refused"] < 300 || kinds["ranges"] < 300 {
+	if kinds[http.StatusOK] < 100 || kinds[http.StatusPartialContent] < 300 || kinds[http.StatusRequestedRangeNotSatisfiable] < 300 {
 		t.Errorf("coverage: %v", kinds)
 	}
 }
