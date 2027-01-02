@@ -171,9 +171,6 @@ func (l *line) encode() ([]byte, error) {
 	}
 	l.str("neodesk.event.truncated", "yes")
 	size := len(l.marshal())
-	if l.fixedSize() >= catalogue.MaxLine {
-		return nil, &FinalError{Reason: "the line stays over the limit with every text cut"}
-	}
 	// size follows each cut by arithmetic; the line is written again only
 	// when it should fit
 	for _, p := range l.cutOrder() {
@@ -195,37 +192,6 @@ func (l *line) encode() ([]byte, error) {
 		return nil, &FinalError{Reason: "the line stays over the limit with every text cut"}
 	}
 	return b, nil
-}
-
-// fixedSize is about how long the line is with every text that may be
-// cut at its shortest: the values that are never cut, the numbers, and
-// keepIdentifying bytes of the rest. It is a lower bound; above the
-// limit no cut can help.
-func (l *line) fixedSize() int {
-	n := 0
-	for _, k := range l.leaves {
-		switch {
-		case k.isNum:
-			n += 22
-		case fixed[k.path] || limited(k.path):
-			n += escapedLen(k.s)
-		case !l.givesWay(k.path):
-			n += min(escapedLen(k.s), keepIdentifying)
-		}
-	}
-	return n
-}
-
-func (l *line) givesWay(path string) bool {
-	if strings.HasPrefix(path, "neodesk.device.fields.") {
-		return true
-	}
-	for _, p := range giveWay {
-		if p == path {
-			return true
-		}
-	}
-	return false
 }
 
 type cutStep struct {
