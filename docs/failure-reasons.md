@@ -217,6 +217,14 @@ code and the language files say the same.
 | why | The number of sessions is at the limit of its license. | Die Zahl der Sitzungen hat die Grenze der Lizenz erreicht. |
 | todo | Wait until another session ends, or ask an administrator. | Warte, bis eine andere Sitzung endet, oder frag einen Administrator. |
 
+## `address_busy`
+
+| Part | English | German |
+| --- | --- | --- |
+| what | The server takes no more connections right now. | Der Server nimmt gerade keine weiteren Verbindungen an. |
+| why | As many sessions as it allows from one address are already open. | Es sind schon so viele Sitzungen offen, wie er von einer Adresse zulässt. |
+| todo | Close sessions you don't need, then reconnect. If that isn't enough, ask an administrator to raise the limit. | Schließe Sitzungen, die du nicht brauchst, und verbinde dich dann neu. Reicht das nicht, bitte einen Administrator, die Grenze zu erhöhen. |
+
 ## `billing_blocked`
 
 | Part | English | German |

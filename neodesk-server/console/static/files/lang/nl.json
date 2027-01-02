@@ -5201,6 +5201,11 @@
       "what": "U kunt de bestanden van {name} niet openen.",
       "why": "Uw rol opent alleen bestanden op een apparaat zonder bureaublad, of op een beheerde Mac zolang er niemand is aangemeld. Het apparaat heeft ook een shellgebruiker nodig en moet bestandsoverdracht toestaan.",
       "todo": "Vraag een beheerder om het recht om verbinding te maken met deze computer."
+    },
+    "address_busy": {
+      "what": "De server accepteert op dit moment geen verbindingen meer.",
+      "why": "Er zijn al zoveel sessies open als hij vanaf één adres toestaat.",
+      "todo": "Sluit sessies die je niet nodig hebt en maak opnieuw verbinding. Is dat niet genoeg, vraag dan een beheerder om de limiet te verhogen."
     }
   },
   "file_transfer": {

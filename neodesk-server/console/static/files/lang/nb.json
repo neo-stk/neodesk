@@ -5207,6 +5207,11 @@
       "what": "Du kan ikke åpne filene på {name}.",
       "why": "Rollen din åpner bare filer på en enhet uten skrivebord, eller på en administrert Mac mens ingen er logget på. Enheten må også ha en skallbruker og tillate filoverføring.",
       "todo": "Be en administrator om retten til å koble til denne datamaskinen."
+    },
+    "address_busy": {
+      "what": "Serveren tar ikke imot flere tilkoblinger akkurat nå.",
+      "why": "Det er allerede så mange økter åpne som den tillater fra én adresse.",
+      "todo": "Lukk økter du ikke trenger, og koble til på nytt. Hvis det ikke er nok, kan du be en administrator om å heve grensen."
     }
   },
   "file_transfer": {

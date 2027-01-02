@@ -5247,6 +5247,11 @@
       "what": "Nie możesz otworzyć plików urządzenia {name}.",
       "why": "Twoja rola otwiera pliki tylko na urządzeniu bez pulpitu albo na zarządzanym Macu, dopóki nikt nie jest na nim zalogowany. Urządzenie musi też mieć użytkownika powłoki i zezwalać na przesyłanie plików.",
       "todo": "Poproś administratora o prawo do łączenia się z tym komputerem."
+    },
+    "address_busy": {
+      "what": "Serwer nie przyjmuje teraz kolejnych połączeń.",
+      "why": "Otwartych jest już tyle sesji, na ile serwer pozwala z jednego adresu.",
+      "todo": "Zamknij niepotrzebne sesje i połącz się ponownie. Jeśli to nie wystarczy, poproś administratora o zwiększenie limitu."
     }
   },
   "file_transfer": {

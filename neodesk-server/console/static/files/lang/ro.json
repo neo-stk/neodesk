@@ -5230,6 +5230,11 @@
       "what": "Nu puteți deschide fișierele de pe {name}.",
       "why": "Rolul dvs. deschide fișiere numai pe un dispozitiv fără desktop sau pe un Mac administrat cât timp nimeni nu este conectat la el. Dispozitivul are nevoie și de un utilizator shell și trebuie să permită transferul de fișiere.",
       "todo": "Cereți unui administrator dreptul de a vă conecta la acest computer."
+    },
+    "address_busy": {
+      "what": "Serverul nu mai acceptă conexiuni momentan.",
+      "why": "Sunt deja deschise atâtea sesiuni câte permite de la o singură adresă.",
+      "todo": "Închideți sesiunile de care nu aveți nevoie, apoi reconectați-vă. Dacă nu este suficient, rugați un administrator să mărească limita."
     }
   },
   "file_transfer": {

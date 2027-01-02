@@ -5201,6 +5201,11 @@
       "what": "Non puoi aprire i file di {name}.",
       "why": "Il tuo ruolo apre i file solo su un dispositivo senza desktop, o su un Mac gestito finché nessuno ha effettuato l'accesso. Serve anche un utente della shell e il trasferimento di file deve essere consentito.",
       "todo": "Chiedi a un amministratore il diritto di collegarti a questo computer."
+    },
+    "address_busy": {
+      "what": "Il server non accetta altre connessioni in questo momento.",
+      "why": "Sono già aperte tante sessioni quante ne consente da un solo indirizzo.",
+      "todo": "Chiudi le sessioni che non ti servono, poi ricollegati. Se non basta, chiedi a un amministratore di aumentare il limite."
     }
   },
   "file_transfer": {

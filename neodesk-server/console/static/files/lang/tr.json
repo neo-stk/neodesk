@@ -5207,6 +5207,11 @@
       "what": "{name} dosyalarını açamazsınız.",
       "why": "Rolünüz dosyaları yalnızca masaüstü olmayan bir cihazda veya kimsenin oturum açmadığı yönetilen bir Mac'te açar. Cihazın ayrıca bir kabuk kullanıcısı olmalı ve dosya aktarımına izin vermelidir.",
       "todo": "Bir yöneticiden bu bilgisayara bağlanma hakkı isteyin."
+    },
+    "address_busy": {
+      "what": "Sunucu şu anda daha fazla bağlantı kabul etmiyor.",
+      "why": "Tek bir adresten izin verdiği kadar oturum zaten açık.",
+      "todo": "İhtiyacınız olmayan oturumları kapatın, ardından yeniden bağlanın. Bu yetmezse bir yöneticiden sınırı yükseltmesini isteyin."
     }
   },
   "file_transfer": {

@@ -5201,6 +5201,11 @@
       "what": "Vous ne pouvez pas ouvrir les fichiers de {name}.",
       "why": "Votre rôle n'ouvre les fichiers que sur un appareil sans bureau, ou sur un Mac géré tant que personne n'y a ouvert de session. Il faut aussi un utilisateur du shell et que le transfert de fichiers soit autorisé.",
       "todo": "Demandez à un administrateur le droit de vous connecter à cet ordinateur."
+    },
+    "address_busy": {
+      "what": "Le serveur n'accepte plus de connexions pour le moment.",
+      "why": "Il y a déjà autant de sessions ouvertes qu'il en autorise depuis une même adresse.",
+      "todo": "Fermez les sessions dont vous n'avez pas besoin, puis reconnectez-vous. Si cela ne suffit pas, demandez à un administrateur d'augmenter la limite."
     }
   },
   "file_transfer": {

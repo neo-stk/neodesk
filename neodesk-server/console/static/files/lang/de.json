@@ -5201,6 +5201,11 @@
       "what": "Du kannst die Dateien von {name} nicht öffnen.",
       "why": "Deine Rolle öffnet Dateien nur auf einem Gerät ohne Desktop oder auf einem verwalteten Mac, solange dort niemand angemeldet ist. Es braucht außerdem einen Shell-Benutzer und muss Dateiübertragung erlauben.",
       "todo": "Bitte einen Administrator um das Recht, dich mit diesem Computer zu verbinden."
+    },
+    "address_busy": {
+      "what": "Der Server nimmt gerade keine weiteren Verbindungen an.",
+      "why": "Es sind schon so viele Sitzungen offen, wie er von einer Adresse zulässt.",
+      "todo": "Schließe Sitzungen, die du nicht brauchst, und verbinde dich dann neu. Reicht das nicht, bitte einen Administrator, die Grenze zu erhöhen."
     }
   },
   "file_transfer": {

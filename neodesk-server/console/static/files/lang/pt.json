@@ -5201,6 +5201,11 @@
       "what": "Não pode abrir os arquivos de {name}.",
       "why": "A sua função só abre arquivos num dispositivo sem área de trabalho, ou num Mac gerido enquanto ninguém tiver sessão iniciada. Também precisa de um usuário do shell e tem de permitir a transferência de arquivos.",
       "todo": "Peça a um administrador o direito de se ligar a este computador."
+    },
+    "address_busy": {
+      "what": "O servidor não aceita mais ligações neste momento.",
+      "why": "Já há tantas sessões abertas quantas ele permite a partir de um mesmo endereço.",
+      "todo": "Feche as sessões de que não precisa e volte a ligar-se. Se não bastar, peça a um administrador que aumente o limite."
     }
   },
   "file_transfer": {

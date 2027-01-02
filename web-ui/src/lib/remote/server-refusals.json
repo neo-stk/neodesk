@@ -5,6 +5,8 @@
 	"Billing suspended": "billing_blocked",
 	"Billing blocked": "billing_blocked",
 	"Relay authorization rejected": "relay_refused",
+	"Relay temporarily unavailable": "relay_refused",
+	"Too many connections from your network right now, please try again in a moment": "address_busy",
 	"File transfer is turned off for your account on this server": "feature_off",
 	"Your account opens the files of this computer only as its shell account": "files_not_allowed",
 	"TCP tunnels are turned off for your account on this server": "feature_off",

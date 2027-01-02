@@ -5207,6 +5207,11 @@
       "what": "Anda tidak dapat membuka file {name}.",
       "why": "Peran Anda hanya membuka file di perangkat tanpa desktop, atau di Mac terkelola selama tidak ada yang masuk. Perangkat itu juga memerlukan pengguna shell dan harus mengizinkan transfer file.",
       "todo": "Minta administrator memberi hak untuk terhubung ke komputer ini."
+    },
+    "address_busy": {
+      "what": "Server tidak menerima koneksi lagi saat ini.",
+      "why": "Sesi yang terbuka sudah sebanyak yang diizinkan dari satu alamat.",
+      "todo": "Tutup sesi yang tidak Anda perlukan, lalu sambungkan lagi. Jika belum cukup, minta administrator menaikkan batasnya."
     }
   },
   "file_transfer": {
