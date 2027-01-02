@@ -13,11 +13,10 @@
 	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { beforeNavigate, goto } from '$app/navigation';
-	import { tf } from '#lib/i18n/i18n.svelte.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
 	import { can } from '#lib/state/session.svelte.ts';
-	import { confirm } from '#lib/ui/dialogs.svelte.ts';
+	import { confirmDiscard } from './discard.ts';
 	import { warnOnLeave } from '#lib/ui/form.svelte.ts';
 	import { anyDirty, mayLeave } from '#lib/settings/dirty.ts';
 	import { clearAllReveals, findTarget, highlight, onControlChange, whenPresent } from './reveal.ts';
@@ -116,14 +115,7 @@
 			return;
 		}
 		leaveTo = to;
-		void mayLeave(() =>
-			confirm({
-				title: tf('settings.page.discard_title', 'Discard unsaved changes?'),
-				message: tf('settings.page.discard_message', 'The changes on this page are not saved yet.'),
-				confirmLabel: tf('settings.page.discard_confirm', 'Discard changes'),
-				danger: true
-			})
-		).then((ok) => {
+		void mayLeave(confirmDiscard).then((ok) => {
 			const target = leaveTo;
 			leaveTo = null;
 			if (!ok || !target) return;

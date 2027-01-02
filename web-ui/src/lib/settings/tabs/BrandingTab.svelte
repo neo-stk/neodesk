@@ -134,7 +134,7 @@
 		const file = logoFiles?.[0];
 		logoProblem = '';
 		if (!file) {
-			form.pickLogo(null);
+			form.pickPicture('logo_url', null);
 			return;
 		}
 		const problem = fileProblem(file, LOGO_TYPES, LOGO_MAX);
@@ -142,21 +142,21 @@
 			logoProblem = t(
 				problem === 'size' ? 'branding.logo_image_too_large' : 'branding.logo_image_invalid_type'
 			);
-			form.pickLogo(null);
+			form.pickPicture('logo_url', null);
 			clearFile();
 			return;
 		}
-		form.pickLogo(file);
+		form.pickPicture('logo_url', file);
 	}
 
 	// Discard or a save took the waiting file away: so does the picker
 	$effect(() => {
-		if (!form.pendingLogo) clearFile();
+		if (!form.pending('logo_url')) clearFile();
 	});
 
 	let pendingLogoUrl = $state('');
 	$effect(() => {
-		const file = form.pendingLogo;
+		const file = form.pending('logo_url');
 		if (!file || !file.type.startsWith('image/')) {
 			pendingLogoUrl = '';
 			return;
@@ -555,8 +555,8 @@
 									describedby={f.describedby}
 									onchange={onLogoFile}
 								/>
-								{#if form.pendingLogo}<p class="row-line" id="logo-file-name">
-										{t('settings.appearance.logo_pending', { name: form.pendingLogo.name })}
+								{#if form.pending('logo_url')}<p class="row-line" id="logo-file-name">
+										{t('settings.appearance.logo_pending', { name: form.pending('logo_url')?.name ?? '' })}
 									</p>{/if}
 								{#if form.logoUnfitForClient}<p class="row-line" id="logo-client-unfit">
 										{t('branding.client_logo_unfit', { size: formatBytes(LIMITS.clientLogoBytes) })}

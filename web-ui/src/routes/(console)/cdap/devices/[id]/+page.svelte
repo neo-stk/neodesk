@@ -45,7 +45,6 @@
 		peerOnline,
 		readManifest,
 		severityOf,
-		severityTone,
 		textOf,
 		typeLabel,
 		type LogEntry,
@@ -53,6 +52,7 @@
 		type Widget
 	} from '#lib/devices-area/cdap/model.ts';
 	import { link } from '#lib/nav.ts';
+	import { severityTone } from '#lib/rules/automation.ts';
 	import { onRefresh, setPageTitle } from '#lib/shell/page.svelte.ts';
 	import { openDevice } from '#lib/state/devicePanel.svelte.ts';
 	import { poll } from '#lib/state/live.ts';

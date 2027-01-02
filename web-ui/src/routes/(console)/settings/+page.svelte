@@ -26,7 +26,7 @@
 	import { page } from '$app/state';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { clientMessages } from '#lib/api/client.ts';
-	import { i18n, t, tf } from '#lib/i18n/i18n.svelte.ts';
+	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { base, link } from '#lib/nav.ts';
 	import { redirectTarget } from '#lib/redirects.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
@@ -37,7 +37,7 @@
 	import RowList from '#lib/ui/RowList.svelte';
 	import SearchField from '#lib/ui/SearchField.svelte';
 	import States from '#lib/ui/States.svelte';
-	import { confirm } from '#lib/ui/dialogs.svelte.ts';
+	import { confirmDiscard } from '#lib/settings/discard.ts';
 	import { warnOnLeave } from '#lib/ui/form.svelte.ts';
 	import { anyDirty, mayLeave } from '#lib/settings/dirty.ts';
 	import {
@@ -270,14 +270,7 @@
 			return;
 		}
 		leaveTo = to;
-		void mayLeave(() =>
-			confirm({
-				title: tf('settings.page.discard_title', 'Discard unsaved changes?'),
-				message: tf('settings.page.discard_message', 'The changes on this page are not saved yet.'),
-				confirmLabel: tf('settings.page.discard_confirm', 'Discard changes'),
-				danger: true
-			})
-		).then((ok) => {
+		void mayLeave(confirmDiscard).then((ok) => {
 			const target = leaveTo;
 			leaveTo = null;
 			if (!ok || !target) return;

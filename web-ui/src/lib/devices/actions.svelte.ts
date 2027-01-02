@@ -104,7 +104,7 @@ import { wakeRouteText } from '#lib/util/wake-route.ts';
 import { ask } from './ask.svelte.ts';
 import * as signinApi from '#lib/api/savedSignin.ts';
 import { deviceLabel, isHeadless, isMesh, opensSignedOutShell, watchable, type DeviceLike } from './model.ts';
-import { canRunManagedFleetTask, type PanelDevice } from './panel-logic.ts';
+import { canRunManagedFleetTask, meshOnline, type PanelDevice } from './panel-logic.ts';
 import { newTaskUrl } from '#lib/canvas/fleet.ts';
 import { EXTEND_MINUTES, heldFor, lengthText, refusalText } from '#lib/maintenance/model.ts';
 import { isPhone } from '#lib/remote/capabilities.ts';
@@ -1068,10 +1068,6 @@ export async function deleteRemoteTarget(d: DeviceLike): Promise<boolean> {
 }
 
 /* ── MeshAgent devices ── */
-
-export function meshOnline(d: DeviceLike): boolean {
-	return isMesh(d) && !!(d.mesh_connected || d.online);
-}
 
 export async function openMeshTerminal(d: DeviceLike): Promise<boolean> {
 	if (!meshOnline(d) || !can('mesh.terminal')) return false;

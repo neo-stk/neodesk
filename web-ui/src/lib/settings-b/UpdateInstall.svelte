@@ -61,12 +61,6 @@
 	const o = $derived(run.outcome);
 	const logText = $derived(run.log.join('\n'));
 
-	function reload() {
-		const url = new URL(location.href);
-		url.searchParams.set('_bd_reload', String(Date.now()));
-		location.replace(url.toString());
-	}
-
 	// Errors open the log; a finished restart reloads after 8 s
 	$effect(() => {
 		if (failed) expanded = true;
@@ -78,7 +72,7 @@
 			countdown = (countdown ?? 1) - 1;
 			if (countdown <= 0) {
 				clearInterval(timer);
-				reload();
+				location.reload();
 			}
 		}, 1000);
 		return () => clearInterval(timer);
@@ -213,12 +207,14 @@
 			<Button onclick={close}>{t('updates.modal_close')}</Button>
 			{#if failed}
 				{#if o?.restartTimeout}
-					<Button icon="refresh" onclick={reload}>{t('updates.modal_reload_now')}</Button>
+					<Button icon="refresh" onclick={() => location.reload()}>{t('updates.modal_reload_now')}</Button>
 				{/if}
 				<Button icon="copy" onclick={() => copier.copy(logText)}>{t('updates.log_copy')}</Button>
 				<Button variant="primary" icon="retry" onclick={onretry}>{t('updates.retry_update')}</Button>
 			{:else if run.state === 'success_reload'}
-				<Button variant="primary" icon="refresh" onclick={reload}>{t('updates.modal_reload_now')}</Button>
+				<Button variant="primary" icon="refresh" onclick={() => location.reload()}
+					>{t('updates.modal_reload_now')}</Button
+				>
 			{/if}
 		{/if}
 	{/snippet}
