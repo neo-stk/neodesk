@@ -36,6 +36,13 @@ func newPermissionSet(permissions []string) PermissionSet {
 // super_admin and the older admin.
 func IsSuperAdminRole(role string) bool { return auth.IsSuperAdminRole(role) }
 
+// UnlimitedFormerID reports whether the role may hand on, release or approve an
+// ID another device had: an account that isn't limited to an organization or
+// groups — a super admin or a global admin, as the API server's deviceInScope.
+func UnlimitedFormerID(role string) bool {
+	return auth.IsSuperAdminRole(role) || role == auth.RoleGlobalAdmin
+}
+
 // IsAdminRole reports whether the role is one of the four admin roles the
 // older role checks let through: super_admin, admin, global_admin and
 // server_admin.

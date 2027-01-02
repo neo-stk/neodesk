@@ -731,7 +731,12 @@ func (s *Server) admitOnboardDevice(r *http.Request, dev *onboardDevice, proved 
 	}
 	switch {
 	case existing == nil:
-		if err := s.createPeerFromEnrollment(req, s.remoteIP(r), true); err != nil {
+		if err := s.createPeerFromEnrollment(req, s.remoteIP(r), true, false); errors.Is(err, db.ErrPeerIDFormer) {
+			// The ID is one another device had; a code can't hand it on. The
+			// device is refused like any other the rules keep out, and the code
+			// is not spent, so an administrator releases the ID first.
+			return false, &refusedJoin{reason: "An administrator must approve this device", code: "needs_admin"}
+		} else if err != nil {
 			return false, fmt.Errorf("create device: %w", err)
 		}
 		created = true
@@ -804,7 +809,7 @@ func (s *Server) restartTemporaryDevice(req *EnrollmentRequest, ip string) error
 	if s.peers != nil {
 		s.peers.Remove(req.DeviceID)
 	}
-	return s.createPeerFromEnrollment(req, ip, true)
+	return s.createPeerFromEnrollment(req, ip, true, false)
 }
 
 // handleOnboardRedeem spends one use of a code of the kind. With a

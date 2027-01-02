@@ -114,10 +114,42 @@ func (c *Client) RestorePeer(ctx context.Context, id string) *Object {
 	return c.wrapped(ctx, f2, http.MethodPost, "/peers/"+seg(id)+"/restore")
 }
 
-// ChangePeerID calls POST /api/peers/{oldID}/change-id with {new_id}. W or
-// F2.
-func (c *Client) ChangePeerID(ctx context.Context, oldID, newID string) *Object {
-	return c.wrapped(ctx, f2, http.MethodPost, "/peers/"+seg(oldID)+"/change-id", Body(NewObject("new_id", newID)))
+// ChangePeerID calls POST /api/peers/{oldID}/change-id with {new_id}, and with
+// allow_former_id when allowFormer is set so the server hands on an ID another
+// device had. On success it returns W. On failure it keeps the server's whole
+// error body, not just the message, so the console sees code "former_id" and
+// given_up_at and can ask the operator to confirm before it hands the ID on.
+func (c *Client) ChangePeerID(ctx context.Context, oldID, newID string, allowFormer bool) *Object {
+	body := NewObject("new_id", newID)
+	if allowFormer {
+		body.Set("allow_former_id", true)
+	}
+	data, e := c.data(ctx, http.MethodPost, "/peers/"+seg(oldID)+"/change-id", Body(body))
+	if e != nil {
+		if e.Response != nil {
+			if raw := e.Response.Data(); Truthy(raw) {
+				if o, ok := raw.(*Object); ok && o != nil && o.Has("error") {
+					out := NewObject("success", false, "error", o.Get("error"))
+					if o.Has("code") {
+						out.Set("code", o.Get("code"))
+					}
+					if o.Has("given_up_at") {
+						out.Set("given_up_at", o.Get("given_up_at"))
+					}
+					return out
+				}
+			}
+		}
+		return NewObject("success", false, "error", e.Message)
+	}
+	return wrap(data)
+}
+
+// ReleaseFormerID calls POST /api/peers/{id}/release-former-id: an
+// administrator frees an ID that another device had, so any device may take it
+// again. W or F2.
+func (c *Client) ReleaseFormerID(ctx context.Context, id string) *Object {
+	return c.wrapped(ctx, f2, http.MethodPost, "/peers/"+seg(id)+"/release-former-id")
 }
 
 // UpdatePeer calls PATCH /api/peers/{id} with fields as the body. The API

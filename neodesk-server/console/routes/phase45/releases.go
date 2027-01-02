@@ -376,7 +376,27 @@ func (h *handlers) activate(w http.ResponseWriter, r *http.Request) {
 	}
 	var result *goapi.Object
 	if waiting {
-		result = h.d.GoAPI.ApproveEnrollment(ctx, deviceID, displayName, "standard", "")
+		// Handing on an ID another device had is only for an unlimited account,
+		// and only on a deliberate confirm, as change-id and the approve route do
+		// it (the console decides on the signed-in account, the API is called as
+		// the bridge). Without allow_former_id the activate of a former ID comes
+		// back former_id: a limited account is told an administrator must approve
+		// it, an unlimited one is shown the date and re-activates with the flag.
+		allowFormer := branding.Truthy(field(r, "allow_former_id"))
+		unlimited := access.UnlimitedFormerID(kit.Access(r).Role)
+		result = h.d.GoAPI.ApproveEnrollmentWith(ctx, deviceID, displayName, "standard", "", "", allowFormer && unlimited)
+		if code, _ := result.Get("code").(string); code == "former_id" {
+			if !unlimited {
+				fail(w, r, http.StatusForbidden, kit.T(r, "registrations.former_needs_admin", nil))
+				return
+			}
+			givenUp, _ := result.Get("given_up_at").(string)
+			kit.JSON(w, r, http.StatusConflict, goapi.NewObject(
+				"success", false, "code", "former_id",
+				"given_up_at", givenUp,
+				"error", kit.T(r, "devices.id_former", nil)))
+			return
+		}
 	} else {
 		result = h.d.GoAPI.UpdatePeer(ctx, deviceID, goapi.NewObject("display_name", displayName, "note", displayName))
 	}

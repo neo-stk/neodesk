@@ -87,6 +87,7 @@ func (s *SQLiteDB) Migrate() error {
 		return err
 	}
 	s.clearFormerIDs()
+	s.fillFormerPeerIDs()
 	return nil
 }
 
@@ -165,6 +166,11 @@ func (s *SQLiteDB) migrateSchema() error {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_id_history_old ON id_change_history(old_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_id_history_new ON id_change_history(new_id)`,
+
+		`CREATE TABLE IF NOT EXISTS former_peer_ids (
+			id TEXT PRIMARY KEY,
+			given_up_at TEXT DEFAULT (datetime('now'))
+		)`,
 
 		// Users table (authentication)
 		`CREATE TABLE IF NOT EXISTS users (
@@ -1137,6 +1143,9 @@ func (s *SQLiteDB) GetPeerIDState(id string) (PeerIDState, error) {
 	var deleted bool
 	err := s.db.QueryRow(`SELECT soft_deleted FROM peers WHERE id = ?`, id).Scan(&deleted)
 	if err == sql.ErrNoRows {
+		if former, ferr := s.formerState(id); ferr != nil || former {
+			return PeerIDFormer, ferr
+		}
 		return PeerIDMissing, nil
 	}
 	if err != nil {
@@ -1238,8 +1247,19 @@ func (s *SQLiteDB) GetPeerByUUID(uuid string) (*Peer, error) {
 	return s.GetPeer(ids[0])
 }
 
-// UpsertPeer inserts or updates a peer record.
-func (s *SQLiteDB) UpsertPeer(p *Peer) error {
+// UpsertPeer inserts or updates a peer record. A new row under an ID another
+// device gave up fails with ErrPeerIDFormer: only an administrator gives such
+// an ID out again (UpsertPeerTakingID). Updating an existing device's row (a
+// heartbeat) is always allowed, and costs no former lookup.
+func (s *SQLiteDB) UpsertPeer(p *Peer) error { return s.upsertPeer(p, false) }
+
+// UpsertPeerTakingID is UpsertPeer for a caller allowed to take an ID another
+// device had — an administrator's approval, or a MeshAgent whose ID is derived
+// from its own stable node ID — and clears the reservation in the same step
+// that takes the ID.
+func (s *SQLiteDB) UpsertPeerTakingID(p *Peer) error { return s.upsertPeer(p, true) }
+
+func (s *SQLiteDB) upsertPeer(p *Peer, take bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -1250,20 +1270,39 @@ func (s *SQLiteDB) UpsertPeer(p *Peer) error {
 		SELECT id, ip, ? FROM peers WHERE id = ? AND soft_deleted = 0 AND ip <> '' AND ip <> ?
 		ON CONFLICT (device_id, ip) DO UPDATE SET last_seen = excluded.last_seen`, time.Now().UTC().Format(time.RFC3339), p.ID, p.IP)
 
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
+	}
+	defer tx.Rollback()
+
 	// A device the server doesn't know: what one of before left under the ID
-	// isn't its own
+	// isn't its own.
 	var n int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM peers WHERE id = ?`, p.ID).Scan(&n); err != nil {
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM peers WHERE id = ?`, p.ID).Scan(&n); err != nil {
 		return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
 	}
 	if n == 0 {
-		if err := s.clearForNewDevice(p.ID, p.UUID); err != nil {
+		// An ID another device gave up is given out again only by an
+		// administrator. The early look refuses the usual case cheaply and
+		// clears nothing; the reservation is only cleared after the insert
+		// below, so a failing insert leaves it.
+		if former, err := formerReserved(tx.QueryRow(`SELECT 1 FROM former_peer_ids WHERE id = ?`, p.ID)); err != nil {
+			return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
+		} else if former && !take {
+			return ErrPeerIDFormer
+		}
+		there, err := s.columns(tx)
+		if err != nil {
+			return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
+		}
+		if err := clearForNewDevice(tx, there, p.ID, p.UUID); err != nil {
 			return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
 		}
 	}
 
-	_, err := s.db.Exec(`
-		INSERT INTO peers (id, uuid, pk, ip, user, hostname, os, version, 
+	_, err = tx.Exec(`
+		INSERT INTO peers (id, uuid, pk, ip, user, hostname, os, version,
 		                    status, nat_type, last_online, disabled, note, tags, heartbeat_seq,
 		                    device_type, linked_peer_id, display_name)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -1296,7 +1335,25 @@ func (s *SQLiteDB) UpsertPeer(p *Peer) error {
 	if err != nil {
 		return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
 	}
-	return nil
+
+	// Whenever the insert made a new row (n == 0 under the write lock, so no
+	// other writer could change it meanwhile), the ID must still not be a
+	// former one: look once more and, for a permitted caller, clear the
+	// reservation in this same transaction. A plain caller rolls back with
+	// ErrPeerIDFormer, so a reservation that appeared is kept.
+	if n == 0 {
+		if former, err := formerReserved(tx.QueryRow(`SELECT 1 FROM former_peer_ids WHERE id = ?`, p.ID)); err != nil {
+			return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
+		} else if former {
+			if !take {
+				return ErrPeerIDFormer
+			}
+			if _, err := tx.Exec(`DELETE FROM former_peer_ids WHERE id = ?`, p.ID); err != nil {
+				return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
+			}
+		}
+	}
+	return tx.Commit()
 }
 
 // SetPeerKey replaces a device's signing key and ends what was bound to
@@ -1357,7 +1414,12 @@ func (s *SQLiteDB) DeletePeer(id string) error {
 // HardDeletePeer deletes a device for good, with everything the server and
 // the console keep of it (leftoverStatements). Its device tokens end, and
 // its ID is free. Its tickets, its chat and the like stay for people to read.
-func (s *SQLiteDB) HardDeletePeer(id string) error {
+func (s *SQLiteDB) HardDeletePeer(id string) error { return s.hardDeletePeer(id, false) }
+
+// HardDeletePeerReserving keeps the ID of the deleted device (former_peer_ids).
+func (s *SQLiteDB) HardDeletePeerReserving(id string) error { return s.hardDeletePeer(id, true) }
+
+func (s *SQLiteDB) hardDeletePeer(id string, reserve bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -1371,8 +1433,19 @@ func (s *SQLiteDB) HardDeletePeer(id string) error {
 	if err := sqliteWazuh(tx, wazuhDeviceDeleted, id, time.Now().UTC().Add(-wazuhReportFresh).Format("2006-01-02 15:04:05")); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM peers WHERE id = ?`, id); err != nil {
+	res, err := tx.Exec(`DELETE FROM peers WHERE id = ?`, id)
+	if err != nil {
 		return err
+	}
+	// Reserve the ID only when a device actually held it: deleting an ID that
+	// never had a peers row (a stray call) keeps nothing. A repeat delete finds
+	// no row and leaves the first reservation's time as it was.
+	if reserve {
+		if affected, _ := res.RowsAffected(); affected > 0 {
+			if err := recordFormerID(tx, id, time.Now()); err != nil {
+				return err
+			}
+		}
 	}
 	if err := sqliteEndDeviceTokens(tx, id); err != nil {
 		return err
@@ -2070,6 +2143,12 @@ func (s *SQLiteDB) RestorePeer(id string) error {
 	_, err := s.db.Exec(
 		`UPDATE peers SET soft_deleted = 0, deleted_at = NULL WHERE id = ?`,
 		id)
+	if err != nil {
+		return err
+	}
+	// The device holds its ID again, so it is no longer a former one. A device
+	// in the bin keeps no former row, but a restore clears one defensively.
+	_, err = s.db.Exec(`DELETE FROM former_peer_ids WHERE id = ?`, id)
 	return err
 }
 
@@ -2221,6 +2300,14 @@ func (s *SQLiteDB) ChangePeerID(oldID, newID, reason string) error {
 		`INSERT INTO id_change_history (old_id, new_id, reason) VALUES (?, ?, ?)`,
 		oldID, newID, reason); err != nil {
 		return fmt.Errorf("db: ChangePeerID history: %w", err)
+	}
+
+	// The old ID is now another device's former ID; the new one is in use
+	if err := recordFormerID(tx, oldID, time.Now()); err != nil {
+		return fmt.Errorf("db: ChangePeerID record former: %w", err)
+	}
+	if err := clearFormerID(tx, newID); err != nil {
+		return fmt.Errorf("db: ChangePeerID clear former: %w", err)
 	}
 
 	return tx.Commit()

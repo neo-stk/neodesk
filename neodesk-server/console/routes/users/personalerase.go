@@ -144,6 +144,8 @@ func anonymise(ctx context.Context, q store.Querier, p person) (erased, []string
 		return out, nil, err
 	}
 	out.OtherRecords += n
+	// A former ID row holds only the ID and the time it was given up, nothing
+	// that fingerprints the person's machine, so there is nothing to strip here.
 	if p.Email != "" {
 		n, err := c.exec(ctx, "email_notification_log", []string{"recipient"},
 			`UPDATE email_notification_log SET recipient = ? WHERE `+store.FoldCaseSQL(q.Dialect(), `recipient`)+` = `+store.FoldCaseSQL(q.Dialect(), `?`), erasedName, p.Email)

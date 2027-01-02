@@ -17,7 +17,7 @@ var (
 	// aboutTarget: the target is a device
 	aboutTarget = sets.Of[Action](
 		ActionPeerBanned, ActionPeerUnbanned, ActionPeerDeleted, ActionPeerRevoked, ActionPeerRestored,
-		ActionPeerUpdated, ActionPeerIDChanged, ActionPeerTagsUpdated, ActionConnectionModeChanged,
+		ActionPeerUpdated, ActionPeerIDChanged, ActionPeerFormerIDReleased, ActionPeerTagsUpdated, ActionConnectionModeChanged,
 		ActionPeerRegistrationRejected, ActionConnectionDenied, ActionConnectionAllowed,
 		ActionTelemetryCommandQueued, ActionFleetScanRequested,
 		ActionOrgPeerCredentialSet, ActionOrgPeerCredentialClear, ActionOrgPeerCredentialFetch,

@@ -1697,6 +1697,7 @@ direct-http	POST /api/peers/{id}/connection-mode	api/connection_mode_handlers	de
 direct-http	POST /api/peers/{id}/device-password/answer	api/device_passwords	device
 direct-http	POST /api/peers/{id}/device-password/reveal	api/device_passwords	device
 direct-http	POST /api/peers/{id}/exec	api/mesh_handlers	device
+direct-http	POST /api/peers/{id}/release-former-id	api/server	device
 direct-http	POST /api/peers/{id}/response	api/response_routes	device
 direct-http	POST /api/peers/{id}/response/{actionId}/cancel	api/response_routes	device
 direct-http	POST /api/peers/{id}/restore	api/server	device

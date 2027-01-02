@@ -7397,7 +7397,7 @@
     }
    },
    "status": 400,
-   "answer": "{\"success\":false,\"error\":\"This ID belongs to a deleted device. Restore that device or permanently delete it to release the ID for reuse.\"}",
+   "answer": "{\"success\":false,\"error\":\"This ID belongs to a deleted device. Restore that device, or permanently delete it first.\"}",
    "extra": {
     "calls": [
      "GET /api/peers/A1001",
@@ -7474,7 +7474,7 @@
     }
    },
    "status": 400,
-   "answer": "{\"success\":false,\"error\":\"This ID belongs to a deleted device. Restore that device or permanently delete it to release the ID for reuse.\"}",
+   "answer": "{\"success\":false,\"error\":\"This ID belongs to a deleted device. Restore that device, or permanently delete it first.\"}",
    "extra": {
     "calls": [
      "GET /api/peers/A1001",

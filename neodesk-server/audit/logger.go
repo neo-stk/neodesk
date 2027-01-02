@@ -29,6 +29,9 @@ const (
 	ActionPeerRestored          Action = "peer_restored"
 	ActionPeerUpdated           Action = "peer_updated"
 	ActionPeerIDChanged         Action = "peer_id_changed"
+	// ActionPeerFormerIDReleased is logged when an administrator frees an ID
+	// that another device had, so any device may take it again.
+	ActionPeerFormerIDReleased  Action = "peer_former_id_released"
 	ActionPeerTagsUpdated       Action = "peer_tags_updated"
 	ActionConnectionModeChanged Action = "connection_mode_changed"
 	// ActionEnrollmentPending is logged when an unknown device is placed into

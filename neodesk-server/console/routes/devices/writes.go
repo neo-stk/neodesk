@@ -357,6 +357,13 @@ func (h *handlers) unban(w http.ResponseWriter, r *http.Request) {
 
 var newIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
+// unlimitedFormerID reports whether the signed-in account may hand on or free
+// an ID another device had: a super admin or a global admin, not limited to an
+// organization or groups, as the API server's deviceInScope.
+func unlimitedFormerID(r *http.Request) bool {
+	return access.UnlimitedFormerID(kit.Access(r).Role)
+}
+
 // changeID answers POST /api/devices/{id}/change-id with {new_id}: text of
 // 6 to 16 letters, digits, - and _, not taken by a device, also not by a
 // deleted one. Anything but text is refused like an id of the wrong
@@ -389,8 +396,31 @@ func (h *handlers) changeID(w http.ResponseWriter, r *http.Request) {
 		kit.FailKey(w, r, http.StatusBadRequest, "devices.id_reserved_deleted")
 		return
 	}
-	result := h.backend.ChangePeerID(ctx, oldID, newID)
+	// Handing on an ID another device had is only for an account that isn't
+	// limited to an organization or groups. The console calls the API with the
+	// bridge identity, so the check is made here on the signed-in account, not
+	// left to the API's own.
+	allowFormer, _ := value(r, "allow_former_id").(bool)
+	unlimited := unlimitedFormerID(r)
+	result := h.backend.ChangePeerID(ctx, oldID, newID, allowFormer && unlimited)
 	if !result.Bool("success") {
+		// An ID that another device had is handed on only on the operator's
+		// confirmation. The dialog shows when the ID was given up; a second
+		// call with allow_former_id then hands it on. A limited account gets the
+		// plain "already exists", without the date.
+		if code, _ := result.Get("code").(string); code == "former_id" {
+			if !unlimited {
+				kit.FailKey(w, r, http.StatusBadRequest, "devices.id_exists")
+				return
+			}
+			givenUp, _ := result.Get("given_up_at").(string)
+			answer(w, r, http.StatusConflict, formerNotice{
+				Code:      "former_id",
+				GivenUpAt: givenUp,
+				Error:     kit.T(r, "devices.id_former", nil),
+			})
+			return
+		}
 		message, err := changeIDError(r, result.Get("error"))
 		if err != nil {
 			kit.ServerError(w, r, h.log, "Change ID error:", err)
@@ -401,6 +431,36 @@ func (h *handlers) changeID(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := h.d.LogAction(kit.ForDevice(r, newID), "device_id_changed", "Device ID changed from "+oldID+" to "+newID); err != nil {
 		kit.ServerError(w, r, h.log, "Change ID error:", err)
+		return
+	}
+	answer(w, r, http.StatusOK, done{Success: true})
+}
+
+// releaseFormerID answers POST /api/devices/{id}/release-former-id: an
+// administrator frees an ID that another device had, so any device may take it
+// again. Only an administrator releases it.
+func (h *handlers) releaseFormerID(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id := r.PathValue("id")
+	// Only an account that isn't limited to an organization or groups may free
+	// an ID another device had. Checked here on the signed-in account, because
+	// the console calls the API with the bridge identity.
+	if !unlimitedFormerID(r) {
+		kit.Fail(w, r, http.StatusForbidden, kit.T(r, "devices.release_former_forbidden", nil))
+		return
+	}
+	result := h.backend.ReleaseFormerID(ctx, id)
+	if !result.Bool("success") {
+		message, err := text(result.Get("error"))
+		if err != nil || message == "" {
+			answer(w, r, http.StatusBadRequest, failure{Error: kit.T(r, "devices.release_former_failed", nil)})
+			return
+		}
+		answer(w, r, http.StatusBadRequest, failure{Error: message})
+		return
+	}
+	if err := h.d.LogAction(kit.ForDevice(r, id), "device_former_id_released", "Released ID "+id+" that another device had"); err != nil {
+		kit.ServerError(w, r, h.log, "Release former ID error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, done{Success: true})

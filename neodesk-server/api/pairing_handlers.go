@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 const (
@@ -711,7 +712,33 @@ func (s *Server) enrollPairedDevice(r *http.Request, req *EnrollmentRequest) Enr
 		}
 	}
 
-	if err := s.createPeerFromEnrollment(req, s.remoteIP(r), true); err != nil {
+	if err := s.createPeerFromEnrollment(req, s.remoteIP(r), true, false); errors.Is(err, db.ErrPeerIDFormer) {
+		// The ID is one another device had: it waits for approval like any
+		// other new device. The pairing code was already spent above, as in the
+		// managed branch, so waiting costs nothing more; a full or conflicting
+		// queue is answered the same way as there.
+		news, serr := s.storePendingDevice(req, s.remoteIP(r))
+		if errors.Is(serr, errWaitingFull) {
+			return EnrollmentResponse{
+				Status: "rejected", DeviceID: req.DeviceID, Error: errWaitingFull.Error(),
+				Message: "Too many computers wait for approval on this server",
+			}
+		} else if errors.Is(serr, errWaitingUnread) {
+			return unchecked(serr)
+		} else if serr != nil {
+			return EnrollmentResponse{
+				Status: "rejected", DeviceID: req.DeviceID, Error: "identity_conflict",
+				Message: "Device ID is already pending for a different machine",
+			}
+		}
+		if news {
+			s.announceWaiting(req, s.remoteIP(r))
+		}
+		return EnrollmentResponse{
+			Status: "pending", DeviceID: req.DeviceID, HeartbeatSec: 5,
+			Message: "Waiting for operator approval",
+		}
+	} else if err != nil {
 		return EnrollmentResponse{
 			Status: "rejected", DeviceID: req.DeviceID, Message: "Failed to enroll device",
 		}

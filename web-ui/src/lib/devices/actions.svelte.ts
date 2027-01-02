@@ -91,6 +91,7 @@ import * as maintenanceApi from '#lib/api/maintenance.ts';
 import type { RemoteTargetInput } from '#lib/api/remoteTargets.ts';
 import { goto } from '$app/navigation';
 import { t, tf } from '#lib/i18n/i18n.svelte.ts';
+import { formatDateTime } from '#lib/i18n/format.ts';
 import { link } from '#lib/nav.ts';
 import { sessionPath, standalonePath } from '#lib/remote/console-sessions.svelte.ts';
 import { can, canWrite } from '#lib/state/session.svelte.ts';
@@ -912,9 +913,42 @@ export async function changeId(d: DeviceLike): Promise<string | null> {
 		devicesChanged(d.id);
 		return newId;
 	} catch (err) {
+		// The ID was another device's: only an administrator hands it on, so ask
+		// before the change goes through with allow_former_id.
+		if (err instanceof ApiError && err.code === 'former_id') {
+			const when = formerGivenUpText(err.data);
+			const handOn = await confirm({
+				title: t('devices.change_id_title'),
+				message: when
+					? t('devices.id_former_warn', { date: when })
+					: t('devices.id_former_warn_nodate'),
+				confirmLabel: t('devices.id_former_confirm'),
+				danger: true
+			});
+			if (!handOn) return null;
+			try {
+				await devicesApi.changeDeviceId(d.id, newId, true);
+				toast.success(t('devices.change_id_success'));
+				closeIfOpen(d.id);
+				devicesChanged(d.id);
+				return newId;
+			} catch (err2) {
+				fail(err2, 'errors.change_id_failed');
+				return null;
+			}
+		}
 		fail(err, 'errors.change_id_failed');
 		return null;
 	}
+}
+
+/** The "given up at" time from a former_id error body, formatted, or '' */
+function formerGivenUpText(data: unknown): string {
+	const at =
+		data && typeof data === 'object' ? (data as { given_up_at?: unknown }).given_up_at : undefined;
+	if (typeof at !== 'string' || at === '') return '';
+	const ms = Date.parse(at);
+	return Number.isNaN(ms) ? '' : formatDateTime(ms);
 }
 
 /** Ends every device token of the device; it gets a new one the next time it checks in */

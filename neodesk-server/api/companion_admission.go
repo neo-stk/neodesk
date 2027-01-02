@@ -167,9 +167,15 @@ func (s *Server) answerAdmission(w http.ResponseWriter, req *EnrollmentRequest, 
 	req.Tags = place.tags
 	rec, ok := s.spendCompanionAdmission(admission)
 	if ok {
-		if err := s.createPeerFromEnrollment(req, clientIP, true); errors.Is(err, db.ErrPeerIDSoftDeleted) {
+		if err := s.createPeerFromEnrollment(req, clientIP, true, false); errors.Is(err, db.ErrPeerIDSoftDeleted) {
 			log.Printf("[API] Failed to enroll %s by quick support admission: %v", req.DeviceID, err)
 			ok = false
+		} else if errors.Is(err, db.ErrPeerIDFormer) {
+			// The ID is one another device had: it waits for approval and the
+			// admission is given back, so it is not used up.
+			s.giveBackCompanionAdmission(admission, rec)
+			s.enqueueWaiting(w, req, clientIP)
+			return
 		} else if err != nil {
 			s.giveBackCompanionAdmission(admission, rec)
 			enrollmentUnchecked(w, req.DeviceID, err)

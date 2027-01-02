@@ -97,6 +97,7 @@ func Register(d *kit.Deps) {
 	r.Post("/api/devices/{id}/response", h.takeResponse, d.RequireAuth, view)
 	r.Post("/api/devices/{id}/response/{actionId}/cancel", h.cancelResponse, d.RequireAuth, view)
 	r.Post("/api/devices/{id}/change-id", h.changeID, d.RequireAuth, d.RequirePermission("device.change_id"))
+	r.Post("/api/devices/{id}/release-former-id", h.releaseFormerID, d.RequireAuth, d.RequirePermission("device.change_id"))
 	r.Post("/api/devices/{id}/device-token", h.issueDeviceToken, d.RequireAuth, edit)
 	r.Put("/api/devices/{id}/tags", h.setTags, d.RequireAuth, edit)
 	r.Post("/api/devices/bulk-delete", h.bulkDelete, d.RequireAuth, d.RequirePermission("device.delete"))
@@ -199,6 +200,16 @@ type done struct {
 type failure struct {
 	Success bool `json:"success"`
 	Error   any  `json:"error"`
+}
+
+// formerNotice answers the change-ID dialog when the new ID was another
+// device's until given_up_at: the operator confirms, then the dialog calls
+// again with allow_former_id to hand the ID on.
+type formerNotice struct {
+	Success   bool   `json:"success"`
+	Code      string `json:"code"`
+	GivenUpAt string `json:"given_up_at,omitempty"`
+	Error     any    `json:"error"`
 }
 
 // withData is {"success":true,"data":...}.

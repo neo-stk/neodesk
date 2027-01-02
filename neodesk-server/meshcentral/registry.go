@@ -37,7 +37,11 @@ func (g *Gateway) registerAgent(ac *AgentConn) (string, error) {
 		OS:         "mesh",
 		Version:    g.assets.Version,
 	}
-	if err := g.db.UpsertPeer(peer); err != nil {
+	// A mesh device ID is derived from the agent's stable node ID, so only the
+	// same computer can present a given mesh ID; it may take the ID back even
+	// when it is a former one, and UpsertPeerTakingID clears the reservation in
+	// the same step.
+	if err := g.db.UpsertPeerTakingID(peer); err != nil {
 		return "", err
 	}
 	g.db.SetConfig("mesh_node_id_"+peerID, ac.meshNodeID)

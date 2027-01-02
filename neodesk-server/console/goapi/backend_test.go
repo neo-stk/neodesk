@@ -386,7 +386,7 @@ func TestBackendPassesThrough(t *testing.T) {
 		{"RestoreDevice", func() { b.RestoreDevice(ctx, "P1") }, "POST /api/peers/P1/restore", ""},
 		{"SetBanStatus on", func() { b.SetBanStatus(ctx, "P1", true, "why") }, "POST /api/peers/P1/ban", `{"reason":"why"}`},
 		{"SetBanStatus off", func() { b.SetBanStatus(ctx, "P1", false, "why") }, "POST /api/peers/P1/unban", ""},
-		{"ChangePeerID", func() { b.ChangePeerID(ctx, "P1", "P2") }, "POST /api/peers/P1/change-id", `{"new_id":"P2"}`},
+		{"ChangePeerID", func() { b.ChangePeerID(ctx, "P1", "P2", false) }, "POST /api/peers/P1/change-id", `{"new_id":"P2"}`},
 		{"SetPeerTags", func() { b.SetPeerTags(ctx, "P1", "a,b") }, "PUT /api/peers/P1/tags", `{"tags":["a","b"]}`},
 	}
 	for _, c := range calls {

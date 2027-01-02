@@ -3240,6 +3240,25 @@
      "help": "the new ID",
      "required": true,
      "field": "new_id"
+    },
+    {
+     "name": "allow-former-id",
+     "in": "body",
+     "type": "bool",
+     "help": "hand on an ID that another device had and gave up",
+     "field": "allow_former_id"
+    }
+   ],
+   "permission": "device.change_id"
+  },
+  {
+   "name": "devices release-former-id",
+   "summary": "Free an ID that another device had, so any device may take it again.",
+   "route": "POST /api/devices/{id}/release-former-id",
+   "args": [
+    {
+     "name": "id",
+     "help": "The device ID another device had"
     }
    ],
    "permission": "device.change_id"

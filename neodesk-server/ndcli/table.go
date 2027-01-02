@@ -179,7 +179,7 @@ var changesAccess = regexp.MustCompile(`^/api/(` + strings.Join([]string{
 	`guest/access-links`, `mesh/devices/[^/]+/(share|group)`, `address-books/[^/]+/members`,
 	`enrollment/approve`, `registrations/[^/]+/approve`, `companion-pairing/activate`, `sites/[^/]+/enrollment-tokens`,
 	`onboard/(invites|service-keys/approve|devices/[^/]+/approve-key)`, `device-passwords`, `device-password-policies`,
-	`devices/[^/]+/(access-policy|change-id|connection-mode|device-token|folder|groups|password|response|shell-user|signin|site|unban|unblock)`,
+	`devices/[^/]+/(access-policy|change-id|release-former-id|connection-mode|device-token|folder|groups|password|response|shell-user|signin|site|unban|unblock)`,
 	`device-groups`, `folders/[^/]+/(devices|site)`, `dataguard/policies`, `automation/response/fence`,
 }, `|`) + `)(/|$)`)
 

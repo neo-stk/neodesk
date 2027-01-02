@@ -67,7 +67,11 @@ export const PendingEnrollment = v.object({
 	created_at: Text,
 	blocked: Bool,
 	/** The fingerprint of the key a Mac's background service waits with */
-	service_key: v.optional(v.string(), '')
+	service_key: v.optional(v.string(), ''),
+	/** Set when this ID was another device's until then: approving hands the ID on */
+	former_until: v.optional(v.string(), ''),
+	/** Set for an account that may not hand the ID on: only that an admin must approve it */
+	former_needs_admin: v.optional(v.boolean(), false)
 });
 export type PendingEnrollment = v.InferOutput<typeof PendingEnrollment>;
 
@@ -152,6 +156,8 @@ export interface ApproveInput {
 	service_key?: string;
 	/** LAN requests only: the approver confirmed that the request's ID is meant to be the existing device */
 	confirm_existing_device?: boolean;
+	/** The approver confirmed handing on an ID another device had (former_id) */
+	allow_former_id?: boolean;
 }
 
 const Result = v.looseObject({ success: v.optional(v.boolean()), error: v.optional(v.unknown()) });

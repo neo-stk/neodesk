@@ -77,6 +77,13 @@ func (k keepsLinked) HardDeletePeer(id string) error {
 	return k.Database.HardDeletePeer(id)
 }
 
+func (k keepsLinked) HardDeletePeerReserving(id string) error {
+	if err := k.refused("hard delete", id); err != nil {
+		return err
+	}
+	return k.Database.HardDeletePeerReserving(id)
+}
+
 func (k keepsLinked) BanPeer(id, reason string) error {
 	if err := k.refused("ban", id); err != nil {
 		return err

@@ -242,6 +242,8 @@ export interface Activation {
 	display_name: string;
 	/** 0 for no folder */
 	folder_id: number;
+	/** The approver confirmed handing on an ID another device had (former_id) */
+	allow_former_id?: boolean;
 }
 
 /** Approves the waiting Companion (or renames it when it is already in), and puts it in a folder */
