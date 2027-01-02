@@ -49,13 +49,10 @@ type rule struct {
 	weekday    string
 }
 
-// correlationRules are the active correlation rules of the catalogue.
+// correlationRules are the correlation rules of the catalogue.
 func correlationRules() []rule {
 	var out []rule
 	for _, c := range catalogue.Correlations() {
-		if !c.Active() {
-			continue
-		}
 		parents, _ := catalogue.Resolve(c.On)
 		r := rule{offset: c.Offset, parent: catalogue.NoParent, level: c.Level, description: "NeoDesk: " + c.Description,
 			groups: c.Groups, compliance: c.Compliance, mitre: c.MITRE, correlation: true, parents: parents,
@@ -65,8 +62,6 @@ func correlationRules() []rule {
 		switch {
 		case c.FollowsGroup != "":
 			r.matchedGroup = c.FollowsGroup
-		case c.After != catalogue.NoParent:
-			r.matchedSID = c.After
 		case c.CountGroup != "":
 			r.matchedGroup = c.CountGroup
 		case len(c.Counts) > 0:

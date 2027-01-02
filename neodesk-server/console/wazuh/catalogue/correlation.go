@@ -74,8 +74,8 @@ type Constant struct {
 }
 
 // CorrelationRow is a rule over several events: Wazuh counts earlier
-// events (Frequency and CountGroup, or After), or looks a field up in a
-// list, or checks the manager's clock.
+// events (Frequency and CountGroup, or FollowsGroup), or looks a field up
+// in a list, or checks the manager's clock.
 type CorrelationRow struct {
 	// Offset is the rule id minus the base, in CorrelationBlock, given
 	// once like every offset.
@@ -107,10 +107,6 @@ type CorrelationRow struct {
 	// rows here unless they have it already.
 	Counts     []Ref
 	CountGroup string
-	// After is the offset of the rule of the pack that must have fired
-	// within Timeframe before (if_matched_sid): a correlation rule, or the
-	// row Follows names; NoParent when none.
-	After int
 	// FollowsGroup, when set, is a group one of whose rules must have
 	// raised an alert on the same Wazuh agent within Timeframe before
 	// (if_matched_group): SessionLetInGroup for the rules that follow a
@@ -133,7 +129,7 @@ type CorrelationRow struct {
 	// file (DecodedFields).
 	Endpoint bool
 	// Timeframe is the window in seconds of Frequency, CountGroup or
-	// After.
+	// FollowsGroup.
 	Timeframe int
 	// Same are fields the counted events share with the current one,
 	// Different fields each of them has another value in.
@@ -156,14 +152,7 @@ type CorrelationRow struct {
 	// queue as agents' events (contrib/wazuh/endpoint.py), not logtest:
 	// logtest can't decode Windows events.
 	Queue bool
-	// Pending lists the rows of On and Counts that have no rule yet. A
-	// pending rule is in the ledger but not in the pack.
-	Pending []Ref
 }
-
-// Active reports whether the pack writes the rule: every row it hangs on
-// and counts has a rule.
-func (c CorrelationRow) Active() bool { return len(c.Pending) == 0 }
 
 // Sequence is a test of a correlation rule: events sent in order through
 // one logtest session, each with the rule it must raise.
@@ -351,7 +340,7 @@ var correlationRows = []CorrelationRow{
 		Groups:    []string{"authentication_failures"},
 		On:        []Ref{evTree("signin.failed"), evTree("signin.blocked"), evTree("signin.second_factor_failed")},
 		Frequency: failedSignIns, Counts: signInFailures, CountGroup: "authentication_failed", Timeframe: failedSignInWindow,
-		Same: []string{"neodesk.actor.ip", instance}, After: NoParent,
+		Same:     []string{"neodesk.actor.ip", instance},
 		Patterns: []FieldPattern{{Field: "neodesk.actor.ip", Pattern: nonEmpty}},
 		Constants: []Constant{
 			{"failed sign-ins", fmt.Sprint(failedSignIns), "more than a person mistyping a password a few times, and below NeoDesk's own limits (10 per account and address, 30 per address in 15 minutes), so Wazuh sees the attempt while NeoDesk still lets it through"},
@@ -366,7 +355,7 @@ var correlationRows = []CorrelationRow{
 		Groups:    []string{"authentication_success"},
 		On:        []Ref{evTree("signin.succeeded")},
 		Frequency: failedSignIns, Counts: signInFailures, CountGroup: "authentication_failed", Timeframe: successAfterWindow,
-		Same: []string{"neodesk.actor.ip", instance}, After: NoParent,
+		Same:     []string{"neodesk.actor.ip", instance},
 		Patterns: []FieldPattern{{Field: "neodesk.actor.ip", Pattern: nonEmpty}},
 		Constants: []Constant{
 			{"failed sign-ins before it", fmt.Sprint(failedSignIns - 1), "the sign-in and the five failures before it make the six of rule 900"},
@@ -380,7 +369,7 @@ var correlationRows = []CorrelationRow{
 		Description: "Many devices deleted or banned by one account (a bulk delete counts once)", Compliance: tDevice,
 		On:        removals,
 		Frequency: removedDevices, Counts: removals, CountGroup: "neodesk_device_removal", Timeframe: removedDevicesWindow,
-		Same: []string{"neodesk.actor.id", instance}, After: NoParent,
+		Same: []string{"neodesk.actor.id", instance},
 		Constants: []Constant{
 			{"deletions and bans", fmt.Sprint(removedDevices), "more than cleaning up a few old devices by hand"},
 			{"time frame", fmt.Sprint(removedDevicesWindow, " s"), "an account removing many devices at once"},
@@ -393,7 +382,7 @@ var correlationRows = []CorrelationRow{
 		Description: "Remote session outside working hours to a device used only in them",
 		On:          []Ref{ev("session.started")},
 		Lists:       []ListCheck{{Field: "neodesk.device.id", List: ListWorkHours, Lookup: MatchKey}},
-		Time:        workHours, After: NoParent,
+		Time:        workHours,
 		Constants: []Constant{
 			{"working hours", "07:00 to 19:00", "a working day with room at both ends, on the Wazuh manager's clock and time zone; Wazuh counts both ends as inside, so 19:01 is the first minute outside"},
 		},
@@ -405,7 +394,7 @@ var correlationRows = []CorrelationRow{
 		Description: "Remote session on a weekend to a device used only in working hours",
 		On:          []Ref{ev("session.started")},
 		Lists:       []ListCheck{{Field: "neodesk.device.id", List: ListWorkHours, Lookup: MatchKey}},
-		Weekday:     weekend, After: NoParent,
+		Weekday:     weekend,
 		Constants: []Constant{
 			{"working days", "Monday to Friday", "Wazuh's weekday option, on the manager's clock"},
 		},
@@ -417,7 +406,6 @@ var correlationRows = []CorrelationRow{
 		Description: "Remote session to a critical device",
 		On:          []Ref{ev("session.started")},
 		Lists:       []ListCheck{{Field: "neodesk.device.id", List: ListCriticalDevices, Lookup: MatchKey}},
-		After:       NoParent,
 		Catches:     "Every session to a device in neodesk-critical-devices, the device group the connection names.",
 		Misses:      "Nothing while the list is empty. For a device also in neodesk-work-hours it answers outside working hours too: its level is higher than rules 904 and 905.",
 	},
@@ -426,7 +414,7 @@ var correlationRows = []CorrelationRow{
 		Description: "Two different audit entries with the same sequence number: check the audit log",
 		On:          auditChain, OnGroup: "neodesk_audit_chain",
 		Frequency: 2, Counts: auditChain, CountGroup: "neodesk_audit_chain", Timeframe: auditReuseWindow,
-		Same: []string{"neodesk.audit.seq", "neodesk.server.url", instance}, Different: []string{"neodesk.audit.hash"}, After: NoParent,
+		Same: []string{"neodesk.audit.seq", "neodesk.server.url", instance}, Different: []string{"neodesk.audit.hash"},
 		Constants: []Constant{
 			{"time frame", fmt.Sprint(auditReuseWindow, " s"), "a database put back to a backup of the same working day; Wazuh keeps every audit entry of the window in memory"},
 		},
@@ -444,7 +432,6 @@ var correlationRows = []CorrelationRow{
 			{Field: "integration", List: ListServers, Lookup: MatchKey},
 			{Field: "neodesk_hosts.rendezvous", List: ListServers, Lookup: NotMatchKey},
 		},
-		After:   NoParent,
 		Catches: "A NeoDesk or RustDesk-family client that reached the device through an ID server of someone else: the device's own audit file names the ID server that brought the session, and it isn't one of the hosts in neodesk-servers. The device decoder takes the host without its port.",
 		Misses:  "Nothing while neodesk-servers lacks the line neodesk:maintained: an empty list would make every session unknown, so the rule stays quiet until someone keeps the list. Direct sessions to the device's own port name no server: rules 916 and 917 show them. A line from syslog or another file than the device audit file raises no device rule, so none of these.",
 	},
@@ -456,14 +443,13 @@ var correlationRows = []CorrelationRow{
 			{Field: "integration", List: ListServers, Lookup: MatchKey},
 			{Field: "neodesk_hosts.relay", List: ListServers, Lookup: NotMatchKey},
 		},
-		After:   NoParent,
 		Catches: "A relayed session whose relay isn't one of the hosts in neodesk-servers, also when the ID server is: someone else's relay sees the session's traffic. When the ID server is unknown too, rule 908 answers.",
 		Misses:  "Nothing while neodesk-servers lacks the line neodesk:maintained. Peer-to-peer and direct sessions use no relay.",
 	},
 	{
 		Offset: 910, Key: "device.admin_after_session", Category: Device, Level: 13, Endpoint: true,
 		Description: "A member added to the Administrators group of a Windows device soon after a session let in there", MITRE: []string{"T1098"}, Compliance: tPrivilege,
-		Stock: []int{60154}, FollowsGroup: SessionLetInGroup, Timeframe: afterSessionWindow, After: NoParent, Queue: true,
+		Stock: []int{60154}, FollowsGroup: SessionLetInGroup, Timeframe: afterSessionWindow, Queue: true,
 		// 60154 also answers a member removed (4733): only an addition
 		Patterns: []FieldPattern{{Field: "win.system.eventID", Pattern: `^4732\z`}},
 		Constants: []Constant{
@@ -475,7 +461,7 @@ var correlationRows = []CorrelationRow{
 	{
 		Offset: 911, Key: "device.sudo_after_session", Category: Device, Level: 13, Endpoint: true,
 		Description: "A user added to an admin group with usermod on a Linux device soon after a session let in there", MITRE: []string{"T1098"}, Compliance: tPrivilege,
-		Stock: []int{2946}, MinWazuh: "4.14.0", FollowsGroup: SessionLetInGroup, Timeframe: afterSessionWindow, After: NoParent, Queue: true,
+		Stock: []int{2946}, MinWazuh: "4.14.0", FollowsGroup: SessionLetInGroup, Timeframe: afterSessionWindow, Queue: true,
 		Patterns: []FieldPattern{{Field: "group", Pattern: adminGroups}},
 		Constants: []Constant{
 			{"time frame", fmt.Sprint(afterSessionWindow, " s"), "what someone does right after getting in; a change late in a long session is not tied to it"},
@@ -488,7 +474,7 @@ var correlationRows = []CorrelationRow{
 	{
 		Offset: 912, Key: "device.log_cleared_after_session", Category: Device, Level: 13, Endpoint: true,
 		Description: "A Windows event log cleared on a device soon after a session let in there", MITRE: []string{"T1070.001"}, Compliance: tAuditCheck,
-		Stock: []int{63103, 63104}, FollowsGroup: SessionLetInGroup, Timeframe: afterSessionWindow, After: NoParent, Queue: true,
+		Stock: []int{63103, 63104}, FollowsGroup: SessionLetInGroup, Timeframe: afterSessionWindow, Queue: true,
 		Constants: []Constant{
 			{"time frame", fmt.Sprint(afterSessionWindow, " s"), "what someone does right after getting in; a change late in a long session is not tied to it"},
 		},
@@ -498,7 +484,7 @@ var correlationRows = []CorrelationRow{
 	{
 		Offset: 913, Key: "device.protection_off_after_session", Category: Device, Level: 13, Endpoint: true,
 		Description: "Defender protection switched off on a Windows device soon after a session let in there", MITRE: []string{"T1562.001"}, Compliance: tDetect,
-		Stock: []int{62152, 62157, 62159}, FollowsGroup: SessionLetInGroup, Timeframe: afterSessionWindow, After: NoParent, Queue: true,
+		Stock: []int{62152, 62157, 62159}, FollowsGroup: SessionLetInGroup, Timeframe: afterSessionWindow, Queue: true,
 		Constants: []Constant{
 			{"time frame", fmt.Sprint(afterSessionWindow, " s"), "what someone does right after getting in; a change late in a long session is not tied to it"},
 		},
@@ -508,7 +494,7 @@ var correlationRows = []CorrelationRow{
 	{
 		Offset: 914, Key: "device.firewall_off_after_session", Category: Device, Level: 13, Endpoint: true,
 		Description: "The Windows firewall switched off on a device soon after a session let in there", MITRE: []string{"T1562.004"}, Compliance: tDetect,
-		Stock: []int{67005}, FollowsGroup: SessionLetInGroup, Timeframe: afterSessionWindow, After: NoParent, Queue: true,
+		Stock: []int{67005}, FollowsGroup: SessionLetInGroup, Timeframe: afterSessionWindow, Queue: true,
 		Constants: []Constant{
 			{"time frame", fmt.Sprint(afterSessionWindow, " s"), "what someone does right after getting in; a change late in a long session is not tied to it"},
 		},
@@ -517,7 +503,7 @@ var correlationRows = []CorrelationRow{
 	}, {
 		Offset: 915, Key: "device.gpasswd_after_session", Category: Device, Level: 13, Endpoint: true,
 		Description: "A user added to an admin group with gpasswd on a Linux device soon after a session let in there", MITRE: []string{"T1098"}, Compliance: tPrivilege,
-		Stock: []int{2960}, FollowsGroup: SessionLetInGroup, Timeframe: afterSessionWindow, After: NoParent, Queue: true,
+		Stock: []int{2960}, FollowsGroup: SessionLetInGroup, Timeframe: afterSessionWindow, Queue: true,
 		Patterns: []FieldPattern{{Field: "group", Pattern: adminGroups}},
 		Constants: []Constant{
 			{"time frame", fmt.Sprint(afterSessionWindow, " s"), "what someone does right after getting in; a change late in a long session is not tied to it"},
@@ -530,7 +516,6 @@ var correlationRows = []CorrelationRow{
 		Description: "A device let in a direct session to its own port, through no ID server or relay", Compliance: tSession,
 		On:       []Ref{ev("client.session.started")},
 		Patterns: []FieldPattern{{Field: "neodesk.session.route", Pattern: `^direct\z`}},
-		After:    NoParent,
 		Constants: []Constant{
 			{"route", "direct", "the device's own word for a session that reached its port without any server"},
 		},
@@ -543,7 +528,6 @@ var correlationRows = []CorrelationRow{
 		On:       []Ref{ev("client.session.started")},
 		Patterns: []FieldPattern{{Field: "neodesk.session.route", Pattern: `^direct\z`}},
 		Lists:    []ListCheck{{Field: "integration", List: ListServers, Lookup: MatchKey}},
-		After:    NoParent,
 		Constants: []Constant{
 			{"route", "direct", "the device's own word for a session that reached its port without any server"},
 		},
@@ -612,7 +596,6 @@ func (c CorrelationRow) clone() CorrelationRow {
 	c.Patterns = append([]FieldPattern(nil), c.Patterns...)
 	c.Lists = append([]ListCheck(nil), c.Lists...)
 	c.Constants = append([]Constant(nil), c.Constants...)
-	c.Pending = append([]Ref(nil), c.Pending...)
 	c.Stock = append([]int(nil), c.Stock...)
 	seqs := make([]Sequence, len(c.Sequences))
 	for i, s := range c.Sequences {
@@ -636,7 +619,7 @@ func (c CorrelationRow) clone() CorrelationRow {
 }
 
 // Correlations returns the correlation rules in offset order, as copies,
-// with their groups, pending rows and sequences filled in.
+// with their groups and sequences filled in.
 func Correlations() []CorrelationRow {
 	out := make([]CorrelationRow, len(correlations))
 	for i, c := range correlations {
@@ -655,13 +638,13 @@ func buildCorrelations() []CorrelationRow {
 		c.Groups = append([]string{"neodesk", "neodesk_" + string(c.Category), CorrelationGroup}, c.Groups...)
 		_, m1 := Resolve(c.On)
 		_, m2 := Resolve(c.Counts)
-		c.Pending = append(m1, m2...)
+		if missing := append(m1, m2...); len(missing) > 0 {
+			panic(fmt.Sprintf("catalogue: %s names rows that don't exist: %v", c.Key, missing))
+		}
 		if c.Endpoint {
 			c.Groups = append(c.Groups, EndpointGroup)
 		}
-		if c.Active() {
-			c.Sequences = sequencesOf(c)
-		}
+		c.Sequences = sequencesOf(c)
 		out[i] = c
 	}
 	return out
@@ -674,27 +657,16 @@ func addCountGroups(rows []Row) {
 		if c.CountGroup == "" {
 			continue
 		}
-		counted := map[string]bool{}
 		for _, ref := range c.Counts {
-			counted[string(ref.Kind)+" "+ref.Key] = true
-		}
-		parents := map[int]Ref{}
-		for _, r := range rows {
-			if counted[string(r.Kind)+" "+r.Key] {
-				for _, ref := range c.Counts {
-					if ref.Kind == r.Kind && ref.Key == r.Key && ref.Children {
-						parents[r.Offset] = ref
-					}
+			at := slices.IndexFunc(rows, func(r Row) bool { return r.Kind == ref.Kind && r.Key == ref.Key })
+			if at < 0 {
+				continue // buildCorrelations refuses it
+			}
+			for i, r := range rows {
+				counted := i == at || ref.Children && r.Parent == rows[at].Offset && ref.takes(r)
+				if counted && !slices.Contains(r.Groups, c.CountGroup) {
+					rows[i].Groups = append(rows[i].Groups, c.CountGroup)
 				}
-			}
-		}
-		for i, r := range rows {
-			ref, child := parents[r.Parent]
-			if !counted[string(r.Kind)+" "+r.Key] && !(child && ref.takes(r)) {
-				continue
-			}
-			if !slices.Contains(r.Groups, c.CountGroup) {
-				rows[i].Groups = append(rows[i].Groups, c.CountGroup)
 			}
 		}
 	}
@@ -768,7 +740,7 @@ func repeat(n int, f func(i int) Step) []Step {
 // ip is an address of the documentation range 203.0.113.0/24.
 func ip(n int) string { return fmt.Sprintf("203.0.113.%d", n) }
 
-// sequencesOf are the test cases of an active correlation rule: one that
+// sequencesOf are the test cases of a correlation rule: one that
 // fires, and the near misses that must not.
 func sequencesOf(c CorrelationRow) []Sequence {
 	none := NoParent

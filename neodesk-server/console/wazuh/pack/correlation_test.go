@@ -47,9 +47,8 @@ type xmlCorrelation struct {
 	} `xml:"rule"`
 }
 
-// Every active correlation rule of the catalogue is one rule of the
-// correlation file, with what it hangs on, counts, follows and looks up,
-// and a pending one is not there.
+// Every correlation rule of the catalogue is one rule of the correlation
+// file, with what it hangs on, counts, follows and looks up.
 func TestCorrelationRulesFollowTheCatalogue(t *testing.T) {
 	for _, base := range []int{DefaultBase, 101000} {
 		p := generate(t, base)
@@ -74,16 +73,8 @@ func TestCorrelationRulesFollowTheCatalogue(t *testing.T) {
 		for i, r := range parsed.Rules {
 			byID[r.ID] = i
 		}
-		active := 0
 		for _, c := range catalogue.Correlations() {
 			i, ok := byID[base+c.Offset]
-			if !c.Active() {
-				if ok {
-					t.Errorf("pending %s is in the file", c.Key)
-				}
-				continue
-			}
-			active++
 			if !ok {
 				t.Errorf("%s: no rule %d", c.Key, base+c.Offset)
 				continue
@@ -114,10 +105,6 @@ func TestCorrelationRulesFollowTheCatalogue(t *testing.T) {
 			switch {
 			case c.FollowsGroup != "":
 				if r.MatchedGroup != c.FollowsGroup || r.MatchedSID != "" {
-					t.Errorf("%s: follows %q %q", what, r.MatchedSID, r.MatchedGroup)
-				}
-			case c.After != catalogue.NoParent:
-				if r.MatchedSID != strconv.Itoa(base+c.After) || r.MatchedGroup != "" {
 					t.Errorf("%s: follows %q %q", what, r.MatchedSID, r.MatchedGroup)
 				}
 			case c.CountGroup != "":
@@ -156,8 +143,8 @@ func TestCorrelationRulesFollowTheCatalogue(t *testing.T) {
 				t.Errorf("%s: groups %q", what, r.Group)
 			}
 		}
-		if active != len(parsed.Rules) {
-			t.Errorf("%d rules in the file, %d active correlation rules", len(parsed.Rules), active)
+		if n := len(catalogue.Correlations()); n != len(parsed.Rules) {
+			t.Errorf("%d rules in the file, %d correlation rules", len(parsed.Rules), n)
 		}
 		// The catalogue's rules don't go into the correlation file and the
 		// other way round
@@ -248,9 +235,7 @@ func TestSequenceFile(t *testing.T) {
 	}
 	n := 0
 	for _, c := range catalogue.Correlations() {
-		if c.Active() {
-			n += len(c.Sequences)
-		}
+		n += len(c.Sequences)
 	}
 	if len(src.sequences) != n || n == 0 {
 		t.Fatalf("%d sequences, the catalogue has %d", len(src.sequences), n)
@@ -328,7 +313,7 @@ func TestVectorsHaveTheirOwnActors(t *testing.T) {
 	}
 }
 
-// The README states every active correlation rule with its id and its
+// The README states every correlation rule with its id and its
 // thresholds, and every list.
 func TestReadmeNamesTheCorrelationRules(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(packDir, "..", "README.md"))

@@ -223,9 +223,6 @@ func complianceTags(c catalogue.Compliance) string {
 func correlationTable(lang language) (string, error) {
 	t := newTable(lang.corrHeader)
 	for _, r := range catalogue.Correlations() {
-		if !r.Active() {
-			continue
-		}
 		note, ok := correlationNotes[r.Key]
 		if !ok {
 			return "", fmt.Errorf("missing docs for correlation rule %s", r.Key)

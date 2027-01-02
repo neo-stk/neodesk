@@ -77,7 +77,7 @@
 //
 // # Correlation rules, lists and sequences
 //
-// The active correlation rules of the catalogue (catalogue.Correlations)
+// The correlation rules of the catalogue (catalogue.Correlations)
 // go into a file of their own, so a site can leave them all out with
 // <rule_exclude>, and can replace one with overwrite="yes". Each hangs on
 // the rules of the rows it looks at (if_sid), counts by frequency and
