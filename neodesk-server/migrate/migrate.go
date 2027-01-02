@@ -624,18 +624,7 @@ func writeBackup(srcPath, backupPath string, perm os.FileMode) error {
 	}
 
 	// VACUUM INTO does not sync the file it wrote.
-	f, err := os.OpenFile(backupPath, os.O_RDWR, 0)
-	if err != nil {
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	return os.Chmod(backupPath, perm)
+	return syncFile(backupPath, perm)
 }
 
 // sqliteSidecars are the files SQLite keeps next to a database. Left next

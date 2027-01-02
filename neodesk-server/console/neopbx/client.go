@@ -41,6 +41,9 @@ func (e *Error) Error() string {
 	return "neopbx: " + e.Code
 }
 
+// Unwrap is the error underneath, nil when there is none.
+func (e *Error) Unwrap() error { return e.Err }
+
 // CodeOf is the failure code of err, FailUnreachable for any other error.
 func CodeOf(err error) string {
 	var e *Error

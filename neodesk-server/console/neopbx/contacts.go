@@ -80,14 +80,6 @@ func SamePhone(stored, e164 string) bool {
 	return have == want
 }
 
-// displayName is how the console names an account.
-func displayName(username, first, last string) string {
-	if n := strings.TrimSpace(strings.TrimSpace(first) + " " + strings.TrimSpace(last)); n != "" {
-		return n
-	}
-	return username
-}
-
 func notDisabled(db *store.DB) string {
 	return db.Pick("(disabled IS NULL OR disabled = 0)", "(disabled IS NULL OR disabled = FALSE)")
 }
@@ -106,7 +98,7 @@ func scanPeople(ctx context.Context, db *store.DB, where string, args ...any) ([
 		if err := rows.Scan(&p.ID, &p.Username, &first, &last, &p.Email, &p.Phone); err != nil {
 			return nil, fmt.Errorf("neopbx: people: %w", err)
 		}
-		p.Name = displayName(p.Username, first, last)
+		p.Name = people.Name(first, last, p.Username)
 		out = append(out, p)
 	}
 	return out, rows.Err()

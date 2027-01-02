@@ -349,13 +349,7 @@ func (g *Glue) NodeRoute(initiatorID string, initiatorIP net.IP, targetID string
 	r := g.Sites.Route(initiatorID, initiatorIP, targetID, targetIP)
 	switch r.Kind {
 	case sites.Same:
-		if r.A == nil || !g.Hub.Online(r.A.ID) {
-			return signal.NodeRelay{}, false
-		}
-		return signal.NodeRelay{
-			Addr: r.InitiatorAddr, TargetAddr: r.TargetAddr,
-			Tickets: g.Hub.Tickets(r.A.ID), Via: "node:" + r.A.ID,
-		}, true
+		return g.singleRoute(&r)
 	case sites.Pair:
 		return g.pairRoute(r)
 	}

@@ -244,23 +244,20 @@ func (r *record) entry() *peer.Entry {
 }
 
 // addrs are the addresses r is found at: its UDP address and its IP field.
-func (r *record) addrs() []string {
-	var out []string
-	for _, a := range []string{normAddr(r.UDPAddr), normAddr(r.IP)} {
-		if a != "" && (len(out) == 0 || out[0] != a) {
-			out = append(out, a)
-		}
-	}
-	return out
-}
+func (r *record) addrs() []string { return distinct(normAddr(r.UDPAddr), normAddr(r.IP)) }
 
 // ips are the IPs of r's addresses.
-func (r *record) ips() []string {
+func (r *record) ips() []string { return distinct(normIP(r.UDPAddr), normIP(r.IP)) }
+
+// distinct is a and b without an empty one and without the second of two
+// that are equal.
+func distinct(a, b string) []string {
 	var out []string
-	for _, ip := range []string{normIP(r.UDPAddr), normIP(r.IP)} {
-		if ip != "" && (len(out) == 0 || out[0] != ip) {
-			out = append(out, ip)
-		}
+	if a != "" {
+		out = append(out, a)
+	}
+	if b != "" && b != a {
+		out = append(out, b)
 	}
 	return out
 }
