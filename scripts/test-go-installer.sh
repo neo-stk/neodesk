@@ -518,6 +518,20 @@ test_refused_iptables_rules_do_not_end_the_install() (
     rm -rf "$TEST_DIR"
 )
 
+# The network check before a build asks the proxy GOPROXY names.
+test_module_check_asks_the_given_proxy() (
+    load
+    _go_probe_https() { echo "$1" >> "$TEST_DIR/asked"; case "$1" in *golang.org*) return 1 ;; esac; }
+    curl() { echo "${!#}" >> "$TEST_DIR/asked"; }
+    export GOPROXY GOSUMDB=sum.golang.org
+    GOPROXY='https://me:secret@mirror.example/go/|direct'
+    _go_module_network_preflight > "$TEST_DIR/out" 2>&1 || fail "a build with a mirror stops: $(cat "$TEST_DIR/out")"
+    if grep -q golang.org "$TEST_DIR/asked" || grep -q secret "$TEST_DIR/out"; then fail "asked: $(cat "$TEST_DIR/asked" "$TEST_DIR/out")"; fi
+    GOPROXY=off _go_module_network_preflight > /dev/null 2>&1 || fail "a build without a proxy stops"
+    if GOPROXY=https://proxy.golang.org,direct _go_module_network_preflight > /dev/null 2>&1; then fail "an unreachable proxy.golang.org is not noticed"; fi
+    rm -rf "$TEST_DIR"
+)
+
 # A rebuilt server that does not come up gives way to the one before.
 test_failed_rebuild_goes_back() (
     load
@@ -3844,6 +3858,7 @@ test_kill_stale_processes
 test_given_folders_are_used
 test_cancel_in_a_menu_goes_back
 test_refused_iptables_rules_do_not_end_the_install
+test_module_check_asks_the_given_proxy
 test_failed_rebuild_goes_back
 test_menu_goes_on_after_a_failure
 test_checks_take_the_given_ports

@@ -3755,15 +3755,38 @@ _go_clear_stale_module_partials() {
     fi
 }
 
-# Fail fast when proxy.golang.org / sum.golang.org are unreachable.
+# _go_proxy_url: the first module proxy GOPROXY names, nothing when it names
+# none (direct, off or a folder).
+_go_proxy_url() {
+    local entry
+    for entry in $(printf '%s' "${GOPROXY:-https://proxy.golang.org}" | tr ',|' '  '); do
+        case "$entry" in
+            http://*|https://*) printf '%s\n' "${entry%/}"; return 0 ;;
+        esac
+    done
+}
+
+# Fail fast when the module proxy (the first one in GOPROXY) or
+# sum.golang.org are unreachable. With a proxy other than proxy.golang.org or
+# GOSUMDB=off, sum.golang.org is not asked: the proxy can pass the sums on.
 # Prefer IPv4 probes; set GO_FORCE_IPV4=1 when IPv6 is broken but IPv4 works.
 _go_module_network_preflight() {
     local limit="${GO_MODULE_PREFLIGHT_TIMEOUT}"
     local probe_status=0
     local ipv4_ok=0
     local ipv6_ok=0
+    local proxy host ask_sums=true
 
     GO_FORCE_IPV4=0
+    proxy=$(_go_proxy_url)
+    if [ -z "$proxy" ]; then
+        print_info "GOPROXY names no module proxy; skipping the network check"
+        return 0
+    fi
+    # Without a sign-in the address may carry
+    host="${proxy#*://}"
+    host="${host##*@}"
+    if [ "$proxy" != https://proxy.golang.org ] || [ "${GOSUMDB:-}" = off ]; then ask_sums=false; fi
     print_info "Checking HTTPS reachability of Go module endpoints (${limit}s)..."
 
     if ! command -v curl &> /dev/null && ! command -v wget &> /dev/null; then
@@ -3772,19 +3795,19 @@ _go_module_network_preflight() {
     fi
 
     if command -v curl &> /dev/null; then
-        if _go_probe_https "https://proxy.golang.org/" "$limit" "-4"; then
+        if _go_probe_https "$proxy/" "$limit" "-4"; then
             ipv4_ok=1
-            print_success "Reachable via IPv4: proxy.golang.org"
+            print_success "Reachable via IPv4: $host"
         else
-            print_error "Cannot reach https://proxy.golang.org/ via IPv4 within ${limit}s"
+            print_error "Cannot reach $host via IPv4 within ${limit}s"
         fi
 
         # Short IPv6 probe — failure here is common on GCP and is not fatal if IPv4 works.
-        if _go_probe_https "https://proxy.golang.org/" 5 "-6"; then
+        if _go_probe_https "$proxy/" 5 "-6"; then
             ipv6_ok=1
-            print_success "Reachable via IPv6: proxy.golang.org"
+            print_success "Reachable via IPv6: $host"
         else
-            print_warning "IPv6 path to proxy.golang.org failed (will prefer IPv4 for Go if IPv4 works)"
+            print_warning "IPv6 path to $host failed (will prefer IPv4 for Go if IPv4 works)"
         fi
 
         if [ "$ipv4_ok" -eq 1 ] && [ "$ipv6_ok" -eq 0 ]; then
@@ -3794,14 +3817,16 @@ _go_module_network_preflight() {
 
         if [ "$ipv4_ok" -ne 1 ]; then
             # Last resort: dual-stack (some hosts lack curl -4).
-            if _go_probe_https "https://proxy.golang.org/" "$limit"; then
-                print_success "Reachable (dual-stack): proxy.golang.org"
+            if _go_probe_https "$proxy/" "$limit"; then
+                print_success "Reachable (dual-stack): $host"
             else
                 probe_status=1
             fi
         fi
 
-        if ! _go_probe_https "https://sum.golang.org/" "$limit" "-4" \
+        if [ "$ask_sums" = false ]; then
+            :
+        elif ! _go_probe_https "https://sum.golang.org/" "$limit" "-4" \
             && ! _go_probe_https "https://sum.golang.org/" "$limit"; then
             print_error "Cannot reach https://sum.golang.org/ within ${limit}s"
             probe_status=1
@@ -3813,7 +3838,7 @@ _go_module_network_preflight() {
         if [ "$probe_status" -eq 0 ]; then
             print_info "Probing Go module proxy GET (sample @v/list)..."
             if ! curl -4 -sS -o /dev/null --connect-timeout "$limit" --max-time 30 \
-                "https://proxy.golang.org/github.com/google/uuid/@v/list"; then
+                "$proxy/github.com/google/uuid/@v/list"; then
                 print_error "Go module proxy GET probe failed within 30s"
                 print_error "HEAD may work while module downloads hang — check firewall/DPI/IPv6"
                 probe_status=1
@@ -3822,13 +3847,15 @@ _go_module_network_preflight() {
             fi
         fi
     else
-        if ! _go_probe_https "https://proxy.golang.org/" "$limit"; then
-            print_error "Cannot reach https://proxy.golang.org/ within ${limit}s"
+        if ! _go_probe_https "$proxy/" "$limit"; then
+            print_error "Cannot reach $host within ${limit}s"
             probe_status=1
         else
-            print_success "Reachable: proxy.golang.org"
+            print_success "Reachable: $host"
         fi
-        if ! _go_probe_https "https://sum.golang.org/" "$limit"; then
+        if [ "$ask_sums" = false ]; then
+            :
+        elif ! _go_probe_https "https://sum.golang.org/" "$limit"; then
             print_error "Cannot reach https://sum.golang.org/ within ${limit}s"
             probe_status=1
         else
