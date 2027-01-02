@@ -15,6 +15,7 @@ import (
 	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 	"github.com/neo-stk/neodesk/neodesk-server/console/middleware"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/peerrow"
 	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
@@ -132,15 +133,15 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request) {
 // new info (PostgreSQL does not take the character U+0000 in a JSON
 // document).
 func (h *handlers) updatePeerInfo(ctx context.Context, id string, hardware jsjson.Value) error {
-	p, err := readPeer(ctx, h.db, id)
+	p, err := peerrow.Read(ctx, h.db, id)
 	if err != nil || p == nil {
 		return err
 	}
-	old, err := p.parsedInfo()
+	old, err := p.ParsedInfo()
 	if err != nil {
 		return err
 	}
-	if !p.info.Valid {
+	if !p.Info.Valid {
 		old, _ = jsjson.Parse("{}")
 	}
 	if old.Kind() != jsjson.Object {
