@@ -463,7 +463,7 @@ func (s *Service) parsePeer(row map[string]any) (*goapi.Object, error) {
 		}
 	case string:
 		if v != "" {
-			if parsed, err := goapi.Parse([]byte(v)); err == nil {
+			if parsed, err := goapi.Parse([]byte(v)); err == nil && parsed != nil {
 				info = parsed
 			}
 		}
@@ -484,9 +484,6 @@ func (s *Service) parsePeer(row map[string]any) (*goapi.Object, error) {
 			}
 			infoValue = string(text)
 		}
-	}
-	if info == nil {
-		return nil, errors.New("Cannot read properties of null (reading 'hostname')")
 	}
 	member := func(name string) any {
 		if o, ok := info.(*goapi.Object); ok {
