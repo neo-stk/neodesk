@@ -442,6 +442,24 @@ test_kill_stale_processes() (
     rm -rf "$TEST_DIR"
 )
 
+# Where iptables can't add rules (a container without NET_ADMIN) the install
+# goes on and names the ports.
+test_refused_iptables_rules_do_not_end_the_install() (
+    load
+    ufw_active() { return 1; }
+    firewall-cmd() { :; }
+    systemctl() { return 3; }
+    iptables_is_the_firewall() { return 0; }
+    iptables() { return 4; }
+    iptables-save() { return 4; }
+    firewall_ports() { printf '21116/tcp\n21116/udp\n'; }
+    node_forward_ports() { firewall_ports; }
+    configure_firewall_rules > "$TEST_DIR/out" 2>&1
+    open_node_forward_ports >> "$TEST_DIR/out" 2>&1
+    [ "$(grep -c 'refused the rules for 21116/tcp 21116/udp' "$TEST_DIR/out")" = 2 ] || fail "the ports are not named: $(cat "$TEST_DIR/out")"
+    rm -rf "$TEST_DIR"
+)
+
 # A rebuilt server that does not come up gives way to the one before.
 test_failed_rebuild_goes_back() (
     load
@@ -3698,6 +3716,7 @@ test_no_upgrade_from_the_node_console
 test_failed_update_puts_the_previous_binary_back
 test_update_on_a_small_disk
 test_kill_stale_processes
+test_refused_iptables_rules_do_not_end_the_install
 test_failed_rebuild_goes_back
 test_fresh_env_admin_password
 test_database_url_only

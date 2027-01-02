@@ -8228,6 +8228,7 @@ iptables_is_the_firewall() {
 # machine needs.
 configure_firewall_rules() {
     local entries entry created=0
+    local -a refused=()
     mapfile -t entries < <(firewall_ports)
     if ufw_active; then
         print_info "Opening the NeoDesk ports in ufw..."
@@ -8243,9 +8244,12 @@ configure_firewall_rules() {
     elif iptables_is_the_firewall; then
         print_info "Opening the NeoDesk ports with iptables..."
         for entry in "${entries[@]}"; do
-            iptables -C INPUT -p "${entry#*/}" --dport "${entry%/*}" -j ACCEPT 2>/dev/null \
-                || iptables -A INPUT -p "${entry#*/}" --dport "${entry%/*}" -j ACCEPT 2>/dev/null
-            created=$((created + 1))
+            if iptables -C INPUT -p "${entry#*/}" --dport "${entry%/*}" -j ACCEPT 2>/dev/null \
+                || iptables -A INPUT -p "${entry#*/}" --dport "${entry%/*}" -j ACCEPT 2>/dev/null; then
+                created=$((created + 1))
+            else
+                refused+=("$entry")
+            fi
         done
         if command -v iptables-save &>/dev/null; then
             iptables-save > /etc/iptables/rules.v4 2>/dev/null || \
@@ -8254,7 +8258,11 @@ configure_firewall_rules() {
     else
         print_info "No firewall is active on this machine"
     fi
-    [ "$created" -gt 0 ] && print_success "Open: ${entries[*]}"
+    if [ "${#refused[@]}" -gt 0 ]; then
+        print_warning "iptables refused the rules for ${refused[*]} (a container needs NET_ADMIN for them). Open these ports yourself if a firewall blocks them."
+    elif [ "$created" -gt 0 ]; then
+        print_success "Open: ${entries[*]}"
+    fi
     print_info "A firewall outside this machine (your cloud provider's) needs the same ports: ${entries[*]}"
     return 0
 }
@@ -10083,6 +10091,7 @@ node_forward_ports() {
 # configure_firewall_rules does for a server
 open_node_forward_ports() {
     local entries entry created=0
+    local -a refused=()
     mapfile -t entries < <(node_forward_ports)
     if ufw_active; then
         for entry in "${entries[@]}"; do
@@ -10095,16 +10104,21 @@ open_node_forward_ports() {
         firewall-cmd --reload >/dev/null 2>&1 || true
     elif iptables_is_the_firewall; then
         for entry in "${entries[@]}"; do
-            iptables -C INPUT -p "${entry#*/}" --dport "${entry%/*}" -j ACCEPT 2>/dev/null \
-                || iptables -A INPUT -p "${entry#*/}" --dport "${entry%/*}" -j ACCEPT 2>/dev/null
-            created=$((created + 1))
+            if iptables -C INPUT -p "${entry#*/}" --dport "${entry%/*}" -j ACCEPT 2>/dev/null \
+                || iptables -A INPUT -p "${entry#*/}" --dport "${entry%/*}" -j ACCEPT 2>/dev/null; then
+                created=$((created + 1))
+            else
+                refused+=("$entry")
+            fi
         done
         if command -v iptables-save &>/dev/null; then
             iptables-save > /etc/iptables/rules.v4 2>/dev/null || \
             iptables-save > /etc/sysconfig/iptables 2>/dev/null || true
         fi
     fi
-    if [ "$created" -gt 0 ]; then
+    if [ "${#refused[@]}" -gt 0 ]; then
+        print_warning "iptables refused the rules for ${refused[*]} (a container needs NET_ADMIN for them). Open these ports yourself if a firewall blocks them."
+    elif [ "$created" -gt 0 ]; then
         print_success "Open for the site's devices: ${entries[*]}"
     else
         print_info "The site's devices reach the node on: ${entries[*]}"
