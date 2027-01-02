@@ -782,9 +782,7 @@ func normalizeClientTags(value any) []string {
 		if tag == "" {
 			continue
 		}
-		if len(tag) > 50 {
-			tag = tag[:50]
-		}
+		tag = truncate(tag, 50)
 		if seen[tag] {
 			continue
 		}
@@ -1933,13 +1931,9 @@ func (s *Server) notePendingSysinfo(deviceID, uuid, hostname, osValue, version s
 	}
 }
 
-// truncate returns s capped at maxLen bytes.
-func truncate(s string, maxLen int) string {
-	if len(s) <= maxLen {
-		return s
-	}
-	return s[:maxLen]
-}
+// truncate is s capped at maxLen bytes, at the end of a whole letter:
+// PostgreSQL refuses a text that ends with part of one.
+func truncate(s string, maxLen int) string { return httpx.CutBytes(s, maxLen) }
 
 // deviceUUIDLogID is the start of a device's uuid for log lines. The uuid
 // binds the device's id together with its key, so a line names the device

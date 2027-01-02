@@ -107,9 +107,7 @@ func (s *Server) handleCreateHelpRequest(w http.ResponseWriter, r *http.Request)
 			return
 		}
 	}
-	if len(body.Message) > 2048 {
-		body.Message = body.Message[:2048]
-	}
+	body.Message = truncate(body.Message, 2048)
 	if !s.helpRequestAllowed(w, body.DeviceID) {
 		return
 	}
@@ -174,9 +172,7 @@ func (s *Server) handleDeviceSelfHelpRequest(w http.ResponseWriter, r *http.Requ
 		http.Error(w, `{"error":"message required"}`, http.StatusBadRequest)
 		return
 	}
-	if len(message) > 2048 {
-		message = message[:2048]
-	}
+	message = truncate(message, 2048)
 	if !s.helpRequestAllowed(w, body.DeviceID) {
 		return
 	}

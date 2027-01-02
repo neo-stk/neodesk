@@ -103,10 +103,7 @@ func (s *Server) handleChatSendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Truncate text to 4096 chars
-	if len(body.Text) > 4096 {
-		body.Text = body.Text[:4096]
-	}
+	body.Text = truncate(body.Text, 4096)
 
 	msg := &db.ChatMessage{
 		ConversationID: body.ConversationID,
