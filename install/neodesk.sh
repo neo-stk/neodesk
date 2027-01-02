@@ -2760,8 +2760,8 @@ EOF
 NeoDesk firewall notes — every port is described at https://neode.sk/docs/operations/ports
 
 WAN (clients reach these directly — cannot be HTTP-proxied):
-  - 21116/tcp + 21116/udp  Signal (registration, hole punching)
-  - 21117/tcp              Relay data
+  - $(signal_port)/tcp + $(signal_port)/udp  Signal (registration, hole punching)
+  - $(relay_port)/tcp              Relay data
 
 Client API (needed for branding, enrollment, short-code pairing):
   - Through the proxy: https://${panel_host}/client-api (the console's port carries it)
@@ -2778,9 +2778,9 @@ Localhost only (never expose):
 
 Example (ufw), recommended profile with a reverse proxy:
   sudo ufw allow 443/tcp
-  sudo ufw allow 21116/tcp
-  sudo ufw allow 21116/udp
-  sudo ufw allow 21117/tcp
+  sudo ufw allow $(signal_port)/tcp
+  sudo ufw allow $(signal_port)/udp
+  sudo ufw allow $(relay_port)/tcp
   # Keep 21114 off WAN when the proxy reaches it on loopback:
   sudo ufw deny 21114/tcp
 
@@ -2882,7 +2882,7 @@ do_configure_reverse_proxy() {
     else
         print_info "  TRUSTED_PROXIES: 127.0.0.1/32,::1/128 (same-host)"
     fi
-    print_info "  Signal/Relay:   TCP :21116 / :21117 (direct — not HTTP-proxied)"
+    print_info "  Signal/Relay:   TCP :$(signal_port) / :$(relay_port) (direct — not HTTP-proxied)"
     echo ""
     print_info "Copy proxy snippet from $RUSTDESK_PATH/reverse-proxy/ into Caddy/Nginx, then reload the proxy."
 }
@@ -2957,20 +2957,22 @@ prepare_console_after_update() {
 start_services_with_verification() {
     print_step "Starting neodesk-server with health verification..."
 
-    local has_errors=false
+    local has_errors=false signal relay
+    signal=$(signal_port)
+    relay=$(relay_port)
     if ! systemctl is-active --quiet "$SERVER_SERVICE" 2>/dev/null; then
-        if ! check_port_available "21116"; then
-            print_error "Port 21116 (ID server) is not available"
+        if ! check_port_available "$signal"; then
+            print_error "Port $signal (ID server) is not available"
             has_errors=true
         fi
-        if ! check_port_available "21117"; then
-            print_error "Port 21117 (relay) is not available"
+        if ! check_port_available "$relay"; then
+            print_error "Port $relay (relay) is not available"
             has_errors=true
         fi
     fi
     if [ "$has_errors" = true ]; then
         print_error "Cannot start neodesk-server - ports are in use"
-        print_info "Try: sudo lsof -i :21116 and sudo lsof -i :21117 to find conflicts"
+        print_info "Try: sudo lsof -i :$signal and sudo lsof -i :$relay to find conflicts"
         return 1
     fi
 
@@ -7587,7 +7589,7 @@ do_validate() {
     echo -e "${WHITE}Checking ports...${NC}"
     echo ""
 
-    for port in "${GO_API_PORT:-21114}" "${CLIENT_API_PORT:-21121}" 21115 21116 21117 "$(resolve_panel_http_port)"; do
+    for port in "${GO_API_PORT:-21114}" "${CLIENT_API_PORT:-21121}" "$(($(signal_port) - 1))" "$(signal_port)" "$(relay_port)" "$(resolve_panel_http_port)"; do
         echo -n "  Port $port: "
         if ss -tlnp 2>/dev/null | grep -q ":$port " || netstat -tlnp 2>/dev/null | grep -q ":$port "; then
             local pname=$(ss -tlnp 2>/dev/null | grep ":$port " | grep -oP 'users:\(\("\K[^"]+' 2>/dev/null | head -1)
@@ -8987,8 +8989,8 @@ do_configure_ssl() {
             [ -n "$lan_ip" ] && [ "$lan_ip" != "$server_ip" ] && print_info "LAN IP: $lan_ip"
             echo ""
             print_info "  Console HTTPS: :$(resolve_panel_https_port)"
-            print_info "  Signal TLS:  :21116"
-            print_info "  Relay TLS:   :21117"
+            print_info "  Signal TLS:  :$(signal_port)"
+            print_info "  Relay TLS:   :$(relay_port)"
             print_info "  Go API HTTP: :${GO_API_PORT:-21114} (RustDesk client compatibility)"
             ;;
         6)
@@ -9014,7 +9016,7 @@ do_configure_ssl() {
         ensure_console_tls_material_readable 2>/dev/null || true
         systemctl restart neodesk-server 2>/dev/null || true
         print_success "NeoDesk services restarted"
-        verify_service_health "neodesk-server" "21116" 15 >/dev/null 2>&1 || true
+        verify_service_health "neodesk-server" "$(signal_port)" 15 >/dev/null 2>&1 || true
         verify_go_install 60 >/dev/null 2>&1 || true
         run_protocol_tests
     fi
@@ -9031,7 +9033,9 @@ do_configure_ssl() {
 run_protocol_tests() {
     local go_svc_file="$SERVER_UNIT"
     local ssl_dir="$RUSTDESK_PATH/ssl"
-    local pass=0 fail=0 warn=0
+    local pass=0 fail=0 warn=0 signal relay
+    signal=$(signal_port)
+    relay=$(relay_port)
 
     echo ""
     echo -e "${WHITE}${BOLD}═══ Post-configuration tests ═══${NC}"
@@ -9058,12 +9062,12 @@ run_protocol_tests() {
 
     # ── 1b. Wait for Go signal port (post-restart boot delay) ──
     if systemctl is-active --quiet neodesk-server 2>/dev/null; then
-        if verify_service_health "neodesk-server" "21116" 15 >/dev/null 2>&1; then
-            _test_ok "Go server listening on signal port :21116"
+        if verify_service_health "neodesk-server" "$signal" 15 >/dev/null 2>&1; then
+            _test_ok "Go server listening on signal port :$signal"
         elif journalctl -u neodesk-server --no-pager -n 40 2>/dev/null | grep -q "listen tcp :$(resolve_panel_http_port)"; then
             _test_fail "Go server tried signal on :$(resolve_panel_http_port) (conflicts with console redirect) — Repair → Repair HTTPS/TLS"
         else
-            _test_fail "Go server not listening on :21116 yet (journalctl -u neodesk-server)"
+            _test_fail "Go server not listening on :$signal yet (journalctl -u neodesk-server)"
         fi
     fi
 
@@ -9246,11 +9250,11 @@ run_protocol_tests() {
 
     # ── 5. Signal / Relay listeners ──
     local p
-    for p in 21116 21117; do
+    for p in "$signal" "$relay"; do
         if ss -tlnH 2>/dev/null | grep -q ":${p} "; then
             _test_ok "Listener present on TCP :${p}"
         else
-            _test_warn "No TCP listener detected on :${p} (UDP-only signal is normal for :21116)"
+            _test_warn "No TCP listener detected on :${p} (UDP-only signal is normal for :$signal)"
         fi
     done
 
@@ -9288,19 +9292,16 @@ run_protocol_tests() {
         fi
 
         if [ "$tls_active" = "yes" ]; then
-            if echo | timeout 5 openssl s_client -connect "127.0.0.1:21116" 2>/dev/null | grep -q 'BEGIN CERTIFICATE'; then
-                _test_ok "TLS handshake succeeded on signal :21116"
+            if echo | timeout 5 openssl s_client -connect "127.0.0.1:$signal" 2>/dev/null | grep -q 'BEGIN CERTIFICATE'; then
+                _test_ok "TLS handshake succeeded on signal :$signal"
             else
-                _test_warn "Could not complete TLS handshake on :21116 (dual-mode listener may still accept plain TCP)"
+                _test_warn "Could not complete TLS handshake on :$signal (dual-mode listener may still accept plain TCP)"
             fi
         fi
     fi
 
     echo ""
-    local go_signal_port relay_port
-    go_signal_port=$(grep -m1 '^Environment=SIGNAL_PORT=' "$go_svc_file" 2>/dev/null | cut -d= -f2- || echo "21116")
-    relay_port=$(grep -m1 '^Environment=RELAY_PORT=' "$go_svc_file" 2>/dev/null | cut -d= -f2- || echo "21117")
-    echo -e "  ${DIM}Effective config: HTTPS_ENABLED=${https_enabled} console=${panel_scheme}:${panel_port} redirect=${http_redirect} client_api_tls=${api_tls_mode} go_signal=${go_signal_port} go_relay=${relay_port}${NC}"
+    echo -e "  ${DIM}Effective config: HTTPS_ENABLED=${https_enabled} console=${panel_scheme}:${panel_port} redirect=${http_redirect} client_api_tls=${api_tls_mode} go_signal=${signal} go_relay=${relay}${NC}"
     echo ""
     echo -e "  ${GREEN}${pass} passed${NC}   ${YELLOW}${warn} warnings${NC}   ${RED}${fail} failed${NC}"
     if [ "$fail" -gt 0 ]; then
@@ -9369,8 +9370,8 @@ do_toggle_protocol() {
             print_success "Switched to HTTP mode"
             echo ""
             print_info "  Console:         HTTP :$(resolve_panel_http_port)"
-            print_info "  Signal:        TCP  :21116"
-            print_info "  Relay:         TCP  :21117"
+            print_info "  Signal:        TCP  :$(signal_port)"
+            print_info "  Relay:         TCP  :$(relay_port)"
             print_info "  Go API:        HTTP :${GO_API_PORT:-21114}"
             print_info "  Client API:    HTTP :${CLIENT_API_PORT:-21121}"
             echo ""
@@ -9539,8 +9540,8 @@ do_toggle_protocol() {
             echo ""
             print_info "  Console:         HTTPS :$(resolve_panel_https_port)"
             print_info "  Redirect:      HTTP :$(resolve_panel_http_port) → HTTPS :$(resolve_panel_https_port)"
-            print_info "  Signal:        TLS   :21116"
-            print_info "  Relay:         TLS   :21117"
+            print_info "  Signal:        TLS   :$(signal_port)"
+            print_info "  Relay:         TLS   :$(relay_port)"
             print_info "  Go API:        HTTP  :${GO_API_PORT:-21114} (RustDesk client + REST)"
             if [ "$api_tls" = "true" ]; then
                 print_info "  Client API:    HTTPS :${CLIENT_API_PORT:-21121}"
@@ -9562,7 +9563,7 @@ do_toggle_protocol() {
         repair_https_stuck_state yes
         ensure_console_tls_material_readable 2>/dev/null || true
         systemctl restart neodesk-server 2>/dev/null || true
-        verify_service_health "neodesk-server" "21116" 15 >/dev/null 2>&1 || true
+        verify_service_health "neodesk-server" "$(signal_port)" 15 >/dev/null 2>&1 || true
         verify_go_install 60 >/dev/null 2>&1 || true
         print_success "NeoDesk services restarted"
         run_protocol_tests

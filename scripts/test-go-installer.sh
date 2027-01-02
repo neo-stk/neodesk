@@ -572,6 +572,22 @@ test_menu_goes_on_after_a_failure() (
     rm -rf "$TEST_DIR"
 )
 
+# With other signal and relay ports in .env the checks look at those.
+test_checks_take_the_given_ports() (
+    load
+    printf 'SIGNAL_PORT=22116\nRELAY_PORT=22117\nHTTPS_ENABLED=false\n' > "$CONSOLE_PATH/.env"
+    printf '[Service]\nEnvironment=NEODESK_SUPERVISOR=systemd\n' > "$SERVER_UNIT"
+    systemctl() { :; }
+    journalctl() { :; }
+    curl() { return 7; }
+    ss() { printf 'LISTEN 0 1 *:22116 *:*\nLISTEN 0 1 *:22117 *:*\n'; }
+    verify_service_health() { [ "$2" = 22116 ]; }
+    run_protocol_tests > "$TEST_DIR/out" 2>&1 || true
+    grep -q 'listening on signal port :22116' "$TEST_DIR/out" && grep -q 'Listener present on TCP :22117' "$TEST_DIR/out" \
+        && grep -q 'go_signal=22116 go_relay=22117' "$TEST_DIR/out" || fail "the protocol tests look at other ports: $(cat "$TEST_DIR/out")"
+    rm -rf "$TEST_DIR"
+)
+
 # Enterprise TLS makes a self-signed certificate, which RustDesk clients
 # refuse, so the client API port stays on HTTP.
 test_enterprise_tls_keeps_the_client_api_on_http() (
@@ -3830,6 +3846,7 @@ test_cancel_in_a_menu_goes_back
 test_refused_iptables_rules_do_not_end_the_install
 test_failed_rebuild_goes_back
 test_menu_goes_on_after_a_failure
+test_checks_take_the_given_ports
 test_enterprise_tls_keeps_the_client_api_on_http
 test_fresh_env_admin_password
 test_database_url_only
