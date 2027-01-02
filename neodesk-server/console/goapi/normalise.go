@@ -1,7 +1,6 @@
 package goapi
 
 import (
-	"math"
 	"strings"
 	"time"
 
@@ -174,68 +173,12 @@ func normalisePeers(peers []any, now time.Time) []*Object {
 	return out
 }
 
-// seenRecently reports whether lastOnline is a time less than five minutes
-// before now.
+// seenRecently reports whether lastOnline, the API server's time of a peer
+// or null, is less than five minutes before now.
 func seenRecently(lastOnline any, now time.Time) bool {
-	if !Truthy(lastOnline) {
-		return false
-	}
-	ms, ok := jsDate(lastOnline)
-	if !ok {
-		return false
-	}
-	return float64(now.UnixMilli())-ms < float64(noSignalWindow.Milliseconds())
-}
-
-// zonedLayouts carry their own offset; localLayouts and dateLayouts are
-// read in UTC, the zone stored times are in, whatever the zone of the
-// process.
-var (
-	zonedLayouts = []string{
-		"2006-01-02T15:04:05.999999999Z07:00",
-		"2006-01-02T15:04Z07:00",
-		"2006-01-02 15:04:05.999999999Z07:00",
-		"2006-01-02 15:04Z07:00",
-	}
-	localLayouts = []string{
-		"2006-01-02T15:04:05.999999999",
-		"2006-01-02T15:04",
-		"2006-01-02 15:04:05.999999999",
-		"2006-01-02 15:04",
-	}
-	dateLayouts = []string{"2006-01-02", "2006-01", "2006"}
-)
-
-// jsDate is new Date(v).getTime() for the values a peer's last_online can
-// hold: milliseconds as a number, or a date and time as text.
-func jsDate(v any) (float64, bool) {
-	switch t := v.(type) {
-	case float64:
-		if math.IsNaN(t) || math.Abs(t) > 8.64e15 {
-			return 0, false
-		}
-		return math.Trunc(t), true
-	case bool:
-		return 1, true
-	case string:
-		s := httpx.TrimJS(t)
-		for _, layout := range zonedLayouts {
-			if parsed, err := time.Parse(layout, s); err == nil {
-				return float64(parsed.UnixMilli()), true
-			}
-		}
-		for _, layout := range localLayouts {
-			if parsed, err := time.ParseInLocation(layout, s, time.UTC); err == nil {
-				return float64(parsed.UnixMilli()), true
-			}
-		}
-		for _, layout := range dateLayouts {
-			if parsed, err := time.Parse(layout, s); err == nil {
-				return float64(parsed.UnixMilli()), true
-			}
-		}
-	}
-	return 0, false
+	text, _ := lastOnline.(string)
+	t, err := time.Parse(time.RFC3339, text)
+	return err == nil && now.UnixMilli()-t.UnixMilli() < noSignalWindow.Milliseconds()
 }
 
 // normaliseRemoteTarget maps an RDP or VNC target as the API server sends
