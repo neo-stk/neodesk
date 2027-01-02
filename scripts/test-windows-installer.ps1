@@ -3064,6 +3064,23 @@ function Test-RebuildThatDoesNotAnswerGoesBack {
     }
 }
 
+# Custom certificate is for the console and the client API. Signal and
+# relay keep what they had, and the menu says so.
+function Test-CustomCertificateIsTheConsoles {
+    $dir = New-SslInstall
+    $pem = Join-Path $dir 'own.pem'
+    Set-Content -Path $pem -Value 'pem'
+    function Read-Host { param($Prompt) if ($Prompt -like 'Path to CA*') { '' } else { $pem } }
+    $out = Invoke-SslMenu '2'
+    if ((Get-ConsoleEnvValue -Key 'SSL_CERT_PATH') -ne $pem) { Fail "the custom certificate is not the console's: $out" }
+    if ($script:fakeService.PathName -match '-tls-' -or $out -notmatch 'stay without TLS') { Fail "signal and relay without TLS ($($script:fakeService.PathName)): $out" }
+    $script:fakeService.PathName += ' -tls-cert "a.crt" -tls-key "a.key" -tls-signal -tls-relay'
+    $before = $script:fakeService.PathName
+    $out = Invoke-SslMenu '2'
+    if ($script:fakeService.PathName -ne $before -or $out -notmatch 'keep the one they had') { Fail "signal and relay with their own certificate ($($script:fakeService.PathName)): $out" }
+    Remove-Item -Recurse -Force $dir
+}
+
 Test-HeaderAndColours
 Test-MenuColours
 Test-InstallMakesTheWindowsService
@@ -3126,6 +3143,7 @@ Test-ValidationTakesThePortsOfTheSettings
 Test-DiagnosticsAskTheServersAddresses
 Test-FailedBuildIsNoBuild
 Test-RebuildThatDoesNotAnswerGoesBack
+Test-CustomCertificateIsTheConsoles
 if ($script:failures -gt 0) { exit 1 }
 Write-Host 'Windows installer checks passed'
 # The stand-ins set LASTEXITCODE, and a caller such as GitHub's pwsh step

@@ -6685,7 +6685,13 @@ function Do-ConfigureSSL {
             if ($kept -ne $current) { Set-ServerServiceArguments -Arguments $kept | Out-Null }
         }
         
-        Print-Info "Signal/relay TLS enabled, API stays HTTP (RustDesk client compatibility)"
+        if ($sslChoice -ne "2") {
+            Print-Info "Signal/relay TLS enabled, API stays HTTP (RustDesk client compatibility)"
+        } elseif ("$current" -match '-tls-signal') {
+            Print-Info "The console and the client API use this certificate; signal and relay keep the one they had"
+        } else {
+            Print-Info "The console and the client API use this certificate; signal and relay stay without TLS"
+        }
     } else {
         # === SSL disabled (option 4) — revert API URLs to HTTP ===
         $envContent = $envContent -replace '(?m)^NODE_EXTRA_CA_CERTS=.*\r?\n?', ''
