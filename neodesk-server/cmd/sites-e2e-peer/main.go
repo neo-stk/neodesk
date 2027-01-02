@@ -1,25 +1,15 @@
-// sites-e2e-peer is a fake RustDesk peer and setup helper for the end to
-// end run of sites and relay nodes (scripts/e2e-sites.sh). It speaks the
-// parts of the client protocol a relayed session needs.
+// sites-e2e-peer is a fake RustDesk peer that registers and relays like a real
+// one. The website builds it for the docs pictures of sites and relay nodes,
+// whose computers it plays (shots/console.sh there). It speaks the parts of
+// the client protocol a relayed session needs.
 //
 // Usage:
 //
-//	sites-e2e-peer setup  -db F -data D -control H:P -out D -site 'name|cidr:kind,...|vpn' ... -pin dev=site ...
 //	sites-e2e-peer target -server H:P -id ID -key KEY
 //	sites-e2e-peer connect -server H:P -id ID -target ID -key KEY [-bytes N]
-//	sites-e2e-peer online -server H:P -id ID -target ID
-//	sites-e2e-peer nattest -server H:P
-//	sites-e2e-peer reach -addr H:P
-//	sites-e2e-peer vpn -db F -site name=group ...
 //
-// setup prepares a central server's data directory before its first
-// start: sites, networks, VPN groups, device pins, one enrollment string
-// per site (out/<site>.join), the server key (data/id_ed25519) and its
-// public half (out/key.pub).
-//
-// With PEER_KEY_DIR set, target and connect keep each id's key in that
-// folder, so a server in managed enrollment accepts the peer again after
-// its first approval.
+// With PEER_KEY_DIR set, each id keeps its key in that folder, so a server in
+// managed enrollment accepts the peer again after its first approval.
 package main
 
 import (
@@ -34,154 +24,36 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/neo-stk/neodesk/neodesk-server/codec"
-	"github.com/neo-stk/neodesk/neodesk-server/crypto"
-	"github.com/neo-stk/neodesk/neodesk-server/db"
 	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
-	"github.com/neo-stk/neodesk/neodesk-server/relaynode/hub"
 	"github.com/neo-stk/neodesk/neodesk-server/relaynode/wire"
-	"github.com/neo-stk/neodesk/neodesk-server/sites"
 	"google.golang.org/protobuf/proto"
 )
-
-type multi []string
-
-func (m *multi) String() string     { return strings.Join(*m, " ") }
-func (m *multi) Set(v string) error { *m = append(*m, v); return nil }
 
 func main() {
 	log.SetFlags(log.Ltime | log.Lmicroseconds)
 	if len(os.Args) < 2 {
-		log.Fatal("usage: sites-e2e-peer setup|target|connect|online|nattest|reach ...")
+		log.Fatal("usage: sites-e2e-peer target|connect ...")
 	}
 	cmd, args := os.Args[1], os.Args[2:]
 	fs := flag.NewFlagSet(cmd, flag.ExitOnError)
-	server := fs.String("server", "", "ID server host:port (or NAT test port for online/nattest)")
+	server := fs.String("server", "", "ID server host:port")
 	id := fs.String("id", "", "this peer's id")
 	target := fs.String("target", "", "the peer to connect to")
 	key := fs.String("key", "", "the central server's public key (base64)")
 	nbytes := fs.Int("bytes", 65536, "bytes to send through the relay")
-	addr := fs.String("addr", "", "address to try (reach)")
-	dbPath := fs.String("db", "", "central database (setup)")
-	dataDir := fs.String("data", "", "central data directory (setup)")
-	control := fs.String("control", "", "central control address for the join strings (setup)")
-	outDir := fs.String("out", "", "where setup writes join strings and the key")
-	var siteSpecs, pins multi
-	fs.Var(&siteSpecs, "site", "name|cidr:kind,...|vpn (setup, repeated)")
-	fs.Var(&pins, "pin", "device=site (setup, repeated)")
 	_ = fs.Parse(args)
 
 	switch cmd {
-	case "setup":
-		setup(*dbPath, *dataDir, *control, *outDir, siteSpecs, pins)
 	case "target":
 		runTarget(*server, *id, *key)
 	case "connect":
 		os.Exit(runConnect(*server, *id, *target, *key, *nbytes))
-	case "online":
-		fmt.Println(online(*server, *id, *target))
-	case "nattest":
-		natTest(*server)
-	case "vpn":
-		setVPN(*dbPath, siteSpecs)
-	case "reach":
-		c, err := net.DialTimeout("tcp", *addr, 2*time.Second)
-		if err != nil {
-			fmt.Printf("unreachable %s: %v\n", *addr, err)
-			return
-		}
-		c.Close()
-		fmt.Printf("reachable %s\n", *addr)
 	default:
 		log.Fatalf("unknown command %q", cmd)
-	}
-}
-
-// ---- setup ----
-
-func setup(dbPath, dataDir, control, outDir string, specs, pins multi) {
-	database, err := db.OpenSQLite(dbPath)
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer database.Close()
-	if err := database.Migrate(); err != nil {
-		log.Fatal(err)
-	}
-	kp, err := crypto.LoadOrGenerateKeyPair(filepath.Join(dataDir, "id_ed25519"))
-	if err != nil {
-		log.Fatal(err)
-	}
-	_, pin, err := hub.LoadOrCreateCert(dataDir)
-	if err != nil {
-		log.Fatal(err)
-	}
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		log.Fatal(err)
-	}
-	must(os.WriteFile(filepath.Join(outDir, "key.pub"), []byte(kp.PublicKeyBase64()), 0o644))
-	svc := sites.New(database)
-	byName := map[string]string{}
-	for _, spec := range specs {
-		parts := strings.Split(spec, "|")
-		for len(parts) < 3 {
-			parts = append(parts, "")
-		}
-		site, err := svc.CreateSite("", parts[0], parts[2])
-		if err != nil {
-			log.Fatalf("site %s: %v", parts[0], err)
-		}
-		var nets []db.SiteNetwork
-		for _, n := range strings.Split(parts[1], ",") {
-			if n == "" {
-				continue
-			}
-			cidr, kind, _ := strings.Cut(n, ":")
-			nets = append(nets, db.SiteNetwork{CIDR: cidr, Kind: kind})
-		}
-		if _, err := svc.ReplaceNetworks(site.ID, nets); err != nil {
-			log.Fatalf("site %s networks: %v", parts[0], err)
-		}
-		token, _, err := svc.CreateEnrollmentToken(site.ID, "e2e")
-		if err != nil {
-			log.Fatal(err)
-		}
-		join := wire.Join{Server: control, Pin: pin, Token: token}.Encode()
-		must(os.WriteFile(filepath.Join(outDir, parts[0]+".join"), []byte(join), 0o644))
-		byName[parts[0]] = site.ID
-		log.Printf("site %s (%s) networks %s vpn %q", parts[0], site.ID, parts[1], parts[2])
-	}
-	for _, p := range pins {
-		dev, site, _ := strings.Cut(p, "=")
-		if err := svc.SetPin(db.SitePinDevice, dev, byName[site]); err != nil {
-			log.Fatalf("pin %s: %v", p, err)
-		}
-	}
-}
-
-// setVPN sets the VPN group of sites ("name=group"), with central
-// stopped: its sites cache is not told.
-func setVPN(dbPath string, specs multi) {
-	database, err := db.OpenSQLite(dbPath)
-	must(err)
-	defer database.Close()
-	list, err := database.ListSites("", true)
-	must(err)
-	svc := sites.New(database)
-	for _, spec := range specs {
-		name, group, _ := strings.Cut(spec, "=")
-		for _, site := range list {
-			if site.Name == name {
-				if _, err := svc.UpdateSite(site.ID, nil, &group); err != nil {
-					log.Fatal(err)
-				}
-				log.Printf("site %s: VPN group %q", name, group)
-			}
-		}
 	}
 }
 
@@ -190,8 +62,6 @@ func must(err error) {
 		log.Fatal(err)
 	}
 }
-
-// ---- peers ----
 
 // keyFor returns the peer's public key. With PEER_KEY_DIR set it is kept
 // in PEER_KEY_DIR/<id>.pub, so the peer registers with the same key every
@@ -385,29 +255,4 @@ func signedByCentral(signed []byte, key, id string) bool {
 	}
 	var idpk pb.IdPk
 	return proto.Unmarshal(signed[ed25519.SignatureSize:], &idpk) == nil && idpk.Id == id
-}
-
-// online asks the NAT test port at server whether target is online, as
-// the registered peer id; the server answers only a peer asking from the
-// address it registered from.
-func online(server, id, target string) bool {
-	c, err := net.DialTimeout("tcp", server, 5*time.Second)
-	must(err)
-	defer c.Close()
-	must(codec.WriteRawProto(c, &pb.RendezvousMessage{Union: &pb.RendezvousMessage_OnlineRequest{OnlineRequest: &pb.OnlineRequest{Id: id, Peers: []string{target}}}}))
-	m, err := codec.ReadRawProto(c, 5*time.Second)
-	must(err)
-	st := m.GetOnlineResponse().GetStates()
-	return len(st) > 0 && st[0]&0x80 != 0
-}
-
-func natTest(server string) {
-	c, err := net.DialTimeout("tcp", server, 5*time.Second)
-	must(err)
-	defer c.Close()
-	must(codec.WriteRawProto(c, &pb.RendezvousMessage{Union: &pb.RendezvousMessage_TestNatRequest{TestNatRequest: &pb.TestNatRequest{}}}))
-	m, err := codec.ReadRawProto(c, 5*time.Second)
-	must(err)
-	r := m.GetTestNatResponse()
-	fmt.Printf("nat test: local port %d, server saw port %d, config update %v\n", c.LocalAddr().(*net.TCPAddr).Port, r.GetPort(), r.GetCu() != nil)
 }
