@@ -562,7 +562,7 @@ func (f fakeRecords) LookupNS(_ context.Context, name string) ([]*net.NS, error)
 
 func TestWhois(t *testing.T) {
 	var asked []string
-	public := resolving(map[string][]string{"example.com": {"93.184.216.34"}, "inside.test": {"127.0.0.1"}, "kernel.org": {"1.1.1.1"}})
+	public := resolving(map[string][]string{"example.com": {"93.184.216.34"}, "inside.test": {"127.0.0.1"}, "kernel.org": {"1.1.1.1"}, "xn--bcher-kva.example": {"1.1.1.1"}})
 	s := newSite(t, Options{Network: Network{Lookup: public, Records: fakeRecords{asked: &asked}}})
 	admin := s.signIn("admin")
 
@@ -577,6 +577,15 @@ func TestWhois(t *testing.T) {
 	// The Kelvin sign lowers to k
 	if status, answer := s.post(admin, "/api/toolkit/whois", `{"domain":"`+"K"+`ernel.org"}`); status != 200 || !strings.Contains(answer, `"domain":"kernel.org"`) {
 		t.Errorf("Kelvin sign: %d %s", status, answer)
+	}
+
+	// An international name is asked for in its xn-- form
+	asked = nil
+	if status, answer := s.post(admin, "/api/toolkit/whois", `{"domain":"https://BÜcher.example/a"}`); status != 200 || !strings.Contains(answer, `"domain":"xn--bcher-kva.example"`) {
+		t.Errorf("international name: %d %s", status, answer)
+	}
+	if len(asked) != 5 || !strings.Contains(strings.Join(asked, " "), "xn--bcher-kva.example") || strings.ContainsFunc(strings.Join(asked, " "), func(r rune) bool { return r > 127 }) {
+		t.Errorf("lookups of the international name: %q", asked)
 	}
 
 	// An address has no address records, and the other kinds are asked
@@ -597,7 +606,9 @@ func TestWhois(t *testing.T) {
 	for body, want := range map[string]string{
 		`{}`: "Domain is required", `{"domain":""}`: "Domain is required", `{"domain":["example.com"]}`: "Domain is required",
 		`{"domain":"a"}`: "Invalid domain", `{"domain":"-example.com"}`: "Invalid domain", `{"domain":"example.com-"}`: "Invalid domain",
-		`{"domain":"exa mple.com"}`: "Invalid domain", `{"domain":"exämple.com"}`: "Invalid domain", `{"domain":"` + "İ" + `stanbul.com"}`: "Invalid domain",
+		`{"domain":"exa mple.com"}`: "Invalid domain", `{"domain":"exämple.com"}`: "DNS lookup failed for xn--exmple-cua.com: getaddrinfo ENOTFOUND xn--exmple-cua.com",
+		`{"domain":"bücher.example;id"}`: "Invalid domain", `{"domain":"a‍.example"}`: "Invalid domain",
+		`{"domain":"１２７.0.0.1"}`:                        "Blocked IP address: 127.0.0.1",
 		`{"domain":"` + strings.Repeat("a", 254) + `"}`: "Invalid domain", `{"domain":"http://"}`: "Invalid domain",
 		`{"domain":"LOCALHOST"}`: "Blocked hostname: localhost", `{"domain":"127.0.0.1"}`: "Blocked IP address: 127.0.0.1",
 		`{"domain":"metadata.google.internal"}`: "Blocked hostname: metadata.google.internal",
