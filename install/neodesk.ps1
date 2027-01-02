@@ -4383,23 +4383,44 @@ function Show-InstallSummary {
 function Update-EnvForTLS {
     param(
         [string]$CertPath,
-        [string]$KeyPath,
-        [bool]$UpdateApiUrls = $false
+        [string]$KeyPath
     )
-    $envFile = Join-Path $script:CONSOLE_PATH ".env"
-    if (Test-Path $envFile) {
-        $content = Get-Content $envFile -Encoding UTF8 -Raw
-        $content = $content -replace 'HTTPS_ENABLED=.*', 'HTTPS_ENABLED=true'
-        $content = $content -replace 'SSL_CERT_PATH=.*', "SSL_CERT_PATH=$CertPath"
-        $content = $content -replace 'SSL_KEY_PATH=.*', "SSL_KEY_PATH=$KeyPath"
-        # Internal Go API URLs must stay HTTP for RustDesk client compatibility.
-        $content = $content -replace 'HBBS_API_URL=https://localhost', 'HBBS_API_URL=http://localhost'
-        $content = $content -replace 'NEODESK_API_URL=https://localhost', 'NEODESK_API_URL=http://localhost'
-        # Only the Node.js console read NODE_EXTRA_CA_CERTS
-        $content = $content -replace '(?m)^NODE_EXTRA_CA_CERTS=.*\r?\n?', ''
-        [System.IO.File]::WriteAllText($envFile, $content)
+    if (Test-Path (Join-Path $script:CONSOLE_PATH ".env")) {
+        Set-ConsoleEnvValue -Key "HTTPS_ENABLED" -Value "true"
+        Set-ConsoleEnvValue -Key "SSL_CERT_PATH" -Value $CertPath
+        Set-ConsoleEnvValue -Key "SSL_KEY_PATH" -Value $KeyPath
+        Set-ApiUrlsToHttp
         Print-Info "Updated .env with HTTPS configuration"
     }
+}
+
+# The addresses of the server's API in .env: that API stays HTTP, RustDesk
+# clients call it without TLS. Only the Node.js console read
+# NODE_EXTRA_CA_CERTS.
+function Set-ApiUrlsToHttp {
+    foreach ($key in "HBBS_API_URL", "NEODESK_API_URL") {
+        $url = Get-ConsoleEnvValue -Key $key
+        if ($url -like "https://localhost*") { Set-ConsoleEnvValue -Key $key -Value ($url -replace '^https', 'http') }
+    }
+    Remove-ConsoleEnvValue -Keys "NODE_EXTRA_CA_CERTS"
+}
+
+# HTTPS of the console in .env, for the menus: on with this certificate and
+# its HTTP port leading there, or off without one, the client API's too.
+function Set-ConsoleHttps {
+    param([string]$CertPath = "", [string]$KeyPath = "")
+    $on = if ($CertPath) { "true" } else { "false" }
+    Set-ConsoleEnvValue -Key "HTTPS_ENABLED" -Value $on
+    Set-ConsoleEnvValue -Key "HTTP_REDIRECT_HTTPS" -Value $on
+    if ($CertPath) {
+        Set-ConsoleEnvValue -Key "SSL_CERT_PATH" -Value $CertPath
+        Set-ConsoleEnvValue -Key "SSL_KEY_PATH" -Value $KeyPath
+    } else {
+        Set-ConsoleEnvValue -Key "RUSTDESK_API_TLS" -Value "false"
+        if (Get-ConsoleEnvValue -Key "ALLOW_SELF_SIGNED_CERTS") { Set-ConsoleEnvValue -Key "ALLOW_SELF_SIGNED_CERTS" -Value "false" }
+        Remove-ConsoleEnvValue -Keys "ENTERPRISE_TLS"
+    }
+    Set-ApiUrlsToHttp
 }
 
 #===============================================================================
@@ -5232,20 +5253,7 @@ function Write-UpdateGitHubBranchToEnv {
     if (-not (Test-Path $envFile)) {
         New-Item -ItemType File -Path $envFile -Force | Out-Null
     }
-    $lines = @(Get-Content $envFile -Encoding UTF8 -ErrorAction SilentlyContinue)
-    $found = $false
-    $updated = foreach ($line in $lines) {
-        if ($line -match '^\s*UPDATE_GITHUB_BRANCH=') {
-            $found = $true
-            "UPDATE_GITHUB_BRANCH=$Branch"
-        } else {
-            $line
-        }
-    }
-    if (-not $found) {
-        $updated = @($updated) + "UPDATE_GITHUB_BRANCH=$Branch"
-    }
-    [System.IO.File]::WriteAllLines($envFile, [string[]]$updated)
+    Set-ConsoleEnvValue -Key "UPDATE_GITHUB_BRANCH" -Value $Branch
     $script:UPDATE_GITHUB_BRANCH = $Branch
     if ($script:UPDATE_GITHUB_BRANCH_GIVEN) { $script:UPDATE_GITHUB_BRANCH_GIVEN = $Branch }
     $env:UPDATE_GITHUB_BRANCH = $Branch
@@ -6460,7 +6468,6 @@ function Do-ConfigureSSL {
     $sslChoice = $script:MENU_CHOICE
     if ([string]::IsNullOrEmpty($sslChoice)) { $sslChoice = "3" }
     
-    $envContent = Get-Content $envFile -Encoding UTF8 -Raw
     $sslDir = Join-Path $script:RUSTDESK_PATH "ssl"
     
     switch ($sslChoice) {
@@ -6491,177 +6498,80 @@ function Do-ConfigureSSL {
                 return
             }
             
-            $envContent = $envContent -replace 'HTTPS_ENABLED=.*', 'HTTPS_ENABLED=true'
-            $envContent = $envContent -replace 'SSL_CERT_PATH=.*', "SSL_CERT_PATH=$certPath"
-            $envContent = $envContent -replace 'SSL_KEY_PATH=.*', "SSL_KEY_PATH=$keyPath"
-            if (-not [string]::IsNullOrEmpty($caPath) -and (Test-Path $caPath)) {
-                $envContent = $envContent -replace 'SSL_CA_PATH=.*', "SSL_CA_PATH=$caPath"
+            Set-ConsoleHttps -CertPath $certPath -KeyPath $keyPath
+            if (-not [string]::IsNullOrEmpty($caPath) -and (Test-Path $caPath)) { Set-ConsoleEnvValue -Key "SSL_CA_PATH" -Value $caPath }
+            Set-ConsoleEnvValue -Key "RUSTDESK_API_TLS" -Value "true"
+            # The API stays HTTP: no -tls-api on the server
+            $current = Get-ServerServiceArguments
+            if ($current) {
+                $kept = ($current -replace '\s*-(tls-api|force-https)(=\S+)?(?=\s|$)', '').Trim()
+                if ($kept -ne $current) { Set-ServerServiceArguments -Arguments $kept | Out-Null }
             }
-            $envContent = $envContent -replace 'HTTP_REDIRECT_HTTPS=.*', 'HTTP_REDIRECT_HTTPS=true'
-            if ($envContent -match 'RUSTDESK_API_TLS=') {
-                $envContent = $envContent -replace 'RUSTDESK_API_TLS=.*', 'RUSTDESK_API_TLS=true'
-            } else {
-                $envContent = $envContent.TrimEnd() + "`nRUSTDESK_API_TLS=true`n"
-            }
-            
-            [System.IO.File]::WriteAllText($envFile, $envContent)
             Print-Success "Custom SSL certificate configured"
+            if ("$current" -match '-tls-signal') {
+                Print-Info "The console and the client API use this certificate; signal and relay keep the one they had"
+            } else {
+                Print-Info "The console and the client API use this certificate; signal and relay stay without TLS"
+            }
         }
-        "3" {
-            # Self-signed with full SANs
-            New-Item -ItemType Directory -Path $sslDir -Force | Out-Null
-            
-            $certPath = Join-Path $sslDir "neodesk.crt"
-            $keyPath = Join-Path $sslDir "neodesk.key"
-            
+        { $_ -in "3", "5" } {
+            # Self-signed for the console, signal and relay, with 5 for the
+            # client API too
+            $clientApi = $sslChoice -eq "5"
+            if ($clientApi) {
+                Print-Header
+                Write-Host "========== SELF-SIGNED TLS, CLIENT API TOO ==========" -ForegroundColor Yellow
+                Write-Host ""
+                Write-Host "  The client API :$($script:CLIENT_API_PORT) uses this self-signed certificate too: RustDesk clients refuse it" -ForegroundColor Yellow
+                Write-Host "  unless their machine trusts the certificate. The internal API :$($script:GO_API_PORT) stays HTTP." -ForegroundColor Yellow
+            }
             Write-Host ""
             $certDomain = Read-Host "Enter domain name (optional, press Enter to skip)"
-            
-            # Detect IPs
             $serverIp = Get-PublicIP
-            $lanIp = ""
-            try {
-                $lanIp = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { 
-                    $_.IPAddress -notmatch '^127\.' -and $_.IPAddress -notmatch '^169\.254\.' 
-                } | Select-Object -First 1).IPAddress
-            } catch {
-                $lanIp = [System.Net.Dns]::GetHostAddresses($env:COMPUTERNAME) | 
-                    Where-Object { $_.AddressFamily -eq 'InterNetwork' -and $_.IPAddressToString -notmatch '^127\.' } | 
-                    Select-Object -First 1 -ExpandProperty IPAddressToString
-            }
-            
+            $lanIp = Get-LocalIP
+            if ($lanIp -eq $serverIp -or $lanIp -eq "127.0.0.1") { $lanIp = "" }
             if (-not (New-SelfSignedPair -Domain $certDomain -ServerIp $serverIp -LanIp $lanIp)) {
                 Press-Enter
                 return
             }
-            
-            $envContent = $envContent -replace 'HTTPS_ENABLED=.*', 'HTTPS_ENABLED=true'
-            $envContent = $envContent -replace 'SSL_CERT_PATH=.*', "SSL_CERT_PATH=$certPath"
-            $envContent = $envContent -replace 'SSL_KEY_PATH=.*', "SSL_KEY_PATH=$keyPath"
-            $envContent = $envContent -replace 'HTTP_REDIRECT_HTTPS=.*', 'HTTP_REDIRECT_HTTPS=true'
-            if ($envContent -match 'RUSTDESK_API_TLS=') {
-                $envContent = $envContent -replace 'RUSTDESK_API_TLS=.*', 'RUSTDESK_API_TLS=false'
-            } else {
-                $envContent = $envContent.TrimEnd() + "`nRUSTDESK_API_TLS=false`n"
-            }
-            
-            # Configure NODE_EXTRA_CA_CERTS for self-signed
-            if ($envContent -match 'NODE_EXTRA_CA_CERTS=') {
-                $envContent = $envContent -replace 'NODE_EXTRA_CA_CERTS=.*', "NODE_EXTRA_CA_CERTS=$certPath"
-            } else {
-                $envContent = $envContent.TrimEnd() + "`nNODE_EXTRA_CA_CERTS=$certPath`n"
-            }
-            
-            [System.IO.File]::WriteAllText($envFile, $envContent)
-            
-            # Configure Go server with TLS for signal/relay
+            $certPath = Join-Path $sslDir "neodesk.crt"
+            $keyPath = Join-Path $sslDir "neodesk.key"
+            Set-ConsoleHttps -CertPath $certPath -KeyPath $keyPath
+            Set-ConsoleEnvValue -Key "RUSTDESK_API_TLS" -Value $(if ($clientApi) { "true" } else { "false" })
+            if ($clientApi) { Set-ConsoleEnvValue -Key "ALLOW_SELF_SIGNED_CERTS" -Value "true" }
             Set-ServerTls -CertPath $certPath -KeyPath $keyPath
-            
-            Print-Success "Self-signed certificate generated (valid 10 years)"
-            Print-Info "Certificate: $certPath"
-            if ($lanIp -and $lanIp -ne $serverIp) {
-                Print-Info "LAN IP included: $lanIp"
+
+            if ($clientApi) {
+                Print-Success "TLS configured"
+                Write-Host ""
+                Print-Info "Certificate: $certPath"
+                Print-Info "Valid: 10 years"
+                if ($lanIp) { Print-Info "LAN IP: $lanIp" }
+                Write-Host ""
+                Write-Host "  TLS configured for external channels:" -ForegroundColor Yellow
+                Print-Info "  - Console HTTPS: :5443 (or configured port)"
+                Print-Info "  - Signal TLS: :21116"
+                Print-Info "  - Relay TLS: :21117"
+                Print-Info "  - Client API HTTPS: :$($script:CLIENT_API_PORT)"
+                Print-Info "  - Internal API HTTP: :$($script:GO_API_PORT)"
+                Write-Host ""
+                Print-Warning "For browsers/clients, you may need to import $certPath as trusted CA"
+                Print-Info "Console, signal and relay use TLS; the internal Go API stays HTTP"
+            } else {
+                Print-Success "Self-signed certificate generated (valid 10 years)"
+                Print-Info "Certificate: $certPath"
+                if ($lanIp) { Print-Info "LAN IP included: $lanIp" }
+                Print-Warning "Browsers will show security warning. Use Let's Encrypt for public servers."
+                Print-Info "Signal/relay TLS enabled, API stays HTTP (RustDesk client compatibility)"
             }
-            Print-Warning "Browsers will show security warning. Use Let's Encrypt for public servers."
         }
         "4" {
-            # Disable SSL
-            $envContent = $envContent -replace 'HTTPS_ENABLED=.*', 'HTTPS_ENABLED=false'
-            $envContent = $envContent -replace 'SSL_CERT_PATH=.*', 'SSL_CERT_PATH='
-            $envContent = $envContent -replace 'SSL_KEY_PATH=.*', 'SSL_KEY_PATH='
-            $envContent = $envContent -replace 'HTTP_REDIRECT_HTTPS=.*', 'HTTP_REDIRECT_HTTPS=false'
-            if ($envContent -match 'RUSTDESK_API_TLS=') {
-                $envContent = $envContent -replace 'RUSTDESK_API_TLS=.*', 'RUSTDESK_API_TLS=false'
-            } else {
-                $envContent = $envContent.TrimEnd() + "`nRUSTDESK_API_TLS=false`n"
-            }
-            
-            # Remove TLS args from Go server
+            Set-ConsoleHttps
+            Set-ConsoleEnvValue -Key "SSL_CERT_PATH" -Value ""
+            Set-ConsoleEnvValue -Key "SSL_KEY_PATH" -Value ""
             Set-ServerTls
-            
-            [System.IO.File]::WriteAllText($envFile, $envContent)
             Print-Success "SSL disabled. Running in HTTP mode."
-        }
-        "5" {
-            # Self-signed for the panel, signal, relay and the client API
-            Print-Header
-            Write-Host "========== SELF-SIGNED TLS, CLIENT API TOO ==========" -ForegroundColor Yellow
-            Write-Host ""
-            Write-Host "  The client API :$($script:CLIENT_API_PORT) uses this self-signed certificate too: RustDesk clients refuse it" -ForegroundColor Yellow
-            Write-Host "  unless their machine trusts the certificate. The internal API :$($script:GO_API_PORT) stays HTTP." -ForegroundColor Yellow
-            Write-Host ""
-            
-            New-Item -ItemType Directory -Path $sslDir -Force | Out-Null
-            
-            $certPath = Join-Path $sslDir "neodesk.crt"
-            $keyPath = Join-Path $sslDir "neodesk.key"
-            
-            $certDomain = Read-Host "Enter domain name (optional, press Enter to skip)"
-            
-            # Detect IPs
-            $serverIp = Get-PublicIP
-            $lanIp = ""
-            try {
-                $lanIp = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { 
-                    $_.IPAddress -notmatch '^127\.' -and $_.IPAddress -notmatch '^169\.254\.' 
-                } | Select-Object -First 1).IPAddress
-            } catch { }
-            
-            if (-not (New-SelfSignedPair -Domain $certDomain -ServerIp $serverIp -LanIp $lanIp)) {
-                Press-Enter
-                return
-            }
-            
-            # === Configure Node.js Console for HTTPS ===
-            $envContent = $envContent -replace 'HTTPS_ENABLED=.*', 'HTTPS_ENABLED=true'
-            $envContent = $envContent -replace 'SSL_CERT_PATH=.*', "SSL_CERT_PATH=$certPath"
-            $envContent = $envContent -replace 'SSL_KEY_PATH=.*', "SSL_KEY_PATH=$keyPath"
-            $envContent = $envContent -replace 'HTTP_REDIRECT_HTTPS=.*', 'HTTP_REDIRECT_HTTPS=true'
-            if ($envContent -match 'RUSTDESK_API_TLS=') {
-                $envContent = $envContent -replace 'RUSTDESK_API_TLS=.*', 'RUSTDESK_API_TLS=true'
-            } else {
-                $envContent = $envContent.TrimEnd() + "`nRUSTDESK_API_TLS=true`n"
-            }
-            
-            # Set ALLOW_SELF_SIGNED_CERTS
-            if ($envContent -match 'ALLOW_SELF_SIGNED_CERTS=') {
-                $envContent = $envContent -replace 'ALLOW_SELF_SIGNED_CERTS=.*', 'ALLOW_SELF_SIGNED_CERTS=true'
-            } else {
-                $envContent = $envContent.TrimEnd() + "`nALLOW_SELF_SIGNED_CERTS=true`n"
-            }
-            
-            # Configure NODE_EXTRA_CA_CERTS
-            if ($envContent -match 'NODE_EXTRA_CA_CERTS=') {
-                $envContent = $envContent -replace 'NODE_EXTRA_CA_CERTS=.*', "NODE_EXTRA_CA_CERTS=$certPath"
-            } else {
-                $envContent = $envContent.TrimEnd() + "`nNODE_EXTRA_CA_CERTS=$certPath`n"
-            }
-            
-            # Keep internal Go API URLs on HTTP for RustDesk client compatibility
-            $envContent = $envContent -replace 'HBBS_API_URL=https://localhost', 'HBBS_API_URL=http://localhost'
-            $envContent = $envContent -replace 'NEODESK_API_URL=https://localhost', 'NEODESK_API_URL=http://localhost'
-            
-            [System.IO.File]::WriteAllText($envFile, $envContent)
-            
-            # === Configure Go server with TLS for signal + relay only ===
-            Set-ServerTls -CertPath $certPath -KeyPath $keyPath
-            
-            Print-Success "TLS configured"
-            Write-Host ""
-            Print-Info "Certificate: $certPath"
-            Print-Info "Valid: 10 years"
-            if ($lanIp -and $lanIp -ne $serverIp) {
-                Print-Info "LAN IP: $lanIp"
-            }
-            Write-Host ""
-            Write-Host "  TLS configured for external channels:" -ForegroundColor Yellow
-            Print-Info "  - Console HTTPS: :5443 (or configured port)"
-            Print-Info "  - Signal TLS: :21116"
-            Print-Info "  - Relay TLS: :21117"
-            Print-Info "  - Client API HTTPS: :$($script:CLIENT_API_PORT)"
-            Print-Info "  - Internal API HTTP: :$($script:GO_API_PORT)"
-            Write-Host ""
-            Print-Warning "For browsers/clients, you may need to import $certPath as trusted CA"
+            Print-Info "All TLS disabled, API URLs reverted to HTTP"
         }
         default {
             Print-Warning "Invalid option"
@@ -6669,45 +6579,6 @@ function Do-ConfigureSSL {
             return
         }
     }
-    
-    # ── Update API URLs in .env when SSL is enabled/disabled ──
-    # Go API TLS (--tls-api) is intentionally not enabled by SSL options.
-    # RustDesk desktop clients use plain HTTP on :GO_API_PORT or compat :CLIENT_API_PORT.
-    $envContent = Get-Content $envFile -Encoding UTF8 -Raw
-    $envContent = $envContent -replace 'HBBS_API_URL=https://localhost', 'HBBS_API_URL=http://localhost'
-    $envContent = $envContent -replace 'NEODESK_API_URL=https://localhost', 'NEODESK_API_URL=http://localhost'
-    
-    if ($sslChoice -eq "5") {
-        Print-Info "Console, signal and relay use TLS; the internal Go API stays HTTP"
-    } elseif ($sslChoice -ne "4") {
-        # === Standard SSL (options 1-3): API stays HTTP for RustDesk client compatibility ===
-        # Only the Node.js console read NODE_EXTRA_CA_CERTS
-        $envContent = $envContent -replace '(?m)^NODE_EXTRA_CA_CERTS=.*\r?\n?', ''
-
-        # The API stays HTTP: no -tls-api on the server
-        $current = Get-ServerServiceArguments
-        if ($current) {
-            $kept = ($current -replace '\s*-(tls-api|force-https)(=\S+)?(?=\s|$)', '').Trim()
-            if ($kept -ne $current) { Set-ServerServiceArguments -Arguments $kept | Out-Null }
-        }
-        
-        if ($sslChoice -ne "2") {
-            Print-Info "Signal/relay TLS enabled, API stays HTTP (RustDesk client compatibility)"
-        } elseif ("$current" -match '-tls-signal') {
-            Print-Info "The console and the client API use this certificate; signal and relay keep the one they had"
-        } else {
-            Print-Info "The console and the client API use this certificate; signal and relay stay without TLS"
-        }
-    } else {
-        # === SSL disabled (option 4) — revert API URLs to HTTP ===
-        $envContent = $envContent -replace '(?m)^NODE_EXTRA_CA_CERTS=.*\r?\n?', ''
-        $envContent = $envContent -replace '(?m)^ENTERPRISE_TLS=.*\r?\n?', ''
-        $envContent = $envContent -replace 'ALLOW_SELF_SIGNED_CERTS=.*', 'ALLOW_SELF_SIGNED_CERTS=false'
-        
-        Print-Info "All TLS disabled, API URLs reverted to HTTP"
-    }
-    
-    [System.IO.File]::WriteAllText($envFile, $envContent)
     
     Write-Host ""
     if (Confirm-Action "Restart NeoDesk to apply changes?") {
@@ -6737,7 +6608,6 @@ function Do-ToggleProtocol {
     Write-Host "========== PROTOCOL TOGGLE (HTTP / HTTPS) ==========" -ForegroundColor White
     Write-Host ""
 
-    $envFile = Join-Path $script:CONSOLE_PATH ".env"
     $sslDir = Join-Path $script:RUSTDESK_PATH "ssl"
 
     # The current mode: HTTPS_ENABLED of the server's settings, which win
@@ -6773,21 +6643,7 @@ function Do-ToggleProtocol {
             # --- Switch to HTTP ---
             Write-Host ""
             Print-Step "Switching to HTTP mode..."
-
-            # Update .env
-            if (Test-Path $envFile) {
-                $content = Get-Content $envFile -Encoding UTF8 -Raw
-                $content = $content -replace "(?m)^HTTPS_ENABLED=.*$", "HTTPS_ENABLED=false"
-                $content = $content -replace "(?m)^RUSTDESK_API_TLS=.*$", "RUSTDESK_API_TLS=false"
-                $content = $content -replace "(?m)^ALLOW_SELF_SIGNED_CERTS=.*$", "ALLOW_SELF_SIGNED_CERTS=false"
-                $content = $content -replace "(?m)^HBBS_API_URL=https://localhost", "HBBS_API_URL=http://localhost"
-                $content = $content -replace "(?m)^NEODESK_API_URL=https://localhost", "NEODESK_API_URL=http://localhost"
-                $content = $content -replace "(?m)^HTTP_REDIRECT_HTTPS=.*$", "HTTP_REDIRECT_HTTPS=false"
-                $content = $content -replace "(?m)^NODE_EXTRA_CA_CERTS=.*`n?", ""
-                $content = $content -replace "(?m)^ENTERPRISE_TLS=.*`n?", ""
-                [System.IO.File]::WriteAllText($envFile, $content.TrimEnd() + "`r`n")
-            }
-
+            Set-ConsoleHttps
             Clear-TlsSettingsOfService
             # No TLS on the server
             Set-ServerTls
@@ -6829,25 +6685,8 @@ function Do-ToggleProtocol {
             }
 
             Print-Step "Switching to HTTPS mode..."
-
-            # Update .env
-            if (Test-Path $envFile) {
-                $content = Get-Content $envFile -Encoding UTF8 -Raw
-                $content = $content -replace "(?m)^HTTPS_ENABLED=.*$", "HTTPS_ENABLED=true"
-                $content = $content -replace "(?m)^SSL_CERT_PATH=.*$", "SSL_CERT_PATH=$certFile"
-                $content = $content -replace "(?m)^SSL_KEY_PATH=.*$", "SSL_KEY_PATH=$keyFile"
-                $content = $content -replace "(?m)^HTTP_REDIRECT_HTTPS=.*$", "HTTP_REDIRECT_HTTPS=true"
-                # Keep Go API on HTTP
-                $content = $content -replace "(?m)^HBBS_API_URL=https://localhost", "HBBS_API_URL=http://localhost"
-                $content = $content -replace "(?m)^NEODESK_API_URL=https://localhost", "NEODESK_API_URL=http://localhost"
-                if ($content -notmatch "ALLOW_SELF_SIGNED_CERTS=") {
-                    $content += "`nALLOW_SELF_SIGNED_CERTS=true"
-                } else {
-                    $content = $content -replace "(?m)^ALLOW_SELF_SIGNED_CERTS=.*$", "ALLOW_SELF_SIGNED_CERTS=true"
-                }
-                [System.IO.File]::WriteAllText($envFile, $content.TrimEnd() + "`r`n")
-            }
-
+            Set-ConsoleHttps -CertPath $certFile -KeyPath $keyFile
+            Set-ConsoleEnvValue -Key "ALLOW_SELF_SIGNED_CERTS" -Value "true"
             Clear-TlsSettingsOfService
             # TLS for signal and relay only; the API stays HTTP
             Set-ServerTls -CertPath $certFile -KeyPath $keyFile

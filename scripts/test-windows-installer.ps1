@@ -2863,7 +2863,7 @@ function Invoke-SslMenu([string]$Choice) {
     function Press-Enter { }
     function Confirm-Action { $false }
     function Get-PublicIP { '203.0.113.7' }
-    function Get-NetIPAddress { param($AddressFamily) [pscustomobject]@{ IPAddress = '192.168.1.5'; PrefixOrigin = 'Dhcp' } }
+    function Get-LocalIP { '192.168.1.5' }
     function Invoke-MenuChoose { param($Title, $Subtitle, $Items, $Returns) $script:MENU_CHOICE = $Choice }
     return (Do-ConfigureSSL 6>&1 | Out-String -Width 4096)
 }
