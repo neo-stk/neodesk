@@ -133,7 +133,10 @@ fi
 # DATABASE_URL names the database by its scheme; DB_TYPE=postgres is still
 # read for older compose files.
 case "${DATABASE_URL:-}" in
-    postgres://*|postgresql://*) DB_TYPE=postgres ;;
+    postgres://*|postgresql://*)
+        [ "${DB_TYPE:-}" != sqlite ] || echo "WARNING: DB_TYPE=sqlite is not used: DATABASE_URL names a PostgreSQL database. Remove DB_TYPE"
+        DB_TYPE=postgres
+        ;;
 esac
 if [ "${DB_TYPE:-}" = "postgres" ] || [ "${DB_TYPE:-}" = "postgresql" ]; then
     if [ -n "${DATABASE_URL:-}" ]; then

@@ -591,7 +591,9 @@ func (r *scenarioRun) settings() Settings {
 		}
 	}
 	getenv := func(key string) string {
-		if key == "DATABASE_URL" && r.db.IsPostgres() {
+		// A scenario that names SQLite gets no address: in a container the
+		// address of a PostgreSQL database wins over DB_TYPE
+		if key == "DATABASE_URL" && r.db.IsPostgres() && env["DB_TYPE"] != "sqlite" {
 			return "postgres://neodesk@db/neodesk"
 		}
 		return env[key]
