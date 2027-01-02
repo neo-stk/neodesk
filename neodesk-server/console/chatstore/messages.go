@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -228,7 +229,7 @@ func legacyColumns(m Message) (fromID, fromName, toID string) {
 // messageSelect reads the columns scanMessage takes.
 const messageSelect = `SELECT id, conversation_id, from_id, from_name, text, created_at, from_kind, from_user_id, reply_to, attachments, created_ms, edited_ms, deleted_ms, deleted_by, client_id FROM chat_messages`
 
-func scanMessage(row interface{ Scan(...any) error }) (Message, error) {
+func scanMessage(row store.Scanner) (Message, error) {
 	var m Message
 	var fromID, fromName, kind, attachments, deletedBy, clientID sql.NullString
 	var createdAt any
@@ -333,21 +334,11 @@ func (s *Store) History(ctx context.Context, conversation string, before int64, 
 	if err != nil {
 		return nil, fmt.Errorf("chat: read history: %w", err)
 	}
-	defer rows.Close()
-	var out []Message
-	for rows.Next() {
-		m, err := scanMessage(rows)
-		if err != nil {
-			return nil, fmt.Errorf("chat: read history: %w", err)
-		}
-		out = append(out, m)
+	out, err := store.All(rows, scanMessage)
+	if err != nil {
+		return nil, fmt.Errorf("chat: read history: %w", err)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
-		out[i], out[j] = out[j], out[i]
-	}
+	slices.Reverse(out)
 	ptrs := make([]*Message, len(out))
 	for i := range out {
 		ptrs[i] = &out[i]
@@ -506,21 +497,18 @@ func (s *Store) Trail(ctx context.Context, id int64) ([]Change, error) {
 	if err != nil {
 		return nil, fmt.Errorf("chat: read the trail of %d: %w", id, err)
 	}
-	defer rows.Close()
-	out := []Change{}
-	for rows.Next() {
+	return store.All(rows, func(row store.Scanner) (Change, error) {
 		var c Change
 		var actor, name, attachments string
-		if err := rows.Scan(&c.Action, &actor, &name, &c.OldText, &attachments, &c.AtMs); err != nil {
-			return nil, err
+		if err := row.Scan(&c.Action, &actor, &name, &c.OldText, &attachments, &c.AtMs); err != nil {
+			return c, err
 		}
 		c.Actor = partyOfKey(actor, name)
 		if attachments != "" {
 			_ = json.Unmarshal([]byte(attachments), &c.OldAttachments)
 		}
-		out = append(out, c)
-	}
-	return out, rows.Err()
+		return c, nil
+	})
 }
 
 // React adds (on) or takes back a reaction to a message that was not
@@ -538,9 +526,7 @@ func (s *Store) React(ctx context.Context, id int64, who Party, emoji string, on
 		return m, ErrEmpty
 	}
 	if on {
-		insert := s.db.Pick(`INSERT OR IGNORE INTO chat_reactions (message_id, who, who_name, emoji, at_ms) VALUES (?, ?, ?, ?, ?)`,
-			`INSERT INTO chat_reactions (message_id, who, who_name, emoji, at_ms) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
-		_, err = s.db.Exec(ctx, insert, id, who.Key(), who.Name, emoji, s.nowMs())
+		_, err = s.db.Exec(ctx, `INSERT INTO chat_reactions (message_id, who, who_name, emoji, at_ms) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, id, who.Key(), who.Name, emoji, s.nowMs())
 	} else {
 		_, err = s.db.Exec(ctx, `DELETE FROM chat_reactions WHERE message_id = ? AND who = ? AND emoji = ?`, id, who.Key(), emoji)
 	}
@@ -606,14 +592,5 @@ func (s *Store) Find(ctx context.Context, q Search) ([]Message, error) {
 	if err != nil {
 		return nil, fmt.Errorf("chat: search: %w", err)
 	}
-	defer rows.Close()
-	var out []Message
-	for rows.Next() {
-		m, err := scanMessage(rows)
-		if err != nil {
-			return nil, fmt.Errorf("chat: search: %w", err)
-		}
-		out = append(out, m)
-	}
-	return out, rows.Err()
+	return store.All(rows, scanMessage)
 }

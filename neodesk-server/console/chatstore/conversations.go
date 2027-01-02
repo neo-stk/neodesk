@@ -108,7 +108,7 @@ type Conversation struct {
 
 const convSelect = `SELECT id, kind, state, title, created_by, assignee_id, opened_ms, closed_ms, closed_by, close_note, last_message_id, last_message_ms, waiting_since_ms, mail_sent_ms, help_request_id, ticket_id FROM chat_conversations`
 
-func scanConversation(row interface{ Scan(...any) error }) (Conversation, error) {
+func scanConversation(row store.Scanner) (Conversation, error) {
 	var c Conversation
 	var createdBy, assignee, closed, waiting, mailed, help, ticket sql.NullInt64
 	err := row.Scan(&c.ID, &c.Kind, &c.State, &c.Title, &createdBy, &assignee, &c.OpenedMs, &closed, &c.ClosedBy, &c.CloseNote,
@@ -120,13 +120,9 @@ func scanConversation(row interface{ Scan(...any) error }) (Conversation, error)
 
 // setting reads a setting of the store, def when there is none.
 func (s *Store) setting(ctx context.Context, key string, def int64) (int64, error) {
-	var v string
-	err := s.db.QueryRow(ctx, `SELECT value FROM chat_settings WHERE key = ?`, key).Scan(&v)
-	if errors.Is(err, sql.ErrNoRows) {
-		return def, nil
-	}
+	v, err := s.Setting(ctx, key)
 	if err != nil {
-		return 0, fmt.Errorf("chat: read setting %s: %w", key, err)
+		return 0, err
 	}
 	n, err := strconv.ParseInt(v, 10, 64)
 	if err != nil {
@@ -155,8 +151,7 @@ func (s *Store) SetSetting(ctx context.Context, key, value string) error {
 
 // SetSettings writes settings, all of them or, when one fails, none.
 func (s *Store) SetSettings(ctx context.Context, values map[string]string) error {
-	q := s.db.Pick(`INSERT INTO chat_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-		`INSERT INTO chat_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`)
+	const q = `INSERT INTO chat_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`
 	return s.db.InTx(ctx, func(tx *store.Tx) error {
 		// In one order, so that two saves don't wait for each other
 		for _, key := range slices.Sorted(maps.Keys(values)) {
@@ -308,8 +303,7 @@ func (s *Store) ensure(ctx context.Context, id, kind string, at int64, old bool)
 	if old && kind == ConvSupport {
 		c.State, c.ClosedMs = StateClosed, at
 	}
-	insert := s.db.Pick(`INSERT OR IGNORE INTO chat_conversations (id, kind, state, opened_ms, closed_ms) VALUES (?, ?, ?, ?, ?)`,
-		`INSERT INTO chat_conversations (id, kind, state, opened_ms, closed_ms) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`)
+	const insert = `INSERT INTO chat_conversations (id, kind, state, opened_ms, closed_ms) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
 		if _, err := tx.Exec(ctx, insert, id, kind, c.State, at, nullInt(c.ClosedMs)); err != nil {
 			return err
@@ -438,16 +432,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]Conversation, error) {
 	if err != nil {
 		return nil, fmt.Errorf("chat: list conversations: %w", err)
 	}
-	defer rows.Close()
-	out := []Conversation{}
-	for rows.Next() {
-		c, err := scanConversation(rows)
-		if err != nil {
-			return nil, fmt.Errorf("chat: list conversations: %w", err)
-		}
-		out = append(out, c)
-	}
-	return out, rows.Err()
+	return store.All(rows, scanConversation)
 }
 
 // Assign gives a support conversation to an account (0: to nobody) and
@@ -516,16 +501,7 @@ func (s *Store) Unanswered(ctx context.Context, cutoff int64) ([]Conversation, e
 	if err != nil {
 		return nil, fmt.Errorf("chat: unanswered: %w", err)
 	}
-	defer rows.Close()
-	var out []Conversation
-	for rows.Next() {
-		c, err := scanConversation(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, c)
-	}
-	return out, rows.Err()
+	return store.All(rows, scanConversation)
 }
 
 func (s *Store) supportConv(ctx context.Context, id string) (Conversation, error) {
@@ -571,32 +547,7 @@ func (s *Store) NewGroup(ctx context.Context, title string, creator int64, membe
 
 // SetGroup changes a group's title and members.
 func (s *Store) SetGroup(ctx context.Context, id, title string, members []int64) (Conversation, error) {
-	c, err := s.Conversation(ctx, id)
-	if err != nil {
-		return c, err
-	}
-	if c.Kind != ConvGroup {
-		return c, ErrNotFound
-	}
-	if title = cutRunes(strings.TrimSpace(title), 120); title != "" {
-		c.Title = title
-	}
-	err = s.db.InTx(ctx, func(tx *store.Tx) error {
-		if err := setTitle(ctx, tx, id, title); err != nil {
-			return err
-		}
-		if members == nil {
-			return nil
-		}
-		if _, err := tx.Exec(ctx, `DELETE FROM chat_members WHERE conversation_id = ?`, id); err != nil {
-			return err
-		}
-		return addMembers(ctx, tx, id, members)
-	})
-	if err != nil {
-		return c, fmt.Errorf("chat: change group %s: %w", id, err)
-	}
-	return c, nil
+	return s.setPeople(ctx, id, ConvGroup, title, members, nil)
 }
 
 // setTitle names a group or a team; an empty title keeps the one it has.
@@ -609,8 +560,7 @@ func setTitle(ctx context.Context, tx *store.Tx, id, title string) error {
 }
 
 func addMembers(ctx context.Context, tx *store.Tx, id string, members []int64) error {
-	insert := tx.Pick(`INSERT OR IGNORE INTO chat_members (conversation_id, account_id) VALUES (?, ?)`,
-		`INSERT INTO chat_members (conversation_id, account_id) VALUES (?, ?) ON CONFLICT DO NOTHING`)
+	const insert = `INSERT INTO chat_members (conversation_id, account_id) VALUES (?, ?) ON CONFLICT DO NOTHING`
 	for _, m := range members {
 		if m <= 0 {
 			continue
@@ -629,16 +579,12 @@ func (s *Store) Members(ctx context.Context, id string) ([]int64, error) {
 	if err != nil {
 		return nil, fmt.Errorf("chat: members of %s: %w", id, err)
 	}
-	defer rows.Close()
-	var out []int64
-	for rows.Next() {
-		var n int64
-		if err := rows.Scan(&n); err != nil {
-			return nil, err
-		}
-		out = append(out, n)
-	}
-	return out, rows.Err()
+	return store.All(rows, scanAccount)
+}
+
+func scanAccount(row store.Scanner) (id int64, err error) {
+	err = row.Scan(&id)
+	return id, err
 }
 
 // People are Members, and for a direct conversation the two accounts its id
