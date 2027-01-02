@@ -149,9 +149,12 @@ type responseRuntime struct {
 	// endpoints gives the server's public endpoints (SetResponseEndpoints)
 	endpoints atomic.Pointer[func() (ResponseEndpoints, bool)]
 	// pruned is when finished actions were last pruned (unix nanoseconds)
-	pruned   atomic.Int64
-	audit    atomic.Pointer[func(ResponseAuditEvent)]
-	endAudit atomic.Pointer[func(ResponseEndEvent)]
+	pruned atomic.Int64
+	// unprotected is when the log last said that the protected addresses
+	// can't be read (unix nanoseconds), 0 while they can
+	unprotected atomic.Int64
+	audit       atomic.Pointer[func(ResponseAuditEvent)]
+	endAudit    atomic.Pointer[func(ResponseEndEvent)]
 }
 
 // responseKeyFP is the fingerprint of a device's signing key the commands

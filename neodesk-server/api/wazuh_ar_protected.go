@@ -2,9 +2,11 @@ package api
 
 import (
 	"fmt"
+	"log"
 	"net"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/neo-stk/neodesk/neodesk-server/internal/clientaddr"
 )
@@ -15,8 +17,33 @@ import (
 // signal and relay hosts), every relay node, and the device's own public
 // address as the server sees it. Host names are given as such; the
 // caller resolves them. An error says that the list can't be known in
-// full; the caller then leaves every address alone.
+// full; the caller then leaves every address alone, and the log says so.
 func (s *Server) ProtectedAddresses(deviceID string) (map[string]string, error) {
+	out, err := s.protectedAddresses(deviceID)
+	s.noteProtected(err, time.Now())
+	return out, err
+}
+
+// unprotectedLogEvery is the shortest time between two log lines about
+// protected addresses that can't be read.
+const unprotectedLogEvery = time.Hour
+
+// noteProtected logs that the protected addresses can't be read: the first
+// time, then once an hour, and once more when they can be read again.
+func (s *Server) noteProtected(err error, now time.Time) {
+	last := s.response.unprotected.Load()
+	if err == nil {
+		if last != 0 && s.response.unprotected.CompareAndSwap(last, 0) {
+			log.Printf("[response] the addresses this server must leave alone can be read again")
+		}
+		return
+	}
+	if (last == 0 || now.Sub(time.Unix(0, last)) >= unprotectedLogEvery) && s.response.unprotected.CompareAndSwap(last, now.UnixNano()) {
+		log.Printf("[response] no address is banned or blocked, because the ones this server must leave alone can't be read: %v", err)
+	}
+}
+
+func (s *Server) protectedAddresses(deviceID string) (map[string]string, error) {
 	out := map[string]string{}
 	add := func(raw, why string) {
 		if h := endpointHost(raw); h != "" {

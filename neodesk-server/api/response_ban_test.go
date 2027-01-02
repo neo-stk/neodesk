@@ -1,7 +1,11 @@
 package api
 
 import (
+	"bytes"
+	"errors"
+	"log"
 	"net"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -147,14 +151,29 @@ func TestBanByRuleNeedsTheServersOwnAddresses(t *testing.T) {
 	if _, err := raw.Exec(`ALTER TABLE relay_nodes RENAME TO away`); err != nil {
 		t.Fatal(err)
 	}
-	if got := ban(); got.Outcome != db.ResponseAutoRefused || bl.IsIPBlocked("198.51.100.77") {
-		t.Errorf("without the relay nodes: %+v", got)
+	var said bytes.Buffer
+	log.SetOutput(&said)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	for range 3 {
+		if got := ban(); got.Outcome != db.ResponseAutoRefused || bl.IsIPBlocked("198.51.100.77") {
+			t.Errorf("without the relay nodes: %+v", got)
+		}
+	}
+	if n := strings.Count(said.String(), "no address is banned"); n != 1 {
+		t.Errorf("the log says it %d times for three tries, want once", n)
+	}
+	srv.noteProtected(errors.New("still broken"), time.Now().Add(unprotectedLogEvery))
+	if n := strings.Count(said.String(), "no address is banned"); n != 2 {
+		t.Errorf("the log says it %d times after an hour, want twice", n)
 	}
 	if _, err := raw.Exec(`ALTER TABLE away RENAME TO relay_nodes`); err != nil {
 		t.Fatal(err)
 	}
 	if got := ban(); got.Outcome != db.ResponseAutoIssued {
 		t.Errorf("with the relay nodes: %+v", got)
+	}
+	if !strings.Contains(said.String(), "can be read again") {
+		t.Errorf("the log doesn't say that it's over: %s", said.String())
 	}
 }
 
