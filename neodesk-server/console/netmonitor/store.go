@@ -294,19 +294,7 @@ func CreateTarget(ctx context.Context, db *store.DB, data NewTarget) (*Target, e
 		data.Name, data.Host, data.Port, data.URL, data.CheckType,
 		Num(data.TimeoutMs.Or(DefaultTimeoutMs)), Num(data.IntervalMs.Or(DefaultPollIntervalMs)), enabled,
 	}
-	args := bindArgs(db, params...)
-	if db.IsPostgres() {
-		target, err := selectTarget(ctx, db, insert+" RETURNING "+targetColumns, args)
-		if err != nil {
-			return nil, fmt.Errorf("create network target: %w", err)
-		}
-		return target, nil
-	}
-	res, err := db.Exec(ctx, insert, args...)
-	if err != nil {
-		return nil, fmt.Errorf("create network target: %w", err)
-	}
-	id, err := res.LastInsertId()
+	id, err := db.Insert(ctx, insert, bindArgs(db, params...)...)
 	if err != nil {
 		return nil, fmt.Errorf("create network target: %w", err)
 	}
