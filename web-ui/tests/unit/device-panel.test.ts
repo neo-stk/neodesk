@@ -334,11 +334,13 @@ describe('device data', () => {
 		const fromSnapshot = sysinfoOf(
 			device({
 				telemetry: {
-					snapshots: { hardware: { status: 'ok', data: { memory_bytes: 17_179_869_184, memory_gb: 99 } } }
+					snapshots: { hardware: { status: 'ok', data: { memory_bytes: 17_179_869_184, memory: '16GB' } } }
 				}
 			} as Partial<PanelDevice>)
 		);
-		expect(fromSnapshot?.memoryBytes).toBe(17_179_869_184);
+		expect(fromSnapshot).toMatchObject({ memoryBytes: 17_179_869_184, memory: '' });
+		const asText = sysinfoOf(device({ sysinfo: { memory: '16GB' } } as Partial<PanelDevice>));
+		expect(asText).toMatchObject({ memoryBytes: null, memory: '16GB' });
 		const fromConsole = sysinfoOf(
 			device({ sysinfo: { memory_bytes: 16 * 1024 ** 3, memory_gb: 99 } } as Partial<PanelDevice>)
 		);
