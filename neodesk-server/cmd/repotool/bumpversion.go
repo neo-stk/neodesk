@@ -109,9 +109,7 @@ var (
 )
 
 // versionRules are the files besides VERSION that name the version.
-// README.md is not one of them: its version badge is a picture
-// (docs/assets/badges/*/version.svg) that is redrawn by hand for a
-// release. Nor are the quick-start compose files, whose image tag is
+// The quick-start compose files are not among them: their image tag is
 // "latest" unless NEODESK_IMAGE_TAG pins a release.
 var versionRules = []versionRule{
 	{path: "VERSION", extract: httpx.TrimJS, apply: wholeFile},
