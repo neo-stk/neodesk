@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -343,16 +344,18 @@ func (s *Service) ForwardAudit(ctx context.Context) (int, error) {
 		}
 	}
 	last := pos
+	var stuck error
 	for _, e := range entries {
 		if wanted[AuditType(e.Action)] {
 			if _, err := s.emit(ctx, s.AuditEvent(ctx, e)); err != nil {
+				stuck = fmt.Errorf("entry %d: %w", e.Seq, err)
 				break
 			}
 		}
 		last = e.Seq
 	}
 	if last == pos {
-		return 0, nil
+		return 0, stuck
 	}
 	// another instance that moved the cursor meanwhile wins; the events'
 	// keys drop what both queued
@@ -360,7 +363,7 @@ func (s *Service) ForwardAudit(ctx context.Context) (int, error) {
 		last, ms(s.o.Now()), auditCursor, pos); err != nil {
 		return 0, err
 	}
-	return int(last - pos), nil
+	return int(last - pos), stuck
 }
 
 // idleDue reports whether a feed nobody wants moves its cursor now: at

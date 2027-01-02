@@ -160,6 +160,34 @@ func TestTwoInstancesForwardEveryEntryOnce(t *testing.T) {
 	})
 }
 
+// An entry that can't be queued holds up the feed, which says so and goes on
+// with it later. Without that a SIEM would get nothing more and nobody knew.
+func TestTheAuditFeedSaysWhenAnEntryCannotBeQueued(t *testing.T) {
+	eachAudited(t, func(t *testing.T, db *store.DB, log *auditlog.Log) {
+		ctx := context.Background()
+		s := newService(t, db, &clock{t: time.Unix(1_800_000_000, 0)}, &audit{})
+		forward(t, s)
+		webhook(t, s, newReceiver(t, 200).srv.URL, AuditEntry)
+		if err := log.Write(ctx, 0, "test_action", "entry", ""); err != nil {
+			t.Fatal(err)
+		}
+		rename := func(from, to string) {
+			t.Helper()
+			if _, err := db.Exec(ctx, "ALTER TABLE "+from+" RENAME TO "+to); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rename("integration_events", "integration_events_away")
+		if n, err := s.ForwardAudit(ctx); err == nil || n != 0 {
+			t.Errorf("with no queue: %d entries, error %v; want none and an error", n, err)
+		}
+		rename("integration_events_away", "integration_events")
+		if n, err := s.ForwardAudit(ctx); err != nil || n == 0 {
+			t.Errorf("with the queue back: %d entries, error %v", n, err)
+		}
+	})
+}
+
 func TestSignInOf(t *testing.T) {
 	for _, tc := range []struct {
 		action, details, provider string

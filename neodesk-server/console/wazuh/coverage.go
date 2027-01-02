@@ -477,23 +477,31 @@ func (s *Service) Coverage(ctx context.Context, connID string) (*Coverage, error
 		orgExpr, args = `CAST(? AS TEXT)`, append(args, c.OrgID)
 	}
 	args = append(append(args, c.ID), condArgs...)
-	rows, err := s.o.DB.Query(ctx, `SELECT org, COUNT(*), SUM(CASE WHEN linked = 0 THEN 1 ELSE 0 END) FROM (
+	haveDevices, err := tableThere(ctx, s.o.DB, "peers")
+	if err != nil {
+		return nil, err
+	}
+	if haveDevices {
+		rows, err := s.o.DB.Query(ctx, `SELECT org, COUNT(*), SUM(CASE WHEN linked = 0 THEN 1 ELSE 0 END) FROM (
 			SELECT `+orgExpr+` AS org, CASE WHEN EXISTS (SELECT 1 FROM wazuh_agents a WHERE a.connection_id = ? AND a.device_id = p.id
 				AND a.gone_ms = 0 AND `+fitsSQL+`) THEN 1 ELSE 0 END AS linked
 			FROM peers p WHERE `+peersAlive(s.o.DB)+cond+`) d GROUP BY org`, args...)
-	haveDevices := err == nil
-	if haveDevices {
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
 		for rows.Next() {
 			var id string
 			var n, without int
 			if err := rows.Scan(&id, &n, &without); err != nil {
-				rows.Close()
 				return nil, err
 			}
 			o := org(id)
 			o.Devices, o.DevicesWithoutAgent = n, without
 		}
-		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 	}
 	shown := ""
 	if groupMissing(c) {

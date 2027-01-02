@@ -143,3 +143,24 @@ func TestFailedSignInsAtTheAPIServerGoOutByTheirReason(t *testing.T) {
 		}
 	})
 }
+
+// As TestTheAuditFeedSaysWhenAnEntryCannotBeQueued, for the server events.
+func TestTheServerEventFeedSaysWhenAnEventCannotBeQueued(t *testing.T) {
+	eachWithSignal(t, func(t *testing.T, sdb *store.DB, gdb db.Database) {
+		ctx := context.Background()
+		s := newService(t, sdb, &clock{t: time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)}, &audit{})
+		if _, err := s.ForwardServerEvents(ctx); err != nil {
+			t.Fatal(err)
+		}
+		webhook(t, s, newReceiver(t, 200).srv.URL, AuditEntry)
+		if err := gdb.AddServerEvents([]*db.ServerEvent{{Time: time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC), Action: "config_changed"}}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := sdb.Exec(ctx, "ALTER TABLE integration_events RENAME TO integration_events_away"); err != nil {
+			t.Fatal(err)
+		}
+		if n, err := s.ForwardServerEvents(ctx); err == nil || n != 0 {
+			t.Errorf("with no queue: %d events, error %v; want none and an error", n, err)
+		}
+	})
+}

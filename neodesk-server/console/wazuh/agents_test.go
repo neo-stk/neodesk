@@ -872,6 +872,23 @@ func TestLinkOfAMovedDeviceIsNotShown(t *testing.T) {
 
 // The coverage numbers of a hand-made fleet, per connection and per
 // organization; the outdated filter both ways.
+// Devices that can't be read are an error. Counted as none, the page would
+// say that no device lacks an agent.
+func TestCoverageFailsWhenTheDevicesCannotBeRead(t *testing.T) {
+	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		fl := newFleet(t, db)
+		fl.device("100000001", "acme-1", "", "acme")
+		c, _ := fl.connection(ScopeServer, "")
+		if cov, err := fl.s.Coverage(t.Context(), c.ID); err != nil || cov.Devices != 1 {
+			t.Fatalf("%+v %v, want one device", cov, err)
+		}
+		fl.exec(`ALTER TABLE org_devices RENAME TO org_devices_away`)
+		if cov, err := fl.s.Coverage(t.Context(), c.ID); err == nil {
+			t.Errorf("%d devices and no error", cov.Devices)
+		}
+	})
+}
+
 func TestCoverageNumbers(t *testing.T) {
 	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
 		fl := newFleet(t, db)
