@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
@@ -103,7 +104,7 @@ func (h *handlers) ssl(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	target := cleanTarget(host)
-	if target == "" || utf16Len(target) > 253 || strings.ContainsFunc(target, func(c rune) bool {
+	if target == "" || jsjson.Length(target) > 253 || strings.ContainsFunc(target, func(c rune) bool {
 		return httpx.IsJSSpace(c) || strings.ContainsRune("<>{}|\\^`", c)
 	}) {
 		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.invalid_hostname", nil))

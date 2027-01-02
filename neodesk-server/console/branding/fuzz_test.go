@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -514,8 +515,8 @@ func FuzzSanitizers(f *testing.F) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if utf16Len(colour) > 400 {
-			t.Fatalf("colour of %d characters", utf16Len(colour))
+		if jsjson.Length(colour) > 400 {
+			t.Fatalf("colour of %d characters", jsjson.Length(colour))
 		}
 		for _, r := range colour {
 			if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("#%.,()/-", r) || httpx.IsJSSpace(r)) {
@@ -527,8 +528,8 @@ func FuzzSanitizers(f *testing.F) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if utf16Len(css) > 20000 {
-			t.Fatalf("custom CSS of %d characters", utf16Len(css))
+		if jsjson.Length(css) > 20000 {
+			t.Fatalf("custom CSS of %d characters", jsjson.Length(css))
 		}
 		if open := strings.IndexByte(css, '<'); open >= 0 && strings.IndexByte(css[open:], '>') >= 0 {
 			t.Fatalf("sanitizeCustomCSS(%q) = %q holds a complete tag", input, css)

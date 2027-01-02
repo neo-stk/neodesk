@@ -6,9 +6,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 )
 
 // The language files are JSON that the web console reads back as JSON, so
@@ -144,82 +144,6 @@ func isArrayIndex(key string) bool {
 
 // --- strings as UTF-16 ---
 
-// units returns the UTF-16 code units of s.
-func units(s string) []uint16 {
-	out := make([]uint16, 0, len(s))
-	for i := 0; i < len(s); {
-		c := s[i]
-		if c < utf8.RuneSelf {
-			out = append(out, uint16(c))
-			i++
-			continue
-		}
-		if c == 0xED && i+2 < len(s) && s[i+1] >= 0xA0 && s[i+1] <= 0xBF && s[i+2] >= 0x80 && s[i+2] <= 0xBF {
-			out = append(out, 0xD000|uint16(s[i+1]&0x3F)<<6|uint16(s[i+2]&0x3F))
-			i += 3
-			continue
-		}
-		r, size := utf8.DecodeRuneInString(s[i:])
-		i += size
-		if r >= 0x10000 {
-			r -= 0x10000
-			out = append(out, 0xD800+uint16(r>>10), 0xDC00+uint16(r&0x3FF))
-		} else {
-			out = append(out, uint16(r))
-		}
-	}
-	return out
-}
-
-// fromUnits builds a string from UTF-16 code units.
-func fromUnits(u []uint16) string {
-	var b strings.Builder
-	b.Grow(len(u))
-	for i := 0; i < len(u); i++ {
-		c := u[i]
-		switch {
-		case c < 0x80:
-			b.WriteByte(byte(c))
-		case c >= 0xD800 && c <= 0xDBFF && i+1 < len(u) && u[i+1] >= 0xDC00 && u[i+1] <= 0xDFFF:
-			b.WriteRune(0x10000 + (rune(c)-0xD800)<<10 + (rune(u[i+1]) - 0xDC00))
-			i++
-		case c >= 0xD800 && c <= 0xDFFF:
-			b.WriteByte(0xED)
-			b.WriteByte(0x80 | byte(c>>6)&0x3F)
-			b.WriteByte(0x80 | byte(c)&0x3F)
-		default:
-			b.WriteRune(rune(c))
-		}
-	}
-	return b.String()
-}
-
-// utf16Len is the length of s as JavaScript counts it.
-func utf16Len(s string) int {
-	n := 0
-	for i := 0; i < len(s); {
-		c := s[i]
-		if c < utf8.RuneSelf {
-			n++
-			i++
-			continue
-		}
-		if c == 0xED && i+2 < len(s) && s[i+1] >= 0xA0 && s[i+1] <= 0xBF && s[i+2] >= 0x80 && s[i+2] <= 0xBF {
-			n++
-			i += 3
-			continue
-		}
-		r, size := utf8.DecodeRuneInString(s[i:])
-		i += size
-		if r >= 0x10000 {
-			n += 2
-		} else {
-			n++
-		}
-	}
-	return n
-}
-
 // --- conversions ---
 
 // truthy is JavaScript's truthiness.
@@ -330,8 +254,8 @@ func entries(v any, each func(key string, value any)) {
 			each(strconv.Itoa(i), e)
 		}
 	case string:
-		for i, u := range units(x) {
-			each(strconv.Itoa(i), fromUnits([]uint16{u}))
+		for i, u := range jsjson.Units(x) {
+			each(strconv.Itoa(i), jsjson.FromUnits([]uint16{u}))
 		}
 	}
 }
@@ -356,12 +280,12 @@ func property(v any, key string) any {
 		}
 	case string:
 		if key == "length" {
-			return float64(utf16Len(x))
+			return float64(jsjson.Length(x))
 		}
 		if isArrayIndex(key) {
-			u := units(x)
+			u := jsjson.Units(x)
 			if n, _ := strconv.Atoi(key); n < len(u) {
-				return fromUnits(u[n : n+1])
+				return jsjson.FromUnits(u[n : n+1])
 			}
 		}
 	}

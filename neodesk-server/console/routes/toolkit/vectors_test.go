@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
@@ -104,7 +105,7 @@ func TestNodeTextVectors(t *testing.T) {
 		var input struct {
 			Text string `json:"text"`
 		}
-		if json.Unmarshal([]byte(v.Body), &input) == nil && utf16Len(input.Text) > maxText && wantStatus == 200 {
+		if json.Unmarshal([]byte(v.Body), &input) == nil && jsjson.Length(input.Text) > maxText && wantStatus == 200 {
 			// formats: the limit is 1 MB, 1,000,000 units, where Node's
 			// was 1,048,576
 			wantStatus, wantAnswer = 400, `{"success":false,"error":"Input too large (max 1 MB)"}`

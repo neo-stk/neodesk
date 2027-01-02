@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 )
 
 // JSON.parse and JSON.stringify of Node 22, input by input: the value
@@ -93,14 +94,14 @@ func TestDecodeUTF8ReplacesBrokenSequences(t *testing.T) {
 
 func TestUTF16Helpers(t *testing.T) {
 	s := "a\U0001F600é"
-	if got := utf16Len(s); got != 4 {
+	if got := jsjson.Length(s); got != 4 {
 		t.Errorf("utf16Len = %d, want 4", got)
 	}
-	lone := fromUnits([]uint16{0xD83D, 'x'})
-	if got := utf16Len(lone); got != 2 {
+	lone := jsjson.FromUnits([]uint16{0xD83D, 'x'})
+	if got := jsjson.Length(lone); got != 2 {
 		t.Errorf("a lone surrogate and a letter have length %d, want 2", got)
 	}
-	if got := fromUnits(units(lone)); got != lone {
+	if got := jsjson.FromUnits(jsjson.Units(lone)); got != lone {
 		t.Errorf("a lone surrogate does not survive the round trip: %q", got)
 	}
 	if got := stringify(lone, ""); got != `"\ud83dx"` {

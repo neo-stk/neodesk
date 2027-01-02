@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
@@ -90,7 +91,7 @@ func tree(t testing.TB, dir string) []any {
 }
 
 func lessUTF16(a, b string) bool {
-	ua, ub := units(a), units(b)
+	ua, ub := jsjson.Units(a), jsjson.Units(b)
 	for i := 0; i < len(ua) && i < len(ub); i++ {
 		if ua[i] != ub[i] {
 			return ua[i] < ub[i]

@@ -11,6 +11,7 @@ import (
 	"golang.org/x/text/encoding/htmlindex"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 )
 
 // The upload form is read the way multer on busboy reads one, so that the
@@ -477,7 +478,7 @@ func decodeField(data []byte, charset string) string {
 		for i := range u {
 			u[i] = uint16(data[2*i]) | uint16(data[2*i+1])<<8
 		}
-		return fromUnits(u)
+		return jsjson.FromUnits(u)
 	case "base64":
 		return base64.StdEncoding.EncodeToString(data)
 	}
@@ -781,11 +782,11 @@ func parseParams(s []rune, i int, params map[string]string, extended bool) bool 
 				if i+2 >= n {
 					return false
 				}
-				hi, lo := hexValue(uint16(min(s[i+1], 0xFFFF))), hexValue(uint16(min(s[i+2], 0xFFFF)))
-				if hi < 0 || lo < 0 {
+				c, err := strconv.ParseUint(string(s[i+1:i+3]), 16, 8)
+				if err != nil {
 					return false
 				}
-				raw = append(raw, rune(hi<<4|lo))
+				raw = append(raw, rune(c))
 				i += 2
 			}
 			value = decodeParam(raw, charset)
