@@ -996,9 +996,6 @@ func (pg *PostgresDB) Migrate() error {
 	if err := pg.nameStoredUnits(); err != nil {
 		return err
 	}
-	if err := migrateResourcePolicyUnits(pg); err != nil {
-		return err
-	}
 	if err := EnsureTenantSchema(func(stmt string) error {
 		_, err := pg.pool.Exec(pg.ctx, stmt)
 		return err

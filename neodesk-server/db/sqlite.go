@@ -74,9 +74,6 @@ func (s *SQLiteDB) Migrate() error {
 	if err := s.nameStoredUnits(); err != nil {
 		return err
 	}
-	if err := migrateResourcePolicyUnits(s); err != nil {
-		return err
-	}
 	if err := EnsureTenantSchema(func(stmt string) error {
 		_, err := s.db.Exec(stmt)
 		return err
