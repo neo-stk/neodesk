@@ -16,6 +16,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	gosrvdb "github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
 )
 
@@ -371,29 +372,11 @@ func copyForReading(path string) (copied string, remove func()) {
 	remove = func() { _ = os.RemoveAll(dir) }
 	copied = filepath.Join(dir, "db.sqlite3")
 	for _, side := range []string{"", "-wal"} {
-		if err := copyFile(path+side, copied+side); err != nil && (side == "" || !errors.Is(err, fs.ErrNotExist)) {
+		if err := files.Copy(path+side, copied+side, os.O_EXCL, 0o600); err != nil && (side == "" || !errors.Is(err, fs.ErrNotExist)) {
 			return "", remove
 		}
 	}
 	return copied, remove
-}
-
-// copyFile copies the file from to the new file to.
-func copyFile(from, to string) error {
-	in, err := os.Open(from)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		return err
-	}
-	return out.Close()
 }
 
 // fileColumns are the columns of every table of an attached SQLite

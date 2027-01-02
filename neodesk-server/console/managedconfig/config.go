@@ -25,6 +25,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
@@ -58,8 +59,6 @@ type Options struct {
 	Allowed []string
 	// Now names the backup of a write. Nil means time.Now.
 	Now func() time.Time
-	// PID names the temporary files of a write. 0 means the process id.
-	PID int
 }
 
 // Config is the allowlisted part of one env file.
@@ -78,9 +77,6 @@ func New(opts Options) *Config {
 	}
 	if opts.Now == nil {
 		opts.Now = time.Now
-	}
-	if opts.PID == 0 {
-		opts.PID = os.Getpid()
 	}
 	list := opts.Allowed
 	if list == nil {
@@ -445,16 +441,10 @@ func (c *Config) Apply(settings []Setting) (Applied, error) {
 	if err := os.WriteFile(backup, existing, 0o600); err != nil {
 		return Applied{}, fmt.Errorf("write %s: %w", backup, err)
 	}
-	tmp := p.EnvPath + ".tmp-" + strconv.Itoa(c.opts.PID)
 	text := strings.TrimRight(strings.Join(out, "\n"), "\n") + "\n"
-	if err := os.WriteFile(tmp, []byte(text), 0o600); err != nil {
-		return Applied{}, fmt.Errorf("write %s: %w", tmp, err)
+	if err := files.Replace(p.EnvPath, []byte(text), 0o600); err != nil {
+		return Applied{}, fmt.Errorf("write %s: %w", p.EnvPath, err)
 	}
-	if err := os.Rename(tmp, p.EnvPath); err != nil {
-		_ = os.Remove(tmp)
-		return Applied{}, fmt.Errorf("replace %s: %w", p.EnvPath, err)
-	}
-	_ = os.Chmod(p.EnvPath, 0o600)
 	// The write stands also when an old backup cannot be removed; the
 	// next write tries again
 	_ = PruneBackups(p.EnvPath)
@@ -476,14 +466,8 @@ func (c *Config) RestoreBackup(backupPath string) error {
 	if err != nil {
 		return errors.New("Invalid environment backup path")
 	}
-	tmp := p.EnvPath + ".rollback-" + strconv.Itoa(c.opts.PID)
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return fmt.Errorf("write %s: %w", tmp, err)
+	if err := files.Replace(p.EnvPath, data, 0o600); err != nil {
+		return fmt.Errorf("write %s: %w", p.EnvPath, err)
 	}
-	if err := os.Rename(tmp, p.EnvPath); err != nil {
-		_ = os.Remove(tmp)
-		return fmt.Errorf("replace %s: %w", p.EnvPath, err)
-	}
-	_ = os.Chmod(p.EnvPath, 0o600)
 	return nil
 }

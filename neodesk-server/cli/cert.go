@@ -6,10 +6,10 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
-	"errors"
 	"flag"
 	"fmt"
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"math/big"
 	"net"
 	"os"
@@ -71,12 +71,12 @@ func Cert(args []string, env Env) int {
 		fmt.Fprintf(env.Stderr, "neodesk-server cert: %v\n", err)
 		return 1
 	}
-	if err := writeFileAtomic(key, keyPEM, 0o600); err != nil {
-		fmt.Fprintf(env.Stderr, "neodesk-server cert: %v\n", err)
+	if err := files.Replace(key, keyPEM, 0o600); err != nil {
+		fmt.Fprintf(env.Stderr, "neodesk-server cert: write %s: %v\n", key, err)
 		return 1
 	}
-	if err := writeFileAtomic(crt, certPEM, 0o644); err != nil {
-		fmt.Fprintf(env.Stderr, "neodesk-server cert: %v\n", err)
+	if err := files.Replace(crt, certPEM, 0o644); err != nil {
+		fmt.Fprintf(env.Stderr, "neodesk-server cert: write %s: %v\n", crt, err)
 		return 1
 	}
 	fmt.Fprintf(env.Stdout, "wrote %s and %s, valid until %s\n", crt, key, humanize.System(time.UTC).DateTimeZone(notAfter))
@@ -119,25 +119,4 @@ func selfSigned(hosts []string, now time.Time, days int) (certPEM, keyPEM []byte
 	certPEM = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
 	keyPEM = pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
 	return certPEM, keyPEM, tmpl.NotAfter, nil
-}
-
-// writeFileAtomic writes data to a file beside path and renames it over
-// path, so a reader sees the old file or the whole new one.
-func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
-	if err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
-	}
-	name := tmp.Name()
-	_, werr := tmp.Write(data)
-	cerr := tmp.Close()
-	if err := errors.Join(werr, cerr, os.Chmod(name, perm)); err != nil {
-		os.Remove(name)
-		return fmt.Errorf("write %s: %w", path, err)
-	}
-	if err := os.Rename(name, path); err != nil {
-		os.Remove(name)
-		return fmt.Errorf("write %s: %w", path, err)
-	}
-	return nil
 }

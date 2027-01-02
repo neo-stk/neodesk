@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // ErrNoObject is an object the storage doesn't have.
@@ -64,8 +66,7 @@ func (f *Folder) path(name string) (string, error) {
 	return filepath.Join(f.Root, filepath.FromSlash(name)), nil
 }
 
-// Put writes the object through a temporary file, so a reader never sees
-// half of it.
+// Put writes the object; a reader never sees half of it.
 func (f *Folder) Put(_ context.Context, name string, data []byte) error {
 	p, err := f.path(name)
 	if err != nil {
@@ -74,16 +75,7 @@ func (f *Folder) Put(_ context.Context, name string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return err
 	}
-	tmp := p + ".tmp-" + randomHex(4)
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	if err := os.Rename(tmp, p); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	return nil
+	return files.Replace(p, data, 0o600)
 }
 
 // Get reads the object.

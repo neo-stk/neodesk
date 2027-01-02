@@ -626,37 +626,13 @@ func copyFile(from, to string) error {
 		return err
 	}
 	mode := info.Mode().Perm()
-	if replaceFile(to, data, mode) == nil {
+	if files.Replace(to, data, mode) == nil {
 		return nil
 	}
 	if err := os.WriteFile(to, data, mode); err != nil {
 		return err
 	}
 	return os.Chmod(to, mode)
-}
-
-// replaceFile writes data into a temporary file beside path and renames it
-// over path. On failure the temporary file is gone and path is untouched.
-func replaceFile(path string, data []byte, mode fs.FileMode) (err error) {
-	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp-*")
-	if err != nil {
-		return err
-	}
-	defer func() {
-		if err != nil {
-			_ = os.Remove(tmp.Name())
-		}
-	}()
-	if _, err = tmp.Write(data); err == nil {
-		err = tmp.Chmod(mode)
-	}
-	if closeErr := tmp.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
 }
 
 // mtimeOf is stats.mtime.toISOString(): Node rounds the time of the last

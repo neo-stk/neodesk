@@ -36,6 +36,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/generator"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // The kinds of installed Companion that get updates.
@@ -448,11 +449,7 @@ func (s *Service) Flush() error {
 	if err := os.MkdirAll(s.opts.DataDir, 0o750); err != nil {
 		return err
 	}
-	tmp := s.seenPath() + ".tmp"
-	if err := os.WriteFile(tmp, raw, 0o640); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.seenPath())
+	return files.Replace(s.seenPath(), raw, 0o640)
 }
 
 // RunFlush writes the versions every flushEvery and once more at the end.

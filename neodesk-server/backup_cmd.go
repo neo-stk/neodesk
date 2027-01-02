@@ -22,6 +22,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/settingsbackup"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
@@ -191,17 +192,7 @@ func writeBackup(ctx context.Context, getenv func(string) string, dsn, out strin
 		return "", fmt.Errorf("make the folder %s: %w", out, err)
 	}
 	path := filepath.Join(out, name)
-	tmp, err := os.CreateTemp(out, ".backup-*")
-	if err != nil {
-		return "", fmt.Errorf("write the archive: %w", err)
-	}
-	_, err = tmp.Write(archive)
-	err = errors.Join(err, tmp.Chmod(0o600), tmp.Close())
-	if err == nil {
-		err = os.Rename(tmp.Name(), path)
-	}
-	if err != nil {
-		_ = os.Remove(tmp.Name())
+	if err := files.Replace(path, archive, 0o600); err != nil {
 		return "", fmt.Errorf("write the archive %s: %w", path, err)
 	}
 	if prune {

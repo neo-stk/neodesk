@@ -1,5 +1,6 @@
 // Package files holds what several packages do with files alike: whether one
-// is there, its SHA-256, removing one, and making a new name last.
+// is there, its SHA-256, replacing, copying and removing one, and making a new
+// name last.
 package files
 
 import (

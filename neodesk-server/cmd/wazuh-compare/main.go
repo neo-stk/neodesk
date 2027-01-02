@@ -25,7 +25,6 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,6 +33,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 func main() {
@@ -126,7 +126,7 @@ func mainFields(dir string) ([]catalogue.Field, error) {
 		if e.IsDir() || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		if err := copyFile(filepath.Join(dir, name), filepath.Join(pkg, name)); err != nil {
+		if err := files.Copy(filepath.Join(dir, name), filepath.Join(pkg, name), os.O_TRUNC, 0o666); err != nil {
 			return nil, err
 		}
 		if strings.HasSuffix(name, ".go") {
@@ -183,23 +183,6 @@ func main() {
 		return nil, fmt.Errorf("main's catalogue has no fields")
 	}
 	return fields, nil
-}
-
-func copyFile(from, to string) error {
-	in, err := os.Open(from)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.Create(to)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		return err
-	}
-	return out.Close()
 }
 
 // compareVectors holds the row vectors of a vector file to the catalogue.

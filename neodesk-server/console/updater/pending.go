@@ -58,15 +58,7 @@ func writeMarker(path string, m pendingMarker) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, text, 0o644); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	return nil
+	return files.Replace(path, text, 0o644)
 }
 
 func readMarker(path string) (pendingMarker, error) {

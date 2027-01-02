@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // The automatic import: the console imports the newest Companion release
@@ -109,11 +111,7 @@ func (s *Service) updateState(change func(*AutoImportState)) (AutoImportState, e
 	if err := os.MkdirAll(filepath.Dir(s.statePath()), 0o750); err != nil {
 		return state, err
 	}
-	tmp := s.statePath() + ".tmp"
-	if err := os.WriteFile(tmp, append(raw, '\n'), 0o640); err != nil {
-		return state, err
-	}
-	return state, os.Rename(tmp, s.statePath())
+	return state, files.Replace(s.statePath(), append(raw, '\n'), 0o640)
 }
 
 func (s *Service) stamp() string { return s.opts.Now().UTC().Format("2006-01-02T15:04:05.000Z") }

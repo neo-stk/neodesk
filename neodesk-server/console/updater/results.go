@@ -10,6 +10,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // The files the updater keeps in the data folder. Their names and forms
@@ -35,7 +36,7 @@ func (d dataFiles) path(name string) string { return filepath.Join(d.dir, name) 
 func (d dataFiles) isoNow() string { return d.now().UTC().Format("2006-01-02T15:04:05.000Z") }
 
 // writeJSON writes v with an indent of two spaces, as JSON.stringify(v,
-// null, 2) did, through a temporary file.
+// null, 2) did.
 func (d dataFiles) writeJSON(name string, v any) error {
 	text, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
@@ -44,16 +45,7 @@ func (d dataFiles) writeJSON(name string, v any) error {
 	if err := os.MkdirAll(d.dir, 0o755); err != nil {
 		return err
 	}
-	target := d.path(name)
-	tmp := target + ".tmp"
-	if err := os.WriteFile(tmp, text, 0o644); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, target); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	return nil
+	return files.Replace(d.path(name), text, 0o644)
 }
 
 // readJSON parses a file as JSON keeping the order of its keys; nil when

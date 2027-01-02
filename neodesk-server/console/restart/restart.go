@@ -48,7 +48,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strconv"
 	"sync"
@@ -120,9 +119,6 @@ type Options struct {
 	// Random gives the random bytes of the boot id, the transaction ids
 	// and the tokens. Nil means crypto/rand.
 	Random io.Reader
-	// PID names the temporary file a save goes through. 0 means the
-	// process id.
-	PID int
 	// Logger takes warnings. Nil logs through the logging package.
 	Logger Logger
 }
@@ -146,9 +142,6 @@ func New(opts Options) *Service {
 	}
 	if opts.Random == nil {
 		opts.Random = rand.Reader
-	}
-	if opts.PID == 0 {
-		opts.PID = os.Getpid()
 	}
 	if opts.After == nil {
 		opts.After = func(d time.Duration, f func()) { time.AfterFunc(d, f) }

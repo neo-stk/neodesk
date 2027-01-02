@@ -98,7 +98,7 @@ type Options struct {
 	FreeSpace func(path string) (int64, error)
 	// Now is the clock. Nil means time.Now.
 	Now func() time.Time
-	// PID names temporary files. 0 means the process id.
+	// PID names the binaries set aside in an update. 0 means the process id.
 	PID int
 	// Logger takes warnings. Nil logs through the logging package.
 	Logger Logger
@@ -173,7 +173,7 @@ func New(opts Options) *Service {
 	if opts.EnvFile == "" {
 		opts.EnvFile = filepath.Join(opts.ConsoleDir, ".env")
 	}
-	channelEnv := managedconfig.New(managedconfig.Options{EnvFile: opts.EnvFile, Now: opts.Now, PID: opts.PID})
+	channelEnv := managedconfig.New(managedconfig.Options{EnvFile: opts.EnvFile, Now: opts.Now})
 	s := &Service{opts: opts, files: dataFiles{dir: opts.DataDir, now: opts.Now}, log: opts.Logger, managed: managed, channelEnv: channelEnv}
 	s.gh = &githubClient{
 		transport:  opts.Transport,
