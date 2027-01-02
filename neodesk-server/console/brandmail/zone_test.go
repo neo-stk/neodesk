@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neo-stk/neodesk/neodesk-server/humanize"
 	"github.com/neo-stk/neodesk/neodesk-server/serverzone"
 )
 
@@ -16,11 +17,11 @@ func TestZoneFallsBackToTheServerZone(t *testing.T) {
 	}
 	t.Cleanup(serverzone.Swap(auckland))
 	for _, name := range []string{"", "  ", "Mars/Olympus", "Local"} {
-		if got := Zone(name); got.String() != "Pacific/Auckland" {
+		if got := humanize.AccountZone(name); got.String() != "Pacific/Auckland" {
 			t.Errorf("Zone(%q) = %s, want the server zone Pacific/Auckland", name, got)
 		}
 	}
-	if got := Zone(" Europe/Berlin "); got.String() != "Europe/Berlin" {
+	if got := humanize.AccountZone(" Europe/Berlin "); got.String() != "Europe/Berlin" {
 		t.Errorf("Zone(Europe/Berlin) = %s", got)
 	}
 	// 11:30 UTC on 14 March is already 15 March in Auckland

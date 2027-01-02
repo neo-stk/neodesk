@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/alertreading"
-	"github.com/neo-stk/neodesk/neodesk-server/console/brandmail"
 	"github.com/neo-stk/neodesk/neodesk-server/console/i18n"
 	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
 )
@@ -259,9 +258,9 @@ func (o Options) Compose(t *integrations.Target, p integrations.Payload) Message
 	w := o.words(strings.TrimSpace(text(t.Settings["language"])))
 	loc := o.Local
 	if zone := strings.TrimSpace(text(t.Settings["time_zone"])); zone != "" {
-		loc = brandmail.Zone(zone)
+		loc = humanize.AccountZone(zone)
 	} else if loc == nil {
-		loc = brandmail.Zone("")
+		loc = humanize.AccountZone("")
 	}
 	ev := p.Event
 	data := ev.Data

@@ -15,7 +15,7 @@ import (
 //   - time_zone, an IANA name such as Europe/Berlin. An account without a
 //     row, or with an empty name, has none: the console shows times in the
 //     browser's zone then, and mails give them in the server's time zone
-//     (brandmail.Zone).
+//     (humanize.AccountZone).
 //   - formats, "auto" or a Formats locale of humanize/locales.json
 //     ("en-GB", "de-CH"): date order, month names, digits and separators.
 //   - clock, "auto", "12h" or "24h".
