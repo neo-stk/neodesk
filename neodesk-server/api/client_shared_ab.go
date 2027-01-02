@@ -80,31 +80,14 @@ func abDone(w http.ResponseWriter) {
 
 // abChangeError answers the error of an entry or tag change.
 func abChangeError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, addressbooks.ErrNotFound):
-		abError(w, http.StatusNotFound, "Address book not found")
-	case errors.Is(err, addressbooks.ErrEntryExists):
-		abError(w, http.StatusConflict, "This ID is in the address book already")
-	case errors.Is(err, addressbooks.ErrNoEntry):
-		abError(w, http.StatusNotFound, "This ID is not in the address book")
-	case errors.Is(err, addressbooks.ErrInvalidEntry):
-		abError(w, http.StatusBadRequest, "Invalid address book entry")
-	case errors.Is(err, addressbooks.ErrInvalidTag):
-		abError(w, http.StatusBadRequest, "Invalid tag")
-	case errors.Is(err, addressbooks.ErrTagExists):
-		abError(w, http.StatusConflict, "This tag is in the address book already")
-	case errors.Is(err, addressbooks.ErrNoTag):
-		abError(w, http.StatusNotFound, "This tag is not in the address book")
-	case errors.Is(err, addressbooks.ErrTooLarge):
-		abError(w, http.StatusRequestEntityTooLarge, "Address book too large")
-	case errors.Is(err, addressbooks.ErrBusy):
-		abError(w, http.StatusConflict, "The address book is busy, try again")
-	case errors.Is(err, errNoOrgVault), errors.Is(err, addressbooks.ErrNoVault):
-		abError(w, http.StatusServiceUnavailable, "The server cannot store passwords")
-	default:
-		log.Printf("[api] address book change: %v", err)
-		abError(w, http.StatusInternalServerError, "Internal error")
+	if errors.Is(err, errNoOrgVault) {
+		err = addressbooks.ErrNoVault
 	}
+	status, msg, known := addressbooks.ChangeAnswer(err)
+	if !known {
+		log.Printf("[api] address book change: %v", err)
+	}
+	abError(w, status, msg)
 }
 
 // readABBody decodes a change's JSON body into v; it answers 400 and

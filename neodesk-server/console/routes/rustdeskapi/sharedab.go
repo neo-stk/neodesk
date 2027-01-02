@@ -38,31 +38,11 @@ func (h *handlers) bookUnread(w http.ResponseWriter, r *http.Request, err error)
 
 // abChangeFailed answers the error of an entry or tag change.
 func (h *handlers) abChangeFailed(w http.ResponseWriter, r *http.Request, err error) {
-	switch {
-	case errors.Is(err, addressbooks.ErrNotFound):
-		abFail(w, r, http.StatusNotFound, "Address book not found")
-	case errors.Is(err, addressbooks.ErrEntryExists):
-		abFail(w, r, http.StatusConflict, "This ID is in the address book already")
-	case errors.Is(err, addressbooks.ErrNoEntry):
-		abFail(w, r, http.StatusNotFound, "This ID is not in the address book")
-	case errors.Is(err, addressbooks.ErrInvalidEntry):
-		abFail(w, r, http.StatusBadRequest, "Invalid address book entry")
-	case errors.Is(err, addressbooks.ErrInvalidTag):
-		abFail(w, r, http.StatusBadRequest, "Invalid tag")
-	case errors.Is(err, addressbooks.ErrTagExists):
-		abFail(w, r, http.StatusConflict, "This tag is in the address book already")
-	case errors.Is(err, addressbooks.ErrNoTag):
-		abFail(w, r, http.StatusNotFound, "This tag is not in the address book")
-	case errors.Is(err, addressbooks.ErrTooLarge):
-		abFail(w, r, http.StatusRequestEntityTooLarge, "Address book too large")
-	case errors.Is(err, addressbooks.ErrBusy):
-		abFail(w, r, http.StatusConflict, "The address book is busy, try again")
-	case errors.Is(err, addressbooks.ErrNoVault):
-		abFail(w, r, http.StatusServiceUnavailable, "The server cannot store passwords")
-	default:
+	status, msg, known := addressbooks.ChangeAnswer(err)
+	if !known {
 		h.ab.Error("Address book change failed:", err.Error())
-		abFail(w, r, http.StatusInternalServerError, "Internal error")
 	}
+	abFail(w, r, status, msg)
 }
 
 // abBook is the book a request names: the account's own or a shared one
