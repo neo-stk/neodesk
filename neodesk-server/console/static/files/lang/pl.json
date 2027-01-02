@@ -8309,7 +8309,9 @@
     "watermark_off": "Znak wodny wyłączony",
     "watermark_on": "Znak wodny włączony",
     "rules_docs": "Jak działają reguły nagrywania",
-    "err_rule_unread": "Serwer nie może teraz ustalić, czy sesja musi być nagrywana. Spróbuj ponownie za chwilę."
+    "err_rule_unread": "Serwer nie może teraz ustalić, czy sesja musi być nagrywana. Spróbuj ponownie za chwilę.",
+    "cap_invalid": "Wpisz 0 lub większą liczbę.",
+    "warn_invalid": "Wpisz liczbę całkowitą od 1 do 99."
   },
   "service_key": {
     "title": "Usługa w tle",

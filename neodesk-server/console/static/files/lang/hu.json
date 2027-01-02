@@ -8239,7 +8239,9 @@
     "watermark_off": "Vízjel ki",
     "watermark_on": "Vízjel be",
     "rules_docs": "Így működnek a rögzítési szabályok",
-    "err_rule_unread": "A szerver most nem tudja megállapítani, hogy a munkamenetet rögzíteni kell-e. Próbáld újra egy kis idő múlva."
+    "err_rule_unread": "A szerver most nem tudja megállapítani, hogy a munkamenetet rögzíteni kell-e. Próbáld újra egy kis idő múlva.",
+    "cap_invalid": "Adjon meg 0-t vagy nagyobb számot.",
+    "warn_invalid": "Adjon meg egy egész számot 1 és 99 között."
   },
   "service_key": {
     "title": "Háttérszolgáltatás",

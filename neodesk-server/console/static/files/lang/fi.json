@@ -8239,7 +8239,9 @@
     "watermark_off": "Vesileima pois",
     "watermark_on": "Vesileima päällä",
     "rules_docs": "Näin tallennussäännöt toimivat",
-    "err_rule_unread": "Palvelin ei juuri nyt saa selville, pitääkö istunto tallentaa. Yritä hetken kuluttua uudelleen."
+    "err_rule_unread": "Palvelin ei juuri nyt saa selville, pitääkö istunto tallentaa. Yritä hetken kuluttua uudelleen.",
+    "cap_invalid": "Anna 0 tai suurempi luku.",
+    "warn_invalid": "Anna kokonaisluku väliltä 1–99."
   },
   "service_key": {
     "title": "Taustapalvelu",

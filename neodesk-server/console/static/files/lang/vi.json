@@ -8239,7 +8239,9 @@
     "watermark_off": "Tắt hình mờ",
     "watermark_on": "Bật hình mờ",
     "rules_docs": "Cách hoạt động của quy tắc ghi",
-    "err_rule_unread": "Hiện máy chủ không xác định được phiên có phải được ghi lại hay không. Hãy thử lại sau giây lát."
+    "err_rule_unread": "Hiện máy chủ không xác định được phiên có phải được ghi lại hay không. Hãy thử lại sau giây lát.",
+    "cap_invalid": "Nhập 0 hoặc số lớn hơn.",
+    "warn_invalid": "Nhập số nguyên từ 1 đến 99."
   },
   "service_key": {
     "title": "Dịch vụ nền",

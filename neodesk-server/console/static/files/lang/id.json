@@ -8239,7 +8239,9 @@
     "watermark_off": "Tanda air nonaktif",
     "watermark_on": "Tanda air aktif",
     "rules_docs": "Cara kerja aturan perekaman",
-    "err_rule_unread": "Server saat ini tidak dapat memastikan apakah sesi harus direkam. Coba lagi sebentar lagi."
+    "err_rule_unread": "Server saat ini tidak dapat memastikan apakah sesi harus direkam. Coba lagi sebentar lagi.",
+    "cap_invalid": "Masukkan 0 atau angka yang lebih besar.",
+    "warn_invalid": "Masukkan bilangan bulat dari 1 sampai 99."
   },
   "service_key": {
     "title": "Layanan latar belakang",

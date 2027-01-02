@@ -8233,7 +8233,9 @@
     "watermark_off": "水印关闭",
     "watermark_on": "水印开启",
     "rules_docs": "录制规则如何生效",
-    "err_rule_unread": "服务器目前无法确定该会话是否必须录制。请稍后重试。"
+    "err_rule_unread": "服务器目前无法确定该会话是否必须录制。请稍后重试。",
+    "cap_invalid": "请输入 0 或更大的数字。",
+    "warn_invalid": "请输入 1 到 99 之间的整数。"
   },
   "service_key": {
     "title": "后台服务",

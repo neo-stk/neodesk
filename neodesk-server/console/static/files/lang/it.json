@@ -8233,7 +8233,9 @@
     "watermark_off": "Filigrana disattivata",
     "watermark_on": "Filigrana attiva",
     "rules_docs": "Come funzionano le regole di registrazione",
-    "err_rule_unread": "Al momento il server non riesce a stabilire se la sessione deve essere registrata. Riprova tra un momento."
+    "err_rule_unread": "Al momento il server non riesce a stabilire se la sessione deve essere registrata. Riprova tra un momento.",
+    "cap_invalid": "Inserisci 0 o un numero maggiore.",
+    "warn_invalid": "Inserisci un numero intero da 1 a 99."
   },
   "service_key": {
     "title": "Servizio in background",

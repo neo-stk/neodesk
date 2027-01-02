@@ -8233,7 +8233,9 @@
     "watermark_off": "Marca d'água desativada",
     "watermark_on": "Marca d'água ativada",
     "rules_docs": "Como funcionam as regras de gravação",
-    "err_rule_unread": "O servidor não consegue determinar agora se a sessão precisa ser gravada. Tente de novo daqui a pouco."
+    "err_rule_unread": "O servidor não consegue determinar agora se a sessão precisa ser gravada. Tente de novo daqui a pouco.",
+    "cap_invalid": "Introduza 0 ou um número maior.",
+    "warn_invalid": "Introduza um número inteiro de 1 a 99."
   },
   "service_key": {
     "title": "Serviço em segundo plano",

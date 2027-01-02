@@ -8233,7 +8233,9 @@
         "watermark_off": "Watermark off",
         "watermark_on": "Watermark on",
         "rules_docs": "How recording rules work",
-        "err_rule_unread": "The server can't tell right now whether the session must be recorded. Try again in a moment."
+        "err_rule_unread": "The server can't tell right now whether the session must be recorded. Try again in a moment.",
+        "cap_invalid": "Enter 0 or a larger number.",
+        "warn_invalid": "Enter a whole number from 1 to 99."
     },
     "service_key": {
         "title": "Background service",

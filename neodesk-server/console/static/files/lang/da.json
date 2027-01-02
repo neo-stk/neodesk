@@ -8239,7 +8239,9 @@
     "watermark_off": "Vandmærke fra",
     "watermark_on": "Vandmærke til",
     "rules_docs": "Sådan virker optagelsesregler",
-    "err_rule_unread": "Serveren kan ikke afgøre lige nu, om sessionen skal optages. Prøv igen om et øjeblik."
+    "err_rule_unread": "Serveren kan ikke afgøre lige nu, om sessionen skal optages. Prøv igen om et øjeblik.",
+    "cap_invalid": "Angiv 0 eller et større tal.",
+    "warn_invalid": "Angiv et helt tal fra 1 til 99."
   },
   "service_key": {
     "title": "Baggrundstjeneste",

@@ -8239,7 +8239,9 @@
     "watermark_off": "Filigran kapalı",
     "watermark_on": "Filigran açık",
     "rules_docs": "Kayıt kuralları nasıl çalışır?",
-    "err_rule_unread": "Sunucu şu anda oturumun kaydedilmesi gerekip gerekmediğini belirleyemiyor. Birazdan tekrar dene."
+    "err_rule_unread": "Sunucu şu anda oturumun kaydedilmesi gerekip gerekmediğini belirleyemiyor. Birazdan tekrar dene.",
+    "cap_invalid": "0 veya daha büyük bir sayı girin.",
+    "warn_invalid": "1 ile 99 arasında bir tam sayı girin."
   },
   "service_key": {
     "title": "Arka plan hizmeti",

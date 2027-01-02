@@ -8237,7 +8237,9 @@
     "watermark_off": "Filigrane désactivé",
     "watermark_on": "Filigrane activé",
     "rules_docs": "Fonctionnement des règles d'enregistrement",
-    "err_rule_unread": "Le serveur ne peut pas déterminer pour le moment si la session doit être enregistrée. Réessayez dans un instant."
+    "err_rule_unread": "Le serveur ne peut pas déterminer pour le moment si la session doit être enregistrée. Réessayez dans un instant.",
+    "cap_invalid": "Saisissez 0 ou un nombre plus grand.",
+    "warn_invalid": "Saisissez un nombre entier entre 1 et 99."
   },
   "service_key": {
     "title": "Service en arrière-plan",

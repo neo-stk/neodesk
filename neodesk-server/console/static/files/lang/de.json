@@ -8233,7 +8233,9 @@
     "watermark_off": "Wasserzeichen aus",
     "watermark_on": "Wasserzeichen an",
     "rules_docs": "So funktionieren die Aufzeichnungsregeln",
-    "err_rule_unread": "Der Server kann gerade nicht feststellen, ob die Sitzung aufgezeichnet werden muss. Versuch es gleich noch einmal."
+    "err_rule_unread": "Der Server kann gerade nicht feststellen, ob die Sitzung aufgezeichnet werden muss. Versuch es gleich noch einmal.",
+    "cap_invalid": "Gib 0 oder eine größere Zahl ein.",
+    "warn_invalid": "Gib eine ganze Zahl von 1 bis 99 ein."
   },
   "service_key": {
     "title": "Hintergrunddienst",

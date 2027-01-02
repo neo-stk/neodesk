@@ -8233,7 +8233,9 @@
     "watermark_off": "Watermerk uit",
     "watermark_on": "Watermerk aan",
     "rules_docs": "Zo werken opnameregels",
-    "err_rule_unread": "De server kan nu niet vaststellen of de sessie moet worden opgenomen. Probeer het zo meteen opnieuw."
+    "err_rule_unread": "De server kan nu niet vaststellen of de sessie moet worden opgenomen. Probeer het zo meteen opnieuw.",
+    "cap_invalid": "Voer 0 of een hoger getal in.",
+    "warn_invalid": "Voer een geheel getal van 1 tot 99 in."
   },
   "service_key": {
     "title": "Achtergronddienst",

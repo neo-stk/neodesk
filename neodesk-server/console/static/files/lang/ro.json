@@ -8277,7 +8277,9 @@
     "watermark_off": "Filigran dezactivat",
     "watermark_on": "Filigran activat",
     "rules_docs": "Cum funcționează regulile de înregistrare",
-    "err_rule_unread": "Serverul nu poate stabili acum dacă sesiunea trebuie înregistrată. Încearcă din nou peste câteva momente."
+    "err_rule_unread": "Serverul nu poate stabili acum dacă sesiunea trebuie înregistrată. Încearcă din nou peste câteva momente.",
+    "cap_invalid": "Introduceți 0 sau un număr mai mare.",
+    "warn_invalid": "Introduceți un număr întreg de la 1 la 99."
   },
   "service_key": {
     "title": "Serviciu în fundal",

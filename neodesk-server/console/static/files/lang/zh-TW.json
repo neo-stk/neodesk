@@ -8237,7 +8237,9 @@
     "watermark_off": "浮水印關閉",
     "watermark_on": "浮水印開啟",
     "rules_docs": "錄製規則如何生效",
-    "err_rule_unread": "伺服器目前無法確定此工作階段是否必須錄製。請稍後重試。"
+    "err_rule_unread": "伺服器目前無法確定此工作階段是否必須錄製。請稍後重試。",
+    "cap_invalid": "請輸入 0 或更大的數字。",
+    "warn_invalid": "請輸入 1 到 99 之間的整數。"
   },
   "service_key": {
     "title": "背景服務",

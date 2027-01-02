@@ -8239,7 +8239,9 @@
     "watermark_off": "Vannmerke av",
     "watermark_on": "Vannmerke på",
     "rules_docs": "Slik virker opptaksregler",
-    "err_rule_unread": "Serveren kan ikke avgjøre akkurat nå om økten må tas opp. Prøv igjen om et øyeblikk."
+    "err_rule_unread": "Serveren kan ikke avgjøre akkurat nå om økten må tas opp. Prøv igjen om et øyeblikk.",
+    "cap_invalid": "Skriv inn 0 eller et større tall.",
+    "warn_invalid": "Skriv inn et helt tall fra 1 til 99."
   },
   "service_key": {
     "title": "Bakgrunnstjeneste",
