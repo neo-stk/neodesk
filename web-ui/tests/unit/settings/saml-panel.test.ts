@@ -229,6 +229,18 @@ describe('SAML', () => {
 		expect(await screen.findAllByText('settings.saml_idp_certificate')).toHaveLength(2);
 	});
 
+	test('a result that cannot be read is an error, not "No test yet"', async () => {
+		serve({ [`GET ${SAML}`]: settings({ idp: IDP }) });
+		render(SamlPanel, { roles: ROLES });
+		const box = await vi.waitFor(() => {
+			const found = document.getElementById('saml-test');
+			expect(found?.querySelector('button')).toBeTruthy();
+			return found!;
+		});
+		expect(within(box).queryByText('settings.saml_test_none')).toBeNull();
+		expect(screen.getByText('https://idp.example.com/sso')).toBeVisible();
+	});
+
 	test('a failed test says why', async () => {
 		serve({
 			[`GET ${SAML}`]: settings({ idp: IDP }),
