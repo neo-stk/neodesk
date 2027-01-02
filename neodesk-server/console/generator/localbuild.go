@@ -355,23 +355,6 @@ type linuxBundle struct {
 	arch, targetName, stage string
 }
 
-func (b *localBuilder) prepareLinuxBundle(source, outputDir string, target *goapi.Object) (linuxBundle, error) {
-	arch := providerArch(goapi.String(target.Get("arch")))
-	targetName := "linux-" + arch + "-" + goapi.String(target.Get("format"))
-	stage := filepath.Join(outputDir, "stage", targetName)
-	_ = os.RemoveAll(stage)
-	if err := os.MkdirAll(stage, 0o777); err != nil {
-		return linuxBundle{}, nodeFSError(err, "mkdir", stage)
-	}
-	if err := copyTree(source, filepath.Join(stage, "bundle")); err != nil {
-		return linuxBundle{}, err
-	}
-	if err := assertNoExternalConfig(stage); err != nil {
-		return linuxBundle{}, err
-	}
-	return linuxBundle{arch: arch, targetName: targetName, stage: stage}, nil
-}
-
 func generationOf(request any) string { return goapi.String(prop(request, "generationId")) }
 
 // The name of the Linux packages of a Companion bundle and their folder
@@ -382,22 +365,34 @@ const (
 	oldLinuxPackage = "neodesk-support"
 )
 
+// stageLinuxRoot lays the bundle out below root as a package installs it:
+// the folder below /opt and the command in /usr/bin.
+func stageLinuxRoot(root string, bundle linuxBundle) error {
+	opt := filepath.Join(root, "opt", linuxPackage)
+	if err := os.MkdirAll(opt, 0o777); err != nil {
+		return nodeFSError(err, "mkdir", opt)
+	}
+	if err := copyTree(filepath.Join(bundle.stage, "bundle"), opt); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Join(root, "usr", "bin"), 0o777); err != nil {
+		return err
+	}
+	if err := os.Symlink("/opt/"+linuxPackage+"/neodesk", filepath.Join(root, "usr", "bin", "neodesk")); err != nil {
+		return nodeFSError(err, "symlink", "/opt/"+linuxPackage+"/neodesk")
+	}
+	return nil
+}
+
 func (b *localBuilder) packageLinuxDeb(ctx context.Context, request any, target *goapi.Object, bundle linuxBundle, outputDir string) (string, error) {
 	root := filepath.Join(outputDir, "packages", bundle.targetName+"-deb")
 	_ = os.RemoveAll(root)
-	for _, dir := range []string{filepath.Join(root, "DEBIAN"), filepath.Join(root, "opt", linuxPackage)} {
-		if err := os.MkdirAll(dir, 0o777); err != nil {
-			return "", nodeFSError(err, "mkdir", dir)
-		}
+	debian := filepath.Join(root, "DEBIAN")
+	if err := os.MkdirAll(debian, 0o777); err != nil {
+		return "", nodeFSError(err, "mkdir", debian)
 	}
-	if err := copyTree(filepath.Join(bundle.stage, "bundle"), filepath.Join(root, "opt", linuxPackage)); err != nil {
+	if err := stageLinuxRoot(root, bundle); err != nil {
 		return "", err
-	}
-	if err := os.MkdirAll(filepath.Join(root, "usr", "bin"), 0o777); err != nil {
-		return "", err
-	}
-	if err := os.Symlink("/opt/"+linuxPackage+"/neodesk", filepath.Join(root, "usr", "bin", "neodesk")); err != nil {
-		return "", nodeFSError(err, "symlink", "/opt/"+linuxPackage+"/neodesk")
 	}
 	debArch := "amd64"
 	if target.Get("arch") == "arm64" {
@@ -495,17 +490,8 @@ func (b *localBuilder) packageLinuxRpm(ctx context.Context, request any, bundle 
 func (b *localBuilder) packageLinuxArch(ctx context.Context, request any, bundle linuxBundle, outputDir string) (string, error) {
 	root := filepath.Join(outputDir, "packages", bundle.targetName+"-arch")
 	_ = os.RemoveAll(root)
-	if err := os.MkdirAll(filepath.Join(root, "opt", linuxPackage), 0o777); err != nil {
+	if err := stageLinuxRoot(root, bundle); err != nil {
 		return "", err
-	}
-	if err := copyTree(filepath.Join(bundle.stage, "bundle"), filepath.Join(root, "opt", linuxPackage)); err != nil {
-		return "", err
-	}
-	if err := os.MkdirAll(filepath.Join(root, "usr", "bin"), 0o777); err != nil {
-		return "", err
-	}
-	if err := os.Symlink("/opt/"+linuxPackage+"/neodesk", filepath.Join(root, "usr", "bin", "neodesk")); err != nil {
-		return "", nodeFSError(err, "symlink", "/opt/"+linuxPackage+"/neodesk")
 	}
 	info := strings.Join([]string{
 		"pkgname = " + linuxPackage,
@@ -591,11 +577,21 @@ func (b *localBuilder) packageTarget(ctx context.Context, request any, target *g
 	if !files.Exists(source) {
 		return "", codeError("local_builder_output_missing:" + source)
 	}
-	if platform == "linux" && format != "portable" {
-		bundle, err := b.prepareLinuxBundle(source, outputDir, target)
-		if err != nil {
-			return "", err
-		}
+	// A Linux package is built from stage/bundle, an archive holds the
+	// folder under its own name
+	packaged := platform == "linux" && format != "portable"
+	folder := filepath.Base(source)
+	if packaged {
+		folder = "bundle"
+	}
+	if err := copyTree(source, filepath.Join(stage, folder)); err != nil {
+		return "", err
+	}
+	if err := assertNoExternalConfig(stage); err != nil {
+		return "", err
+	}
+	if packaged {
+		bundle := linuxBundle{arch: arch, targetName: targetName, stage: stage}
 		switch format {
 		case "deb":
 			return b.packageLinuxDeb(ctx, request, target, bundle, outputDir)
@@ -605,12 +601,6 @@ func (b *localBuilder) packageTarget(ctx context.Context, request any, target *g
 			return b.packageLinuxArch(ctx, request, bundle, outputDir)
 		}
 		return "", codeError("local_builder_format_unsupported:" + format)
-	}
-	if err := copyTree(source, filepath.Join(stage, filepath.Base(source))); err != nil {
-		return "", err
-	}
-	if err := assertNoExternalConfig(stage); err != nil {
-		return "", err
 	}
 	archivePath := filepath.Join(outputDir, linuxPackage+"-"+generationOf(request)+"-"+targetName+".tar.gz")
 	res, err := b.run(ctx, "tar", []string{"-czf", archivePath, targetName}, filepath.Dir(stage), nil)
