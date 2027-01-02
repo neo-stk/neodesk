@@ -583,6 +583,11 @@ func isForbiddenDomain(c rune) bool {
 	return isForbiddenHost(c) || c <= 0x1F || c == '%' || c == 0x7F
 }
 
+// Host is a host name as Parse gives it in Hostname: a domain in lower case
+// with its "xn--" labels, an IPv4 address in its usual form, an IPv6 address
+// in brackets. ok is false for text that is no host.
+func Host(name string) (string, bool) { return parseHost(name, false) }
+
 // parseHost reads the host of a URL into its normal form. opaque is true
 // for schemes that have no rules for their host.
 func parseHost(input string, opaque bool) (string, bool) {

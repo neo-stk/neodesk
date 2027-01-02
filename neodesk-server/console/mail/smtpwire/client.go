@@ -178,7 +178,7 @@ func isDottedQuad(s string) bool {
 		return false
 	}
 	for _, group := range groups {
-		if len(group) < 1 || len(group) > 3 || !allDigits(group) {
+		if len(group) < 1 || len(group) > 3 || strings.Trim(group, "0123456789") != "" {
 			return false
 		}
 	}
