@@ -227,16 +227,19 @@ func (e *endpoints) Targets(ctx context.Context, ev Event) ([]string, error) {
 		if IsAuditType(ev.Type) && t.ScopeType != ScopeAll {
 			continue
 		}
-		// An event from another system's data (a Wazuh alert) goes to a
-		// named target only within its scope too: an alert of one
-		// organization never reaches another's channel
-		if named[t.ID] && ev.Source != "" && !e.s.InScope(ctx, t.ScopeType, t.ScopeID, ev) {
-			continue
-		}
 		if !named[t.ID] && !t.Wants(ev.Type) {
 			continue
 		}
-		fits := e.s.InScope(ctx, t.ScopeType, t.ScopeID, ev)
+		fits, err := e.s.InScope(ctx, t.ScopeType, t.ScopeID, ev)
+		if err != nil {
+			return nil, err // the event is handed out again
+		}
+		// An event from another system's data (a Wazuh alert) goes to a
+		// named target only within its scope too: an alert of one
+		// organization never reaches another's channel
+		if named[t.ID] && ev.Source != "" && !fits {
+			continue
+		}
 		if limited(ev.Type) {
 			// what names no organization, a summary, can still have a part
 			// for the target. What was raised from Wazuh keeps to its own
@@ -274,7 +277,9 @@ func (e *endpoints) Deliver(ctx context.Context, d *Delivery, ev Event) Attempt 
 	if auditOutOfScope(t, ev) {
 		return Attempt{Err: errAuditOutOfScope, Final: true}
 	}
-	if e.s.sourcedOutOfScope(ctx, t, ev) {
+	if out, err := e.s.sourcedOutOfScope(ctx, t, ev); err != nil {
+		return Attempt{Err: errScopeUnread, NotAsked: true}
+	} else if out {
 		return Attempt{Err: errSourcedOutOfScope, Final: true}
 	}
 	ev, fits, err := e.s.part(ctx, t, ev)
@@ -313,17 +318,21 @@ func auditOutOfScope(t *Target, ev Event) bool {
 // data (a Wazuh alert) that no longer fits the target's scope.
 const errSourcedOutOfScope = "the event's device or organization no longer fits the integration's scope"
 
+// errScopeUnread is an attempt that couldn't read whether the event still
+// fits; it is made again.
+const errScopeUnread = "whether the event fits the integration's scope can't be read"
+
 // sourcedOutOfScope reports whether ev, an event from another system's
 // data (Source set), no longer fits t's scope as the delivery goes out:
 // the scope is read as it is now (the target's, and the organization of
 // the event's device, read again), and an event whose device left the
 // organization the event names since it was queued goes to no scoped
 // target. A target of the whole console takes it.
-func (s *Service) sourcedOutOfScope(ctx context.Context, t *Target, ev Event) bool {
+// Nothing is sent while that can't be read.
+func (s *Service) sourcedOutOfScope(ctx context.Context, t *Target, ev Event) (bool, error) {
 	if ev.Source == "" || t.ScopeType == ScopeAll {
-		return false
+		return false, nil
 	}
-	now := ev
 	if ev.Device != nil && ev.Device.ID != "" {
 		var all, named int
 		err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*), COALESCE(SUM(CASE WHEN org_id = ? THEN 1 ELSE 0 END), 0) FROM org_devices WHERE device_id = ?`,
@@ -331,14 +340,14 @@ func (s *Service) sourcedOutOfScope(ctx context.Context, t *Target, ev Event) bo
 		switch {
 		case err == nil:
 			if ev.OrganizationID == "" && all > 0 || ev.OrganizationID != "" && named == 0 {
-				return true
+				return true, nil
 			}
 		case !missingTable(err):
-			// what can't be read isn't sent
-			return true
+			return false, err
 		}
 	}
-	return !s.InScope(ctx, t.ScopeType, t.ScopeID, now)
+	fits, err := s.InScope(ctx, t.ScopeType, t.ScopeID, ev)
+	return !fits, err
 }
 
 // Open opens a target's secrets.

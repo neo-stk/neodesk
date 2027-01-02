@@ -386,7 +386,15 @@ func TestAuditEventsCarryTheirDeviceAndOrganization(t *testing.T) {
 		if a := auditOf(t, plain); a.DeviceID != "" || a.OrgID != "" {
 			t.Errorf("audit block of the plain entry: %+v", a)
 		}
-		if !s.InScope(ctx, all.ScopeType, all.ScopeID, dev) || s.InScope(ctx, ScopeOrganization, "org-a", dev) {
+		whole, err := s.InScope(ctx, all.ScopeType, all.ScopeID, dev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		org, err := s.InScope(ctx, ScopeOrganization, "org-a", dev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !whole || org {
 			t.Error("an audit entry of org-a must reach only the target without a scope")
 		}
 	})

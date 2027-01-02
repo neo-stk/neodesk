@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"math/rand/v2"
 	"net/url"
 	"slices"
@@ -294,14 +295,15 @@ func (s *Service) Emit(ctx context.Context, ev Event) {
 	if s == nil {
 		return
 	}
-	if _, err := s.emit(ctx, ev); err != nil {
+	if err := s.emitOnce(ctx, ev); err != nil {
 		s.logError("Event "+string(ev.Type)+" not queued:", err)
 	}
 }
 
 // EmitChecked is Emit that answers whether the event was queued: for a
-// caller that retries until it is (an alert raised from Wazuh). With a
-// Key, an event queued before counts as queued.
+// caller that retries until it is (an alert raised from Wazuh). It isn't
+// when the device's organizations can't be read. With a Key, an event
+// queued before counts as queued.
 func (s *Service) EmitChecked(ctx context.Context, ev Event) error {
 	if s == nil {
 		return nil
@@ -312,22 +314,49 @@ func (s *Service) EmitChecked(ctx context.Context, ev Event) error {
 
 func (s *Service) emit(ctx context.Context, ev Event) (Event, error) {
 	ctx = context.WithoutCancel(ctx)
-	// An event that follows from another system's data (auditlog.WithSource)
-	if ev.Source == "" {
-		ev.Source = auditlog.SourceOf(ctx)
+	ev, err := s.take(ctx, ev)
+	if err == nil {
+		_, err = s.insertEvent(ctx, s.o.DB, ev)
 	}
-	ev = s.prepare(ctx, s.o.DB, ev)
-	if _, err := s.insertEvent(ctx, s.o.DB, ev); err != nil {
+	if err != nil {
 		return ev, err
 	}
 	s.poke()
 	return ev, nil
 }
 
+// emitOnce is emit for a caller that doesn't try again. An event whose
+// device's organizations can't be read is queued without them, for the
+// targets of the whole console: later than now it would reach nobody.
+func (s *Service) emitOnce(ctx context.Context, ev Event) error {
+	ctx = context.WithoutCancel(ctx)
+	ev, err := s.take(ctx, ev)
+	if err != nil {
+		s.logError("Event "+string(ev.Type)+" goes to no organization's integrations:", err)
+	}
+	if _, err := s.insertEvent(ctx, s.o.DB, ev); err != nil {
+		return err
+	}
+	s.poke()
+	return nil
+}
+
+// take prepares an event that comes in by Emit: one that follows from
+// another system's data has its source in ctx (auditlog.WithSource).
+func (s *Service) take(ctx context.Context, ev Event) (Event, error) {
+	if ev.Source == "" {
+		ev.Source = auditlog.SourceOf(ctx)
+	}
+	return s.prepare(ctx, s.o.DB, ev)
+}
+
 // prepare fills what Emit fills: the id, the time, the device's name and
 // organization, the absolute link. It reads with q, the database or the
-// transaction the event is written in.
-func (s *Service) prepare(ctx context.Context, q store.Querier, ev Event) Event {
+// transaction the event is written in. The error says that the device's
+// organizations couldn't be read: the event names none then, and would
+// miss their targets.
+func (s *Service) prepare(ctx context.Context, q store.Querier, ev Event) (Event, error) {
+	var unread error
 	if ev.ID == "" {
 		// time-ordered: events emitted one after the other sort in that
 		// order (the ordered sinks deliver by it)
@@ -353,7 +382,8 @@ func (s *Service) prepare(ctx context.Context, q store.Querier, ev Event) Event 
 		// device's organizations, except where it names one: a run of an
 		// organization's fleet task, what came from a Wazuh connection
 		if ev.OrganizationID == "" && !IsAuditType(ev.Type) || ev.Type == HelpRequestOpened {
-			orgs := deviceOrgs(ctx, q, ev.Device.ID)
+			orgs, err := deviceOrgs(ctx, q, ev.Device.ID)
+			unread = err
 			if ev.OrganizationID == "" && len(orgs) > 0 {
 				ev.OrganizationID = orgs[0]
 			}
@@ -369,7 +399,7 @@ func (s *Service) prepare(ctx context.Context, q store.Querier, ev Event) Event 
 			ev.Link = ""
 		}
 	}
-	return ev
+	return ev, unread
 }
 
 // insertEvent writes a prepared event into the queue with q (the database
@@ -408,17 +438,21 @@ func deviceName(ctx context.Context, q store.Querier, id string) string {
 
 // deviceOrg is the first of a device's organizations by ID, "" for none.
 func (s *Service) deviceOrg(ctx context.Context, id string) string {
-	if orgs := deviceOrgs(ctx, s.o.DB, id); len(orgs) > 0 {
+	if orgs, _ := deviceOrgs(ctx, s.o.DB, id); len(orgs) > 0 {
 		return orgs[0]
 	}
 	return ""
 }
 
-// deviceOrgs are a device's organizations, ordered by ID.
-func deviceOrgs(ctx context.Context, q store.Querier, id string) []string {
+// deviceOrgs are a device's organizations, ordered by ID; none on a
+// database the signal server never ran on.
+func deviceOrgs(ctx context.Context, q store.Querier, id string) ([]string, error) {
 	rows, err := q.Query(ctx, `SELECT org_id FROM org_devices WHERE device_id = ? ORDER BY org_id`, id)
 	if err != nil {
-		return nil
+		if missingTable(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("read the organizations of device %s: %w", id, err)
 	}
 	defer rows.Close()
 	var out []string
@@ -428,7 +462,10 @@ func deviceOrgs(ctx context.Context, q store.Querier, id string) []string {
 			out = append(out, org)
 		}
 	}
-	return out
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read the organizations of device %s: %w", id, err)
+	}
+	return out, nil
 }
 
 // InScope reports whether an event falls in a target's scope: every event
@@ -436,35 +473,42 @@ func deviceOrgs(ctx context.Context, q store.Querier, id string) []string {
 // organization, among them those of a device that is in others too; for a device group the events about a device in it.
 // Events that can't be placed don't reach a scoped target. Audit and
 // sign-in events reach only targets without a scope, also when the entry
-// names a device or an organization.
-func (s *Service) InScope(ctx context.Context, scopeType, scopeID string, ev Event) bool {
+// names a device or an organization. An error says that the group's
+// devices can't be read, which is neither yes nor no.
+func (s *Service) InScope(ctx context.Context, scopeType, scopeID string, ev Event) (bool, error) {
 	if IsAuditType(ev.Type) && scopeType != ScopeAll {
-		return false
+		return false, nil
 	}
 	switch scopeType {
 	case ScopeAll:
-		return true
+		return true, nil
 	case ScopeOrganization:
-		return ev.In(scopeID)
+		return ev.In(scopeID), nil
 	case ScopeDeviceGroup:
 		if ev.Device == nil || ev.Device.ID == "" || scopeID == "" {
-			return false
+			return false, nil
 		}
-		var one int
-		err := s.o.DB.QueryRow(ctx, `SELECT 1 FROM device_group_members WHERE device_group_id = ? AND peer_id = ?`, scopeID, ev.Device.ID).Scan(&one)
-		return err == nil
+		in, err := s.o.DB.Exists(ctx, `SELECT 1 FROM device_group_members WHERE device_group_id = ? AND peer_id = ?`, scopeID, ev.Device.ID)
+		if err != nil && !missingTable(err) {
+			return false, fmt.Errorf("read the devices of group %s: %w", scopeID, err)
+		}
+		return in, nil
 	}
-	return false
+	return false, nil
 }
 
 // TicketInScope is InScope for the events of a ticket about the device, ""
 // for a ticket without one.
-func (s *Service) TicketInScope(ctx context.Context, scopeType, scopeID, deviceID string) bool {
+func (s *Service) TicketInScope(ctx context.Context, scopeType, scopeID, deviceID string) (bool, error) {
 	ev := Event{Type: TicketChanged}
 	if deviceID != "" {
 		ev.Device = &Device{ID: deviceID}
 	}
-	return s.InScope(ctx, scopeType, scopeID, s.prepare(ctx, s.o.DB, ev))
+	ev, err := s.prepare(ctx, s.o.DB, ev)
+	if err != nil {
+		return false, err
+	}
+	return s.InScope(ctx, scopeType, scopeID, ev)
 }
 
 // Run hands out and delivers events until ctx ends. Every instance of a

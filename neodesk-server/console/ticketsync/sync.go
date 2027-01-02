@@ -160,8 +160,14 @@ func (s *Service) SyncTicket(ctx context.Context, connID string, ticketID int64)
 	if t == nil {
 		return nil, ErrNotFound
 	}
-	if s.o.Queue != nil && !s.o.Queue.TicketInScope(ctx, c.ScopeType, c.ScopeID, t.DeviceID) {
-		return nil, Invalid("ticket", "The ticket is outside the connection's scope.")
+	if s.o.Queue != nil {
+		fits, err := s.o.Queue.TicketInScope(ctx, c.ScopeType, c.ScopeID, t.DeviceID)
+		if err != nil {
+			return nil, err
+		}
+		if !fits {
+			return nil, Invalid("ticket", "The ticket is outside the connection's scope.")
+		}
 	}
 	link, err := linkByTicket(ctx, s.o.DB, c.ID, ticketID)
 	if err != nil {

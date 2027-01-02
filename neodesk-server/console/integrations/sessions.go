@@ -270,10 +270,18 @@ func (s *Service) ForwardSessions(ctx context.Context) (int, error) {
 			continue
 		}
 		if r.reported == db.SessionReportedNone {
-			evs, to = append(evs, s.prepare(ctx, s.o.DB, s.sessionStartEvent(ctx, r))), db.SessionReportedStart
+			ev, err := s.prepare(ctx, s.o.DB, s.sessionStartEvent(ctx, r))
+			if err != nil {
+				return n, err
+			}
+			evs, to = append(evs, ev), db.SessionReportedStart
 		}
 		if r.ended != nil && (r.tunnelTarget == "" || r.tunnelConns.Valid || !r.ended.After(s.o.Now().Add(-SessionSettle))) {
-			evs, to = append(evs, s.prepare(ctx, s.o.DB, s.sessionEndEvent(ctx, r))), db.SessionReportedAll
+			ev, err := s.prepare(ctx, s.o.DB, s.sessionEndEvent(ctx, r))
+			if err != nil {
+				return n, err
+			}
+			evs, to = append(evs, ev), db.SessionReportedAll
 		}
 		if len(evs) == 0 {
 			continue

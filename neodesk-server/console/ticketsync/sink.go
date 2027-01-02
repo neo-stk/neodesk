@@ -92,8 +92,14 @@ func (k *sink) Targets(ctx context.Context, ev integrations.Event) ([]string, er
 		if fromSync && originConn == c.ID {
 			continue
 		}
-		if k.s.o.Queue != nil && !k.s.o.Queue.InScope(ctx, c.ScopeType, c.ScopeID, ev) {
-			continue
+		if k.s.o.Queue != nil {
+			fits, err := k.s.o.Queue.InScope(ctx, c.ScopeType, c.ScopeID, ev)
+			if err != nil {
+				return nil, err // the event is handed out again
+			}
+			if !fits {
+				continue
+			}
 		}
 		if ev.Type == integrations.TicketCommented {
 			cm, _ := ev.Data["comment"].(map[string]any)
