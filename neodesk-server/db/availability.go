@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/envvar"
 )
 
 // server_config keys for optional peer availability history.
@@ -61,7 +62,7 @@ func (g *availabilityGate) refresh(getConfig func(key string) (string, error)) (
 	enabled = false
 	retentionDays = DefaultAvailabilityHistoryRetention
 	if v, err := getConfig(ConfigAvailabilityHistoryEnabled); err == nil {
-		enabled = parseTruthyConfig(v)
+		enabled = envvar.SwitchOr(v, false)
 	}
 	if v, err := getConfig(ConfigAvailabilityHistoryRetentionDays); err == nil && strings.TrimSpace(v) != "" {
 		if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n > 0 {
@@ -75,15 +76,6 @@ func (g *availabilityGate) refresh(getConfig func(key string) (string, error)) (
 	g.loadedAt = time.Now()
 	g.mu.Unlock()
 	return enabled, retentionDays
-}
-
-func parseTruthyConfig(v string) bool {
-	switch strings.ToLower(strings.TrimSpace(v)) {
-	case "1", "true", "y", "yes", "on":
-		return true
-	default:
-		return false
-	}
 }
 
 // LocalDayBounds converts a browser-local calendar day (YYYY-MM-DD) and

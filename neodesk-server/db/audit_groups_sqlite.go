@@ -487,14 +487,10 @@ func (s *SQLiteDB) CreateStrategy(st *Strategy) error {
 	if perms == "" {
 		perms = "{}"
 	}
-	enabled := 1
-	if !st.Enabled {
-		enabled = 0
-	}
 	_, err := s.db.Exec(
 		`INSERT INTO strategies (guid, name, user_group_guid, device_group_guid, enabled, permissions)
 		 VALUES (?, ?, ?, ?, ?, ?)`,
-		st.GUID, st.Name, st.UserGroupGUID, st.DeviceGroupGUID, enabled, perms)
+		st.GUID, st.Name, st.UserGroupGUID, st.DeviceGroupGUID, st.Enabled, perms)
 	return err
 }
 
@@ -506,14 +502,10 @@ func (s *SQLiteDB) UpdateStrategy(guid string, st *Strategy) error {
 	if perms == "" {
 		perms = "{}"
 	}
-	enabled := 1
-	if !st.Enabled {
-		enabled = 0
-	}
 	_, err := s.db.Exec(
 		`UPDATE strategies SET name = ?, user_group_guid = ?, device_group_guid = ?, enabled = ?, permissions = ?,
 		 updated_at = datetime('now') WHERE guid = ?`,
-		st.Name, st.UserGroupGUID, st.DeviceGroupGUID, enabled, perms, guid)
+		st.Name, st.UserGroupGUID, st.DeviceGroupGUID, st.Enabled, perms, guid)
 	return err
 }
 

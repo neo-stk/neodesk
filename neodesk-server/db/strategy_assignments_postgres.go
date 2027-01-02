@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -82,17 +81,7 @@ func (pg *PostgresDB) GetStrategyAssignmentSummary(strategyGUID string) (*Strate
 		if err := rows.Scan(&targetType, &key); err != nil {
 			return nil, err
 		}
-		switch targetType {
-		case StrategyTargetPeer:
-			out.PeerCount++
-			out.Peers = append(out.Peers, key)
-		case StrategyTargetUser:
-			out.UserCount++
-			out.Users = append(out.Users, key)
-		case StrategyTargetDeviceGroup:
-			out.DeviceGroupCount++
-			out.Groups = append(out.Groups, key)
-		}
+		out.add(targetType, key)
 	}
 	return out, rows.Err()
 }
@@ -102,35 +91,19 @@ func (pg *PostgresDB) ResolvePeerAssignmentKey(ref string) (string, error) {
 	if ref == "" {
 		return "", fmt.Errorf("empty peer reference")
 	}
-	var ids []string
-	var hits []int
-	rows, err := pg.pool.Query(pg.ctx, `
-		SELECT id, CASE WHEN id = $1 THEN 0 WHEN guid = $1 THEN 1 ELSE 2 END AS hit
-		FROM peers
-		WHERE id = $1 OR guid = $1 OR uuid = $1
-		ORDER BY hit
-		LIMIT 2`, ref)
+	rows, err := pg.pool.Query(pg.ctx, peerOfReferenceQuery, ref)
 	if err != nil {
 		return "", err
 	}
-	for rows.Next() {
-		var id string
-		var hit int
-		if err := rows.Scan(&id, &hit); err != nil {
-			rows.Close()
-			return "", err
-		}
-		ids, hits = append(ids, id), append(hits, hit)
-	}
+	id, err := peerOfReference(rows)
 	rows.Close()
-	if err := rows.Err(); err != nil {
+	if err != nil {
 		return "", err
 	}
-	// The uuid alone names no device when two have it (peerOfReference)
-	if len(ids) == 0 || (hits[0] == 2 && len(ids) > 1) {
+	if id == "" {
 		return "", fmt.Errorf("peer not found")
 	}
-	return pg.EnsurePeerGUID(ids[0])
+	return pg.EnsurePeerGUID(id)
 }
 
 func (pg *PostgresDB) ResolveUserAssignmentKey(ref string) (string, error) {
@@ -187,52 +160,21 @@ func (pg *PostgresDB) EnsurePeerGUID(id string) (string, error) {
 	if id == "" {
 		return "", fmt.Errorf("empty peer id")
 	}
-
-	var peerUUID, peerGUID string
-	err := pg.pool.QueryRow(pg.ctx,
-		`SELECT COALESCE(uuid, ''), COALESCE(guid, '') FROM peers WHERE id = $1`, id).
-		Scan(&peerUUID, &peerGUID)
-	if err == pgx.ErrNoRows {
-		return "", fmt.Errorf("peer not found")
-	}
-	if err != nil {
-		return "", err
-	}
-	if peerGUID != "" {
-		return peerGUID, nil
-	}
-	free := false
-	if isUUIDLike(peerUUID) {
-		var others int
-		if err := pg.pool.QueryRow(pg.ctx, `
-			SELECT COUNT(*) FROM peers
-			WHERE id <> $1 AND (LOWER(guid) = $2 OR LOWER(uuid) = $2)`, id, strings.ToLower(peerUUID)).Scan(&others); err != nil {
-			return "", err
-		}
-		free = others == 0
-	}
-	if free {
-		peerGUID = strings.ToLower(peerUUID)
-	} else {
-		peerGUID = uuid.NewString()
-	}
-	_, err = pg.pool.Exec(pg.ctx, `UPDATE peers SET guid = $1 WHERE id = $2`, peerGUID, id)
-	return peerGUID, err
+	return ensurePeerGUID(id, pg.queryOne, pg.execOne)
 }
 
 func (pg *PostgresDB) EnsureUserGUID(userID int64) (string, error) {
-	var userGUID string
-	err := pg.pool.QueryRow(pg.ctx,
-		`SELECT COALESCE(guid, '') FROM users WHERE id = $1`, userID).Scan(&userGUID)
-	if err != nil {
-		return "", err
-	}
-	if userGUID != "" {
-		return userGUID, nil
-	}
-	userGUID = uuid.NewString()
-	_, err = pg.pool.Exec(pg.ctx, `UPDATE users SET guid = $1 WHERE id = $2`, userGUID, userID)
-	return userGUID, err
+	return ensureUserGUID(userID, pg.queryOne, pg.execOne)
+}
+
+// queryOne and execOne are row and exec of the shared statements.
+func (pg *PostgresDB) queryOne(query string, args ...any) scanner {
+	return pg.pool.QueryRow(pg.ctx, query, args...)
+}
+
+func (pg *PostgresDB) execOne(query string, args ...any) error {
+	_, err := pg.pool.Exec(pg.ctx, query, args...)
+	return err
 }
 
 func (pg *PostgresDB) SetStrategyEnabled(guid string, enabled bool) error {
