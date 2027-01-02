@@ -58,7 +58,7 @@ export function forbiddenInBuild(dir: string): string[] {
 		if (plain !== file && fs.existsSync(plain) && zlib.gunzipSync(data).equals(fs.readFileSync(plain)))
 			continue;
 		const what = forbiddenFile(data);
-		if (what) found.push(`${path.relative(dir, file)} is or holds ${what}`);
+		if (what) found.push(`${path.relative(dir, file).replaceAll(path.sep, '/')} is or holds ${what}`);
 	}
 	const { answers } = JSON.parse(fs.readFileSync(path.join(dir, 'demo/data.json'), 'utf8')) as {
 		answers: Record<string, { body: unknown }>;
