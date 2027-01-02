@@ -69,6 +69,10 @@ type Options struct {
 	// build (AGENT_BUILD_COOLDOWN_MS, default 1 second).
 	PollInterval time.Duration
 	Cooldown     time.Duration
+	// Shared says that other consoles may build from the same database: a
+	// build left building is then queued again only once its worker has
+	// stopped confirming it (buildConfirm).
+	Shared bool
 
 	// Env is the process environment as os.Environ gives it. The client
 	// builder reads its settings from it when it needs them (the

@@ -586,7 +586,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	s.deps.Generator = generator.New(generator.Options{
 		DB: opts.Store, ServerInfo: s.deps.ServerInfo, DataDir: cfg.DataDir, ConsoleDir: cfg.ConsoleDir,
 		ArtifactDir: cfg.CompanionArtifactDir, Embedded: cfg.GeneratorEmbedded, WorkerEnabled: cfg.CompanionBuildWorker,
-		PollInterval: cfg.CompanionBuildPoll, Cooldown: cfg.CompanionBuildCooldown, Logger: s.deps.Log,
+		PollInterval: cfg.CompanionBuildPoll, Cooldown: cfg.CompanionBuildCooldown, Shared: opts.Clustered, Logger: s.deps.Log,
 	})
 	// Installed Companions update from this server: the releases it
 	// imports by itself and the embedded builds it makes of them
