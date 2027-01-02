@@ -129,7 +129,7 @@ describe('billing answers', () => {
 
 	test('export URLs carry the filters', () => {
 		expect(sessionsExportUrl({ org_id: 'o1', status: '', device_id: '9001' })).toBe(
-			'/api/panel/billing/sessions/export?format=csv&org_id=o1&device_id=9001'
+			'/api/panel/billing/sessions/export?format=csv&org_id=o1&device=9001'
 		);
 		expect(reportsExportUrl('pdf')).toBe('/api/panel/billing/reports/export?format=pdf');
 		expect(reportsExportUrl('csv', 'o 1')).toBe('/api/panel/billing/reports/export?format=csv&org_id=o+1');

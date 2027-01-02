@@ -139,3 +139,32 @@ func TestBillingReportsExportIsCSVAlone(t *testing.T) {
 		}
 	}
 }
+
+// TestBillingSessionsByDeviceAndStatus: the list and the export narrow to a
+// device by a part of its ID or name, in any case, and to a status, also when
+// its last session is older than the newest hundred.
+func TestBillingSessionsByDeviceAndStatus(t *testing.T) {
+	srv, database := newInternalServer(t, nil)
+	add := func(id, device, name, status string, minute int) {
+		if err := database.CreateBillingSession(&db.BillingSession{ID: id, DeviceID: device, DeviceName: name, OperatorID: "op", Transport: "rustdesk", Status: status,
+			BillingPhase: "included", StartedAt: httpx.TimeOf(time.Date(2026, 3, 14, 10, minute, 0, 0, time.UTC)), Currency: "EUR"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("old-closed", "DEVOLD01", "BÜRO 100%", "closed", 0)
+	add("old-pending", "DEVOLD01", "BÜRO 100%", "pending_report", 1)
+	for i := range 120 {
+		add(fmt.Sprintf("new-%03d", i), "DEVNEW02", "Reception", "closed", 2+i)
+	}
+	for query, want := range map[string]int{
+		"device=old01": 2, "device=b%C3%BCro": 2, "device=0%25": 2, "device=+DEVOLD01+": 2, "device=old01&status=closed": 1,
+		"status=pending_report": 1, "device=_": 0, "device=nosuch": 0,
+	} {
+		for _, path := range []string{"/api/billing/sessions?", "/api/billing/sessions/export?format=csv&"} {
+			status, body := asConsole(t, srv, http.MethodGet, path+query, "")
+			if got := strings.Count(body, "DEVOLD01"); status != http.StatusOK || got != want || strings.Contains(body, "DEVNEW02") {
+				t.Errorf("%s%s: %d with %d sessions of the device, want %d and no others", path, query, status, got, want)
+			}
+		}
+	}
+}

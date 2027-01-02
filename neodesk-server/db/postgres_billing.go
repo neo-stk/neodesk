@@ -349,6 +349,11 @@ func (pg *PostgresDB) ListBillingSessions(filter BillingSessionFilter) ([]*Billi
 		args = append(args, filter.DeviceIDs)
 		idx++
 	}
+	if filter.Device != "" {
+		conds = append(conds, "strpos(lower(device_id || ' ' || COALESCE(device_name, '')), lower($"+itoa(idx)+")) > 0")
+		args = append(args, filter.Device)
+		idx++
+	}
 
 	query := `SELECT ` + billingSessionCols + ` FROM billing_sessions`
 	if len(conds) > 0 {

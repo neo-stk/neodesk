@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sqliteuri"
 	"github.com/neo-stk/neodesk/neodesk-server/money"
 )
 
@@ -524,6 +525,10 @@ func (s *SQLiteDB) ListBillingSessions(filter BillingSessionFilter) ([]*BillingS
 		}
 		conds = append(conds, "device_id IN (SELECT value FROM json_each(?))")
 		args = append(args, string(list))
+	}
+	if filter.Device != "" {
+		conds = append(conds, "instr("+sqliteuri.FoldCase+"(device_id || ' ' || COALESCE(device_name, '')), ?) > 0")
+		args = append(args, strings.ToLower(filter.Device))
 	}
 	query := `SELECT ` + billingSessionCols + ` FROM billing_sessions`
 	if len(conds) > 0 {

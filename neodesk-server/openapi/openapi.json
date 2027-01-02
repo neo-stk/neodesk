@@ -37042,6 +37042,14 @@
       }
      },
      {
+      "name": "device",
+      "in": "query",
+      "description": "Only sessions of devices whose ID or name contains this, ignoring case",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
       "name": "limit",
       "in": "query",
       "description": "Most sessions to answer, newest first. Default 100; a value above 500, 0 or below gives 100.",
@@ -37109,6 +37117,27 @@
       "name": "org_id",
       "in": "query",
       "description": "Only rows of this organization",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "description": "Only sessions with this status",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "active",
+        "pending_report",
+        "closed"
+       ]
+      }
+     },
+     {
+      "name": "device",
+      "in": "query",
+      "description": "Only sessions of devices whose ID or name contains this, ignoring case",
       "schema": {
        "type": "string"
       }
@@ -86109,6 +86138,14 @@
       }
      },
      {
+      "name": "device",
+      "in": "query",
+      "description": "Only sessions of devices whose ID or name contains this, ignoring case",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
       "name": "limit",
       "in": "query",
       "description": "Most sessions to answer, newest first. Default 100; a value above 500, 0 or below gives 100.",
@@ -86202,6 +86239,27 @@
       "name": "org_id",
       "in": "query",
       "description": "Only rows of this organization",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "description": "Only sessions with this status",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "active",
+        "pending_report",
+        "closed"
+       ]
+      }
+     },
+     {
+      "name": "device",
+      "in": "query",
+      "description": "Only sessions of devices whose ID or name contains this, ignoring case",
       "schema": {
        "type": "string"
       }

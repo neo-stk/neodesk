@@ -338,9 +338,16 @@ func (s *Server) handleBillingStats(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// GET /api/billing/sessions
+// billingSessionFilter reads what narrows the sessions of a list or an
+// export: an organization, a status, and a text in the device's ID or name.
+func billingSessionFilter(r *http.Request) db.BillingSessionFilter {
+	q := r.URL.Query()
+	return db.BillingSessionFilter{OrgID: q.Get("org_id"), Status: q.Get("status"), Device: strings.TrimSpace(q.Get("device"))}
+}
+
+// GET /api/billing/sessions?org_id=&status=&device=&limit=
 func (s *Server) handleListBillingSessions(w http.ResponseWriter, r *http.Request) {
-	filter := db.BillingSessionFilter{OrgID: r.URL.Query().Get("org_id"), Status: r.URL.Query().Get("status")}
+	filter := billingSessionFilter(r)
 	if v := r.URL.Query().Get("limit"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			filter.Limit = n
@@ -581,21 +588,23 @@ func (s *Server) handleExportBillingReports(w http.ResponseWriter, r *http.Reque
 	w.Write(data)
 }
 
-// GET /api/billing/sessions/export?format=csv&org_id=&device_ids=
+// GET /api/billing/sessions/export?format=csv&org_id=&status=&device=&device_ids=
 func (s *Server) handleExportBillingSessions(w http.ResponseWriter, r *http.Request) {
 	format := strings.ToLower(r.URL.Query().Get("format"))
 	if format != "csv" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "only csv supported"})
 		return
 	}
-	orgID := r.URL.Query().Get("org_id")
+	filter := billingSessionFilter(r)
 	devices, err := s.billingDevices(r, idsInQuery(r, "device_ids"))
 	if err != nil {
 		writeInternalError(w, err, "device scope")
 		return
 	}
+	filter.DeviceIDs = devices
 	sessions, more, err := exportPages(func(limit, offset int) ([]*db.BillingSession, error) {
-		return s.db.ListBillingSessions(db.BillingSessionFilter{OrgID: orgID, DeviceIDs: devices, Limit: limit, Offset: offset})
+		filter.Limit, filter.Offset = limit, offset
+		return s.db.ListBillingSessions(filter)
 	}, func(sess *db.BillingSession) string { return sess.ID })
 	if err != nil {
 		writeInternalError(w, err, "ListBillingSessions")
