@@ -9,6 +9,7 @@ import {
 	msiValue,
 	powershellCommand,
 	properties,
+	tokenForFolder,
 	tokenLooksRight
 } from '../../../src/lib/devices-area/add/silent-install-command.ts';
 
@@ -43,6 +44,16 @@ describe('the silent install of NeoDesk Companion', () => {
 		expect(powershellCommand("https://x/o'hara.msi", { ...values, api: '', key: 'a b' })).toBe(
 			`$m="$env:TEMP\\neodesk-companion.msi"; Invoke-WebRequest -UseBasicParsing 'https://x/o''hara.msi' -OutFile $m; Start-Process msiexec.exe -Wait -ArgumentList '/i', ('"' + $m + '"'), '/qn', 'SERVER=support.example.com:21116', 'KEY="a b"', 'TOKEN=0123456789abcdef0123456789abcdef'; Remove-Item $m -Force`
 		);
+	});
+
+	test('another folder takes a token made for its own folder out, one without a folder stays', () => {
+		const made = { '5': 'token-for-five', '7': 'token-for-seven' };
+		expect(tokenForFolder('token-for-five', '6', made)).toBe('');
+		expect(tokenForFolder('token-for-five', '0', made)).toBe('');
+		expect(tokenForFolder('token-for-five', '7', made)).toBe('token-for-seven');
+		// Back from a folder without one
+		expect(tokenForFolder('', '5', made)).toBe('token-for-five');
+		expect(tokenForFolder('token-typed-in', '6', made)).toBe('token-typed-in');
 	});
 
 	test('a token has the form the server takes', () => {

@@ -65,6 +65,20 @@ export function powershellCommand(downloadUrl: string, v: SilentInstallValues): 
 	].join('; ');
 }
 
+/**
+ * The token to show once `folder` is chosen. A token's own folder wins over
+ * GROUP, so one made here for another folder gives way to the one made for
+ * this folder, or to none. An empty field gets this folder's token as well. `made` has the tokens made with a folder, by it.
+ */
+export function tokenForFolder(
+	token: string,
+	folder: string,
+	made: Readonly<Record<string, string>>
+): string {
+	const typed = token.trim();
+	return !typed || Object.values(made).includes(typed) ? (made[folder] ?? '') : token;
+}
+
 /** A token as the server takes one: 16 to 128 letters, digits, - and _ */
 export function tokenLooksRight(token: string): boolean {
 	return /^[A-Za-z0-9_-]{16,128}$/.test(token.trim());
