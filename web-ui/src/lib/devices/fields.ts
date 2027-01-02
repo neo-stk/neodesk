@@ -266,7 +266,8 @@ export function readFieldUrl(params: Pick<URLSearchParams, 'get' | 'getAll'>): F
 	const conditions: FieldCondition[] = [];
 	for (const item of params.getAll(FILTER_PARAM)) {
 		const c = parseCondition(item);
-		if (c && conditions.length < MAX_CONDITIONS) conditions.push(c);
+		if (!c || conditions.length >= MAX_CONDITIONS) continue;
+		if (!conditions.some((other) => conditionText(other) === conditionText(c))) conditions.push(c);
 	}
 	const key = fieldKeyOf(params.get(SORT_PARAM));
 	const sort: SortState | null = key

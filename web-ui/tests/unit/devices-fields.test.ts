@@ -283,7 +283,7 @@ describe('the address', () => {
 	test('reads columns, conditions and a field sort', () => {
 		const state = readFieldUrl(
 			new URLSearchParams(
-				'fc=customer,seats,customer&f=seats:min:10&f=link:contains:a:b&sortBy=field.until&sortOrder=DESC&search=x'
+				'fc=customer,seats,customer&f=seats:min:10&f=link:contains:a:b&f=seats:min:10&sortBy=field.until&sortOrder=DESC&search=x'
 			)
 		);
 		expect(state.columns).toEqual(['customer', 'seats']);
