@@ -391,7 +391,7 @@ func (s *Service) relink(ctx context.Context, c *Connection, run *syncRun, now i
 				}
 			}
 			if err := s.writeDeviceLink(ctx, tx, &next); err != nil {
-				if isUniqueViolation(err) {
+				if store.IsUniqueViolation(err) {
 					return errRaced
 				}
 				return err
@@ -448,15 +448,6 @@ func sameDevice(ctx context.Context, q store.Querier, db *store.DB, c *Connectio
 		return ErrDeviceNotVisible
 	}
 	return nil
-}
-
-// isUniqueViolation reports a refused second link of one device.
-func isUniqueViolation(err error) bool {
-	if err == nil {
-		return false
-	}
-	msg := strings.ToLower(err.Error())
-	return strings.Contains(msg, "unique") || strings.Contains(msg, "duplicate key") || strings.Contains(msg, "23505")
 }
 
 func joinNote(a, b string) string {

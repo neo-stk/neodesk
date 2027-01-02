@@ -3,13 +3,8 @@ package phase45
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"errors"
 	"math"
 	"net/http"
-
-	"github.com/jackc/pgx/v5/pgconn"
-	"modernc.org/sqlite"
-	sqlite3 "modernc.org/sqlite/lib"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/admintoken"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
@@ -18,6 +13,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // Agent templates are enrollment presets with a one-use token
@@ -110,7 +106,7 @@ func (h *handlers) createTemplate(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := insertTemplate(r.Context(), h.d.Store, name, description, branding.Stringify(config), token, createdBy); err != nil {
 		// A name (or, by chance, a token) another template has
-		if isUniqueViolation(err) {
+		if store.IsUniqueViolation(err) {
 			fail(w, r, http.StatusConflict, "name_exists")
 			return
 		}
@@ -120,22 +116,6 @@ func (h *handlers) createTemplate(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = h.d.LogAction(r, "template_created", "Created agent template: "+name)
 	kit.JSON(w, r, http.StatusCreated, templateCreated{Success: true, EnrollmentToken: token})
-}
-
-// isUniqueViolation reports whether err is a unique constraint the write
-// broke: SQLite's codes for a unique or primary key constraint, or
-// PostgreSQL's 23505.
-func isUniqueViolation(err error) bool {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		return pgErr.Code == "23505"
-	}
-	var sqliteErr *sqlite.Error
-	if errors.As(err, &sqliteErr) {
-		code := sqliteErr.Code()
-		return code == sqlite3.SQLITE_CONSTRAINT_UNIQUE || code == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY
-	}
-	return false
 }
 
 // newEnrollmentToken is crypto.randomBytes(24).toString('hex').

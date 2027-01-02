@@ -903,7 +903,7 @@ func (s *Service) reserveJob(ctx context.Context, j *jobRow, now time.Time) erro
 			requested_by, requested_ms, updated_ms, action, wave, took_over) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			j.ConnectionID, j.DeviceID, store.NullIfEmpty(j.OrgID), j.DeviceKey, j.SigningFP, j.ConnGen, j.Ref, j.State, j.RequestedBy, j.RequestedMS, j.UpdatedMS,
 			j.Action, j.Wave, store.BoolInt(j.TookOver))
-		if err != nil && isUniqueViolation(err) {
+		if store.IsUniqueViolation(err) {
 			return ErrAgentJobBusy
 		}
 		return err

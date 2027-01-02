@@ -7,16 +7,11 @@ package tenants
 
 import (
 	"context"
-	"errors"
 	"math"
 	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
-
-	"github.com/jackc/pgx/v5/pgconn"
-	"modernc.org/sqlite"
-	sqlite3 "modernc.org/sqlite/lib"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
@@ -186,7 +181,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		h.log.Error("POST / error:", err)
-		if isUniqueViolation(err) {
+		if store.IsUniqueViolation(err) {
 			kit.FailText(w, r, http.StatusConflict, "Tenant slug already exists")
 			return
 		}
@@ -234,22 +229,6 @@ func wholeNumber(v jsbind.Value) bool {
 	return v.IsNumber() && n >= 0 && n <= math.MaxInt32 && n == math.Trunc(n)
 }
 
-// isUniqueViolation reports whether err is a unique constraint the write
-// broke: SQLite's codes for a unique or primary key constraint, or
-// PostgreSQL's 23505.
-func isUniqueViolation(err error) bool {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		return pgErr.Code == "23505"
-	}
-	var sqliteErr *sqlite.Error
-	if errors.As(err, &sqliteErr) {
-		code := sqliteErr.Code()
-		return code == sqlite3.SQLITE_CONSTRAINT_UNIQUE || code == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY
-	}
-	return false
-}
-
 // update answers PATCH /api/tenants/{id}: every member of the body that
 // names a column is written, each checked: a name that is text with
 // something in it, the other texts text (also null, but for the slug),
@@ -278,7 +257,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		updated, err = updateTenant(r.Context(), h.db, id, h.changes(r))
 	}
-	if isUniqueViolation(err) {
+	if store.IsUniqueViolation(err) {
 		kit.FailText(w, r, http.StatusConflict, "Tenant slug already exists")
 		return
 	}
