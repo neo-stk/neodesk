@@ -430,6 +430,14 @@ func TestSaveAndDeleteStayInsideTheFolder(t *testing.T) {
 	if raw, _ := os.ReadFile(target); string(raw) != `{"outside":true}` {
 		t.Errorf("the file outside the folder was changed: %s", raw)
 	}
+	// A link whose target isn't there: a file written through it would end
+	// up outside
+	if err := os.Symlink(filepath.Join(outside, "later.json"), filepath.Join(dir, "it.json")); err != nil {
+		t.Fatal(err)
+	}
+	if r := b.Save("it", NewObject()); r.Success || r.Error != "Path outside allowed directory" {
+		t.Errorf("Save through a link to nothing = %+v", r)
+	}
 	if _, err := os.Lstat(filepath.Join(dir, "fr.json")); err != nil {
 		t.Errorf("the link was removed: %v", err)
 	}

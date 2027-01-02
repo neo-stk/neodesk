@@ -654,6 +654,14 @@ func TestFontFolderMustStayInside(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(outside, "font.css")); err != nil {
 		t.Errorf("the file outside is gone: %v", err)
 	}
+	// A link whose target isn't there yet: a file written through it would
+	// end up outside
+	if err := os.Symlink(filepath.Join(outside, "later"), filepath.Join(s.opts.FontsDir, "missing")); err != nil {
+		t.Fatal(err)
+	}
+	if err := try(func() { s.fontDir("missing") }); Message(err) != "Path outside allowed directory" {
+		t.Errorf("a font folder that links to nothing outside: %v", err)
+	}
 	for _, name := range []string{"", ".", "..", "a/b", `a\b`, "a\x00b"} {
 		if err := try(func() { resolveChildPath(s.opts.FontsDir, name) }); Message(err) != "Invalid path segment" {
 			t.Errorf("resolveChildPath(%q): %v", name, err)

@@ -12,22 +12,23 @@ package i18n
 import (
 	"errors"
 	"fmt"
-	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
-	"github.com/neo-stk/neodesk/neodesk-server/internal/anylist"
-	"github.com/neo-stk/neodesk/neodesk-server/internal/sets"
-	"github.com/neo-stk/neodesk/neodesk-server/internal/uverror"
 	"io/fs"
 	"log"
 	"math"
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"syscall"
+
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
+	"github.com/neo-stk/neodesk/neodesk-server/console/safepath"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/anylist"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sets"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/uverror"
 )
 
 // RTL reports whether a language of the table is written right to left.
@@ -745,68 +746,26 @@ func (b *Bundle) forgetLocked(code string) {
 	}
 }
 
-// langRoot is the language folder as an absolute path, and with its
-// symbolic links resolved for comparing. In FS it is Dir as written, and
-// it has no links.
+// langRoot is the language folder. In FS it is Dir as written, and it has
+// no links.
 type langRoot struct {
-	abs, real string
-	inFS      bool
+	dir  string
+	inFS bool
 }
 
-func (b *Bundle) root() langRoot {
-	if b.FS != nil {
-		return langRoot{abs: b.Dir, inFS: true}
-	}
-	abs, err := filepath.Abs(b.Dir)
-	if err != nil {
-		abs = b.Dir
-	}
-	return langRoot{abs: abs, real: comparablePath(abs)}
-}
+func (b *Bundle) root() langRoot { return langRoot{dir: b.Dir, inFS: b.FS != nil} }
 
 // file returns the path of a language file and makes sure it lies in the
 // folder, also after symbolic links are resolved.
 func (r langRoot) file(code string) (string, error) {
 	name := code + ".json"
-	if strings.ContainsAny(name, "\x00/\\") || name == "." || name == ".." {
-		return "", errors.New("Invalid path segment")
+	if !r.inFS {
+		return safepath.ResolveChild(r.dir, name)
 	}
-	target := filepath.Join(r.abs, name)
-	if r.inFS {
-		return target, nil
+	if strings.ContainsAny(name, "\x00/\\") {
+		return "", safepath.ErrInvalidSegment
 	}
-	rel, err := filepath.Rel(r.real, comparablePath(target))
-	if err != nil || (rel != "." && (strings.HasPrefix(rel, "..") || filepath.IsAbs(rel))) {
-		return "", errors.New("Path outside allowed directory")
-	}
-	return target, nil
-}
-
-// comparablePath resolves the symbolic links of the part of a path that
-// exists and keeps the rest as written.
-func comparablePath(p string) string {
-	var rest []string
-	existing := p
-	for {
-		if _, err := os.Stat(existing); err == nil {
-			break
-		}
-		parent := filepath.Dir(existing)
-		if parent == existing {
-			break
-		}
-		rest = append([]string{filepath.Base(existing)}, rest...)
-		existing = parent
-	}
-	if _, err := os.Stat(existing); err == nil {
-		if real, err := filepath.EvalSymlinks(existing); err == nil {
-			p = filepath.Join(append([]string{real}, rest...)...)
-		}
-	}
-	if runtime.GOOS == "windows" {
-		p = strings.ToLower(strings.TrimPrefix(p, `\\?\`))
-	}
-	return p
+	return filepath.Join(r.dir, name), nil
 }
 
 // nodeFSMessage words a file error the way Node does, because the text
