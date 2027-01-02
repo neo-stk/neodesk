@@ -7066,18 +7066,7 @@ hand_over_update() {
             exit 1
             ;;
     esac
-    # The file was checked against its release: an installer older than
-    # --release does not need it (and would not take it)
-    local -a args=() given=("${NEODESK_ORIG_ARGV[@]}")
-    local i=0
-    while [ "$i" -lt "${#given[@]}" ]; do
-        if [ "${given[$i]}" = --release ] && ! grep -q -- '--release)' "$dir/neodesk.sh"; then
-            i=$((i + 2))
-            continue
-        fi
-        args+=("${given[$i]}")
-        i=$((i + 1))
-    done
+    local -a args=("${NEODESK_ORIG_ARGV[@]}")
     case " ${args[*]} " in
         *" --update "*|*" --auto "*|*" -a "*) ;;
         *) args+=(--update) ;;
