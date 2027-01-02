@@ -5,6 +5,31 @@
 
 ---
 
+## [27.1.1] — 2027-01-02
+
+### Added
+- Requests for an ID that another device had have the mark **Former ID** in the waiting list, with the date that device gave it up.
+- An invite or a quick support session for such a computer puts its request into the waiting list. After the approval the same invite works.
+- The rule pack for Wazuh has two new rules, for an ID that was released.
+- Ping, the TCP and certificate checks and the DNS tools take international names, such as `bücher.example`. So do ping and TCP targets in network monitoring.
+
+### Changed
+- An ID that another device had is given out again only by an administrator, so that what still names the ID doesn't lead to another device.
+- Registering many new computers, deleting a computer for good and changing its ID take less time, above all with SQLite.
+- On PostgreSQL the server no longer waits for a table at every start to add columns it already has.
+- The log names a number setting the server can't use, such as `RELAY_PORT="many"`, and the value it keeps.
+
+### Fixed
+- A computer whose new key is refused shows as offline also when it has never connected before.
+- Long help requests, chat messages and work reports in Russian, Chinese and other scripts are no longer refused on PostgreSQL.
+- On PostgreSQL, a webhook, channel message or synced ticket is no longer sent again and again when the other side answers with characters the database refuses.
+- One device with broken system information no longer empties the device list of the apps.
+- Mail servers with an international name, such as `mail.bücher.example`, pass the certificate check.
+- In a remote session, the top bar sits right below the "viewing as" bar and no longer covers the session's toolbar.
+- An error without a text of its own shows a general message instead of its key.
+
+---
+
 ## [27.1.0] — 2027-01-02
 
 ### Security
