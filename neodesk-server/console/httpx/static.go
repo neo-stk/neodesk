@@ -224,6 +224,14 @@ func (s *Static) ServeName(w http.ResponseWriter, r *http.Request, name string, 
 	req.serve()
 }
 
+// Send answers a GET or HEAD with a file the caller has looked up (info) and
+// may serve. name is its path on disk. Headers set already stay, and what
+// fails from here on goes to OnError: the folder and its rules for names are
+// not asked.
+func (s *Static) Send(w http.ResponseWriter, r *http.Request, name string, info fs.FileInfo) {
+	(&staticRequest{s: s, w: w, r: r}).send(filepath.ToSlash(name), info)
+}
+
 // readMethod lets GET and HEAD through. Other methods go to next, or get
 // 405 without fall-through.
 func (s *Static) readMethod(w http.ResponseWriter, r *http.Request, next http.Handler) bool {
