@@ -8239,7 +8239,9 @@
     "watermark_off": "Filigran kapalı",
     "watermark_on": "Filigran açık",
     "rules_docs": "Kayıt kuralları nasıl çalışır?",
-    "err_rule_unread": "Sunucu şu anda oturumun kaydedilmesi gerekip gerekmediğini belirleyemiyor. Birazdan tekrar dene."
+    "err_rule_unread": "Sunucu şu anda oturumun kaydedilmesi gerekip gerekmediğini belirleyemiyor. Birazdan tekrar dene.",
+    "cap_invalid": "0 veya daha büyük bir sayı girin.",
+    "warn_invalid": "1 ile 99 arasında bir tam sayı girin."
   },
   "service_key": {
     "title": "Arka plan hizmeti",
@@ -11797,7 +11799,8 @@
       "upload": "Güncelleme dosyası yükle…",
       "upload_failed": "Güncelleme dosyası kabul edilmedi.",
       "upload_hint": "İnternet yoksa: sürümden neodesk-appliance-VERSION-linux-amd64.tar dosyasını al ve buraya yükle. Sunucu önce imzasını denetler.",
-      "uploaded": "Dosya sağlam. Güncelleme hizmeti şimdi {version} sürümünü kuruyor."
+      "uploaded": "Dosya sağlam. Güncelleme hizmeti şimdi {version} sürümünü kuruyor.",
+      "requested_any": "Güncelleme hizmeti bir dakika içinde başlar ve sunucuyu yeniden başlatır."
     },
     "applied": "Uygulandı",
     "auto": "Otomatik",

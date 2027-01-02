@@ -55,8 +55,11 @@
 		/** The choice a new token starts on */
 		kind?: 'device' | 'rollout';
 		onclose: () => void;
-		/** The new token (create), or null (edit, or the server sent no value) */
-		onsaved: (created: NewToken | null) => void;
+		/**
+		 * The new token (create), or null (edit, or the server sent no value),
+		 * and the folder a new one puts its computers in
+		 */
+		onsaved: (created: NewToken | null, folder?: number) => void;
 	} = $props();
 
 	let places = $state<Places>({ folders: [], orgs: [] });
@@ -119,10 +122,14 @@
 					onsaved(null);
 				} else if (many) {
 					onsaved(
-						await createToken({ ...body, kind: 'rollout', expires_in_seconds: Number(v.rollout_expires_in) })
+						await createToken({ ...body, kind: 'rollout', expires_in_seconds: Number(v.rollout_expires_in) }),
+						body.folder_id
 					);
 				} else {
-					onsaved(await createToken({ ...body, expires_in_seconds: Number(v.expires_in) || 0 }));
+					onsaved(
+						await createToken({ ...body, expires_in_seconds: Number(v.expires_in) || 0 }),
+						body.folder_id
+					);
 				}
 			} catch (err) {
 				throw new FormError(`${t('tokens.save_failed')} ${err instanceof Error ? err.message : ''}`.trim());

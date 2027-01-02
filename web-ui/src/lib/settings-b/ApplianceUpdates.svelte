@@ -14,6 +14,7 @@
 		type ApplianceView,
 		type StepUpProof
 	} from '#lib/api/settings-system.ts';
+	import { bundleVersion, inProgress, runText, watchRun, type Asked } from './appliance-run.ts';
 	import { errorText } from '#lib/util/error-text.ts';
 	import { formatBytes } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -62,26 +63,16 @@
 
 	const needsPassword = $derived(appliance.step_up?.password !== false);
 	const needsCode = $derived(!!appliance.step_up?.code);
-	const inProgress = $derived(appliance.request_waiting || !!appliance.progress);
+	const running = $derived(inProgress(appliance));
+	const watch = watchRun(() => location.reload());
+	$effect(() => watch(appliance));
 
 	// Poll every 3 s while an update or rollback is running or waiting, surviving server restarts.
 	$effect(() => {
-		if (!inProgress) return;
-		const startVersion = appliance.version;
+		if (!running) return;
 		const timer = setInterval(() => {
 			getApplianceState()
-				.then((next) => {
-					onupdated(next);
-					if (
-						next.version &&
-						startVersion &&
-						next.version !== startVersion &&
-						!next.progress &&
-						!next.request_waiting
-					) {
-						location.reload();
-					}
-				})
+				.then(onupdated)
 				.catch(() => {
 					/* Server or container is restarting; keep polling until it answers again */
 				});
@@ -89,27 +80,14 @@
 		return () => clearInterval(timer);
 	});
 
+	/** Until the update or going back is over */
+	let asked = $state.raw<Asked | null>(null);
+	$effect(() => {
+		if (!running) asked = null;
+	});
 	const stepMessage = $derived.by(() => {
-		const p = appliance.progress;
-		if (!p) {
-			if (appliance.request_waiting) {
-				return t('updates.appliance.requested_note', { version: availableVersion || '' });
-			}
-			return '';
-		}
-		const v = p.version || availableVersion || '';
-		switch (p.step) {
-			case 'download':
-				return t('updates.appliance.step_download', { version: v });
-			case 'check':
-				return t('updates.appliance.step_check', { version: v });
-			case 'backup':
-				return t('updates.appliance.step_backup', { version: v });
-			case 'go_back':
-				return t('updates.appliance.step_go_back');
-			default:
-				return t('updates.appliance.step_install', { version: v });
-		}
+		const text = runText(appliance, asked);
+		return text ? t(text.key, { version: text.version }) : '';
 	});
 
 	const outcomeInfo = $derived.by(() => {
@@ -168,11 +146,16 @@
 				next = await goBackAppliance(proof);
 			} else {
 				next = await uploadApplianceBundle(action.file, proof, accept);
-				toast.success(t('updates.appliance.uploaded', { version: next.progress?.version || '' }));
 			}
 			pendingAction = null;
 			withoutBackup = false;
+			const version = action.kind === 'upload' ? bundleVersion(action.file.name) : action.version;
 			onupdated(next);
+			asked = { kind: action.kind, version };
+			if (action.kind === 'upload')
+				toast.success(
+					version ? t('updates.appliance.uploaded', { version }) : t('updates.appliance.requested_any')
+				);
 		} catch (err) {
 			const fallback =
 				action.kind === 'go_back'
@@ -211,7 +194,7 @@
 			<Facts items={[{ label: t('updates.appliance.disk_space'), value: diskValue }]} />
 		{/if}
 
-		{#if inProgress && stepMessage}
+		{#if running && stepMessage}
 			<Notice tone="info" role="status" message={stepMessage} />
 		{/if}
 
@@ -233,7 +216,7 @@
 			</Notice>
 		{/if}
 
-		{#if missing.length && !inProgress}
+		{#if missing.length && !running}
 			<Switch
 				label={t('updates.appliance.lacks_switch')}
 				hint={t('updates.appliance.lacks_hint', { missing: missingNames })}
@@ -248,7 +231,7 @@
 					id="appliance-install-btn"
 					variant="primary"
 					icon="system_update"
-					disabled={inProgress || busy}
+					disabled={running || busy}
 					onclick={() => openDialog({ kind: 'install', version: availableVersion })}
 				>
 					{t('updates.install')} ({availableVersion})
@@ -259,7 +242,7 @@
 				{@const prev = appliance.previous_version}
 				<Button
 					id="appliance-go-back-btn"
-					disabled={inProgress || busy}
+					disabled={running || busy}
 					onclick={() => openDialog({ kind: 'go_back', version: prev })}
 				>
 					{t('updates.appliance.go_back', { version: prev })}
@@ -274,7 +257,7 @@
 					class="sr-only"
 					onchange={onPickFile}
 				/>
-				<Button id="appliance-upload-btn" disabled={inProgress || busy} onclick={() => uploadInput?.click()}>
+				<Button id="appliance-upload-btn" disabled={running || busy} onclick={() => uploadInput?.click()}>
 					{t('updates.appliance.upload')}
 				</Button>
 			{/if}

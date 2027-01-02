@@ -8239,7 +8239,9 @@
     "watermark_off": "Vesileima pois",
     "watermark_on": "Vesileima päällä",
     "rules_docs": "Näin tallennussäännöt toimivat",
-    "err_rule_unread": "Palvelin ei juuri nyt saa selville, pitääkö istunto tallentaa. Yritä hetken kuluttua uudelleen."
+    "err_rule_unread": "Palvelin ei juuri nyt saa selville, pitääkö istunto tallentaa. Yritä hetken kuluttua uudelleen.",
+    "cap_invalid": "Anna 0 tai suurempi luku.",
+    "warn_invalid": "Anna kokonaisluku väliltä 1–99."
   },
   "service_key": {
     "title": "Taustapalvelu",
@@ -11797,7 +11799,8 @@
       "upload": "Lataa päivitystiedosto…",
       "upload_failed": "Päivitystiedostoa ei otettu vastaan.",
       "upload_hint": "Ilman internetyhteyttä: ota julkaisusta tiedosto neodesk-appliance-VERSION-linux-amd64.tar ja lataa se tähän. Palvelin tarkistaa ensin sen allekirjoituksen.",
-      "uploaded": "Tiedosto on kunnossa. Päivityspalvelu asentaa nyt version {version}."
+      "uploaded": "Tiedosto on kunnossa. Päivityspalvelu asentaa nyt version {version}.",
+      "requested_any": "Päivityspalvelu aloittaa minuutin kuluessa ja käynnistää palvelimen uudelleen."
     },
     "applied": "Asennettu",
     "auto": "Automaattinen",

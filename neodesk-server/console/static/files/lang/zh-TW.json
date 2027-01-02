@@ -8237,7 +8237,9 @@
     "watermark_off": "浮水印關閉",
     "watermark_on": "浮水印開啟",
     "rules_docs": "錄製規則如何生效",
-    "err_rule_unread": "伺服器目前無法確定此工作階段是否必須錄製。請稍後重試。"
+    "err_rule_unread": "伺服器目前無法確定此工作階段是否必須錄製。請稍後重試。",
+    "cap_invalid": "請輸入 0 或更大的數字。",
+    "warn_invalid": "請輸入 1 到 99 之間的整數。"
   },
   "service_key": {
     "title": "背景服務",
@@ -11795,7 +11797,8 @@
       "upload": "上傳更新檔…",
       "upload_failed": "更新檔未被接受。",
       "upload_hint": "無法上網時：從發布中取得 neodesk-appliance-VERSION-linux-amd64.tar 檔案並在此上傳。伺服器會先檢查其簽章。",
-      "uploaded": "檔案檢查通過。更新服務正在安裝 {version}。"
+      "uploaded": "檔案檢查通過。更新服務正在安裝 {version}。",
+      "requested_any": "更新服務會在一分鐘內開始並重新啟動伺服器。"
     },
     "applied": "已應用",
     "auto": "自動",

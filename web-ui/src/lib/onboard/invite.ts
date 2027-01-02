@@ -25,6 +25,16 @@ export function folderOptions(folders: readonly { id: number; name: string }[]):
 	];
 }
 
+/** The choice an invite was made with, 7 days when it doesn't say */
+export function lifetimeOf(invite: { created_at: string; expires_at: string }): number {
+	const hours = (Date.parse(invite.expires_at) - Date.parse(invite.created_at)) / 3_600_000;
+	if (Number.isNaN(hours)) return 168;
+	return LIFETIMES.reduce<number>(
+		(best, h) => (Math.abs(h - hours) < Math.abs(best - hours) ? h : best),
+		LIFETIMES[0]
+	);
+}
+
 export function lifetimeOptions(): SelectOption<number>[] {
 	return LIFETIMES.map((h) => ({ value: h, label: t(`onboard.invite.lifetime_${h}`) }));
 }

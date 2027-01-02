@@ -53,6 +53,7 @@
 	import { ICONS } from '#lib/util/icons.ts';
 	import { DOCS_URL } from '#lib/util/links.ts';
 	import { errorText } from '#lib/util/error-text.ts';
+	import { wholeInRange } from '#lib/util/numbers.ts';
 
 	const canManage = can('recording.manage');
 	const canConfig = can('server.config');
@@ -221,7 +222,11 @@
 			storage: { label: tf('recordings.storage', 'Where recordings are kept') },
 			folder: { label: tf('recordings.folder', 'Folder') },
 			endpoint: { label: tf('recordings.s3_endpoint', 'S3 address') },
+			region: { label: tf('recordings.s3_region', 'Region') },
 			bucket: { label: tf('recordings.s3_bucket', 'Bucket') },
+			prefix: { label: tf('recordings.s3_prefix', 'Prefix') },
+			pathStyle: { label: tf('recordings.s3_path_style', 'Bucket in the path'), format: onOff },
+			accessKey: { label: tf('recordings.s3_access_key', 'Access key') },
 			secret: { label: tf('recordings.s3_secret', 'Secret key'), format: () => '••••' },
 			encrypt: { label: tf('recordings.encrypt', 'Encrypt recordings'), format: onOff },
 			capGb: { label: tf('recordings.cap', 'Size cap') },
@@ -273,15 +278,27 @@
 		if (canConfig) void loadStorage();
 	});
 
+	const capProblem = $derived(
+		Number.isFinite(Number(v.capGb)) && Number(v.capGb) >= 0
+			? ''
+			: tf('recordings.cap_invalid', 'Enter 0 or a larger number.')
+	);
+	const warnProblem = $derived(
+		wholeInRange(v.warn, 1, 99) === null
+			? tf('recordings.warn_invalid', 'Enter a whole number from 1 to 99.')
+			: ''
+	);
+
 	async function save() {
 		const values = $state.snapshot(draft.values) as Values;
 		const cap = Number(values.capGb);
 		const warn = Number(values.warn);
-		if (!Number.isFinite(cap) || cap < 0 || !Number.isInteger(warn) || warn < 1 || warn > 99) {
+		if (capProblem || warnProblem) {
 			draft.error = tf(
 				'settings_ui.fix_marked',
 				'Some values are not right yet. They are marked on the page.'
 			);
+			document.getElementById(capProblem ? 'rec-cap-control' : 'rec-warn-control')?.focus();
 			return;
 		}
 		const body: StorageChange = {};
@@ -720,11 +737,13 @@
 						label={tf('recordings.cap', 'Size cap')}
 						help={tf('recordings.cap_help', 'In GB; 0 for none. At the cap new recordings are refused.')}
 						changed={draft.isChanged('capGb')}
+						error={capProblem}
 					>
 						{#snippet control(f)}
 							<Input
 								id={f.id}
 								describedby={f.describedby}
+								invalid={f.invalid}
 								width="short"
 								type="number"
 								min="0"
@@ -742,11 +761,13 @@
 							'Percent of the cap at which the console warns: here, under Sessions, Recordings and under Settings, Server, Status.'
 						)}
 						changed={draft.isChanged('warn')}
+						error={warnProblem}
 					>
 						{#snippet control(f)}
 							<Input
 								id={f.id}
 								describedby={f.describedby}
+								invalid={f.invalid}
 								width="short"
 								type="number"
 								min="1"

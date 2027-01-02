@@ -8271,7 +8271,9 @@
     "watermark_off": "Vodoznak vypnutý",
     "watermark_on": "Vodoznak zapnutý",
     "rules_docs": "Jak fungují pravidla nahrávání",
-    "err_rule_unread": "Server teď nedokáže zjistit, zda se relace musí nahrávat. Zkuste to za chvíli znovu."
+    "err_rule_unread": "Server teď nedokáže zjistit, zda se relace musí nahrávat. Zkuste to za chvíli znovu.",
+    "cap_invalid": "Zadejte 0 nebo větší číslo.",
+    "warn_invalid": "Zadejte celé číslo od 1 do 99."
   },
   "service_key": {
     "title": "Služba na pozadí",
@@ -11834,7 +11836,8 @@
       "upload": "Nahrát soubor aktualizace…",
       "upload_failed": "Soubor aktualizace nebyl přijat.",
       "upload_hint": "Bez přístupu k internetu: vezměte soubor neodesk-appliance-VERSION-linux-amd64.tar z vydání a nahrajte ho sem. Server nejprve zkontroluje jeho podpis.",
-      "uploaded": "Soubor je v pořádku. Aktualizační služba teď instaluje {version}."
+      "uploaded": "Soubor je v pořádku. Aktualizační služba teď instaluje {version}.",
+      "requested_any": "Aktualizační služba do minuty začne a restartuje server."
     },
     "applied": "Použito",
     "auto": "Automaticky",

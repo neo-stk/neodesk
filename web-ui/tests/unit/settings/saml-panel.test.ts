@@ -222,6 +222,25 @@ describe('SAML', () => {
 		expect(go).toHaveBeenCalledWith('/api/auth/saml/test');
 	});
 
+	test('a certificate the metadata names twice does not stop the panel', async () => {
+		const idp = { ...IDP, certificates: [...IDP.certificates, ...IDP.certificates] };
+		serve({ [`GET ${SAML}`]: settings({ idp }), [`GET ${SAML}/test`]: null });
+		render(SamlPanel, { roles: ROLES });
+		expect(await screen.findAllByText('settings.saml_idp_certificate')).toHaveLength(2);
+	});
+
+	test('a result that cannot be read is an error, not "No test yet"', async () => {
+		serve({ [`GET ${SAML}`]: settings({ idp: IDP }) });
+		render(SamlPanel, { roles: ROLES });
+		const box = await vi.waitFor(() => {
+			const found = document.getElementById('saml-test');
+			expect(found?.querySelector('button')).toBeTruthy();
+			return found!;
+		});
+		expect(within(box).queryByText('settings.saml_test_none')).toBeNull();
+		expect(screen.getByText('https://idp.example.com/sso')).toBeVisible();
+	});
+
 	test('a failed test says why', async () => {
 		serve({
 			[`GET ${SAML}`]: settings({ idp: IDP }),

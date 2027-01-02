@@ -8233,7 +8233,9 @@
     "watermark_off": "Watermerk uit",
     "watermark_on": "Watermerk aan",
     "rules_docs": "Zo werken opnameregels",
-    "err_rule_unread": "De server kan nu niet vaststellen of de sessie moet worden opgenomen. Probeer het zo meteen opnieuw."
+    "err_rule_unread": "De server kan nu niet vaststellen of de sessie moet worden opgenomen. Probeer het zo meteen opnieuw.",
+    "cap_invalid": "Voer 0 of een hoger getal in.",
+    "warn_invalid": "Voer een geheel getal van 1 tot 99 in."
   },
   "service_key": {
     "title": "Achtergronddienst",
@@ -11791,7 +11793,8 @@
       "upload": "Updatebestand uploaden…",
       "upload_failed": "Het updatebestand is niet aangenomen.",
       "upload_hint": "Zonder internettoegang: neem het bestand neodesk-appliance-VERSION-linux-amd64.tar uit de release en upload het hier. De server controleert eerst de handtekening.",
-      "uploaded": "Het bestand is in orde. De updatedienst installeert nu {version}."
+      "uploaded": "Het bestand is in orde. De updatedienst installeert nu {version}.",
+      "requested_any": "De updatedienst begint binnen een minuut en start de server opnieuw."
     },
     "applied": "Toegepast",
     "auto": "Auto",

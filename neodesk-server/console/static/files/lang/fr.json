@@ -8237,7 +8237,9 @@
     "watermark_off": "Filigrane désactivé",
     "watermark_on": "Filigrane activé",
     "rules_docs": "Fonctionnement des règles d'enregistrement",
-    "err_rule_unread": "Le serveur ne peut pas déterminer pour le moment si la session doit être enregistrée. Réessayez dans un instant."
+    "err_rule_unread": "Le serveur ne peut pas déterminer pour le moment si la session doit être enregistrée. Réessayez dans un instant.",
+    "cap_invalid": "Saisissez 0 ou un nombre plus grand.",
+    "warn_invalid": "Saisissez un nombre entier entre 1 et 99."
   },
   "service_key": {
     "title": "Service en arrière-plan",
@@ -11795,7 +11797,8 @@
       "upload": "Envoyer un fichier de mise à jour…",
       "upload_failed": "Le fichier de mise à jour n'a pas été accepté.",
       "upload_hint": "Sans accès à internet : prenez le fichier neodesk-appliance-VERSION-linux-amd64.tar de la version et envoyez-le ici. Le serveur vérifie d'abord sa signature.",
-      "uploaded": "Le fichier est valide. Le service de mise à jour installe maintenant {version}."
+      "uploaded": "Le fichier est valide. Le service de mise à jour installe maintenant {version}.",
+      "requested_any": "Le service de mise à jour commence dans la minute et redémarre le serveur."
     },
     "applied": "Appliquée",
     "auto": "Automatique",

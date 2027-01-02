@@ -8309,7 +8309,9 @@
     "watermark_off": "Znak wodny wyłączony",
     "watermark_on": "Znak wodny włączony",
     "rules_docs": "Jak działają reguły nagrywania",
-    "err_rule_unread": "Serwer nie może teraz ustalić, czy sesja musi być nagrywana. Spróbuj ponownie za chwilę."
+    "err_rule_unread": "Serwer nie może teraz ustalić, czy sesja musi być nagrywana. Spróbuj ponownie za chwilę.",
+    "cap_invalid": "Wpisz 0 lub większą liczbę.",
+    "warn_invalid": "Wpisz liczbę całkowitą od 1 do 99."
   },
   "service_key": {
     "title": "Usługa w tle",
@@ -11877,7 +11879,8 @@
       "upload": "Prześlij plik aktualizacji…",
       "upload_failed": "Plik aktualizacji nie został przyjęty.",
       "upload_hint": "Bez dostępu do internetu: weź plik neodesk-appliance-VERSION-linux-amd64.tar z wydania i prześlij go tutaj. Serwer najpierw sprawdzi jego podpis.",
-      "uploaded": "Plik jest poprawny. Usługa aktualizacji instaluje teraz {version}."
+      "uploaded": "Plik jest poprawny. Usługa aktualizacji instaluje teraz {version}.",
+      "requested_any": "Usługa aktualizacji zacznie w ciągu minuty i uruchomi serwer ponownie."
     },
     "applied": "Zastosowane",
     "auto": "Auto",

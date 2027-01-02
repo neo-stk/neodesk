@@ -38,9 +38,12 @@ describe('counts', () => {
 		expect(platformFamily('Ubuntu 22.04')).toBe('linux');
 		expect(platformFamily('debian 12')).toBe('linux');
 		expect(platformFamily('Windows 11')).toBe('windows');
+		expect(platformFamily('Microsoft Windows 11')).toBe('windows');
 		expect(platformFamily('Darwin')).toBe('macos');
 		expect(platformFamily('iPadOS 17')).toBe('ios');
 		expect(platformFamily('Chrome OS')).toBe('chromeos');
+		expect(platformFamily('CrOS x86_64')).toBe('chromeos');
+		expect(platformFamily('Micros 9700')).toBe('micros 9700');
 		expect(platformFamily('')).toBe('unknown');
 		expect(platformFamily('FreeBSD')).toBe('freebsd');
 		expect(mergeFamilies({ windows: 3, 'Ubuntu 22.04': 2, 'debian 12': 1 })).toEqual({

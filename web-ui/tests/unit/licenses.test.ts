@@ -56,6 +56,20 @@ describe('licenses.txt', () => {
 		expect(text).not.toContain('var x');
 	});
 
+	test('two copies of a package: both licenses are checked and written', () => {
+		const top = pkg('b', { license: 'GPL-3.0' }, { LICENSE: 'GNU GPL' });
+		pkg('a', { license: 'MIT' }, { LICENSE: 'MIT' });
+		const inner = pkg(
+			'a/node_modules/b',
+			{ name: 'b', version: '2.0.0', license: 'MIT' },
+			{ LICENSE: 'MIT License, b 2' }
+		);
+		const { text, problems } = licenseText([top, inner]);
+		expect(problems).toEqual(['b: license "GPL-3.0" is not one the console ships']);
+		expect(text).toContain('b 1.0.0 (GPL-3.0)\n\nGNU GPL');
+		expect(text).toContain('b 2.0.0 (MIT)\n\nMIT License, b 2');
+	});
+
 	test('a license outside the allowed list, or no license text, is a problem', () => {
 		const gpl = pkg('gpl', { license: 'GPL-3.0' }, { LICENSE: 'GNU GPL' });
 		const bare = pkg('bare', { license: 'MIT' });

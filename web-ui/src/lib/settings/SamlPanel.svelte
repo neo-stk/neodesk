@@ -49,6 +49,8 @@
 	let loaded = $state<SamlSettings | null>(null);
 	let loadError = $state('');
 	let test = $state<SamlTest>(null);
+	/** Why the last test's result could not be read */
+	let testError = $state('');
 	let busy = $state(false);
 	let line = $state<{ message: string; tone: 'neutral' | 'ok' | 'error' }>({ message: '', tone: 'neutral' });
 
@@ -93,10 +95,19 @@
 	async function load() {
 		try {
 			fill(await getSamlSettings());
-			test = await getSamlTest().catch(() => null);
 			loadError = '';
+			await loadTest();
 		} catch (err) {
 			loadError = err instanceof Error && err.message ? err.message : t('errors.server_error');
+		}
+	}
+
+	async function loadTest() {
+		try {
+			test = await getSamlTest();
+			testError = '';
+		} catch (err) {
+			testError = err instanceof Error && err.message ? err.message : t('errors.server_error');
 		}
 	}
 
@@ -268,7 +279,7 @@
 							<dd>{loaded.idp.entity_id}</dd>
 							<dt>{t('settings.saml_idp_sso')}</dt>
 							<dd>{loaded.idp.sso_url}</dd>
-							{#each loaded.idp.certificates ?? [] as c (c.subject + c.not_after)}
+							{#each loaded.idp.certificates ?? [] as c, i (i)}
 								<dt>{t('settings.saml_idp_certificate')}</dt>
 								<dd>
 									{c.subject}, {t('settings.saml_valid_until')}
@@ -333,7 +344,9 @@
 
 		<div class="saml-test" id="saml-test" aria-live="polite">
 			<h3>{t('settings.saml_test_title')}</h3>
-			{#if !test}
+			{#if testError}
+				<States kind="error" message={testError} onretry={() => void loadTest()} />
+			{:else if !test}
 				<p class="section-note">{t('settings.saml_test_none')}</p>
 			{:else if test.ok && test.identity}
 				<Notice

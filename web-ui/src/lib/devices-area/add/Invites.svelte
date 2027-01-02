@@ -73,9 +73,9 @@
 	import { folderOptions as placeFolderOptions, loadPlaces, type Places } from './placement.ts';
 	import {
 		ARCH_LABEL,
-		MSI_NAME,
 		installCommand,
-		msiValue,
+		powershellCommand,
+		tokenForFolder,
 		properties,
 		tokenLooksRight
 	} from './silent-install-command.ts';
@@ -272,35 +272,53 @@
 		const absUrl = /^https?:\/\//i.test(downloadUrl)
 			? downloadUrl
 			: `${typeof location !== 'undefined' ? location.origin : ''}${downloadUrl}`;
-		const psArgs = properties(msiValues)
-			.map((p) => `'${`${p.name}=${msiValue(p.value)}`.replaceAll("'", "''")}'`)
-			.join(', ');
-		const escUrl = absUrl.replaceAll("'", "''");
-		return `$m="$env:TEMP\\${MSI_NAME}"; Invoke-WebRequest -UseBasicParsing '${escUrl}' -OutFile $m; Start-Process msiexec.exe -Wait -ArgumentList '/i', $m, '/qn', ${psArgs}; Remove-Item $m -Force`;
+		return powershellCommand(absUrl, msiValues);
 	});
 	const silentFolderChoices = $derived(placeFolderOptions(places.folders, t('onboard.invite.no_folder')));
 	const archChoices = $derived(
 		(setup?.release?.packages ?? []).map((p) => ({ value: p.arch, label: t(ARCH_LABEL[p.arch] ?? p.arch) }))
 	);
 
+	/** The tokens made here with a folder, by that folder */
+	const folderTokens: Record<string, string> = {};
+
+	function takeToken(token: string, folder: number) {
+		silentToken = token;
+		if (folder > 0) {
+			silentFolder = String(folder);
+			folderTokens[silentFolder] = token;
+		}
+		silentStatus = { message: t('silent_install.token_filled'), tone: 'ok' };
+	}
+
+	function chooseFolder(folder: string) {
+		silentFolder = folder;
+		const token = tokenForFolder(silentToken, folder, folderTokens);
+		if (token === silentToken) return;
+		silentToken = token;
+		silentStatus = { message: '', tone: 'neutral' };
+	}
+
 	async function generateRollout() {
 		if (generatingRollout) return;
 		generatingRollout = true;
 		silentStatus = { message: '', tone: 'neutral' };
 		try {
-			if (!tokenOk) {
+			if (tokenOk) {
+				silentStatus = { message: t('silent_install.token_filled'), tone: 'ok' };
+			} else {
+				const folder = Number(silentFolder) || 0;
 				const madeToken = await createToken({
 					name: 'Silent rollout',
 					max_uses: 100,
 					note: '',
 					expires_in_seconds: 30 * 86400,
-					folder_id: Number(silentFolder) || 0,
+					folder_id: folder,
 					kind: 'rollout'
 				});
 				if (!madeToken?.token) throw new Error(t('errors.server_error'));
-				silentToken = madeToken.token;
+				takeToken(madeToken.token, folder);
 			}
-			silentStatus = { message: t('silent_install.token_filled'), tone: 'ok' };
 		} catch (err) {
 			silentStatus = {
 				message: err instanceof Error && err.message ? err.message : t('errors.server_error'),
@@ -351,12 +369,9 @@
 		}
 	}
 
-	function tokenFromDialog(madeToken: NewToken | null) {
+	function tokenFromDialog(madeToken: NewToken | null, folder = 0) {
 		creatingTokenDialog = false;
-		if (madeToken?.token) {
-			silentToken = madeToken.token;
-			silentStatus = { message: t('silent_install.token_filled'), tone: 'ok' };
-		}
+		if (madeToken?.token) takeToken(madeToken.token, folder);
 	}
 
 	const portalUrl = $derived(
@@ -528,7 +543,12 @@
 					{#if places.folders.length}
 						<Field label={t('onboard.invite.folder')}>
 							{#snippet children(f)}
-								<Select {...f} width="medium" options={silentFolderChoices} bind:value={silentFolder} />
+								<Select
+									{...f}
+									width="medium"
+									options={silentFolderChoices}
+									bind:value={() => silentFolder, chooseFolder}
+								/>
 							{/snippet}
 						</Field>
 					{/if}

@@ -8233,7 +8233,9 @@
     "watermark_off": "Wasserzeichen aus",
     "watermark_on": "Wasserzeichen an",
     "rules_docs": "So funktionieren die Aufzeichnungsregeln",
-    "err_rule_unread": "Der Server kann gerade nicht feststellen, ob die Sitzung aufgezeichnet werden muss. Versuch es gleich noch einmal."
+    "err_rule_unread": "Der Server kann gerade nicht feststellen, ob die Sitzung aufgezeichnet werden muss. Versuch es gleich noch einmal.",
+    "cap_invalid": "Gib 0 oder eine größere Zahl ein.",
+    "warn_invalid": "Gib eine ganze Zahl von 1 bis 99 ein."
   },
   "service_key": {
     "title": "Hintergrunddienst",
@@ -11791,7 +11793,8 @@
       "upload": "Update-Datei hochladen…",
       "upload_failed": "Die Update-Datei wurde nicht angenommen.",
       "upload_hint": "Ohne Internetzugang: Nimm die Datei neodesk-appliance-VERSION-linux-amd64.tar aus dem Release und lade sie hier hoch. Der Server prüft zuerst ihre Signatur.",
-      "uploaded": "Die Datei ist in Ordnung. Der Update-Dienst installiert jetzt {version}."
+      "uploaded": "Die Datei ist in Ordnung. Der Update-Dienst installiert jetzt {version}.",
+      "requested_any": "Der Update-Dienst beginnt innerhalb einer Minute und startet den Server neu."
     },
     "applied": "Angewendet",
     "auto": "Auto",

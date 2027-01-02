@@ -554,7 +554,8 @@ export function sysinfoOf(d: PanelDevice): SysInfo | null {
 		vendor: str(raw.vendor),
 		domain: str(raw.domain),
 		cpu: str(raw.cpu),
-		memory: str(raw.memory),
+		// As text only without the bytes, so it isn't shown twice
+		memory: memoryBytes ? '' : str(raw.memory),
 		cpuName: str(raw.cpu_name),
 		cpuCores: num(raw.cpu_cores),
 		cpuGhz: num(raw.cpu_freq_ghz),

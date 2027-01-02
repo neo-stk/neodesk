@@ -8239,7 +8239,9 @@
     "watermark_off": "Vattenstämpel av",
     "watermark_on": "Vattenstämpel på",
     "rules_docs": "Så fungerar inspelningsregler",
-    "err_rule_unread": "Servern kan inte avgöra just nu om sessionen måste spelas in. Försök igen om en stund."
+    "err_rule_unread": "Servern kan inte avgöra just nu om sessionen måste spelas in. Försök igen om en stund.",
+    "cap_invalid": "Ange 0 eller ett större tal.",
+    "warn_invalid": "Ange ett heltal från 1 till 99."
   },
   "service_key": {
     "title": "Bakgrundstjänst",
@@ -11797,7 +11799,8 @@
       "upload": "Ladda upp en uppdateringsfil…",
       "upload_failed": "Uppdateringsfilen togs inte emot.",
       "upload_hint": "Utan internetåtkomst: ta filen neodesk-appliance-VERSION-linux-amd64.tar från utgåvan och ladda upp den här. Servern kontrollerar först signaturen.",
-      "uploaded": "Filen är i ordning. Uppdateringstjänsten installerar nu {version}."
+      "uploaded": "Filen är i ordning. Uppdateringstjänsten installerar nu {version}.",
+      "requested_any": "Uppdateringstjänsten börjar inom en minut och startar om servern."
     },
     "applied": "Tillämpad",
     "auto": "Automatisk",

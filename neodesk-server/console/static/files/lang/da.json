@@ -8239,7 +8239,9 @@
     "watermark_off": "Vandmærke fra",
     "watermark_on": "Vandmærke til",
     "rules_docs": "Sådan virker optagelsesregler",
-    "err_rule_unread": "Serveren kan ikke afgøre lige nu, om sessionen skal optages. Prøv igen om et øjeblik."
+    "err_rule_unread": "Serveren kan ikke afgøre lige nu, om sessionen skal optages. Prøv igen om et øjeblik.",
+    "cap_invalid": "Angiv 0 eller et større tal.",
+    "warn_invalid": "Angiv et helt tal fra 1 til 99."
   },
   "service_key": {
     "title": "Baggrundstjeneste",
@@ -11797,7 +11799,8 @@
       "upload": "Upload en opdateringsfil…",
       "upload_failed": "Opdateringsfilen blev ikke modtaget.",
       "upload_hint": "Uden internetadgang: tag filen neodesk-appliance-VERSION-linux-amd64.tar fra udgivelsen og upload den her. Serveren tjekker først dens signatur.",
-      "uploaded": "Filen er i orden. Opdateringstjenesten installerer nu {version}."
+      "uploaded": "Filen er i orden. Opdateringstjenesten installerer nu {version}.",
+      "requested_any": "Opdateringstjenesten går i gang inden for et minut og genstarter serveren."
     },
     "applied": "Anvendt",
     "auto": "Automatisk",

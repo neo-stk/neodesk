@@ -8233,7 +8233,9 @@
     "watermark_off": "Marca de agua desactivada",
     "watermark_on": "Marca de agua activada",
     "rules_docs": "Cómo funcionan las reglas de grabación",
-    "err_rule_unread": "El servidor no puede determinar ahora si la sesión debe grabarse. Inténtalo de nuevo en un momento."
+    "err_rule_unread": "El servidor no puede determinar ahora si la sesión debe grabarse. Inténtalo de nuevo en un momento.",
+    "cap_invalid": "Introduzca 0 o un número mayor.",
+    "warn_invalid": "Introduzca un número entero entre 1 y 99."
   },
   "service_key": {
     "title": "Servicio en segundo plano",
@@ -11791,7 +11793,8 @@
       "upload": "Subir un archivo de actualización…",
       "upload_failed": "No se aceptó el archivo de actualización.",
       "upload_hint": "Sin acceso a internet: toma el archivo neodesk-appliance-VERSION-linux-amd64.tar de la versión y súbelo aquí. El servidor comprueba primero su firma.",
-      "uploaded": "El archivo es correcto. El servicio de actualización instala ahora {version}."
+      "uploaded": "El archivo es correcto. El servicio de actualización instala ahora {version}.",
+      "requested_any": "El servicio de actualización empieza en un minuto y reinicia el servidor."
     },
     "applied": "Aplicada",
     "auto": "Automático",

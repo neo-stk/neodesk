@@ -8239,7 +8239,9 @@
     "watermark_off": "Vannmerke av",
     "watermark_on": "Vannmerke på",
     "rules_docs": "Slik virker opptaksregler",
-    "err_rule_unread": "Serveren kan ikke avgjøre akkurat nå om økten må tas opp. Prøv igjen om et øyeblikk."
+    "err_rule_unread": "Serveren kan ikke avgjøre akkurat nå om økten må tas opp. Prøv igjen om et øyeblikk.",
+    "cap_invalid": "Skriv inn 0 eller et større tall.",
+    "warn_invalid": "Skriv inn et helt tall fra 1 til 99."
   },
   "service_key": {
     "title": "Bakgrunnstjeneste",
@@ -11797,7 +11799,8 @@
       "upload": "Last opp en oppdateringsfil…",
       "upload_failed": "Oppdateringsfilen ble ikke tatt imot.",
       "upload_hint": "Uten internettilgang: ta filen neodesk-appliance-VERSION-linux-amd64.tar fra utgivelsen og last den opp her. Serveren sjekker først signaturen.",
-      "uploaded": "Filen er i orden. Oppdateringstjenesten installerer nå {version}."
+      "uploaded": "Filen er i orden. Oppdateringstjenesten installerer nå {version}.",
+      "requested_any": "Oppdateringstjenesten begynner innen ett minutt og starter serveren på nytt."
     },
     "applied": "Tatt i bruk",
     "auto": "Automatisk",

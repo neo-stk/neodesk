@@ -8233,7 +8233,9 @@
         "watermark_off": "Watermark off",
         "watermark_on": "Watermark on",
         "rules_docs": "How recording rules work",
-        "err_rule_unread": "The server can't tell right now whether the session must be recorded. Try again in a moment."
+        "err_rule_unread": "The server can't tell right now whether the session must be recorded. Try again in a moment.",
+        "cap_invalid": "Enter 0 or a larger number.",
+        "warn_invalid": "Enter a whole number from 1 to 99."
     },
     "service_key": {
         "title": "Background service",
@@ -11791,7 +11793,8 @@
             "upload": "Upload an update file…",
             "upload_failed": "The update file was not taken.",
             "upload_hint": "Without internet access: take the file neodesk-appliance-VERSION-linux-amd64.tar from the release and upload it here. The server checks its signature first.",
-            "uploaded": "The file checks out. The update service installs {version} now."
+            "uploaded": "The file checks out. The update service installs {version} now.",
+            "requested_any": "The update service starts within a minute and restarts the server."
         },
         "applied": "Applied",
         "auto": "Auto",
