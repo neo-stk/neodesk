@@ -17,9 +17,6 @@ func TestDeviceReportSyncsTheDevicesFirst(t *testing.T) {
 		calls := 0
 		e := New(Options{DB: db, SyncPeers: func(ctx context.Context) {
 			calls++
-			if calls > 1 {
-				return
-			}
 			if _, err := db.Exec(ctx, "INSERT INTO peer (id) VALUES ('900100001')"); err != nil {
 				t.Fatal(err)
 			}
@@ -35,9 +32,8 @@ func TestDeviceReportSyncsTheDevicesFirst(t *testing.T) {
 		if !strings.Contains(string(text), `"total_devices":1,`) {
 			t.Errorf("the device of the sync is not in the report: %s", text)
 		}
-		// getAllPeers and getPeerStats each synced
-		if calls != 2 {
-			t.Errorf("%d syncs, want 2", calls)
+		if calls != 1 {
+			t.Errorf("%d syncs, want 1", calls)
 		}
 	})
 }

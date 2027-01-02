@@ -19,9 +19,8 @@ import (
 // adapters differ, both are kept. The rows come back as the old drivers
 // gave them (SelectRows).
 //
-// getAllPeers and getPeerStats first copied the signal server's devices
-// into the console's peer table (syncGoPeers). Options.SyncPeers is that
-// copy.
+// getAllPeers first copied the signal server's devices into the console's
+// peer table (syncGoPeers). Options.SyncPeers is that copy.
 
 func (e *Engine) rows(ctx context.Context, query string, args ...any) ([]*goapi.Object, error) {
 	return SelectRows(ctx, e.query, e.clock.loc, query, args...)
@@ -112,50 +111,6 @@ func (e *Engine) parsePeer(row *goapi.Object) peer {
 		p.online, p.banned = row.Get("status_online") == float64(1), row.Get("is_banned") == float64(1)
 	}
 	return p
-}
-
-// peerStats is getPeerStats(): {total, online, banned, offline} of the
-// devices of the scope.
-func (e *Engine) peerStats(ctx context.Context, scope *access.DeviceScope) (*goapi.Object, error) {
-	e.sync(ctx)
-	var total, online, banned float64
-	condition, args := e.andInScope(scope, "id", nil)
-	if e.db.IsPostgres() {
-		rows, err := e.rows(ctx, `
-                SELECT
-                    COUNT(*) FILTER (WHERE NOT is_deleted) as total,
-                    COUNT(*) FILTER (WHERE NOT is_deleted AND status_online) as online,
-                    COUNT(*) FILTER (WHERE NOT is_deleted AND is_banned) as banned
-                FROM peer
-            WHERE TRUE`+condition, args...)
-		if err != nil {
-			return nil, fmt.Errorf("count the devices: %w", err)
-		}
-		r := rows[0]
-		total, online, banned = e.clock.Number(r.Get("total")), e.clock.Number(r.Get("online")), e.clock.Number(r.Get("banned"))
-	} else {
-		var err error
-		if total, err = e.count(ctx, "SELECT COUNT(*) as c FROM peer WHERE is_deleted = 0"+condition, args...); err != nil {
-			return nil, err
-		}
-		if online, err = e.count(ctx, "SELECT COUNT(*) as c FROM peer WHERE is_deleted = 0 AND status_online = 1"+condition, args...); err != nil {
-			return nil, err
-		}
-		if banned, err = e.count(ctx, "SELECT COUNT(*) as c FROM peer WHERE is_deleted = 0 AND is_banned = 1"+condition, args...); err != nil {
-			return nil, err
-		}
-	}
-	return goapi.NewObject("total", total, "online", online, "banned", banned, "offline", total-online), nil
-}
-
-// count runs a SQLite statement whose one row has the count in column c.
-func (e *Engine) count(ctx context.Context, query string, args ...any) (float64, error) {
-	rows, err := e.rows(ctx, query, args...)
-	if err != nil {
-		return 0, fmt.Errorf("count: %w", err)
-	}
-	n, _ := rows[0].Get("c").(float64)
-	return n, nil
 }
 
 // rangeArgs binds the bounds of a time range (see bound) that are set the
@@ -404,38 +359,20 @@ func (e *Engine) ticketStats(ctx context.Context, f Filters) (*goapi.Object, err
 		return nil, err
 	}
 	scope, args := e.andTicketsInReach(f)
-	args = append(args, periodArgs...)
-	if e.db.IsPostgres() {
-		rows, err := e.rows(ctx, `
+	rows, err := e.rows(ctx, `
                 SELECT COUNT(*) as total,
                     COUNT(*) FILTER (WHERE status = 'open') as open,
                     COUNT(*) FILTER (WHERE status = 'in_progress') as in_progress,
                     COUNT(*) FILTER (WHERE status = 'resolved') as resolved,
                     COUNT(*) FILTER (WHERE status = 'closed') as closed
-                FROM tickets WHERE 1=1`+scope+period, args...)
-		if err != nil {
-			return nil, fmt.Errorf("count the tickets: %w", err)
-		}
-		r := rows[0]
-		stats := goapi.NewObject()
-		for _, key := range []string{"total", "open", "in_progress", "resolved", "closed"} {
-			stats.Set(key, e.clock.Number(r.Get(key)))
-		}
-		return stats, nil
+                FROM tickets WHERE 1=1`+scope+period, append(args, periodArgs...)...)
+	if err != nil {
+		return nil, fmt.Errorf("count the tickets: %w", err)
 	}
+	r := rows[0]
 	stats := goapi.NewObject()
-	for _, c := range []struct{ key, query string }{
-		{"total", "SELECT COUNT(*) as c FROM tickets WHERE 1=1"},
-		{"open", "SELECT COUNT(*) as c FROM tickets WHERE status = 'open'"},
-		{"in_progress", "SELECT COUNT(*) as c FROM tickets WHERE status = 'in_progress'"},
-		{"resolved", "SELECT COUNT(*) as c FROM tickets WHERE status = 'resolved'"},
-		{"closed", "SELECT COUNT(*) as c FROM tickets WHERE status = 'closed'"},
-	} {
-		n, err := e.count(ctx, c.query+scope+period, args...)
-		if err != nil {
-			return nil, err
-		}
-		stats.Set(c.key, n)
+	for _, key := range []string{"total", "open", "in_progress", "resolved", "closed"} {
+		stats.Set(key, e.clock.Number(r.Get(key)))
 	}
 	return stats, nil
 }
