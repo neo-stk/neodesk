@@ -429,7 +429,7 @@ func (p *pipeline) routes() http.Handler {
 	}})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw := httpx.RawPath(r)
-		if _, ok := decodeURIComponent(raw); !ok {
+		if _, ok := httpx.DecodeComponent(raw); !ok {
 			p.onError(w, r, http.StatusBadRequest, errors.New("Failed to decode param '"+raw+"'"))
 			return
 		}

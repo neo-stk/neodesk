@@ -4,10 +4,8 @@ import (
 	"context"
 	"net/http"
 	"strconv"
-	"strings"
 	"sync/atomic"
 	"time"
-	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
@@ -32,7 +30,7 @@ func (s *Service) serveAgent(u *ws.Upgrade) {
 	if !u.CheckOrigin("remote-agent " + u.Path) {
 		return
 	}
-	deviceID, ok := decodeURIComponent(u.Param("id"))
+	deviceID, ok := httpx.DecodeComponent(u.Param("id"))
 	if !ok {
 		u.Refuse(http.StatusBadRequest)
 		return
@@ -333,66 +331,6 @@ func (s *Service) refuseBlocked(u *ws.Upgrade, deviceID string) bool {
 		return false
 	}
 	return true
-}
-
-// decodeURIComponent works like the JavaScript function: each %XX run
-// must spell out whole UTF-8 characters in their shortest form, and no
-// surrogate, else ok is false (URIError).
-func decodeURIComponent(s string) (string, bool) {
-	if !strings.Contains(s, "%") {
-		return s, true
-	}
-	var b strings.Builder
-	b.Grow(len(s))
-	for i := 0; i < len(s); {
-		if s[i] != '%' {
-			b.WriteByte(s[i])
-			i++
-			continue
-		}
-		first, ok := hexByte(s, i)
-		if !ok {
-			return "", false
-		}
-		i += 3
-		if first < 0x80 {
-			b.WriteByte(first)
-			continue
-		}
-		size := 0
-		switch {
-		case first&0xE0 == 0xC0:
-			size = 2
-		case first&0xF0 == 0xE0:
-			size = 3
-		case first&0xF8 == 0xF0:
-			size = 4
-		default:
-			return "", false
-		}
-		seq := []byte{first}
-		for k := 1; k < size; k++ {
-			next, ok := hexByte(s, i)
-			if !ok || next&0xC0 != 0x80 {
-				return "", false
-			}
-			seq = append(seq, next)
-			i += 3
-		}
-		if !utf8.Valid(seq) {
-			return "", false
-		}
-		b.Write(seq)
-	}
-	return b.String(), true
-}
-
-// hexByte reads the %XX at s[i:].
-func hexByte(s string, i int) (byte, bool) {
-	if i+2 >= len(s) || s[i] != '%' || !httpx.IsHex(s[i+1]) || !httpx.IsHex(s[i+2]) {
-		return 0, false
-	}
-	return httpx.HexValue(s[i+1])<<4 | httpx.HexValue(s[i+2]), true
 }
 
 // canControl reports whether the account may use remote control on the

@@ -3,6 +3,8 @@ package remoterelay
 import (
 	"testing"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The fuzz tests check properties of their own. What the old service
@@ -69,7 +71,7 @@ func FuzzDecodeURIComponent(f *testing.F) {
 				return
 			}
 		}
-		got, ok := decodeURIComponent(s)
+		got, ok := httpx.DecodeComponent(s)
 		if ok && !utf8.ValidString(got) {
 			t.Fatalf("%q decoded to text that is not UTF-8", s)
 		}

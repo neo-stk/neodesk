@@ -17,7 +17,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
@@ -81,80 +80,10 @@ func decode(s string) string {
 	if !strings.Contains(s, "%") {
 		return s
 	}
-	if out, ok := decodeURIComponent(s); ok {
+	if out, ok := httpx.DecodeComponent(s); ok {
 		return out
 	}
 	return s
-}
-
-// decodeURIComponent works like the JavaScript function of that name: each
-// %XX run must spell out one whole UTF-8 character.
-func decodeURIComponent(s string) (string, bool) {
-	var b strings.Builder
-	b.Grow(len(s))
-	for i := 0; i < len(s); {
-		if s[i] != '%' {
-			b.WriteByte(s[i])
-			i++
-			continue
-		}
-		first, ok := hexByte(s, i)
-		if !ok {
-			return "", false
-		}
-		i += 3
-		if first < utf8.RuneSelf {
-			b.WriteByte(first)
-			continue
-		}
-		size := 0
-		switch {
-		case first&0xE0 == 0xC0:
-			size = 2
-		case first&0xF0 == 0xE0:
-			size = 3
-		case first&0xF8 == 0xF0:
-			size = 4
-		default:
-			return "", false
-		}
-		seq := [4]byte{first}
-		for k := 1; k < size; k++ {
-			next, ok := hexByte(s, i)
-			if !ok || next&0xC0 != 0x80 {
-				return "", false
-			}
-			seq[k] = next
-			i += 3
-		}
-		if !utf8.Valid(seq[:size]) {
-			return "", false
-		}
-		b.Write(seq[:size])
-	}
-	return b.String(), true
-}
-
-// hexByte reads the %XX at s[i:].
-func hexByte(s string, i int) (byte, bool) {
-	if i+2 >= len(s) || s[i] != '%' {
-		return 0, false
-	}
-	hi, ok1 := unhex(s[i+1])
-	lo, ok2 := unhex(s[i+2])
-	return hi<<4 | lo, ok1 && ok2
-}
-
-func unhex(c byte) (byte, bool) {
-	switch {
-	case c >= '0' && c <= '9':
-		return c - '0', true
-	case c >= 'a' && c <= 'f':
-		return c - 'a' + 10, true
-	case c >= 'A' && c <= 'F':
-		return c - 'A' + 10, true
-	}
-	return 0, false
 }
 
 // Attributes are the attributes of a cookie the console sets.
