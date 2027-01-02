@@ -9,13 +9,13 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
+	"github.com/neo-stk/neodesk/neodesk-server/api"
+	"github.com/neo-stk/neodesk/neodesk-server/console/auditlog"
+	"github.com/neo-stk/neodesk/neodesk-server/console/authn"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/middleware"
 )
 
 // tokenAnswer is a finished sign-in.

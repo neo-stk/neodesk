@@ -19,8 +19,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/logging"
 )
 
 // Logger takes the warnings of the service. *kit.Logger is one.

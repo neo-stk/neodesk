@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/routetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // The rows of the full review of 21 Nov (BUGS RV rows) that the device

@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 )
 
 // A new computer registers its key; after a restart of the server it sends a

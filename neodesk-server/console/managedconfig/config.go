@@ -23,12 +23,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
-	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
+	"github.com/neo-stk/neodesk/neodesk-server/console/safepath"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/files"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/fixedpath"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sets"
+	"github.com/neo-stk/neodesk/neodesk-server/serverzone"
 )
 
 // Paths are the folders and files the management routes report and

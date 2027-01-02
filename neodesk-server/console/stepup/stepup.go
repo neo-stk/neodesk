@@ -17,7 +17,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
+	"github.com/neo-stk/neodesk/neodesk-server/console/authn"
 )
 
 // Needs is what Check asks of the account.

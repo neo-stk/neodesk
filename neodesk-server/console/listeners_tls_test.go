@@ -22,10 +22,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/discovery"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/listen"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console/discovery"
+	"github.com/neo-stk/neodesk/neodesk-server/console/listen"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // goSuites are the OpenSSL names of the probed TLS 1.2 suites in Go.

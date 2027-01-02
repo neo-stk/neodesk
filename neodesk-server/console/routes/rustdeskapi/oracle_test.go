@@ -9,12 +9,12 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/replay"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console/devicegroups"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/replay"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // apiStub is the scripted API server the recordings were made with: six

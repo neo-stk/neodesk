@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // A device that came from another NeoDesk server reports an agent that

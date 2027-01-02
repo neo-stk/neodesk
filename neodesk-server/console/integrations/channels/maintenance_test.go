@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
+	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
 )
 
 // The end of a maintenance window reads as one message with its devices

@@ -8,10 +8,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	eventsModule "github.com/neodeskapp/neodesk/neodesk-server/events"
-	"github.com/neodeskapp/neodesk/neodesk-server/policy/unattended"
-	"github.com/neodeskapp/neodesk/neodesk-server/relay"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	eventsModule "github.com/neo-stk/neodesk/neodesk-server/events"
+	"github.com/neo-stk/neodesk/neodesk-server/policy/unattended"
+	"github.com/neo-stk/neodesk/neodesk-server/relay"
 )
 
 // Unattended callers (UNATTENDED-CONTRACT.md, A279): the Companion lets a

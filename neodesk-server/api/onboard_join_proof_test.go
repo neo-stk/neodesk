@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // joinKey is a device's key pair and its public key in base64.

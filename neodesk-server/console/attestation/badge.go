@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
+	"github.com/neo-stk/neodesk/neodesk-server/console/branding"
 )
 
 // tierNames are the tiers of the capacity badge, lowest first. Each has a

@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/api"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/clientaddr"
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 )
 
 // setVerified stores the attestation record of a device that just proved its

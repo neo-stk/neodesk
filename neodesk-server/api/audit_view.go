@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	eventsModule "github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	eventsModule "github.com/neo-stk/neodesk/neodesk-server/events"
 )
 
 // auditView is what the caller reads of the server events and of the apps'

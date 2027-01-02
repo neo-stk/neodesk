@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/routetest"
+	"github.com/neo-stk/neodesk/neodesk-server/serverzone"
 )
 
 // storedValues reads every stored value as "device key value" lines,

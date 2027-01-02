@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/ndcli"
+	"github.com/neo-stk/neodesk/neodesk-server/ndcli"
 )
 
 // clientOptions reads testdata/client-options.txt: the desktop client's

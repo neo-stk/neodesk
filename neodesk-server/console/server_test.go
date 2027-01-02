@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/avatars"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ws/wstest"
+	"github.com/neo-stk/neodesk/neodesk-server/api"
+	"github.com/neo-stk/neodesk/neodesk-server/console/avatars"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ws/wstest"
 )
 
 // TestRouteMatchesLikeExpress: a route takes its path in any letter case

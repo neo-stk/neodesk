@@ -13,9 +13,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/pack"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/catalogue"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/pack"
 )
 
 // packTiming are the clocks of a run, in one place.

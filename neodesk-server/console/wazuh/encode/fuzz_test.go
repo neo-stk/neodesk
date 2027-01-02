@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
+	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/catalogue"
 )
 
 // junk makes values of every shape the data of an event could hold by

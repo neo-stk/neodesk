@@ -5,8 +5,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // is makes a sign-on that of the person subject at the provider the tests

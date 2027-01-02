@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/coder/websocket"
-	"github.com/neodeskapp/neodesk/neodesk-server/audit"
+	"github.com/neo-stk/neodesk/neodesk-server/audit"
 )
 
 // SendPowerAction forwards MeshCentral poweraction to the connected agent.

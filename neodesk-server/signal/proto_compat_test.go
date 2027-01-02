@@ -3,7 +3,7 @@ package signal
 import (
 	"testing"
 
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 )
 
 // RustDesk 1.5 clients read this number.

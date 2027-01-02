@@ -3,8 +3,8 @@ package signal
 import (
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/metrics"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/metrics"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 )
 
 // SetMetrics sets the recorder of punch-hole and relay requests (nil:

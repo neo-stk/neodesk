@@ -10,11 +10,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/encode"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
+	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/catalogue"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/encode"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/anylist"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/wait"
 )
 
 type eventFile struct {

@@ -23,7 +23,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/embedfs"
+	"github.com/neo-stk/neodesk/neodesk-server/console/embedfs"
 )
 
 //go:embed all:files

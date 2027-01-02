@@ -6,7 +6,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
+	"github.com/neo-stk/neodesk/neodesk-server/console/branding"
 )
 
 // unitsOf counts UTF-16 units the way JavaScript does, a lone surrogate

@@ -7,11 +7,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	serverdb "github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapipath"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	serverdb "github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // Deleting an account, and what it hands over.

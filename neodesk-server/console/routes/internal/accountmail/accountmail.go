@@ -8,9 +8,9 @@ import (
 	"context"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/brandmail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/mail"
 )
 
 // Base is the address people reach the console at: the configured public

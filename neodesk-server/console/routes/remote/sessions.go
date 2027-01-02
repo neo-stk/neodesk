@@ -3,8 +3,8 @@ package remote
 import (
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/authn"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 )
 
 type sessionList struct {

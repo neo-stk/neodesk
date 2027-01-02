@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
+	"github.com/neo-stk/neodesk/neodesk-server/api"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console/authn"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
 )
 
 // On a managed or locked server the tokens of computers without an approval

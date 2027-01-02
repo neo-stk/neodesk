@@ -3,8 +3,8 @@ package filetransfer
 import (
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
 
 // The two routes a device calls with its token instead of a session. They

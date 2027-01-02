@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
+	"github.com/neo-stk/neodesk/neodesk-server/console/lifecycle"
 )
 
 // AccountEnded reports whether the account may not sign in: it is disabled, or

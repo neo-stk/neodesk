@@ -3,8 +3,8 @@ package statuspush
 import (
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // output is what one event becomes: a message for one kind of socket.

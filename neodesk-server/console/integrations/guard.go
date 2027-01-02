@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ssrfguard"
 )
 
 // BlockedError is the refusal of an outgoing address. Its message can be

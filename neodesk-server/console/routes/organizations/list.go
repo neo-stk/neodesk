@@ -4,12 +4,12 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	devicefieldroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/devicefields"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/devicefields"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapipath"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	devicefieldroutes "github.com/neo-stk/neodesk/neodesk-server/console/routes/devicefields"
 )
 
 // list answers GET /api/panel/org: the API server's organizations, which

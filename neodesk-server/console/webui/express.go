@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // request is the address of a request as the console's routing reads it.

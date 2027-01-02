@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	"github.com/neodeskapp/neodesk/neodesk-server/audit"
+	"github.com/neo-stk/neodesk/neodesk-server/audit"
 )
 
 // agentCore reports the core an agent runs, as its coreinfo message does.

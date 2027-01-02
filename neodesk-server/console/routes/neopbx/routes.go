@@ -27,13 +27,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/admintoken"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	core "github.com/neodeskapp/neodesk/neodesk-server/console/neopbx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/emailchange"
+	"github.com/neo-stk/neodesk/neodesk-server/console/access"
+	"github.com/neo-stk/neodesk/neodesk-server/console/admintoken"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	core "github.com/neo-stk/neodesk/neodesk-server/console/neopbx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/emailchange"
 )
 
 // Permission is what the settings need.

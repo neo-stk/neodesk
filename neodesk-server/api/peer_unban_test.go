@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
 )
 
 // TestUnbanWritesThePeerUnderTheMapLock: unbanning a connected peer clears

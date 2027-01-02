@@ -8,8 +8,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/pack"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/pack"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/files"
 )
 
 const wazuhUsage = "wazuh pack export [--base N] [--out DIR] [--force]   write the rules and decoder for Wazuh 4.x to a folder"

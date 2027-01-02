@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	service "github.com/neodeskapp/neodesk/neodesk-server/console/filetransfer"
+	service "github.com/neo-stk/neodesk/neodesk-server/console/filetransfer"
 )
 
 // atDecimalLimit moves the sizes of the Node run's vectors at its limit

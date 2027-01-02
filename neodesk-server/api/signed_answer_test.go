@@ -7,8 +7,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto/signedanswer"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto/signedanswer"
 )
 
 // The app checks the same file (docs/signed-answers.md): a change to what is

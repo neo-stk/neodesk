@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/maintenance"
+	"github.com/neo-stk/neodesk/neodesk-server/console/alerts"
+	"github.com/neo-stk/neodesk/neodesk-server/console/auditlog"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
+	"github.com/neo-stk/neodesk/neodesk-server/console/mail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/maintenance"
 )
 
 // newMaintenance makes the maintenance windows' service: the devices of a

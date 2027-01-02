@@ -10,9 +10,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
 )
 
 func withRoleAndUsername(ctx context.Context, role, username string) context.Context {

@@ -82,8 +82,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/audit"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/audit"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // Attestation states, as the console reads them.

@@ -1,9 +1,9 @@
 package central
 
 import (
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/hub"
-	"github.com/neodeskapp/neodesk/neodesk-server/signal"
-	"github.com/neodeskapp/neodesk/neodesk-server/sites"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/hub"
+	"github.com/neo-stk/neodesk/neodesk-server/signal"
+	"github.com/neo-stk/neodesk/neodesk-server/sites"
 )
 
 // pairRoute is the route between two sites: the initiator dials node A,

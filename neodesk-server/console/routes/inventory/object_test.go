@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 )
 
 // What {...info, hostname: ..., ...} and JSON.stringify make of the info

@@ -10,10 +10,10 @@ import (
 	"io/fs"
 	"os"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/serverinfo"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/files"
 )
 
 // read is the parsed transaction file, nil when it is missing or broken.

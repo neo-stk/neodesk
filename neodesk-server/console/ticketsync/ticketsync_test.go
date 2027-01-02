@@ -16,11 +16,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync/zammad"
+	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ticketsync"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ticketsync/zammad"
 )
 
 type fakeTickets struct {

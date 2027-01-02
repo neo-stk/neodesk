@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/servermgmt"
+	"github.com/neo-stk/neodesk/neodesk-server/console/branding"
+	"github.com/neo-stk/neodesk/neodesk-server/console/servermgmt"
 )
 
 // The run takes the processor, the memory, the disks, the host's name and

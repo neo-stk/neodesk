@@ -6,7 +6,7 @@ import (
 	"net"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // resolveRegistrationPeerID maps a registration ID to the effective peer ID.

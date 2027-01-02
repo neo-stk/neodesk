@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
 )
 
 // FuzzBodyValues reads values of request bodies the way the routes do:

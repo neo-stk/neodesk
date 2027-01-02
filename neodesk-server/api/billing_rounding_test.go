@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/billing"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/billing"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
 )
 
 // TestRoundingStepDefaultsToOneMinute: every path that picks a rounding

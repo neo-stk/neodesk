@@ -29,16 +29,16 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
+	"github.com/neo-stk/neodesk/neodesk-server/humanize"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/diskfree"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/diskfree"
 )
 
 // MaxPiece is the largest piece an upload sends at once.

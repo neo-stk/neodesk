@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sets"
 )
 
 // The translations page counts a text a language has word for word as in

@@ -3,7 +3,7 @@ package billing
 import (
 	"fmt"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // ContractResolver resolves the effective billing contract for a device.

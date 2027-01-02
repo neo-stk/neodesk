@@ -19,9 +19,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
-	"github.com/neodeskapp/neodesk/neodesk-server/storedjson"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/logging"
+	"github.com/neo-stk/neodesk/neodesk-server/storedjson"
 )
 
 // The console's tables, one file per table and database. schema.md lists

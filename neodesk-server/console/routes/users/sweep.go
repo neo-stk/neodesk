@@ -4,18 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
-	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
+	"github.com/neo-stk/neodesk/neodesk-server/humanize"
+	"github.com/neo-stk/neodesk/neodesk-server/serverzone"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jobs"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/smtpwire"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/accountmail"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/securitymail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/access"
+	"github.com/neo-stk/neodesk/neodesk-server/console/brandmail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jobs"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/lifecycle"
+	"github.com/neo-stk/neodesk/neodesk-server/console/mail/smtpwire"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/accountmail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/securitymail"
 )
 
 // The background job of the account life cycle runs every few minutes

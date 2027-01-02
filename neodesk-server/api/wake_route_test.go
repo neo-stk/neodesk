@@ -8,13 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/audit"
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/hub"
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
-	"github.com/neodeskapp/neodesk/neodesk-server/sites"
-	"github.com/neodeskapp/neodesk/neodesk-server/wake"
+	"github.com/neo-stk/neodesk/neodesk-server/audit"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/hub"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/wire"
+	"github.com/neo-stk/neodesk/neodesk-server/sites"
+	"github.com/neo-stk/neodesk/neodesk-server/wake"
 )
 
 // wakeHub is the relay node hub of the wake tests: which nodes are online,

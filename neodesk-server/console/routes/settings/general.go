@@ -3,17 +3,17 @@ package settings
 import (
 	"context"
 	"errors"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/securitymail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/securitymail"
 	"net/http"
 	"os"
 	"runtime"
 	"strconv"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/advancedconfig"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/restart"
+	"github.com/neo-stk/neodesk/neodesk-server/console/advancedconfig"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/restart"
 )
 
 // general holds the routes of the settings area that are not about the

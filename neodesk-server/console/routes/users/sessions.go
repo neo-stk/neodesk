@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
-	authroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapipath"
+	authroutes "github.com/neo-stk/neodesk/neodesk-server/console/routes/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/session"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 )
 
 // The user's page shows the account's sessions to someone with user.edit

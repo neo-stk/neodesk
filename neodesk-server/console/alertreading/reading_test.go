@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
+	"github.com/neo-stk/neodesk/neodesk-server/humanize"
 )
 
 func fakeSay(texts map[string]string) func(string, ...string) string {

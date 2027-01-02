@@ -7,8 +7,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sets"
 )
 
 // An administrator's logo and favicon are SVG markup. The browser reads

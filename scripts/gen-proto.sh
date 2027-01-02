@@ -11,7 +11,7 @@ set -euo pipefail
 PROTOC_VERSION=35.1
 PROTOC_SHA256=6930ebf62bd4ea607b98fff052596c6ee564b9835b4ce172c75a3f53ae9d91b7
 PROTOC_GEN_GO_VERSION=v1.36.11
-MODULE=github.com/neodeskapp/neodesk/neodesk-server
+MODULE=github.com/neo-stk/neodesk/neodesk-server
 
 check=false
 case "${1:-}" in

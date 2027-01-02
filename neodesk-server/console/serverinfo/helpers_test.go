@@ -14,7 +14,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
 )
 
 // The vectors in testdata were recorded from the Node console's own

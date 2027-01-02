@@ -3,7 +3,7 @@ package wazuh
 import (
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
+	"github.com/neo-stk/neodesk/neodesk-server/console/auditlog"
 )
 
 func TestEventTargetSubscribesToTheAuditFeed(t *testing.T) {

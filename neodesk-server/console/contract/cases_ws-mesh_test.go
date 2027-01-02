@@ -3,7 +3,7 @@
 package contract_test
 
 import (
-	"github.com/neodeskapp/neodesk/neodesk-server/console/contract"
+	"github.com/neo-stk/neodesk/neodesk-server/console/contract"
 )
 
 // The MeshCentral sockets /agent.ashx, /meshrelay.ashx and /control.ashx,

@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/channelreach"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations/channels"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
+	"github.com/neo-stk/neodesk/neodesk-server/api"
+	"github.com/neo-stk/neodesk/neodesk-server/console/channelreach"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/integrations/channels"
+	"github.com/neo-stk/neodesk/neodesk-server/console/session"
 )
 
 // FleetScope is the device scope a fleet task or workflow of account

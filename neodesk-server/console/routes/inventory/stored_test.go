@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/replay"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/replay"
 )
 
 // The device recordings read the info of a device's row in the console's

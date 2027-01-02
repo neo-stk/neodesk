@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
+	"github.com/neo-stk/neodesk/neodesk-server/serverzone"
 )
 
 // auckland makes Pacific/Auckland the server's time zone for the test.

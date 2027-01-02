@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/cluster"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // noLease is the lease set of an instance another one beats to every

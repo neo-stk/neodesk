@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/files"
 )
 
 // copyOldFonts fills the folder of installed fonts (DATA_DIR/fonts) once

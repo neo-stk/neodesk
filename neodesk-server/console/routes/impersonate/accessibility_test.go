@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/accessibility"
+	"github.com/neo-stk/neodesk/neodesk-server/console/accessibility"
 )
 
 // While an admin views the console as another account, the console keeps

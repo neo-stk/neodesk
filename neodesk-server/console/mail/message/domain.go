@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
+	"github.com/neo-stk/neodesk/neodesk-server/console/weburl"
 	"golang.org/x/net/idna"
 )
 

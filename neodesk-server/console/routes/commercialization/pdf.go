@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/billing"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/i18n"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
-	"github.com/neodeskapp/neodesk/neodesk-server/exportfile"
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
+	"github.com/neo-stk/neodesk/neodesk-server/billing"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/i18n"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/people"
+	"github.com/neo-stk/neodesk/neodesk-server/exportfile"
+	"github.com/neo-stk/neodesk/neodesk-server/humanize"
 )
 
 // reportsExport answers GET /api/panel/billing/reports/export. The CSV

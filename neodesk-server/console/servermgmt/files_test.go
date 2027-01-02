@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/managedconfig"
+	"github.com/neo-stk/neodesk/neodesk-server/console/managedconfig"
 )
 
 // The server's folder follows the rule of the update and management

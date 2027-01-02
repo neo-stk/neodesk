@@ -3,18 +3,18 @@ package commercialization_test
 import (
 	"context"
 	"encoding/json"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/rolegrant"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/rolegrant"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath/proxytest"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/restart"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/commercialization"
+	"github.com/neo-stk/neodesk/neodesk-server/console/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapipath/proxytest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/mail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/restart"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/commercialization"
 )
 
 // clockWorld is the group with a .env file, a restart coordinator and a

@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/cli"
+	"github.com/neo-stk/neodesk/neodesk-server/cli"
 )
 
 // applyEnvDefaultsFromOS gives the env file NEODESK_ENV_FILE names the

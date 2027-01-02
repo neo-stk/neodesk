@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
+	"github.com/neo-stk/neodesk/neodesk-server/api"
 )
 
 func TestRequestCarriesWhatTheAPIServerSaw(t *testing.T) {

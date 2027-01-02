@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/openapi"
+	"github.com/neo-stk/neodesk/neodesk-server/openapi"
 )
 
 var specParam = regexp.MustCompile(`\{[^}]*\}`)

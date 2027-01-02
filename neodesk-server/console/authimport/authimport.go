@@ -28,10 +28,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/files"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sqliteuri"
+	"github.com/neo-stk/neodesk/neodesk-server/logging"
 )
 
 // MarkerName is the row of neodesk_migrations that says auth.db has

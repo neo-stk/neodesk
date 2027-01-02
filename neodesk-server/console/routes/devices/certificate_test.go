@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // The console asks for remote_target.connect to trust the first certificate of

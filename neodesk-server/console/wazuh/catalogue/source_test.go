@@ -30,7 +30,7 @@ import (
 	"testing"
 )
 
-const modulePath = "github.com/neodeskapp/neodesk/neodesk-server"
+const modulePath = "github.com/neo-stk/neodesk/neodesk-server"
 
 // feed is where an audit action lands; a bit set.
 type feed int

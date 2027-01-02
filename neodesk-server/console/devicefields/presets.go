@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // Presets of enrollment tokens (table device_field_presets). A token can

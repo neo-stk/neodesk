@@ -5,8 +5,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/managedconfig"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
+	"github.com/neo-stk/neodesk/neodesk-server/console/managedconfig"
+	"github.com/neo-stk/neodesk/neodesk-server/console/serverinfo"
 )
 
 // retiredDefault is a template entry whose default changed: an env file

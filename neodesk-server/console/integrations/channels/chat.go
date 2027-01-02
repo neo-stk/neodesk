@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
+	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
 )
 
 // webhookURL is the check the three chat services share: the address of

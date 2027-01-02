@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // The alert tables (B3, W67). Times are milliseconds since 1970 (UTC).

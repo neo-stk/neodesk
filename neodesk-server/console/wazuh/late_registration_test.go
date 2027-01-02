@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // Wazuh gives a registration up and does it all the same (3021): the install

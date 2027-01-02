@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/uverror"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/uverror"
 )
 
 // Command is one run of a tool: what child_process.spawn was given.

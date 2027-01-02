@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/wire"
 )
 
 // DefaultControlPort is the port of the control listener when

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	core "github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
+	core "github.com/neo-stk/neodesk/neodesk-server/console/wazuh"
 )
 
 func TestStateListRoutePreservesThePageReadTime(t *testing.T) {

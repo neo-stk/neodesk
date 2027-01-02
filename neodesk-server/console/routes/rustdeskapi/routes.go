@@ -21,9 +21,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/addressbooks"
-	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/addressbooks"
+	"github.com/neo-stk/neodesk/neodesk-server/clientaudit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 )
 
 type handlers struct {

@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 )
 
 // rawExchange writes the parts on a new connection, pause apart, and

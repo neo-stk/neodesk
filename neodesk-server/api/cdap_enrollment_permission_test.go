@@ -10,11 +10,11 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/cdap"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	eventsModule "github.com/neodeskapp/neodesk/neodesk-server/events"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/cdap"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	eventsModule "github.com/neo-stk/neodesk/neodesk-server/events"
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
 )
 
 // TestCDAPRegistrationAsksTheAPIsPermission: the API server gives the CDAP

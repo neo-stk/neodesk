@@ -14,10 +14,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
+	"github.com/neo-stk/neodesk/neodesk-server/console/auditlog"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/humanize"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sqliteuri"
 )
 
 // The repair of a SQLite database with tables that can't be read.

@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // Devices for performance checks of the device list (the console's budget

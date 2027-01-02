@@ -10,12 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/mailtest"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/mailcatalog"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/openapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/mail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/mail/mailtest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/mailcatalog"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/openapi"
 )
 
 // The sender and footer settings: saved, refused field by field, and in

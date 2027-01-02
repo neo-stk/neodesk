@@ -4,10 +4,10 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/detections"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/i18n"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
+	"github.com/neo-stk/neodesk/neodesk-server/console/detections"
+	"github.com/neo-stk/neodesk/neodesk-server/console/i18n"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
 
 // detectionsAnswer are the thresholds of the security detections.

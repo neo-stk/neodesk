@@ -5,8 +5,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/codec"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/codec"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 )
 
 // A device that can't use UDP keeps the TCP connection it registered on, for

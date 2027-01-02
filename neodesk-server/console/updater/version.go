@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/versions"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/versions"
 )
 
 // Channels and their branches. UPDATE_GITHUB_BRANCH holds the branch.

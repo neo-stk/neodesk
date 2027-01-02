@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // HostFS is what the time zone of the machine is read from: the TZ

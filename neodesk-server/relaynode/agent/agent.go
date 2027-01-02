@@ -16,12 +16,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/metrics"
-	"github.com/neodeskapp/neodesk/neodesk-server/ratelimit"
-	"github.com/neodeskapp/neodesk/neodesk-server/relay"
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
-	"github.com/neodeskapp/neodesk/neodesk-server/wol"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/metrics"
+	"github.com/neo-stk/neodesk/neodesk-server/ratelimit"
+	"github.com/neo-stk/neodesk/neodesk-server/relay"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/wire"
+	"github.com/neo-stk/neodesk/neodesk-server/wol"
 )
 
 const (

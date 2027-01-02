@@ -14,7 +14,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // The choices of a setting that can follow the system.

@@ -3,7 +3,7 @@ package chat
 import (
 	"unicode/utf16"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/webui"
+	"github.com/neo-stk/neodesk/neodesk-server/console/webui"
 )
 
 // storedExtension is the extension a file is stored with: the first ten

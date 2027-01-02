@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/contract"
+	"github.com/neo-stk/neodesk/neodesk-server/console/contract"
 )
 
 // Server management (beta): the machine the console runs on, its files and

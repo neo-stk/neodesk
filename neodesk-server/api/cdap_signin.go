@@ -5,8 +5,8 @@ import (
 	"errors"
 	"log"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // cdapPasswordSignIn signs an account in with its password on the CDAP port

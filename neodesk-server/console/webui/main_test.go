@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/testlog"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/testlog"
 )
 
 // The host logs every error it answers. Tests keep the log quiet and read

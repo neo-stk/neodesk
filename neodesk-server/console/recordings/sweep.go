@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // How long a recording may go without a piece before it counts as broken

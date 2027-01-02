@@ -3,16 +3,16 @@ package fleet_test
 import (
 	"context"
 	"encoding/json"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/rolegrant"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/rolegrant"
 	"io"
 	"net/http"
 	"strings"
 	"sync"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/replay"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/replay"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // resourcesAPI stands in for the API server's resource routes and

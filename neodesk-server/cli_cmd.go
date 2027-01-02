@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/ndcli"
+	"github.com/neo-stk/neodesk/neodesk-server/ndcli"
 )
 
 // The command line (package ndcli) lives in the server binary. It runs

@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // TestViewOnlyGuestLinksKeepToMeshAndCDAPDevices: a view_only guest link is

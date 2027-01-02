@@ -3,19 +3,19 @@ package users
 import (
 	"context"
 	"fmt"
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
-	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
+	"github.com/neo-stk/neodesk/neodesk-server/humanize"
+	"github.com/neo-stk/neodesk/neodesk-server/serverzone"
 	"net/http"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/passwordlinks"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/accountmail"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/securitymail"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/brandmail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/lifecycle"
+	"github.com/neo-stk/neodesk/neodesk-server/console/middleware"
+	"github.com/neo-stk/neodesk/neodesk-server/console/passwordlinks"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/accountmail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/securitymail"
 )
 
 // The rule for inactive accounts (Settings, Sign-in; off by default): an

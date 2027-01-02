@@ -2,13 +2,13 @@ package activity_test
 
 import (
 	"context"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/noderoles"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/noderoles"
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/replay"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/replay"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // TestNodeAnswers replays what the Node console's three read routes

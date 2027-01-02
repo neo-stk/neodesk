@@ -14,8 +14,8 @@ import (
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/codec"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/codec"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 )
 
 // codecRecording is testdata/node_codec.json, recorded from the old service.

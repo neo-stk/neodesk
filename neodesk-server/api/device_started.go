@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	eventsModule "github.com/neodeskapp/neodesk/neodesk-server/events"
+	eventsModule "github.com/neo-stk/neodesk/neodesk-server/events"
 )
 
 // A NeoDesk app names in its signed heartbeat how long its computer has

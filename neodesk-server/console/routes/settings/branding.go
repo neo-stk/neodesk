@@ -5,11 +5,11 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
-	"github.com/neodeskapp/neodesk/neodesk-server/gate"
+	"github.com/neo-stk/neodesk/neodesk-server/console/branding"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/qs"
+	"github.com/neo-stk/neodesk/neodesk-server/gate"
 )
 
 // brandingAnswer is GET /api/settings/branding: the flat settings, the

@@ -5,8 +5,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/events"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/events"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 )
 
 // punchHoleRefused is the answer to a punch hole the admission refused:

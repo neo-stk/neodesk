@@ -8,8 +8,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/uverror"
+	"github.com/neo-stk/neodesk/neodesk-server/console/safepath"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/uverror"
 )
 
 // uploadNameAllowed checks a name below a folder of an archive

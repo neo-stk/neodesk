@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	eventsModule "github.com/neodeskapp/neodesk/neodesk-server/events"
+	eventsModule "github.com/neo-stk/neodesk/neodesk-server/events"
 )
 
 // When several instances share the installation, a CDAP device or a

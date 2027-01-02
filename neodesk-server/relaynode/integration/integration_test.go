@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/testports"
-	"github.com/neodeskapp/neodesk/neodesk-server/relay"
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/hub"
-	"github.com/neodeskapp/neodesk/neodesk-server/sites"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/testports"
+	"github.com/neo-stk/neodesk/neodesk-server/relay"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/hub"
+	"github.com/neo-stk/neodesk/neodesk-server/sites"
 )
 
 // TestPeersAtOneSiteRelayThroughTheSiteNode: two peers at site A are both

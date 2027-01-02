@@ -7,11 +7,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
-	engine "github.com/neodeskapp/neodesk/neodesk-server/console/reports"
-	fieldroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/devicefields"
+	"github.com/neo-stk/neodesk/neodesk-server/console/devicefields"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/middleware"
+	engine "github.com/neo-stk/neodesk/neodesk-server/console/reports"
+	fieldroutes "github.com/neo-stk/neodesk/neodesk-server/console/routes/devicefields"
 )
 
 // Device fields in reports: the device report and the security report

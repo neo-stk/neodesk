@@ -16,10 +16,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
-	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto/hybrid"
+	"github.com/neo-stk/neodesk/neodesk-server/api"
+	consoleconfig "github.com/neo-stk/neodesk/neodesk-server/console/config"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto/hybrid"
 )
 
 // TestAttestationOnTheComputersPorts: the apps prove their security chip

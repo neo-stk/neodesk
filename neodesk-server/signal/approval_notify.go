@@ -3,7 +3,7 @@ package signal
 import (
 	"log"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neo-stk/neodesk/neodesk-server/events"
 )
 
 // startApprovalListener tells a waiting device that it was approved. While

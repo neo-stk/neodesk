@@ -6,12 +6,12 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/passwordlinks"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/emailchange"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapipath"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/lifecycle"
+	"github.com/neo-stk/neodesk/neodesk-server/console/passwordlinks"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/emailchange"
 )
 
 // Email address changes (package emailchange): an admin's in Edit (PATCH

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/housekeeping"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/auditlog"
+	"github.com/neo-stk/neodesk/neodesk-server/console/housekeeping"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // The hourly clean-up with nothing old to delete, in any of its tables or

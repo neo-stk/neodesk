@@ -74,8 +74,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // Prefix starts every token.

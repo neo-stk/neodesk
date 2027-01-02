@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // Browsers an account signed in from, for the notice of a sign-in from a

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
+	"github.com/neo-stk/neodesk/neodesk-server/cluster"
 )
 
 // sharedOIDCPair is two providers, as on two instances of one

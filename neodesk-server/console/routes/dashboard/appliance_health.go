@@ -7,8 +7,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
+	"github.com/neo-stk/neodesk/neodesk-server/console/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console/updater"
 )
 
 // ApplianceHealth summarizes VM appliance self-health for Admin Home.

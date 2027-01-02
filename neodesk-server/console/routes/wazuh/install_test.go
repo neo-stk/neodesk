@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
-	core "github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/routetest"
+	core "github.com/neo-stk/neodesk/neodesk-server/console/wazuh"
 )
 
 // installFleet is the fleet as the route's tests need it: whether the

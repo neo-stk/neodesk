@@ -17,9 +17,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/metrics"
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/metrics"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/wire"
 )
 
 // Config sets up an Agent.

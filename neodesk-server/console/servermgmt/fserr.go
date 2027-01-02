@@ -3,7 +3,7 @@ package servermgmt
 import (
 	"errors"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/uverror"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/uverror"
 )
 
 // fileError is a failed file operation worded as Node worded it:

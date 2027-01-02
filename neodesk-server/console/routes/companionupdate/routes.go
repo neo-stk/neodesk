@@ -9,8 +9,8 @@ package companionupdate
 import (
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/companionupdates"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/companionupdates"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 )
 
 // ClientAPI adds the routes to the client API port, in both modes.

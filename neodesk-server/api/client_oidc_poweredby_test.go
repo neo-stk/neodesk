@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/brandmode"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/poweredby"
-	"github.com/neodeskapp/neodesk/neodesk-server/gate"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
+	"github.com/neo-stk/neodesk/neodesk-server/brandmode"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console/poweredby"
+	"github.com/neo-stk/neodesk/neodesk-server/gate"
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
 )
 
 // The page a browser shows at the end of a desktop client's sign-in

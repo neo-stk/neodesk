@@ -3,7 +3,7 @@ package passwordlinks
 import (
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/brandmail"
 )
 
 // MailFacts are what a link's mail says.

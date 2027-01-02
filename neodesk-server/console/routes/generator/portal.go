@@ -5,11 +5,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
-	gen "github.com/neodeskapp/neodesk/neodesk-server/console/generator"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/branding"
+	gen "github.com/neo-stk/neodesk/neodesk-server/console/generator"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 )
 
 // The public download portal of a bundle: /api/d/{publicId}/... answer

@@ -43,11 +43,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "modernc.org/sqlite"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	serverdb "github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
-	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	serverdb "github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/envvar"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sqliteuri"
+	"github.com/neo-stk/neodesk/neodesk-server/serverzone"
 )
 
 // rustPeer represents a row from the Rust hbbs-patch-v2 database.

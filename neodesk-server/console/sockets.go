@@ -3,15 +3,15 @@ package console
 import (
 	"context"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/cdapproxy"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/meshproxy"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/remotetarget"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/chat"
-	onboardroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/onboard"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/statuspush"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wsrelay"
+	"github.com/neo-stk/neodesk/neodesk-server/console/cdapproxy"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/meshproxy"
+	"github.com/neo-stk/neodesk/neodesk-server/console/remotetarget"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/chat"
+	onboardroutes "github.com/neo-stk/neodesk/neodesk-server/console/routes/onboard"
+	"github.com/neo-stk/neodesk/neodesk-server/console/statuspush"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wsrelay"
 )
 
 // registerSockets adds the websockets, in the order web-nodejs/server.js

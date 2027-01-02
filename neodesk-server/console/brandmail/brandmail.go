@@ -30,8 +30,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/message"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/poweredby"
+	"github.com/neo-stk/neodesk/neodesk-server/console/mail/message"
+	"github.com/neo-stk/neodesk/neodesk-server/console/poweredby"
 )
 
 // DefaultServer is the server's name until an admin gives it another.

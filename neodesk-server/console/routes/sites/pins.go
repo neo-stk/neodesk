@@ -6,12 +6,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/placement"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/sitedata"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/middleware"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/placement"
+	"github.com/neo-stk/neodesk/neodesk-server/console/sitedata"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // pinAnswer is the data after a pin changed: the pinned site, and for a

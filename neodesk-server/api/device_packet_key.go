@@ -8,8 +8,8 @@ import (
 	"encoding/json"
 	"log"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto/devicevault"
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto/hybrid"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto/devicevault"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto/hybrid"
 )
 
 // The hybrid key of a device, which saved sign-ins and device passwords are

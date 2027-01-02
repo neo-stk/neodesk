@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
 )
 
 // AuthorizationRegistry permits exactly one relay pair for a UUID that signal

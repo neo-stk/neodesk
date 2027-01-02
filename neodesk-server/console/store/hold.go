@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
+	"github.com/neo-stk/neodesk/neodesk-server/logging"
 )
 
 // On SQLite the console writes through one connection, and the file has
@@ -19,7 +19,7 @@ import (
 var holdWarnAfter = 5 * time.Second
 
 // storePackage prefixes the functions of this package in a stack.
-const storePackage = "github.com/neodeskapp/neodesk/neodesk-server/console/store."
+const storePackage = "github.com/neo-stk/neodesk/neodesk-server/console/store."
 
 // watchHold starts watching a hold of the write connection; the function
 // it returns ends it. what names the kind of hold (a transaction, a
@@ -60,7 +60,7 @@ func holdCaller(pcs []uintptr) string {
 
 // shortFunction drops the module path: console/routes/devices.(*Store).Save.
 func shortFunction(name string) string {
-	return strings.TrimPrefix(name, "github.com/neodeskapp/neodesk/neodesk-server/")
+	return strings.TrimPrefix(name, "github.com/neo-stk/neodesk/neodesk-server/")
 }
 
 // shortFile keeps the folder and the name of a source file.

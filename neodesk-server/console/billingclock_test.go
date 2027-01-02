@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console/config"
 )
 
 // TestBillingClockChangeIsCanceledThroughTheRestartRoutes saves the clock

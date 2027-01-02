@@ -38,10 +38,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
+	"github.com/neo-stk/neodesk/neodesk-server/console/companionreleases"
+	"github.com/neo-stk/neodesk/neodesk-server/console/safepath"
+	"github.com/neo-stk/neodesk/neodesk-server/console/updater"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/files"
 )
 
 // DefaultRepo is the client fork.

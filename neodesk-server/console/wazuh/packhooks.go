@@ -5,7 +5,7 @@ package wazuh
 import (
 	"context"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/pack"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/pack"
 )
 
 // SetPackSource replaces how the installer builds the pack for a base,

@@ -4,9 +4,9 @@ import (
 	"crypto/ed25519"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto/hybrid"
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto/signedanswer"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto/hybrid"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto/signedanswer"
 )
 
 // SignAnswer signs an answer to a device with the server's key:

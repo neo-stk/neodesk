@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ssrfguard"
 )
 
 // attemptTimeout is how long one address of a host with addresses of both

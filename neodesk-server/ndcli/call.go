@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/textlist"
 )
 
 // buildRequest turns a command and its options into a request. stdin

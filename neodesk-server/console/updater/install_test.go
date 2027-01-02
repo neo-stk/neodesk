@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/backup"
+	"github.com/neo-stk/neodesk/neodesk-server/console/backup"
 )
 
 func installed(t *testing.T, in *install, sha string) *InstallResult {

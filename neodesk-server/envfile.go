@@ -5,7 +5,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
+	"github.com/neo-stk/neodesk/neodesk-server/console/serverinfo"
 )
 
 // loadEnvFile fills the environment from the file NEODESK_ENV_FILE

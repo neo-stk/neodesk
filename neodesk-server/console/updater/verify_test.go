@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-// releasePublicKeyPEM is the release key of neodeskapp/neodesk as
+// releasePublicKeyPEM is the release key of neo-stk/neodesk as
 // the owner gave it (DECISIONS A152).
 const releasePublicKeyPEM = `-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAiwissiXvSjeFFsG8SdKEZq11uAtRLWCrD7Ky1vfY2n4=

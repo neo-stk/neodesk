@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	eventsModule "github.com/neodeskapp/neodesk/neodesk-server/events"
+	eventsModule "github.com/neo-stk/neodesk/neodesk-server/events"
 )
 
 // TestASavedSettingIsAnnouncedToTheOtherInstances: a settings route that

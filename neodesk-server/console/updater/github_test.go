@@ -57,14 +57,14 @@ func TestAPIRedirects(t *testing.T) {
 // A release file must be one of the release found, on github.com.
 func TestDownloadAddress(t *testing.T) {
 	f := newFakeGitHub()
-	f.on("GET https://github.com/neodeskapp/NeoDesk/releases/download/v1.0.0/manifest.json", func(*http.Request) *http.Response {
+	f.on("GET https://github.com/neo-stk/NeoDesk/releases/download/v1.0.0/manifest.json", func(*http.Request) *http.Response {
 		return respond(200, "ok", nil)
 	})
 	g := testClient(f, "")
-	want := releaseFile{owner: "neodeskapp", repo: "NeoDesk", tag: "v1.0.0", name: "manifest.json"}
+	want := releaseFile{owner: "neo-stk", repo: "NeoDesk", tag: "v1.0.0", name: "manifest.json"}
 	for _, address := range []string{
-		"https://github.com/neodeskapp/NeoDesk/releases/download/v1.0.0/manifest.json",
-		"https://GITHUB.com/NEODESKAPP/neodesk/releases/download/v1.0.0/manifest.json",
+		"https://github.com/neo-stk/NeoDesk/releases/download/v1.0.0/manifest.json",
+		"https://GITHUB.com/NEO-STK/neodesk/releases/download/v1.0.0/manifest.json",
 	} {
 		var buf bytes.Buffer
 		if _, err := g.download(context.Background(), address, want, 100, &buf); err != nil && !strings.Contains(err.Error(), "HTTP 404") {
@@ -72,17 +72,17 @@ func TestDownloadAddress(t *testing.T) {
 		}
 	}
 	for _, address := range []string{
-		"http://github.com/neodeskapp/NeoDesk/releases/download/v1.0.0/manifest.json",
-		"https://github.com:444/neodeskapp/NeoDesk/releases/download/v1.0.0/manifest.json",
-		"https://user@github.com/neodeskapp/NeoDesk/releases/download/v1.0.0/manifest.json",
-		"https://evil.example/neodeskapp/NeoDesk/releases/download/v1.0.0/manifest.json",
+		"http://github.com/neo-stk/NeoDesk/releases/download/v1.0.0/manifest.json",
+		"https://github.com:444/neo-stk/NeoDesk/releases/download/v1.0.0/manifest.json",
+		"https://user@github.com/neo-stk/NeoDesk/releases/download/v1.0.0/manifest.json",
+		"https://evil.example/neo-stk/NeoDesk/releases/download/v1.0.0/manifest.json",
 		"https://github.com/other/NeoDesk/releases/download/v1.0.0/manifest.json",
-		"https://github.com/neodeskapp/NeoDesk/releases/download/v0.9.0/manifest.json",
-		"https://github.com/neodeskapp/NeoDesk/releases/download/v1.0.0/manifest.sig",
-		"https://github.com/neodeskapp/NeoDesk/releases/download/v1.0.0/x/../manifest.json",
-		"https://github.com/neodeskapp/NeoDesk/releases/download/v1.0.0/manifest.json?x=1",
-		"https://github.com/neodeskapp/NeoDesk/releases/download/v1.0.0/manifest.json#x",
-		"https://github.com/neodeskapp/NeoDesk/releases/download/v1.0.0%2Fmanifest.json",
+		"https://github.com/neo-stk/NeoDesk/releases/download/v0.9.0/manifest.json",
+		"https://github.com/neo-stk/NeoDesk/releases/download/v1.0.0/manifest.sig",
+		"https://github.com/neo-stk/NeoDesk/releases/download/v1.0.0/x/../manifest.json",
+		"https://github.com/neo-stk/NeoDesk/releases/download/v1.0.0/manifest.json?x=1",
+		"https://github.com/neo-stk/NeoDesk/releases/download/v1.0.0/manifest.json#x",
+		"https://github.com/neo-stk/NeoDesk/releases/download/v1.0.0%2Fmanifest.json",
 		"",
 	} {
 		var buf bytes.Buffer
@@ -94,10 +94,10 @@ func TestDownloadAddress(t *testing.T) {
 		t.Errorf("requests sent for refused addresses: %v", f.requests)
 	}
 	var big bytes.Buffer
-	f.on("GET https://github.com/neodeskapp/NeoDesk/releases/download/v1.0.0/manifest.json", func(*http.Request) *http.Response {
+	f.on("GET https://github.com/neo-stk/NeoDesk/releases/download/v1.0.0/manifest.json", func(*http.Request) *http.Response {
 		return respond(200, strings.Repeat("x", 101), nil)
 	})
-	if _, err := g.download(context.Background(), "https://github.com/neodeskapp/NeoDesk/releases/download/v1.0.0/manifest.json", want, 100, &big); err == nil {
+	if _, err := g.download(context.Background(), "https://github.com/neo-stk/NeoDesk/releases/download/v1.0.0/manifest.json", want, 100, &big); err == nil {
 		t.Error("a file over the limit was taken")
 	}
 }
@@ -163,14 +163,14 @@ func TestVersions(t *testing.T) {
 // A body of unknown length (chunked) is cut at the limit as it streams.
 func TestDownloadLimitWithoutLength(t *testing.T) {
 	f := newFakeGitHub()
-	address := "https://github.com/neodeskapp/NeoDesk/releases/download/v1.0.0/manifest.json"
+	address := "https://github.com/neo-stk/NeoDesk/releases/download/v1.0.0/manifest.json"
 	f.on("GET "+address, func(*http.Request) *http.Response {
 		res := respond(200, strings.Repeat("x", 101), nil)
 		res.ContentLength = -1
 		return res
 	})
 	g := testClient(f, "")
-	want := releaseFile{owner: "neodeskapp", repo: "NeoDesk", tag: "v1.0.0", name: "manifest.json"}
+	want := releaseFile{owner: "neo-stk", repo: "NeoDesk", tag: "v1.0.0", name: "manifest.json"}
 	var buf bytes.Buffer
 	if _, err := g.download(context.Background(), address, want, 100, &buf); err == nil || !strings.Contains(err.Error(), "larger than allowed") {
 		t.Fatalf("error %v", err)

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/billing"
+	"github.com/neo-stk/neodesk/neodesk-server/billing"
 )
 
 // TestBillingCurrencyComesFromTheSettings: a package without a currency

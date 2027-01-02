@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/devicefields"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // A field group's members are judged with every field, its filter is

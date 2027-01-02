@@ -3,8 +3,8 @@ package wazuh
 import (
 	"context"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
+	"github.com/neo-stk/neodesk/neodesk-server/console/auditlog"
+	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
 )
 
 // AuditTypes tells the audit feed which types to queue for server

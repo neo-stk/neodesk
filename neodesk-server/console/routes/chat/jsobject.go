@@ -3,7 +3,7 @@ package chat
 import (
 	"strconv"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 )
 
 // object builds a JavaScript object to write out as JSON.stringify wrote

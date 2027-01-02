@@ -4,7 +4,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/brandmail"
 )
 
 // MailFacts are what the mail says besides Back.

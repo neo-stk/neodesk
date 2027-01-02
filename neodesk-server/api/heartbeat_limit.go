@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/ratelimit"
+	"github.com/neo-stk/neodesk/neodesk-server/ratelimit"
 )
 
 // The client API's heartbeat and sysinfo calls are limited per device and,

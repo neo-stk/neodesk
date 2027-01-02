@@ -3,7 +3,7 @@ package updater
 import (
 	"os"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/files"
 )
 
 // defaultCLICopy is where the Linux installer keeps the command line: a

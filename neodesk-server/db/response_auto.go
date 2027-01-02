@@ -6,7 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/clientaddr"
 )
 
 // The outcomes of an automatic response (ResponseAutoEntry.Outcome).

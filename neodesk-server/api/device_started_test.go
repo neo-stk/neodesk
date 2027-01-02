@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	eventsModule "github.com/neodeskapp/neodesk/neodesk-server/events"
+	eventsModule "github.com/neo-stk/neodesk/neodesk-server/events"
 )
 
 // A signed heartbeat that says the computer started a minute ago puts

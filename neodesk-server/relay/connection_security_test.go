@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/sessiongrant"
+	"github.com/neo-stk/neodesk/neodesk-server/sessiongrant"
 )
 
 func TestConnectionSecurity_SessionGrantRejectsWrongKeyAndDevice(t *testing.T) {

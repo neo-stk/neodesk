@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/hub"
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/internal/fakestore"
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/hub"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/internal/fakestore"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/wire"
 )
 
 // fakeForwarder records the streams the hub hands over and echoes TCP

@@ -4,7 +4,7 @@ import (
 	"net"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
 )
 
 // A test relay listens on loopback only. On every interface, Windows asks

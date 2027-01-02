@@ -2,7 +2,7 @@
 
 package contract_test
 
-import "github.com/neodeskapp/neodesk/neodesk-server/console/contract"
+import "github.com/neo-stk/neodesk/neodesk-server/console/contract"
 
 // Maintenance windows (console/routes/maintenance). These routes came with
 // the Go console; their goldens were recorded from Go (CONTRACT_RECORD_NEW).

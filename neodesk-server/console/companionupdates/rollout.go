@@ -17,9 +17,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/generator"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/companionreleases"
+	"github.com/neo-stk/neodesk/neodesk-server/console/generator"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 const (
@@ -28,7 +28,7 @@ const (
 	rolloutKey = "companion_update_rollout"
 	// approvalKey holds the approval switch in a row of its own, so the
 	// rollout row keeps the bare pins shape a 4.3.1 server still reads
-	// (neodeskapp/neodesk#1239).
+	// (neo-stk/neodesk#1239).
 	approvalKey = "companion_update_require_approval"
 )
 

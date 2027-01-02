@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/clientaddr"
 )
 
 // ForwardedClient is the forwarded entry that names a request's client,

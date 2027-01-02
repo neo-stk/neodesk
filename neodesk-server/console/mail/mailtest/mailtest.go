@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/mail"
 )
 
 // Outbox is a mail.Transport that keeps what it is given.

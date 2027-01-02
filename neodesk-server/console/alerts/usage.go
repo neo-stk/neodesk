@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/alertreading"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/alertreading"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // Usage is what a device's heartbeat says about its load. A value the

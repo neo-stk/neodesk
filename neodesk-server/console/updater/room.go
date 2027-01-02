@@ -5,7 +5,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
+	"github.com/neo-stk/neodesk/neodesk-server/humanize"
 )
 
 // The free space an update from the browser needs, by the rule the

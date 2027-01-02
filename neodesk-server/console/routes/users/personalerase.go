@@ -11,9 +11,9 @@ import (
 	"strconv"
 	"strings"
 
-	serveraudit "github.com/neodeskapp/neodesk/neodesk-server/audit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/chatstore"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	serveraudit "github.com/neo-stk/neodesk/neodesk-server/audit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/chatstore"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // The erasure of an account's personal data: the account goes as a

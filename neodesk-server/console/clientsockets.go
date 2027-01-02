@@ -4,7 +4,7 @@ import (
 	"net"
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ws"
 )
 
 // ClientSockets are the WebSocket endpoints of the ID server and the relay

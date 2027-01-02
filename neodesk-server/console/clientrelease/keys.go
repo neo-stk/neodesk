@@ -1,6 +1,6 @@
 package clientrelease
 
-import "github.com/neodeskapp/neodesk/neodesk-server/console/updater"
+import "github.com/neo-stk/neodesk/neodesk-server/console/updater"
 
 // EnvPublicKey adds keys (a fork's own) to the compiled ones, in the form
 // UPDATE_MANIFEST_PUBLIC_KEY takes: base64 of the raw key, several

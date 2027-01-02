@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ticketsync"
 )
 
 // Kind is the connector kind identifier for Zammad.

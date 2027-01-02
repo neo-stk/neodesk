@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/passkeys/passkeytest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/passkeys/passkeytest"
 )
 
 // The answer to a sign-in from outside the console network restriction:

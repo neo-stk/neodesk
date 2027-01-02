@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sets"
 )
 
 // The stored members of device groups: which devices an account put into

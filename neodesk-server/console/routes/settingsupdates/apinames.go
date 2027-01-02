@@ -3,8 +3,8 @@ package settingsupdates
 import (
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/storedjson"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/storedjson"
 )
 
 // apiNames are the members of the updater's answers by the names the

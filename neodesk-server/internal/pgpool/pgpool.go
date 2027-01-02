@@ -118,7 +118,7 @@ func (noQueryTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.Tra
 }
 func (noQueryTracer) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
-const module = "github.com/neodeskapp/neodesk/neodesk-server/"
+const module = "github.com/neo-stk/neodesk/neodesk-server/"
 
 // waitingCaller names the first function on the stack that is neither the
 // database driver's nor the console's store.

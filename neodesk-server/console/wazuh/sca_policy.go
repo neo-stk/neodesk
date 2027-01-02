@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/policy/unattended"
+	"github.com/neo-stk/neodesk/neodesk-server/policy/unattended"
 )
 
 // The configuration-check (SCA) policy for the NeoDesk client (plan part

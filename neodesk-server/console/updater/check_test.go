@@ -12,7 +12,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/managedconfig"
+	"github.com/neo-stk/neodesk/neodesk-server/console/managedconfig"
 )
 
 // RV19: the switch writes the env file as a save of the managed
@@ -106,7 +106,7 @@ func TestCheckFindsTheRelease(t *testing.T) {
 	}
 	if !got.UpdateAvailable || got.RemoteSHA != newCommit || *got.LocalSHA != oldCommit || got.LocalVersion != "3.5.0" ||
 		got.LatestVersion != "3.6.0" || got.ReleaseTag != "v3.6.0" || got.CommitsBehind != 3 || got.LatestMessage != "NeoDesk 3.6.0" ||
-		got.LatestDate.String() != "2026-11-18T10:00:00.000Z" || got.LatestAuthor != "neodeskapp" || got.DeploymentMode != "native" ||
+		got.LatestDate.String() != "2026-11-18T10:00:00.000Z" || got.LatestAuthor != "neo-stk" || got.DeploymentMode != "native" ||
 		got.UpdateChannel != "stable" || got.GithubBranch != "main" || got.GithubOwner != "neo-stk" || got.GithubRepo != "neodesk" {
 		t.Errorf("check %+v", got)
 	}

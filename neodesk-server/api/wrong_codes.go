@@ -1,6 +1,6 @@
 package api
 
-import "github.com/neodeskapp/neodesk/neodesk-server/db"
+import "github.com/neo-stk/neodesk/neodesk-server/db"
 
 // codeLog keeps the times of an account's wrong two-factor codes in the
 // database, for auth.WrongCodes.

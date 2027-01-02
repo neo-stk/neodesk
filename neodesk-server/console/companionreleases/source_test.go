@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
+	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
 )
 
 func sourceNow() time.Time { return time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC) }

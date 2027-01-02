@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	servercrypto "github.com/neodeskapp/neodesk/neodesk-server/crypto"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/sessiongrant"
+	servercrypto "github.com/neo-stk/neodesk/neodesk-server/crypto"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/sessiongrant"
 )
 
 func TestPassiveDesktopGrantBindsCDAPOperatorAndTarget(t *testing.T) {

@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/backup"
+	"github.com/neo-stk/neodesk/neodesk-server/console/backup"
 )
 
 // startNeeds are the tables without which the server or its console doesn't

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
+	consoleconfig "github.com/neo-stk/neodesk/neodesk-server/console/config"
 )
 
 // TestDataProtectionOnTheComputersPorts: the apps read their Data protection

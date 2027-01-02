@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/embedfs"
+	"github.com/neo-stk/neodesk/neodesk-server/console/embedfs"
 )
 
 func TestRunCopiesABuildAndStampsTheConsoleFiles(t *testing.T) {

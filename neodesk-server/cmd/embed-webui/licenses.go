@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/embedfs"
+	"github.com/neo-stk/neodesk/neodesk-server/console/embedfs"
 )
 
 // platforms are what the releases are built for: which modules a server

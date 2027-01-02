@@ -1,11 +1,11 @@
 package cdap_test
 
 import (
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/rolegrant"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/rolegrant"
 	"net/http"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath/proxytest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapipath/proxytest"
 )
 
 // TestReadingNeedsViewIoTDevices: the gateway's state, its devices, one

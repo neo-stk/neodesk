@@ -3,8 +3,8 @@ package signal
 import (
 	"net"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
-	"github.com/neodeskapp/neodesk/neodesk-server/relay"
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
+	"github.com/neo-stk/neodesk/neodesk-server/relay"
 )
 
 // RelayRoute is the relay a session uses: the address the initiator dials,

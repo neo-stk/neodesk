@@ -1,4 +1,4 @@
-module github.com/neodeskapp/neodesk/neodesk-server
+module github.com/neo-stk/neodesk/neodesk-server
 
 go 1.26.0
 

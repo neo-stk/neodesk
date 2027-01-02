@@ -3,7 +3,7 @@ package billing
 import (
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
+	"github.com/neo-stk/neodesk/neodesk-server/cluster"
 )
 
 // TestARelayPreparedOnOnePodIsTakenOnAnother: signal prepares the relay

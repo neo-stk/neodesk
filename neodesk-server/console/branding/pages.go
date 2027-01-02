@@ -3,7 +3,7 @@ package branding
 import (
 	"strconv"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/gate"
+	"github.com/neo-stk/neodesk/neodesk-server/gate"
 )
 
 // What the sign-in page and the console's bootstrap send of the branding.

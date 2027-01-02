@@ -3,7 +3,7 @@ package netmonitor
 import (
 	"context"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ssrfguard"
 )
 
 // Every check asks console/ssrfguard before anything leaves the server, in
