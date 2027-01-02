@@ -604,7 +604,7 @@ func (s *Service) billStretch(sess *db.BillingSession, a *activeSession, package
 
 // SubmitWorkReport attaches a technician report and closes the session.
 func (s *Service) SubmitWorkReport(sessionID, operatorID, summary, category, ticketRef string) error {
-	summary = trim(summary, 8000)
+	summary = httpx.CutBytes(summary, 8000)
 	if summary == "" {
 		return errors.New("summary required")
 	}
@@ -622,8 +622,8 @@ func (s *Service) SubmitWorkReport(sessionID, operatorID, summary, category, tic
 		SessionID:  sessionID,
 		OperatorID: operatorID,
 		Summary:    summary,
-		Category:   trim(category, 128),
-		TicketRef:  trim(ticketRef, 128),
+		Category:   httpx.CutBytes(category, 128),
+		TicketRef:  httpx.CutBytes(ticketRef, 128),
 	}); err != nil {
 		return err
 	}
@@ -662,11 +662,4 @@ func addSessionUsage(sess *db.BillingSession, a *activeSession, billedMin, inclu
 func roundUpMinutes(seconds, roundMin int) int {
 	mins := float64(seconds) / 60.0
 	return int(math.Ceil(mins/float64(roundMin))) * roundMin
-}
-
-func trim(s string, max int) string {
-	if len(s) <= max {
-		return s
-	}
-	return s[:max]
 }

@@ -413,10 +413,7 @@ func (g *Gateway) handleHelpRequest(ctx context.Context, dc *DeviceConn, msg *Me
 		return
 	}
 
-	message := strings.TrimSpace(payload.Message)
-	if len(message) > 2048 {
-		message = message[:2048]
-	}
+	message := httpx.CutBytes(strings.TrimSpace(payload.Message), 2048)
 
 	hostname := strings.TrimSpace(payload.Hostname)
 	if hostname == "" && dc.Manifest != nil {
@@ -475,9 +472,7 @@ func (g *Gateway) handleChatMessage(ctx context.Context, dc *DeviceConn, msg *Me
 		sendError(ctx, dc.conn, 3009, "empty chat message")
 		return
 	}
-	if len(text) > 4096 {
-		text = text[:4096]
-	}
+	text = httpx.CutBytes(text, 4096)
 	if ok, _ := g.chatMessages.Allow(dc.ID, time.Now()); !ok {
 		sendError(ctx, dc.conn, 4029, "too many chat messages, try again in a minute")
 		return
