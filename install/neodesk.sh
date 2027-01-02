@@ -6966,7 +6966,7 @@ switch_update_channel() {
     )
     local _menu_returns=( main dev 0 )
     menu_choose "Update Channel" "Stable is recommended for production servers"
-    case "${MENU_CHOICE:-main}" in
+    case "${MENU_CHOICE:-0}" in
         0) return ;;
         main)
             write_update_github_branch_to_env "main"
@@ -6976,7 +6976,9 @@ switch_update_channel() {
             write_update_github_branch_to_env "dev"
             ;;
         *)
-            write_update_github_branch_to_env "main"
+            print_warning "Invalid option; the update channel stays $UPDATE_GITHUB_BRANCH"
+            press_enter
+            return
             ;;
     esac
     print_info "The next update (Settings > Backups & updates > Updates in the console, or Update here) installs the channel's release."
