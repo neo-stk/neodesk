@@ -205,6 +205,29 @@ func TestSSLDescribesTheCertificateOfAName(t *testing.T) {
 	}
 }
 
+// A name with letters outside ASCII is looked up, asked for and compared with
+// the certificate under its xn-- form.
+func TestSSLOfAnInternationalName(t *testing.T) {
+	chain := newLiveChain(t)
+	var named string
+	port := chain.serve(t, &tls.Config{GetConfigForClient: func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+		named = hello.ServerName
+		return nil, nil
+	}})
+	s := newSite(t, Options{Now: func() time.Time { return oracleNow }, Network: Network{
+		Lookup: resolving(map[string][]string{"xn--bcher-kva.live.test": {"93.184.216.34"}}),
+		Dial:   dialTo(port),
+		Roots:  chain.roots(),
+	}})
+	status, answer := s.post(s.signIn("admin"), "/api/toolkit/ssl", `{"host":"BÜcher.live.test"}`)
+	if status != 200 || !strings.Contains(answer, `"authorized":true`) {
+		t.Errorf("%d %s", status, answer)
+	}
+	if named != "xn--bcher-kva.live.test" {
+		t.Errorf("the server was asked for %q", named)
+	}
+}
+
 // A name that answers a public address to the guard and loopback to the
 // next lookup does not lead the certificate check to loopback: the check
 // connects to the address the guard checked (BUGS.md SC4).
