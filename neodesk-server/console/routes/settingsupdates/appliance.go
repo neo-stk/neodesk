@@ -122,7 +122,7 @@ func (h *handlers) buildApplianceView(r *http.Request) applianceView {
 			out.Disk = &applianceDiskView{
 				FreeBytes:  free,
 				TotalBytes: total,
-				Status:     diskHealthStatus(free, total),
+				Status:     updater.DiskHealth(free, total),
 			}
 		}
 		out.SSH = h.buildSSHView(dir)
@@ -198,21 +198,6 @@ func (h *handlers) buildOSView(dir string) applianceOSView {
 		view.Status = st
 	}
 	return view
-}
-
-// diskHealthStatus classifies free disk space for the VM appliance.
-func diskHealthStatus(free, total int64) string {
-	const (
-		criticalBytes int64 = 512 << 20
-		lowBytes      int64 = 2 << 30
-	)
-	if free < criticalBytes || (total > 0 && free*100/total < 5) {
-		return "critical"
-	}
-	if free < lowBytes || (total > 0 && free*100/total < 15) {
-		return "low"
-	}
-	return "ok"
 }
 
 // requireApplianceStepUp enforces password/2FA confirmation for sensitive

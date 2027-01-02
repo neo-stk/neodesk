@@ -68,7 +68,7 @@ func (h *handlers) applianceHealth(cfg *config.Config) *ApplianceHealth {
 	if dir != "" {
 		if free, total, _, err := updater.StatFree(dir); err == nil {
 			ah.Disk = &ApplianceDiskHealth{
-				Status:     classifyDisk(free, total),
+				Status:     updater.DiskHealth(free, total),
 				FreeBytes:  free,
 				TotalBytes: total,
 			}
@@ -125,20 +125,6 @@ func (h *handlers) applianceHealth(cfg *config.Config) *ApplianceHealth {
 	}
 
 	return ah
-}
-
-func classifyDisk(free, total int64) string {
-	const (
-		criticalBytes int64 = 512 << 20
-		lowBytes      int64 = 2 << 30
-	)
-	if free < criticalBytes || (total > 0 && free*100/total < 5) {
-		return "critical"
-	}
-	if free < lowBytes || (total > 0 && free*100/total < 15) {
-		return "low"
-	}
-	return "ok"
 }
 
 func inspectTLSCert(certPath string, now time.Time) *ApplianceTLSHealth {
