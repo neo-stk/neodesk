@@ -1683,10 +1683,17 @@ port_listener_pids() {
     ss -ltnpH "sport = :$1" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u
 }
 
+# is_relay_node PID: a relay node of this machine, which is a neodesk-server
+# of its own that a server install leaves running.
+is_relay_node() {
+    [[ "$(tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null)" == "$NODE_INSTALL_DIR/"* ]]
+}
+
 # is_neodesk_process PID: the server, the old Rust servers, or the old
 # Node.js console of this install.
 is_neodesk_process() {
     local comm args
+    ! is_relay_node "$1" || return 1
     comm=$(cat "/proc/$1/comm" 2>/dev/null) || return 1
     args=$(tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null)
     case "$comm" in
@@ -1723,6 +1730,15 @@ kill_processes_holding_ports() {
     return 0
 }
 
+# stale_pids PATTERN: the processes whose command line matches PATTERN,
+# without a relay node
+stale_pids() {
+    local pid
+    for pid in $(pgrep -f "$1" 2>/dev/null || true); do
+        is_relay_node "$pid" || echo "$pid"
+    done
+}
+
 kill_stale_processes() {
     local process_name="$1"
     # The program itself, as the first word of the command line: a process
@@ -1732,7 +1748,7 @@ kill_stale_processes() {
 
     # Find and kill any remaining processes
     local pids
-    pids=$(pgrep -f "$pattern" 2>/dev/null || true)
+    pids=$(stale_pids "$pattern")
 
     if [ -n "$pids" ]; then
         print_warning "Found stale $process_name processes: $pids"
@@ -1744,7 +1760,7 @@ kill_stale_processes() {
         sleep 2
 
         # Force kill if still running
-        pids=$(pgrep -f "$pattern" 2>/dev/null || true)
+        pids=$(stale_pids "$pattern")
         if [ -n "$pids" ]; then
             for pid in $pids; do
                 kill -9 "$pid" 2>/dev/null || true

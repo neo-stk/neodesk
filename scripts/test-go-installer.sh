@@ -423,21 +423,34 @@ test_kill_stale_processes() (
     load
     print_warning() { :; }
     mkdir -p "$TEST_DIR/bin"
-    cp "$(command -v sleep)" "$TEST_DIR/bin/neodesk-server"
-    "$TEST_DIR/bin/neodesk-server" 60 &
+    # A copy of bash runs under any name, one of Ubuntu's sleep does not
+    cp "$(command -v bash)" "$TEST_DIR/bin/neodesk-server"
+    "$TEST_DIR/bin/neodesk-server" -c 'sleep 60; :' &
     local server=$!
     bash -c 'sleep 60; : --binary /dist/neodesk-server-linux-amd64' &
     local installer=$!
+    # A relay node on the same machine is a neodesk-server too
+    NODE_INSTALL_DIR="$TEST_DIR/relay-node"
+    mkdir "$NODE_INSTALL_DIR"
+    cp "$TEST_DIR/bin/neodesk-server" "$NODE_INSTALL_DIR/"
+    "$NODE_INSTALL_DIR/neodesk-server" -c 'sleep 60; :' &
+    local node=$!
     sleep 0.5
+    kill -0 "$server" && kill -0 "$node" || fail "the stand-ins for the server and the relay node don't run"
     kill_stale_processes "neodesk-server"
     if kill -0 "$server" 2>/dev/null; then
-        kill "$server" "$installer" 2>/dev/null || true
+        kill "$server" "$installer" "$node" 2>/dev/null || true
         fail "the stale neodesk-server kept running"
     fi
     if ! kill -0 "$installer" 2>/dev/null; then
         fail "a process that only names neodesk-server in its arguments was killed"
     fi
-    kill "$installer" 2>/dev/null || true
+    kill -0 "$node" 2>/dev/null || { kill "$installer"; fail "the relay node was killed as a stale server"; }
+    if is_neodesk_process "$node"; then
+        kill "$installer" "$node"
+        fail "the relay node counts as a leftover of the server"
+    fi
+    kill "$installer" "$node" 2>/dev/null || true
     wait 2>/dev/null || true
     rm -rf "$TEST_DIR"
 )
