@@ -34,12 +34,14 @@ def load(path: str) -> Any:
 
 def modbus_device(module: Any, config: dict) -> None:
     """Serves the example config's registers: temperature 21.5, humidity
-    45.5 and setpoint 20.0 (scale 0.1), and relay 1 off."""
+    45.5 and setpoint 20.0 (scale 0.1), and relay 1 off; and 70000 as a
+    uint32 at 5."""
     from pymodbus.datastore import ModbusDeviceContext, ModbusSequentialDataBlock, ModbusServerContext
     from pymodbus.server import StartAsyncTcpServer
 
     registers = [0] * 32
     registers[0], registers[1], registers[10] = 215, 455, 200
+    registers[5], registers[6] = 1, 4464
     # A block at 1 holds protocol address 0.
     device = ModbusDeviceContext(
         hr=ModbusSequentialDataBlock(1, registers),

@@ -37,6 +37,13 @@ DATA_FORMATS: dict[str, str] = {
 }
 
 
+def register_count(reg: dict) -> int:
+    """How many registers to read: the map's count, and never fewer than the
+    data type takes (two for int32, uint32 and float32)."""
+    fmt = DATA_FORMATS.get(reg.get("data_type", "uint16"), ">H")
+    return max(reg.get("count") or 1, struct.calcsize(fmt) // 2)
+
+
 def decode_registers(regs: list[int], data_type: str, scale: float, offset: float) -> float:
     """Convert raw register values to a scaled float."""
     fmt = DATA_FORMATS.get(data_type, ">H")
@@ -178,9 +185,9 @@ class ModbusBridge:
             result = await self.client.read_discrete_inputs(addr, count=count, device_id=unit)
             return bool(result.bits[0]) if not result.isError() else None
         elif rtype == "input":
-            result = await self.client.read_input_registers(addr, count=count, device_id=unit)
+            result = await self.client.read_input_registers(addr, count=register_count(reg), device_id=unit)
         else:
-            result = await self.client.read_holding_registers(addr, count=count, device_id=unit)
+            result = await self.client.read_holding_registers(addr, count=register_count(reg), device_id=unit)
 
         if result.isError():
             return None
