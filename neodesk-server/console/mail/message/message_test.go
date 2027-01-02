@@ -820,11 +820,4 @@ func TestHelpers(t *testing.T) {
 	if got := splitQEncoded("aaa=E4=B8=C1=C2=80", 12); !slices.Equal(got, []string{"aaa=E4=B8=C1", "=C2=80"}) {
 		t.Errorf("splitQEncoded in front of 0xC2: %q", got)
 	}
-	units := utf16Units("a\u00fc\U0001F600")
-	if !slices.Equal(units, []uint16{'a', 0xfc, 0xd83d, 0xde00}) || unitsString(units) != "a\u00fc\U0001F600" || utf16Len("a\u00fc\U0001F600") != 4 {
-		t.Errorf("utf16Units: %x", units)
-	}
-	if got := unitsString([]uint16{0xd83d, 'a', 0xde00, 0xd83d}); got != "\ufffda\ufffd\ufffd" {
-		t.Errorf("unitsString of lone surrogates: %q", got)
-	}
 }

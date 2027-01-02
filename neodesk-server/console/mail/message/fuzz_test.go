@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
@@ -40,7 +41,7 @@ func hasASCIIControl(s, allowed string) bool {
 // utf16Len returns the length of a string in UTF-16 code units, which is
 // what the header folding counts.
 func utf16Len(s string) int {
-	return len(utf16Units(s))
+	return len(utf16.Encode([]rune(s)))
 }
 
 // checkHeaders checks the header block of a message and returns the
