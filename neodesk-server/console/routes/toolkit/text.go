@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 	"hash"
 	"io"
@@ -31,7 +32,7 @@ func (h *handlers) text(w http.ResponseWriter, r *http.Request) (string, bool) {
 		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.text_required", nil))
 		return "", false
 	}
-	if utf16Len(text) > maxText {
+	if jsjson.Length(text) > maxText {
 		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.input_too_large", kit.Vars("size", humanize.System(time.UTC).Bytes(maxText))))
 		return "", false
 	}
@@ -149,7 +150,7 @@ func (h *handlers) base64(w http.ResponseWriter, r *http.Request) {
 	decode, back := mode(r)
 	var result string
 	if decode {
-		result = httpx.DecodeUTF8(decodeBase64(units(text)))
+		result = httpx.DecodeUTF8(decodeBase64(jsjson.Units(text)))
 	} else {
 		result = base64.StdEncoding.EncodeToString(utf8Bytes(text))
 	}
@@ -305,7 +306,7 @@ func (h *handlers) jwtDecode(w http.ResponseWriter, r *http.Request) {
 	}
 	var decoded [2]any
 	for i := range decoded {
-		value, err := parseJSON(httpx.DecodeUTF8(decodeBase64(units(parts[i]))))
+		value, err := parseJSON(httpx.DecodeUTF8(decodeBase64(jsjson.Units(parts[i]))))
 		if err != nil {
 			refuse(err.Error())
 			return

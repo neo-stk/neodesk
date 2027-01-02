@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
@@ -165,7 +166,7 @@ func CheckSettings(updates, current any) (problems []Problem) {
 		case urlSettings[key]:
 			checkAddress(key, value)
 		case textLimits[key] > 0:
-			if text, ok := checkText(value); ok && len(units(text)) > textLimits[key] {
+			if text, ok := checkText(value); ok && jsjson.Length(text) > textLimits[key] {
 				refuse(key, RefusedTooLong, "max", strconv.Itoa(textLimits[key]))
 			}
 		case key == "bg_color" || key == "login_bg_color" || key == "agent_bg_color" || key == "rdclient_bg_color" || key == "glass_color":
@@ -198,7 +199,7 @@ func CheckSettings(updates, current any) (problems []Problem) {
 			switch {
 			case !ok:
 				refuse(key, RefusedCustomCSS)
-			case len(units(text)) > 20000:
+			case jsjson.Length(text) > 20000:
 				refuse(key, RefusedCustomCSSLong, "max", "20000")
 			case sanitizeCustomCSS(text) != text:
 				refuse(key, RefusedCustomCSS)
@@ -312,7 +313,7 @@ func checkSlides(value any, refuse func(field, reason string, params ...string),
 			key string
 			max int
 		}{{"title", 120}, {"body", 400}} {
-			if text, _ := checkText(property(item, part.key)); len(units(text)) > part.max {
+			if text, _ := checkText(property(item, part.key)); jsjson.Length(text) > part.max {
 				refuse(field+"."+part.key, RefusedTooLong, "max", strconv.Itoa(part.max))
 			}
 		}

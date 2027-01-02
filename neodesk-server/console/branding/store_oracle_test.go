@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/brandmode"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/gate"
@@ -367,9 +368,9 @@ func profileRows(t testing.TB, ctx context.Context, db *store.DB, skip map[int64
 			}
 		}
 		var storedData any = maskRevision(recordedJSON(data))
-		if len(units(storedData.(string))) > 200 {
+		if len(jsjson.Units(storedData.(string))) > 200 {
 			node := withNodeNames(maskRevision(recordedJSON(data)))
-			storedData = object("len", float64(len(units(node))), "sha256", sha256Hex(node))
+			storedData = object("len", float64(jsjson.Length(node)), "sha256", sha256Hex(node))
 		}
 		out = append(out, object(
 			"id", float64(id), "name", name, "description", description, "is_active", active,

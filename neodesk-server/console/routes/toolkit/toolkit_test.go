@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
 
@@ -705,10 +706,10 @@ func FuzzTextTools(f *testing.F) {
 	f.Fuzz(func(t *testing.T, text string) {
 		// base64: what the standard encoder writes comes back
 		encoded := base64.StdEncoding.EncodeToString([]byte(text))
-		if got := decodeBase64(units(encoded)); !bytes.Equal(got, []byte(text)) {
+		if got := decodeBase64(jsjson.Units(encoded)); !bytes.Equal(got, []byte(text)) {
 			t.Fatalf("base64 of %q decodes to %q", text, got)
 		}
-		raw := decodeBase64(units(text))
+		raw := decodeBase64(jsjson.Units(text))
 		if len(raw) > len(text)*3/4+2 {
 			t.Fatalf("%d bytes out of %d characters of base64", len(raw), len(text))
 		}
