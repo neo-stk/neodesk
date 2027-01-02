@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { ApiError, api, clientMessages, TimeMsOr0, wrapped, type RequestOptions } from './client.ts';
+import { ApiError, api, download, TimeMsOr0, wrapped, type RequestOptions } from './client.ts';
 import { Delivery } from './integrations.ts';
 import { deviceAlerts } from './wazuh-alerts.ts';
 import { deviceState, stateSyncs } from './wazuh-state.ts';
@@ -698,41 +698,14 @@ export const policyProducts = ['neodesk-desktop', 'neodesk-companion', 'neodesk-
 export type PolicySystem = (typeof policySystems)[number];
 export type PolicyProduct = (typeof policyProducts)[number];
 
-/**
- * The NeoDesk client's configuration-check policy of a connection for an
- * agent NeoDesk doesn't manage, as a file: its name from
- * Content-Disposition. Errors arrive as JSON.
- */
-export async function downloadClientPolicy(
+/** The NeoDesk client's configuration-check policy of a connection for an agent NeoDesk doesn't manage, as a file */
+export function downloadClientPolicy(
 	id: string,
 	os: PolicySystem,
 	product: PolicyProduct
 ): Promise<{ blob: Blob; filename: string }> {
 	const query = new URLSearchParams({ os, product });
-	let res: Response;
-	try {
-		res = await fetch(`${connectionPath(id)}/sca-policy?${query}`, { credentials: 'same-origin' });
-	} catch {
-		throw new ApiError(clientMessages.network, 0);
-	}
-	if (!res.ok) {
-		let body: unknown = null;
-		try {
-			body = await res.json();
-		} catch {
-			/* not JSON */
-		}
-		const message =
-			res.status === 403
-				? clientMessages.permission
-				: body && typeof body === 'object' && typeof (body as { error?: unknown }).error === 'string'
-					? (body as { error: string }).error
-					: clientMessages.failed.replace('{status}', String(res.status));
-		throw new ApiError(message, res.status);
-	}
-	const blob = await res.blob();
-	const match = (res.headers.get('Content-Disposition') ?? '').match(/filename="?([^";]+)"?/i);
-	return { blob, filename: match?.[1] || 'neodesk-client.yml' };
+	return download(`${connectionPath(id)}/sca-policy?${query}`, 'neodesk-client.yml');
 }
 
 /* ── Wazuh's active response on a device's agent (routes/wazuh/active_response.go) ── */

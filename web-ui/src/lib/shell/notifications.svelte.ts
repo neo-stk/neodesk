@@ -149,19 +149,12 @@ export interface NotificationView {
 	byMail: boolean;
 }
 
-function looksLikeAddress(part: string): boolean {
-	return /^\d{1,3}(\.\d{1,3}){3}$/.test(part) || /^[0-9a-f]*:[0-9a-f:.]*$/i.test(part);
-}
-
 /** Only console paths: a link from the server never leaves the console or runs script */
 function safeLink(link: string, fallback: string): string {
 	return link.startsWith('/') && !link.startsWith('//') && !link.includes('\\') ? link : fallback;
 }
 
-/**
- * Registration items carry "ID · platform · address" in their message;
- * newer servers also send platform and ip as fields.
- */
+/** What a row shows of an item */
 export function describe(item: Notification): NotificationView {
 	const isRegistration = item.kind === 'registration' || item.id.startsWith('registration:');
 	const deviceId = item.device_id;
@@ -192,19 +185,12 @@ export function describe(item: Notification): NotificationView {
 		};
 	}
 	if (isRegistration) {
-		const parts = item.message
-			.split(' · ')
-			.map((p) => p.trim())
-			.filter(Boolean);
-		if (parts[0] && parts[0] === deviceId) parts.shift();
-		const platform = item.platform || parts.find((p) => !looksLikeAddress(p)) || '';
-		const ip = item.ip || parts.find(looksLikeAddress) || '';
 		return {
 			kind: 'registration',
 			link: safeLink(item.link, '/registrations'),
 			name,
 			deviceId,
-			detail: [platform, ip].filter(Boolean).join(', '),
+			detail: [item.platform, item.ip].filter(Boolean).join(', '),
 			byMail: false
 		};
 	}

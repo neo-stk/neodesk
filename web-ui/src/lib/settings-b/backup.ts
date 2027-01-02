@@ -277,26 +277,18 @@ export function restoreSignsOut(kind: FileKind, picked: ReadonlySet<RestorePart[
 export type NextBackup = { kind: 'unknown' } | { kind: 'off' } | { kind: 'soon' } | { kind: 'at'; at: Date };
 
 /**
- * When the next scheduled backup runs: the time the server names
- * (`serverNext`, which knows a time of day), else counted from the last
- * attempt as a server without that answer does. The server checks once a
- * minute whether one is due, so anything due within a minute is "soon".
+ * When the next scheduled backup runs: the time the server names. It checks
+ * once a minute whether one is due, so anything due within a minute is "soon".
  */
 export function nextBackup(
 	schedule: Schedule | null | undefined,
-	status: ScheduleStatus | null | undefined,
-	now: number = Date.now(),
-	serverNext?: string | null
+	serverNext: string | null | undefined,
+	now: number = Date.now()
 ): NextBackup {
 	if (!schedule) return { kind: 'unknown' };
 	if (!schedule.enabled) return { kind: 'off' };
 	const named = Date.parse(serverNext ?? '');
-	const last = Date.parse(status?.last_attempt_at ?? '');
-	const due = Number.isFinite(named)
-		? named
-		: Number.isFinite(last)
-			? last + (Number(schedule.interval_hours) || 24) * 3600 * 1000
-			: now;
+	const due = Number.isFinite(named) ? named : now;
 	return due <= now + 60 * 1000 ? { kind: 'soon' } : { kind: 'at', at: new Date(due) };
 }
 

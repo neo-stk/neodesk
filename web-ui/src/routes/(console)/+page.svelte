@@ -14,10 +14,9 @@
   account's dashboards.
 
   URL: ?board=<id> (own) or ?board=shared:<id> opens that dashboard.
-  ?activateAgent=1 opens "Pair with code" (enrollment.approve).
 -->
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { untrack } from 'svelte';
 	import type { PageData } from './$types';
 	import { replaceState } from '$app/navigation';
 	import { page } from '$app/state';
@@ -41,7 +40,7 @@
 	import type { WidgetActions } from '#lib/dashboard/widgets/types.ts';
 	import SetupGuide from '#lib/guide/SetupGuide.svelte';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
-	import { onRefresh, setPageTitle } from '#lib/shell/page.svelte.ts';
+	import { onRefresh } from '#lib/shell/page.svelte.ts';
 	import { poll } from '#lib/state/live.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -277,13 +276,6 @@
 		},
 		openBoard: (key) => void openBoard(key)
 	};
-
-	const activateParam = page.url.searchParams.get('activateAgent') === '1';
-	// The tab title and the breadcrumb name the task, as the old server did; the page stays the overview
-	if (activateParam) setPageTitle(t('nav.enter_pairing_code'));
-	onMount(() => {
-		if (activateParam && canApprove) pairOpen = true;
-	});
 
 	/** The address agents type: the client address the values are for */
 	const pairHost = $derived(data.config?.client_server_host || data.host.trim());

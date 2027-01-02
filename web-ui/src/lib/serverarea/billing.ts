@@ -247,11 +247,4 @@ export function filterByDevice<T extends Pick<BillingSession, 'device_id' | 'dev
 	return filterBy(list, q, (x) => `${x.device_id} ${x.device_name}`);
 }
 
-/** Ended sessions read by status (when the full list fails), newest first */
-export function mergeEnded<T extends Pick<BillingSession, 'started_at'>>(
-	lists: readonly (readonly T[])[]
-): T[] {
-	return lists.flat().sort((a, b) => String(b.started_at || '').localeCompare(String(a.started_at || '')));
-}
-
 export const REPORT_CATEGORIES = ['software', 'hardware', 'network', 'account', 'other'] as const;

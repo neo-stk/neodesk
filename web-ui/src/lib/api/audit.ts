@@ -5,7 +5,7 @@
  */
 
 import * as v from 'valibot';
-import { ApiError, api, clientMessages, wrapped } from './client.ts';
+import { api, download, wrapped } from './client.ts';
 import { List } from './lists.ts';
 
 const Str = v.pipe(
@@ -65,35 +65,12 @@ export async function searchAuditLog(
 	return { rows, total, all: out.all ?? total, limited: out.limited };
 }
 
-/**
- * Every entry that matches, as a CSV file. The name comes from
- * Content-Disposition. Errors arrive as JSON.
- */
-export async function exportAuditLog(q: AuditQuery): Promise<{ blob: Blob; filename: string }> {
+/** Every entry that matches, as a CSV file */
+export function exportAuditLog(q: AuditQuery): Promise<{ blob: Blob; filename: string }> {
 	const params = new URLSearchParams();
 	for (const [k, val] of Object.entries(q)) if (val) params.set(k, String(val));
 	const query = params.toString();
-	let res: Response;
-	try {
-		res = await fetch(`/api/settings/audit/export${query ? `?${query}` : ''}`, {
-			credentials: 'same-origin'
-		});
-	} catch {
-		throw new ApiError(clientMessages.network, 0);
-	}
-	if (!res.ok) {
-		let message = clientMessages.failed.replace('{status}', String(res.status));
-		try {
-			const body = (await res.json()) as { error?: unknown };
-			if (typeof body.error === 'string' && body.error) message = body.error;
-		} catch {
-			/* not JSON */
-		}
-		throw new ApiError(res.status === 403 ? clientMessages.permission : message, res.status);
-	}
-	const blob = await res.blob();
-	const match = (res.headers.get('Content-Disposition') ?? '').match(/filename="?([^";]+)"?/i);
-	return { blob, filename: match?.[1] || 'audit-log.csv' };
+	return download(`/api/settings/audit/export${query ? `?${query}` : ''}`, 'audit-log.csv');
 }
 
 /* ── Server events (Go) ── */

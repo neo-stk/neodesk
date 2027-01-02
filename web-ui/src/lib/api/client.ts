@@ -273,6 +273,42 @@ export async function api<S extends v.GenericSchema>(
 	return checked(schema, await request(path, opts), path, opts.method);
 }
 
+/**
+ * A file the server makes, with its name from Content-Disposition
+ * (`fallbackName` when it sends none); a `body` goes as a POST. Errors
+ * arrive as JSON. It is asked for once, and a 401 stays an error on the
+ * page.
+ */
+export async function download(
+	path: string,
+	fallbackName: string,
+	body?: unknown
+): Promise<{ blob: Blob; filename: string }> {
+	const post: RequestInit = {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+		body: JSON.stringify(body)
+	};
+	let res: Response;
+	try {
+		res = await fetch(path, { credentials: 'same-origin', ...(body === undefined ? {} : post) });
+	} catch {
+		throw new ApiError(clientMessages.network, 0);
+	}
+	if (!res.ok) {
+		const data: unknown = await res.json().catch(() => null);
+		const o = (data && typeof data === 'object' ? data : {}) as { error?: unknown; code?: unknown };
+		const said = typeof o.error === 'string' ? o.error : '';
+		const message =
+			res.status === 403
+				? clientMessages.permission
+				: said || clientMessages.failed.replace('{status}', String(res.status));
+		throw new ApiError(message, res.status, { code: typeof o.code === 'string' ? o.code : null, data });
+	}
+	const name = (res.headers.get('Content-Disposition') ?? '').match(/filename="?([^";]+)"?/i)?.[1];
+	return { blob: await res.blob(), filename: name || fallbackName };
+}
+
 /** An answer checked against its schema; one that doesn't fit is an invalid_response error */
 export function checked<S extends v.GenericSchema>(
 	schema: S,

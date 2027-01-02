@@ -1,8 +1,4 @@
-/**
- * Client setup (/keys): the values a RustDesk client needs, the server API
- * key for scripts, and what the connection diagram needs
- * (routes/dashboard.routes.js, routes/keys.routes.js, routes/settings.routes.js).
- */
+/** The server API key for scripts, and the address of the key file (console/routes/keys) */
 
 import * as v from 'valibot';
 import { api } from './client.ts';
@@ -15,7 +11,6 @@ const Text = v.optional(
 	''
 );
 
-/** GET /api/dashboard/client-config: every value, the config string and the QR's text in one answer */
 const ApiKey = v.object({ data: v.object({ key: Text, masked: v.optional(v.boolean(), true) }) });
 
 /** What the server shows when it has no API key file */

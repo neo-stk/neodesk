@@ -277,12 +277,14 @@ describe('rows', () => {
 		expect(describeRow({ ...base, kind: 'help_request' }).kind).toBe('help_request');
 	});
 
-	test('a registration splits its message into platform and address, without dot separators', () => {
+	test('a registration shows its platform and address, without dot separators', () => {
 		const v = describeRow({
 			...base,
 			id: 'registration:lan:1',
 			title: 'pc',
 			device_id: '9001',
+			platform: 'Windows',
+			ip: '10.0.0.5',
 			message: '9001 · Windows · 10.0.0.5'
 		});
 		expect(v).toMatchObject({
