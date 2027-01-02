@@ -205,14 +205,7 @@ func countTickets(ctx context.Context, db *store.DB, assignee jsbind.Value, reac
 // inReach is the condition that keeps the tickets an account reads, with
 // its values; "" for an account that reads all.
 func inReach(reach access.TicketReach) (string, []jsbind.Value) {
-	devices, args := "", []any{}
-	if ids := reach.Scope.IDs(); len(ids) > 0 {
-		devices = "device_id IN (?" + strings.Repeat(", ?", len(ids)-1) + ")"
-		for _, id := range ids {
-			args = append(args, id)
-		}
-	}
-	condition, args := reach.Where(devices, args)
+	condition, args := reachCondition(reach)
 	if condition == "" {
 		return "", nil
 	}
@@ -221,6 +214,19 @@ func inReach(reach access.TicketReach) (string, []jsbind.Value) {
 		values[i] = jsbind.String(arg.(string))
 	}
 	return " AND " + condition, values
+}
+
+// reachCondition is the condition over the tickets table that keeps the
+// tickets an account reads, with its arguments; "" for one that reads all.
+func reachCondition(reach access.TicketReach) (string, []any) {
+	devices, args := "", []any{}
+	if ids := reach.Scope.IDs(); len(ids) > 0 {
+		devices = "device_id IN (?" + strings.Repeat(", ?", len(ids)-1) + ")"
+		for _, id := range ids {
+			args = append(args, id)
+		}
+	}
+	return reach.Where(devices, args)
 }
 
 // newTicket is what a ticket is made from. Empty values have been
