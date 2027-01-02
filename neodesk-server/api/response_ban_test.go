@@ -135,6 +135,29 @@ func TestBanByRuleSparesProxiesAndAdmins(t *testing.T) {
 	}
 }
 
+// No address is banned while the server can't say which ones are its own: a
+// relay node could be among them.
+func TestBanByRuleNeedsTheServersOwnAddresses(t *testing.T) {
+	srv, raw := auditRetryServer(t)
+	bl := security.NewBlocklist()
+	srv.SetBlocklist(bl)
+	ban := func() AutoResult {
+		return srv.BanByRule(AddressBan{IP: "198.51.100.77", Minutes: 30, SourceName: "Ban"})
+	}
+	if _, err := raw.Exec(`ALTER TABLE relay_nodes RENAME TO away`); err != nil {
+		t.Fatal(err)
+	}
+	if got := ban(); got.Outcome != db.ResponseAutoRefused || bl.IsIPBlocked("198.51.100.77") {
+		t.Errorf("without the relay nodes: %+v", got)
+	}
+	if _, err := raw.Exec(`ALTER TABLE away RENAME TO relay_nodes`); err != nil {
+		t.Fatal(err)
+	}
+	if got := ban(); got.Outcome != db.ResponseAutoIssued {
+		t.Errorf("with the relay nodes: %+v", got)
+	}
+}
+
 // An address counts as one a device connected from for a day after the
 // device left it (the probe: a device at an office address an hour ago,
 // at another one now, kept the office address from a ban only while it

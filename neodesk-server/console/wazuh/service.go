@@ -134,7 +134,7 @@ type Service struct {
 	stateCache        stateListCache
 	// arProtected names the API server's protected addresses of a device
 	// (SetARProtected)
-	arProtected atomic.Pointer[func(deviceID string) map[string]string]
+	arProtected atomic.Pointer[func(deviceID string) (map[string]string, error)]
 	// raiser decides on imported alerts (SetAlertRaiser)
 	raiser AlertRaiser
 	// readBackWait replaces the wait between reads of a new registration

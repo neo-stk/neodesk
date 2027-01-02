@@ -27,7 +27,10 @@ func TestProtectedAddressesOfADevice(t *testing.T) {
 	if err := d.srv.db.UpdateRelayNodeState("node-1", "1.0", "10.20.0.5:21117", "203.0.113.40:21117", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	got := d.srv.ProtectedAddresses(d.id)
+	got, err := d.srv.ProtectedAddresses(d.id)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for host, why := range map[string]string{
 		"desk.example.com": "neodesk_server", "id.example.com": "signal_host", "relay.example.com": "relay_host",
 		"203.0.113.40": "relay_node", "10.20.0.5": "relay_node", "198.51.100.23": "device_address", "127.0.0.1": "neodesk_server",
