@@ -642,10 +642,10 @@ func listLog(ctx context.Context, q store.Querier, connID string, limit int) ([]
 	return out, rows.Err()
 }
 
+// clip is a text of the ticket system as the database keeps it: at most n
+// letters, and nothing PostgreSQL refuses in a text, such as bytes that
+// aren't UTF-8 (the conversion replaces them) or a NUL.
 func clip(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n])
+	r := []rune(strings.ReplaceAll(s, "\x00", ""))
+	return string(r[:min(n, len(r))])
 }

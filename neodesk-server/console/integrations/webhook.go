@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
@@ -387,7 +388,8 @@ func (s *Service) send(ctx context.Context, t *Target, deliveryID string, ev Eve
 		return Attempt{Err: cleanError(err), Duration: took, Final: IsBlocked(err)}
 	}
 	defer resp.Body.Close()
-	excerpt, _ := io.ReadAll(io.LimitReader(resp.Body, ExcerptBytes))
+	// A few bytes more, so that clip sees the whole last letter
+	excerpt, _ := io.ReadAll(io.LimitReader(resp.Body, ExcerptBytes+utf8.UTFMax))
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
 	a := Attempt{Status: resp.StatusCode, Excerpt: string(excerpt), Duration: took}
 	switch {
