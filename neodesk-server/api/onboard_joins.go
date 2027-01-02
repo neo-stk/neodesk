@@ -115,8 +115,13 @@ func (s *Server) handleOnboardCode(w http.ResponseWriter, r *http.Request) {
 	s.onboardMu.Lock()
 	defer s.onboardMu.Unlock()
 	j := s.loadOnboardJoins(id)
+	entries, err := s.pairingRecords()
+	if err != nil {
+		onboardStoreFailed(w, err, "find an invite")
+		return
+	}
 	var open *onboardCode
-	for _, entry := range s.pairingRecords() {
+	for _, entry := range entries {
 		if entry.Record.ID == id && entry.Record.Kind == onboardKindJoin {
 			view := onboardView(&entry.Record)
 			open = &view
