@@ -48,7 +48,8 @@ var searchNames = []string{"device_id", "token", "session", "role", "a", "q", ""
 
 // TestNodeTargets compares what the old console made of 6,000 request
 // targets (new URL(req.url, base): the pathname, whether it threw, and
-// searchParams.get) with parseTarget and searchParam.
+// searchParams.get) with parseTarget and searchParam. Node also took
+// targets of another scheme, which are refused now.
 func TestNodeTargets(t *testing.T) {
 	v := loadVectors(t)
 	if len(v.Targets) < 5000 {
@@ -59,6 +60,11 @@ func TestNodeTargets(t *testing.T) {
 		got, ok := parseTarget(c.Target)
 		var problems []string
 		switch {
+		case c.Target == "ws://h/ws/x" || c.Target == "foo://h/ws/device-status" || c.Target == "foo:/ws/x":
+			if ok {
+				problems = append(problems, "a target of another scheme is read")
+			}
+			c.Throws = true
 		case c.Throws && ok:
 			problems = append(problems, "Node threw, Go read path "+got.Path)
 		case !c.Throws && !ok:
@@ -132,8 +138,7 @@ func TestNodeOrigins(t *testing.T) {
 // FuzzParseTarget feeds request targets to the parser: it must not panic,
 // every query value decodes to UTF-8, and a target that starts with a
 // slash (the form a server gets) has a path that starts with one and
-// holds none of the bytes the standard escapes. (A URL of another scheme
-// without "//" has an opaque path, "a:0" has the path "0".)
+// holds none of the bytes the standard escapes.
 func FuzzParseTarget(f *testing.F) {
 	for _, s := range []string{"/ws/device-status", "//h/ws/x", "http://h:1/a?b=c", "/a/../b/%2e%2E/c?x=%FF+%C3", "foo://x/y", "/\\a", "*"} {
 		f.Add(s, "x")

@@ -546,9 +546,9 @@ func percentEncode(b *strings.Builder, c rune, inSet func(rune) bool) {
 	}
 }
 
-// percentDecode turns every %XX into its byte and leaves a % that is not
+// Unescape turns every %XX into its byte and leaves a % that is not
 // followed by two hex digits as it is.
-func percentDecode(s string) []byte {
+func Unescape(s string) []byte {
 	out := make([]byte, 0, len(s))
 	for i := 0; i < len(s); i++ {
 		if s[i] == '%' && i+2 < len(s) && isASCIIHex(rune(s[i+1])) && isASCIIHex(rune(s[i+2])) {
@@ -606,7 +606,7 @@ func parseHost(input string, opaque bool) (string, bool) {
 		}
 		return b.String(), true
 	}
-	decoded := percentDecode(input)
+	decoded := Unescape(input)
 	if !utf8.Valid(decoded) {
 		return "", false
 	}
