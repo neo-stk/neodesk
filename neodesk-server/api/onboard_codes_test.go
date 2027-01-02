@@ -147,8 +147,8 @@ func TestOnboardRoutesAnswerOnlyInProcess(t *testing.T) {
 			t.Errorf("%s from the listener: %d %s", path, rec.Code, rec.Body.String())
 		}
 	}
-	if srv.liveOnboardCount() != 0 {
-		t.Fatal("a listener request made a code")
+	if n, err := srv.liveOnboardCount(); err != nil || n != 0 {
+		t.Fatalf("a listener request made a code: %d %v", n, err)
 	}
 }
 

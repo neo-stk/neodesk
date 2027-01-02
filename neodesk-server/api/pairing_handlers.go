@@ -27,6 +27,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -153,8 +154,8 @@ func (s *Server) storePairingRecordContext(ctx context.Context, hash string, rec
 	return s.db.SetConfigContext(ctx, pairingCodePrefix+hash, string(data))
 }
 
-func (s *Server) deletePairingRecord(hash string) {
-	_ = s.db.DeleteConfig(pairingCodePrefix + hash)
+func (s *Server) deletePairingRecord(hash string) error {
+	return s.db.DeleteConfig(pairingCodePrefix + hash)
 }
 
 type pairingEntry struct {
@@ -162,10 +163,10 @@ type pairingEntry struct {
 	Record pairingRecord
 }
 
-func (s *Server) pairingRecords() []pairingEntry {
+func (s *Server) pairingRecords() ([]pairingEntry, error) {
 	configs, err := s.db.ListConfigByPrefix(pairingCodePrefix)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	out := make([]pairingEntry, 0, len(configs))
 	for _, cfg := range configs {
@@ -175,7 +176,7 @@ func (s *Server) pairingRecords() []pairingEntry {
 		}
 		out = append(out, pairingEntry{Hash: strings.TrimPrefix(cfg.Key, pairingCodePrefix), Record: record})
 	}
-	return out
+	return out, nil
 }
 
 // prunePairingRecords deletes expired/spent codes of every kind and caps the number of
@@ -201,7 +202,11 @@ func (s *Server) prunePairingRecordsContext(ctx context.Context) error {
 	now := time.Now().UTC()
 	var live []pairingEntry
 	var drop []string
-	for _, entry := range s.pairingRecords() {
+	entries, err := s.pairingRecords()
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
 		if pairingRecordDone(entry.Record, now) {
 			drop = append(drop, pairingCodePrefix+entry.Hash)
 			continue
@@ -391,8 +396,13 @@ func (s *Server) handleCreatePairingCode(w http.ResponseWriter, r *http.Request)
 // GET /api/pairing/codes
 func (s *Server) handleListPairingCodes(w http.ResponseWriter, r *http.Request) {
 	s.prunePairingRecords()
+	entries, err := s.pairingRecords()
+	if err != nil {
+		writeInternalError(w, err, "list pairing codes")
+		return
+	}
 	items := make([]map[string]any, 0)
-	for _, entry := range s.pairingRecords() {
+	for _, entry := range entries {
 		if entry.Record.Kind != "" {
 			continue
 		}
@@ -418,15 +428,19 @@ func (s *Server) handleDeletePairingCode(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "id required", http.StatusBadRequest)
 		return
 	}
-	removed := false
-	for _, entry := range s.pairingRecords() {
-		if entry.Record.ID == id && entry.Record.Kind == "" {
-			s.deletePairingRecord(entry.Hash)
-			removed = true
-			break
+	entries, err := s.pairingRecords()
+	if err != nil {
+		writeInternalError(w, err, "find a pairing code to revoke")
+		return
+	}
+	i := slices.IndexFunc(entries, func(e pairingEntry) bool { return e.Record.ID == id && e.Record.Kind == "" })
+	if i >= 0 {
+		if err := s.deletePairingRecord(entries[i].Hash); err != nil {
+			writeInternalError(w, err, "revoke a pairing code")
+			return
 		}
 	}
-	if !removed {
+	if i < 0 {
 		http.Error(w, "pairing code not found", http.StatusNotFound)
 		return
 	}
@@ -460,7 +474,7 @@ func (s *Server) lookupPairingCode(w http.ResponseWriter, code string) *pairingR
 	}
 	expires, err := time.Parse(time.RFC3339, record.ExpiresAt)
 	if err != nil || time.Now().UTC().After(expires) {
-		s.deletePairingRecord(hash)
+		_ = s.deletePairingRecord(hash) // the prune does it otherwise
 		pairingReject(w)
 		return nil
 	}
@@ -518,7 +532,7 @@ func (s *Server) spendPairingUse(hash string) (*pairingRecord, error) {
 		}
 		if spent {
 			if record.UsesLeft == 0 {
-				s.deletePairingRecord(hash)
+				_ = s.deletePairingRecord(hash) // a code without a use left is refused
 			}
 			return &record, nil
 		}

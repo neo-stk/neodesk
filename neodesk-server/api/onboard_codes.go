@@ -215,6 +215,13 @@ func onboardFail(w http.ResponseWriter, status int, code string) {
 	writeJSON(w, status, map[string]any{"success": false, "error": code})
 }
 
+// onboardStoreFailed answers a failure of the database, which the log
+// names after what.
+func onboardStoreFailed(w http.ResponseWriter, err error, what string) {
+	log.Printf("[API] %s failed: %v", what, err)
+	onboardFail(w, http.StatusInternalServerError, "store_failed")
+}
+
 // onboardUnusable is the one answer for a code that is unknown, expired,
 // used up, revoked or of another kind.
 func onboardUnusable(w http.ResponseWriter) {
@@ -249,7 +256,7 @@ func (s *Server) liveOnboardRecord(code string) (string, *pairingRecord) {
 	}
 	expires, err := time.Parse(time.RFC3339, record.ExpiresAt)
 	if err != nil || !s.now().UTC().Before(expires) {
-		s.deletePairingRecord(hash)
+		_ = s.deletePairingRecord(hash) // the prune does it otherwise
 		return "", nil
 	}
 	if record.UsesLeft <= 0 {
@@ -259,16 +266,20 @@ func (s *Server) liveOnboardRecord(code string) (string, *pairingRecord) {
 }
 
 // liveOnboardCount counts the open join and support codes.
-func (s *Server) liveOnboardCount() int {
+func (s *Server) liveOnboardCount() (int, error) {
 	n := 0
 	now := time.Now().UTC()
-	for _, entry := range s.pairingRecords() {
+	entries, err := s.pairingRecords()
+	if err != nil {
+		return 0, err
+	}
+	for _, entry := range entries {
 		// A record the prune couldn't delete yet is no open code
 		if validOnboardKind(entry.Record.Kind) && !pairingRecordDone(entry.Record, now) {
 			n++
 		}
 	}
-	return n
+	return n, nil
 }
 
 // handleOnboardCreate makes a code.
@@ -322,11 +333,15 @@ func (s *Server) handleOnboardCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		// Any other failure of the clean-up is a store error, not a full
 		// list of codes
-		log.Printf("[API] Prune of codes before a new one failed: %v", err)
-		onboardFail(w, http.StatusInternalServerError, "store_failed")
+		onboardStoreFailed(w, err, "prune of codes before a new one")
 		return
 	}
-	if s.liveOnboardCount() >= onboardMaxLive {
+	open, err := s.liveOnboardCount()
+	if err != nil {
+		onboardStoreFailed(w, err, "count the open codes")
+		return
+	}
+	if open >= onboardMaxLive {
 		onboardFail(w, http.StatusConflict, "too_many_codes")
 		return
 	}
@@ -398,8 +413,12 @@ func (s *Server) handleOnboardList(w http.ResponseWriter, r *http.Request) {
 	}
 	s.onboardMu.Lock()
 	s.prunePairingRecords()
-	entries := s.pairingRecords()
+	entries, err := s.pairingRecords()
 	s.onboardMu.Unlock()
+	if err != nil {
+		onboardStoreFailed(w, err, "list the open codes")
+		return
+	}
 	codes := make([]onboardCode, 0)
 	for _, entry := range entries {
 		if entry.Record.Kind == kind {
@@ -416,9 +435,17 @@ func (s *Server) handleOnboardRevoke(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.PathValue("id"))
 	s.onboardMu.Lock()
 	defer s.onboardMu.Unlock()
-	for _, entry := range s.pairingRecords() {
+	entries, err := s.pairingRecords()
+	if err != nil {
+		onboardStoreFailed(w, err, "find a code to revoke")
+		return
+	}
+	for _, entry := range entries {
 		if entry.Record.ID == id && validOnboardKind(entry.Record.Kind) {
-			s.deletePairingRecord(entry.Hash)
+			if err := s.deletePairingRecord(entry.Hash); err != nil {
+				onboardStoreFailed(w, err, "revoke a code")
+				return
+			}
 			_ = s.db.DeleteConfig(onboardJoinsPrefix + id)
 			if s.auditLog != nil {
 				s.auditLog.Log("onboard_code_revoked", s.eventActor(r), id, map[string]string{
