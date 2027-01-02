@@ -15,21 +15,7 @@ import (
 // OfAccount lists the recordings of the sessions the account ran, the
 // oldest first.
 func (s *Service) OfAccount(ctx context.Context, userID int64) ([]*Recording, error) {
-	rows, err := s.db.Query(ctx, `SELECT `+recordingColumns+` FROM recording_recordings
-		WHERE user_id = ? AND `+notDeletingSQL+` ORDER BY started_ms, id`, userID)
-	if err != nil {
-		return nil, fmt.Errorf("recordings: of account %d: %w", userID, err)
-	}
-	defer rows.Close()
-	out := []*Recording{}
-	for rows.Next() {
-		r, err := scanRecording(rows.Scan)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, r)
-	}
-	return out, rows.Err()
+	return s.query(ctx, `WHERE user_id = ? AND `+notDeletingSQL+` ORDER BY started_ms, id`, userID)
 }
 
 // HeldError stops an account's erasure: recordings of its sessions are

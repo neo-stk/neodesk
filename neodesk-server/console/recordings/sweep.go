@@ -146,16 +146,7 @@ func queryRecordings(ctx context.Context, q store.Querier, where string, args ..
 	if err != nil {
 		return nil, fmt.Errorf("recordings: query: %w", err)
 	}
-	defer rows.Close()
-	var out []*Recording
-	for rows.Next() {
-		r, err := scanRecording(rows.Scan)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, r)
-	}
-	return out, rows.Err()
+	return store.All(rows, scanRecording)
 }
 
 func (s *Service) orgs(ctx context.Context) ([]string, error) {
