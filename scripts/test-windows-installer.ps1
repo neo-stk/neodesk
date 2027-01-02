@@ -2999,6 +2999,23 @@ function Test-DiagnosticsAskTheServersAddresses {
     Remove-Item -Recurse -Force $dir
 }
 
+# A build that fails is a failed build, also with the binary of an earlier
+# one in the source folder.
+function Test-FailedBuildIsNoBuild {
+    $dir = New-TestInstall
+    $script:GO_SERVER_SOURCE = Join-Path $dir 'neodesk-server'
+    New-Item -ItemType Directory -Path $script:GO_SERVER_SOURCE, (Join-Path $dir 'web-ui/build') -Force | Out-Null
+    Set-Content -Path (Join-Path $dir 'web-ui/build/index.html') -Value 'x'
+    Set-Content -Path (Join-Path $script:GO_SERVER_SOURCE 'neodesk-server.exe') -Value 'earlier build'
+    function git { $global:LASTEXITCODE = 0 }
+    function go { $global:LASTEXITCODE = $(if ($args[0] -eq 'build') { $script:goCode } else { 0 }) }
+    $script:goCode = 1
+    if (Compile-GoServer 6> $null) { Fail 'a failed go build counts as a build, with the binary of an earlier one' }
+    $script:goCode = 0
+    if (-not (Compile-GoServer 6> $null)) { Fail 'a go build that worked counts as failed' }
+    Remove-Item -Recurse -Force $dir
+}
+
 Test-HeaderAndColours
 Test-MenuColours
 Test-InstallMakesTheWindowsService
@@ -3059,6 +3076,7 @@ Test-HelpDownloadsAndWording
 Test-SelfSignedCertificateFromTheMenu
 Test-ValidationTakesThePortsOfTheSettings
 Test-DiagnosticsAskTheServersAddresses
+Test-FailedBuildIsNoBuild
 if ($script:failures -gt 0) { exit 1 }
 Write-Host 'Windows installer checks passed'
 # The stand-ins set LASTEXITCODE, and a caller such as GitHub's pwsh step

@@ -3615,17 +3615,19 @@ function Compile-GoServer {
             $commit = "$(& git -C (Get-RepoDir) rev-parse HEAD 2>$null)".Trim()
         }
         & go build -trimpath -ldflags="-s -w -X main.Version=$($script:VERSION) -X main.Commit=$commit" -o "neodesk-server.exe" . 2>&1 | ForEach-Object { Write-Host "  $_" }
+        $built = $LASTEXITCODE -eq 0
     } finally {
         Set-Location $currentDir
     }
 
     $outputBinary = Join-Path $script:GO_SERVER_SOURCE "neodesk-server.exe"
-    if (Test-Path $outputBinary) {
+    # The file of an earlier build stays when this one fails
+    if ($built -and (Test-Path $outputBinary)) {
         $size = [math]::Round((Get-Item $outputBinary).Length / 1MB, 2)
         Print-Success "Build successful: neodesk-server.exe ($size MB)"
         return $true
     } else {
-        Print-Error "Build failed - binary not created"
+        Print-Error "Build failed (go's output above)"
         return $false
     }
 }
