@@ -577,7 +577,11 @@ func (s *Server) fleetRunAnswer(deviceID string, commandID int64, status string,
 func (s *Server) sweepStaleFleetRuns() {
 	fleet := s.db.Fleet()
 	stale, err := fleet.ListStaleFleetRuns()
-	if err != nil || len(stale) == 0 {
+	if err != nil {
+		log.Printf("[fleet] read the runs without an answer: %v", err)
+		return
+	}
+	if len(stale) == 0 {
 		return
 	}
 	expired := stale[:0]
@@ -1215,11 +1219,16 @@ func (s *Server) fleetComplianceAnswer(deviceID string, commandID int64, status 
 // for the devices that never had a scan asked for.
 func (s *Server) scheduleFleetScans(now time.Time, onlyNew bool) int {
 	devices, _, err := s.fleetOrgDevices("")
-	if err != nil || len(devices) == 0 {
+	if err != nil {
+		log.Printf("[fleet] read the devices to scan: %v", err)
+		return 0
+	}
+	if len(devices) == 0 {
 		return 0
 	}
 	records, err := s.db.Fleet().ListFleetCompliance(devices)
 	if err != nil {
+		log.Printf("[fleet] read the last scans: %v", err)
 		return 0
 	}
 	queued := 0
@@ -1343,6 +1352,7 @@ func (s *Server) fleetTick(now time.Time) {
 func (s *Server) runDueFleetTasks(now time.Time) {
 	due, err := s.db.Fleet().ListDueFleetTasks(now)
 	if err != nil {
+		log.Printf("[fleet] read the due tasks: %v", err)
 		return
 	}
 	for _, task := range due {

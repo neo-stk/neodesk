@@ -342,6 +342,7 @@ func (s *Server) openTelemetryCommands(deviceID string, results []clientTelemetr
 	}
 	open, err := s.db.OpenTelemetryCommands(deviceID, ids)
 	if err != nil {
+		log.Printf("[api] commands of %s not read, %d results dropped: %v", deviceID, len(ids), err)
 		return nil
 	}
 	return open
@@ -359,6 +360,7 @@ func (s *Server) telemetryCommandsForDevice(deviceID string, whose commandFilter
 	for after := int64(0); len(commands) < telemetryCommandsAtOnce; {
 		found, err := s.db.PendingTelemetryCommandsAfter(deviceID, after, page)
 		if err != nil {
+			log.Printf("[api] commands for %s not read: %v", deviceID, err)
 			return nil
 		}
 		for _, command := range found {

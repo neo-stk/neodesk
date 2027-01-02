@@ -102,7 +102,9 @@ func (s *Server) storeDeviceKeyRequest(req *EnrollmentRequest, ip string) {
 	if err != nil {
 		return
 	}
-	_ = s.db.SetConfig(deviceKeyRequestPrefix+req.DeviceID, string(data))
+	if err := s.db.SetConfig(deviceKeyRequestPrefix+req.DeviceID, string(data)); err != nil {
+		log.Printf("[api] key request of %s not kept, its page won't show it: %v", req.DeviceID, err)
+	}
 }
 
 // loadDeviceKeyRequest is the key request of the device, nil when there is
