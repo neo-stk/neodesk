@@ -488,25 +488,8 @@ var (
 	radixLiteral   = regexp.MustCompile(`^0([xXoObB])([0-9a-fA-F]+)$`)
 )
 
-// EncodeURIComponent escapes s the way JavaScript's encodeURIComponent
-// does: everything except letters, digits and - _ . ! ~ * ' ( ).
-func EncodeURIComponent(s string) string {
-	const upperhex = "0123456789ABCDEF"
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		switch {
-		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9',
-			strings.IndexByte("-_.!~*'()", c) >= 0:
-			b.WriteByte(c)
-		default:
-			b.WriteByte('%')
-			b.WriteByte(upperhex[c>>4])
-			b.WriteByte(upperhex[c&15])
-		}
-	}
-	return b.String()
-}
+// EncodeURIComponent is httpx.EncodeURIComponent.
+func EncodeURIComponent(s string) string { return httpx.EncodeURIComponent(s) }
 
 // queryPair is one key and value of a query string.
 type queryPair struct{ key, value string }

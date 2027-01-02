@@ -2,7 +2,6 @@ package branding
 
 import (
 	"math"
-	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -108,59 +107,8 @@ func caseIgnorable(r rune) bool {
 	return unicode.In(r, unicode.Mn, unicode.Me, unicode.Cf, unicode.Lm, unicode.Sk)
 }
 
-// parseFloat is the global parseFloat: the number at the start of the
-// text, after white space, and NaN when there is none.
-func parseFloat(v any) float64 {
-	s := trimStart(toString(v))
-	i := 0
-	if i < len(s) && (s[i] == '+' || s[i] == '-') {
-		i++
-	}
-	if strings.HasPrefix(s[i:], "Infinity") {
-		if s[0] == '-' {
-			return math.Inf(-1)
-		}
-		return math.Inf(1)
-	}
-	digits := 0
-	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-		i++
-		digits++
-	}
-	if i < len(s) && s[i] == '.' {
-		j := i + 1
-		fraction := 0
-		for j < len(s) && s[j] >= '0' && s[j] <= '9' {
-			j++
-			fraction++
-		}
-		if digits > 0 || fraction > 0 {
-			i = j
-			digits += fraction
-		}
-	}
-	if digits == 0 {
-		return math.NaN()
-	}
-	if i < len(s) && (s[i] == 'e' || s[i] == 'E') {
-		j := i + 1
-		if j < len(s) && (s[j] == '+' || s[j] == '-') {
-			j++
-		}
-		k := j
-		for k < len(s) && s[k] >= '0' && s[k] <= '9' {
-			k++
-		}
-		if k > j {
-			i = k
-		}
-	}
-	f, err := strconv.ParseFloat(s[:i], 64)
-	if err != nil && !math.IsInf(f, 0) {
-		return math.NaN()
-	}
-	return f
-}
+// parseFloat is the global parseFloat of the value as text.
+func parseFloat(v any) float64 { return httpx.ParseFloat(toString(v)) }
 
 // clampNumber reads a number from a setting and keeps it within min and
 // max. ok is false when the setting holds no finite number.
@@ -193,60 +141,14 @@ func encodeURIComponent(s string) string {
 	return b.String()
 }
 
-// DecodeURIComponent is the global function of that name: %XX escapes are
-// decoded, and a % without two hex digits after it, or escaped bytes that
-// are not one well-formed UTF-8 character, fail with the URIError "URI
-// malformed".
+// DecodeURIComponent is the global function of that name: it fails with
+// the URIError "URI malformed" where httpx.DecodeComponent refuses.
 func DecodeURIComponent(s string) (string, error) {
-	malformed := &Error{Name: "URIError", Message: "URI malformed"}
-	escaped := func(i int) (byte, bool) {
-		if i+2 >= len(s) || s[i] != '%' || !httpx.IsHex(s[i+1]) || !httpx.IsHex(s[i+2]) {
-			return 0, false
-		}
-		v, _ := strconv.ParseUint(s[i+1:i+3], 16, 8)
-		return byte(v), true
+	decoded, ok := httpx.DecodeComponent(s)
+	if !ok {
+		return "", &Error{Name: "URIError", Message: "URI malformed"}
 	}
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		if s[i] != '%' {
-			b.WriteByte(s[i])
-			continue
-		}
-		first, ok := escaped(i)
-		if !ok {
-			return "", malformed
-		}
-		i += 2
-		size := 1
-		switch {
-		case first < 0x80:
-		case first&0xE0 == 0xC0:
-			size = 2
-		case first&0xF0 == 0xE0:
-			size = 3
-		case first&0xF8 == 0xF0:
-			size = 4
-		default:
-			return "", malformed
-		}
-		seq := []byte{first}
-		for len(seq) < size {
-			if i+1 >= len(s) {
-				return "", malformed
-			}
-			next, ok := escaped(i + 1)
-			if !ok || next&0xC0 != 0x80 {
-				return "", malformed
-			}
-			seq = append(seq, next)
-			i += 3
-		}
-		if size > 1 && !utf8.Valid(seq) {
-			return "", malformed
-		}
-		b.Write(seq)
-	}
-	return b.String(), nil
+	return decoded, nil
 }
 
 // posixBasename is path.basename on POSIX: the last part of a path, without

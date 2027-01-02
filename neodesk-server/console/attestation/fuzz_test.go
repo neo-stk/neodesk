@@ -4,31 +4,10 @@ import (
 	"context"
 	"strings"
 	"testing"
-	"unicode/utf8"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/branding"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 )
-
-// unitsOf counts UTF-16 units the way JavaScript does, a lone surrogate
-// in WTF-8 as one.
-func unitsOf(s string) int {
-	n := 0
-	for i := 0; i < len(s); {
-		if isSurrogateAt(s, i) {
-			n++
-			i += 3
-			continue
-		}
-		r, size := utf8.DecodeRuneInString(s[i:])
-		if r >= 0x10000 {
-			n += 2
-		} else {
-			n++
-		}
-		i += size
-	}
-	return n
-}
 
 // FuzzSignInBadge feeds stored settings of any text to the sign-in badge.
 // Whatever the settings hold, the badge is null or has a tier, a brand
@@ -57,7 +36,7 @@ func FuzzSignInBadge(f *testing.F) {
 				t.Fatalf("%s = %q", key, text)
 			}
 		}
-		if n := unitsOf(badge.Text("brand")); n > BadgeTitleMax {
+		if n := jsjson.Length(badge.Text("brand")); n > BadgeTitleMax {
 			t.Fatalf("brand of %d units", n)
 		}
 		_ = branding.Stringify(badge)
@@ -95,7 +74,7 @@ func FuzzNormalizeBadgeConfig(f *testing.F) {
 			if i == 0 {
 				limit = BadgeTitleMax
 			}
-			n := unitsOf(text)
+			n := jsjson.Length(text)
 			trimmed := branding.Trim(text)
 			if n > limit || strings.ContainsAny(text, "\x00\x01\x1f\x7f") || !strings.HasPrefix(text, trimmed) ||
 				(trimmed != text && n != limit) {

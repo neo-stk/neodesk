@@ -121,7 +121,7 @@ func parseAccept(header string) []mediaRange {
 					}
 				}
 				if strings.ToLower(key) == "q" {
-					entry.q = parseFloat(value)
+					entry.q = ParseFloat(value)
 					break
 				}
 				if entry.params == nil {
@@ -152,9 +152,9 @@ func splitQuoted(s, sep string) []string {
 
 var floatPrefix = regexp.MustCompile(`^[+-]?(?:Infinity|(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)`)
 
-// parseFloat reads the number a string starts with, as JavaScript's
+// ParseFloat reads the number a string starts with, as JavaScript's
 // parseFloat does; NaN when it starts with none.
-func parseFloat(s string) float64 {
+func ParseFloat(s string) float64 {
 	m := floatPrefix.FindString(strings.TrimLeftFunc(s, IsJSSpace))
 	if m == "" {
 		return math.NaN()

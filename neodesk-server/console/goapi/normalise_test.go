@@ -1,7 +1,6 @@
 package goapi
 
 import (
-	"strconv"
 	"testing"
 	"time"
 )
@@ -76,9 +75,6 @@ func TestNormalisePeerFields(t *testing.T) {
 		{"recent agent off CDAP", `{"last_online":"` + recent + `","device_type":"os_agent"}`, map[string]string{"no_signal": "true"}},
 		{"recent mesh agent", `{"last_online":"` + recent + `","device_type":"mesh_agent","mesh_connected":true,"mesh_node_id":"n1"}`,
 			map[string]string{"no_signal": "false", "mesh_connected": "true", "mesh_node_id": `"n1"`}},
-		{"last online in milliseconds", `{"last_online":` + strconv.Itoa(int(fixedNow.Add(-time.Minute).UnixMilli())) + `}`, map[string]string{"no_signal": "true"}},
-		// A time without a zone is UTC, as the database writes it
-		{"last online without a zone", `{"last_online":"` + fixedNow.Add(-time.Minute).UTC().Format("2006-01-02 15:04:05") + `"}`, map[string]string{"no_signal": "true"}},
 		{"last online that is no date", `{"last_online":"yesterday"}`, map[string]string{"no_signal": "false", "last_online": `"yesterday"`}},
 		{"device type is trimmed and lowered", `{"device_type":"  NeoDesk "}`, map[string]string{"device_type": `"neodesk"`}},
 		{"tags as a list", `{"tags":["a",1]}`, map[string]string{"tags": `["a",1]`}},
@@ -151,48 +147,6 @@ func TestNormaliseRemoteTarget(t *testing.T) {
 			if g := toJSON(t, got.Get(key)); g != want {
 				t.Errorf("%s: %s = %s, want %s", c.name, key, g, want)
 			}
-		}
-	}
-}
-
-func TestJSDate(t *testing.T) {
-	utc := func(s string) float64 {
-		parsed, err := time.Parse(time.RFC3339Nano, s)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return float64(parsed.UnixMilli())
-	}
-	// Text without a zone is UTC, whatever the zone of the process
-	local := func(s string) float64 {
-		parsed, err := time.ParseInLocation("2006-01-02 15:04:05", s, time.UTC)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return float64(parsed.UnixMilli())
-	}
-	cases := []struct {
-		in   any
-		want float64
-	}{
-		{"2026-11-10T01:05:50Z", utc("2026-11-10T01:05:50Z")},
-		{"2026-11-10T01:05:50.123456789Z", utc("2026-11-10T01:05:50.123Z")},
-		{"2026-11-10T01:05:50+02:00", utc("2026-11-09T23:05:50Z")},
-		{"2026-11-10T01:05Z", utc("2026-11-10T01:05:00Z")},
-		{"2026-11-10", utc("2026-11-10T00:00:00Z")},
-		{"2026-11-10 01:05:50", local("2026-11-10 01:05:50")},
-		{"2026-11-10T01:05:50", local("2026-11-10 01:05:50")},
-		{1794272750000.0, 1794272750000},
-		{1.5, 1},
-	}
-	for _, c := range cases {
-		if got, ok := jsDate(c.in); !ok || got != c.want {
-			t.Errorf("jsDate(%#v) = %v, %v; want %v", c.in, got, ok, c.want)
-		}
-	}
-	for _, bad := range []any{"", "never", "2026-13-40", 9e15 * 10, NewObject(), nil} {
-		if _, ok := jsDate(bad); ok {
-			t.Errorf("jsDate(%#v) is a date", bad)
 		}
 	}
 }

@@ -287,27 +287,17 @@ func (s *Service) writeEnv(settings Settings) error {
 	return nil
 }
 
-// RestoreClockSettings writes settings back into the .env file, as a
-// rollback of the restart transaction does. They are the settings the
-// file held before a save, so they go back as they were read, without the
-// checks of a save: a time zone, skew or server name an older console
-// took, or someone wrote by hand, is put back too.
-func (s *Service) RestoreClockSettings(raw any) (Settings, error) {
-	settings, err := s.NormalizeSettings(raw)
-	if err == nil {
-		err = s.writeEnv(settings)
-	}
-	if err != nil {
-		return Settings{}, err
-	}
-	return settings, nil
-}
-
 // Rollback undoes a save for the restart transaction. The descriptor is
 // {"type": "billing-clock", "settings": <the settings before the save>}.
+// They are the settings the file held, so they go back as they were read,
+// without the checks of a save: a time zone, skew or server name an older
+// console took, or someone wrote by hand, is put back too.
 func (s *Service) Rollback(_ context.Context, descriptor *goapi.Object) error {
-	_, err := s.RestoreClockSettings(member(descriptor, "settings"))
-	return err
+	settings, err := s.NormalizeSettings(member(descriptor, "settings"))
+	if err != nil {
+		return err
+	}
+	return s.writeEnv(settings)
 }
 
 // SaveResult is what a save did.
