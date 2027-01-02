@@ -229,8 +229,8 @@ func DeviceIDColumns() map[string]string {
 	return all
 }
 
-// statements collects statements for the columns that are there
-// (sqliteColumns, pgColumns): the console makes some tables only once it ran.
+// statements collects statements for the columns that are there: the console
+// makes some tables only once it ran.
 type statements struct {
 	there columns
 	all   []peerIDStatement
