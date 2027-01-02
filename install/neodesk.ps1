@@ -958,12 +958,16 @@ function Merge-ConsoleEnv {
     return $true
 }
 
+# .env is UTF-8 without a byte order mark. Windows PowerShell 5.1 reads it
+# as the system's code page and writes the mark unless told otherwise, so
+# every read names UTF8 and every write goes through System.IO.File.
+
 # The value the first line setting $Key has in the console's .env, or "".
 function Get-ConsoleEnvValue {
     param([string]$Key)
     $envFile = Join-Path $script:CONSOLE_PATH ".env"
     if (-not (Test-Path $envFile)) { return "" }
-    foreach ($line in Get-Content $envFile) {
+    foreach ($line in Get-Content $envFile -Encoding UTF8) {
         if ($line -match "^$([regex]::Escape($Key))=(.*)$") { return $Matches[1].Trim() }
     }
     return ""
@@ -3615,17 +3619,19 @@ function Compile-GoServer {
             $commit = "$(& git -C (Get-RepoDir) rev-parse HEAD 2>$null)".Trim()
         }
         & go build -trimpath -ldflags="-s -w -X main.Version=$($script:VERSION) -X main.Commit=$commit" -o "neodesk-server.exe" . 2>&1 | ForEach-Object { Write-Host "  $_" }
+        $built = $LASTEXITCODE -eq 0
     } finally {
         Set-Location $currentDir
     }
 
     $outputBinary = Join-Path $script:GO_SERVER_SOURCE "neodesk-server.exe"
-    if (Test-Path $outputBinary) {
+    # The file of an earlier build stays when this one fails
+    if ($built -and (Test-Path $outputBinary)) {
         $size = [math]::Round((Get-Item $outputBinary).Length / 1MB, 2)
         Print-Success "Build successful: neodesk-server.exe ($size MB)"
         return $true
     } else {
-        Print-Error "Build failed - binary not created"
+        Print-Error "Build failed (go's output above)"
         return $false
     }
 }
@@ -4000,9 +4006,9 @@ function Remove-FirstAdminPassword {
     $envFile = Join-Path $script:CONSOLE_PATH ".env"
     foreach ($f in @($envFile) + @(Get-ChildItem -Path $script:CONSOLE_PATH -Filter ".env.pre-go*" -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })) {
         if (-not (Test-Path $f)) { continue }
-        $lines = @(Get-Content $f)
+        $lines = @(Get-Content $f -Encoding UTF8)
         $kept = @($lines | Where-Object { $_ -notmatch '^INIT_ADMIN_PASS=' } | ForEach-Object { if ($_ -match '^DEFAULT_ADMIN_PASSWORD=') { 'DEFAULT_ADMIN_PASSWORD=' } else { $_ } })
-        if (($kept -join "`n") -ne ($lines -join "`n")) { Set-Content -Path $f -Value $kept -Encoding UTF8 }
+        if (($kept -join "`n") -ne ($lines -join "`n")) { [System.IO.File]::WriteAllLines($f, [string[]]$kept) }
     }
 }
 
@@ -4382,7 +4388,7 @@ function Update-EnvForTLS {
     )
     $envFile = Join-Path $script:CONSOLE_PATH ".env"
     if (Test-Path $envFile) {
-        $content = Get-Content $envFile -Raw
+        $content = Get-Content $envFile -Encoding UTF8 -Raw
         $content = $content -replace 'HTTPS_ENABLED=.*', 'HTTPS_ENABLED=true'
         $content = $content -replace 'SSL_CERT_PATH=.*', "SSL_CERT_PATH=$CertPath"
         $content = $content -replace 'SSL_KEY_PATH=.*', "SSL_KEY_PATH=$KeyPath"
@@ -4391,7 +4397,7 @@ function Update-EnvForTLS {
         $content = $content -replace 'NEODESK_API_URL=https://localhost', 'NEODESK_API_URL=http://localhost'
         # Only the Node.js console read NODE_EXTRA_CA_CERTS
         $content = $content -replace '(?m)^NODE_EXTRA_CA_CERTS=.*\r?\n?', ''
-        Set-Content -Path $envFile -Value $content -NoNewline
+        [System.IO.File]::WriteAllText($envFile, $content)
         Print-Info "Updated .env with HTTPS configuration"
     }
 }
@@ -4587,7 +4593,7 @@ function Print-Status {
     if (Test-Path $script:CONSOLE_PATH) {
         $consoleTypeLabel = switch ($script:CONSOLE_TYPE) {
             "go" { " (inside neodesk-server)" }
-            "nodejs" { " (Node.js; Update moves it into neodesk-server)" }
+            "nodejs" { " (Node.js; this installer does not upgrade it)" }
             default { "" }
         }
         Write-Host "  Web Console:  " -NoNewline; Write-Host "[OK]$consoleTypeLabel" -ForegroundColor Green
@@ -4873,7 +4879,7 @@ function Set-ConsoleEnvValue {
     param([string]$Key, [string]$Value)
     $envFile = Join-Path $script:CONSOLE_PATH ".env"
     if (-not (Test-Path $envFile)) { return }
-    $lines = @(Get-Content $envFile -ErrorAction SilentlyContinue)
+    $lines = @(Get-Content $envFile -Encoding UTF8 -ErrorAction SilentlyContinue)
     $found = $false
     $updated = @(foreach ($line in $lines) {
         if ($line -match "^\s*$([regex]::Escape($Key))=") {
@@ -4894,7 +4900,7 @@ function Remove-ConsoleEnvValue {
     $envFile = Join-Path $script:CONSOLE_PATH ".env"
     if (-not (Test-Path $envFile)) { return }
     $pattern = '^\s*(' + (($Keys | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')='
-    $lines = @(Get-Content $envFile -ErrorAction SilentlyContinue)
+    $lines = @(Get-Content $envFile -Encoding UTF8 -ErrorAction SilentlyContinue)
     $kept = @($lines | Where-Object { $_ -notmatch $pattern })
     if ($kept.Count -ne $lines.Count) {
         [System.IO.File]::WriteAllLines($envFile, [string[]]$kept, (New-Object System.Text.UTF8Encoding($false)))
@@ -5206,7 +5212,7 @@ function Read-UpdateGitHubBranchFromEnv {
     if ($script:UPDATE_GITHUB_BRANCH_GIVEN) { return }
     $envFile = Join-Path $script:CONSOLE_PATH ".env"
     if ($script:CONSOLE_PATH -and (Test-Path $envFile)) {
-        $line = Get-Content $envFile -ErrorAction SilentlyContinue |
+        $line = Get-Content $envFile -Encoding UTF8 -ErrorAction SilentlyContinue |
             Where-Object { $_ -match '^\s*UPDATE_GITHUB_BRANCH=' } |
             Select-Object -Last 1
         if ($line -match '^\s*UPDATE_GITHUB_BRANCH=(.+)$') {
@@ -5226,7 +5232,7 @@ function Write-UpdateGitHubBranchToEnv {
     if (-not (Test-Path $envFile)) {
         New-Item -ItemType File -Path $envFile -Force | Out-Null
     }
-    $lines = @(Get-Content $envFile -ErrorAction SilentlyContinue)
+    $lines = @(Get-Content $envFile -Encoding UTF8 -ErrorAction SilentlyContinue)
     $found = $false
     $updated = foreach ($line in $lines) {
         if ($line -match '^\s*UPDATE_GITHUB_BRANCH=') {
@@ -5239,7 +5245,7 @@ function Write-UpdateGitHubBranchToEnv {
     if (-not $found) {
         $updated = @($updated) + "UPDATE_GITHUB_BRANCH=$Branch"
     }
-    Set-Content -Path $envFile -Value $updated -Encoding UTF8
+    [System.IO.File]::WriteAllLines($envFile, [string[]]$updated)
     $script:UPDATE_GITHUB_BRANCH = $Branch
     if ($script:UPDATE_GITHUB_BRANCH_GIVEN) { $script:UPDATE_GITHUB_BRANCH_GIVEN = $Branch }
     $env:UPDATE_GITHUB_BRANCH = $Branch
@@ -5435,18 +5441,12 @@ function Do-Validate {
     Write-Host "Checking ports..." -ForegroundColor White
     Write-Host ""
     
+    $serverProcess = if ($script:SERVER_TYPE -eq "rust") { "hbbs|hbbr" } else { "neodesk-server" }
     $consoleProcess = if (Test-GoOnlyInstall) { "neodesk-server" } else { "node" }
-    $ports = @(
-        @{Port=[int]$script:GO_API_PORT; Desc="Go API"; Expected="neodesk-server"},
-        @{Port=[int]$script:CLIENT_API_PORT; Desc="Client API"; Expected=$consoleProcess},
-        @{Port=21115; Desc="NAT Test"; Expected="hbbs"},
-        @{Port=21116; Desc="ID Server"; Expected="hbbs"},
-        @{Port=21117; Desc="Relay"; Expected="hbbr"},
-        @{Port=[int](Get-ConsoleHttpPort); Desc="Web Console"; Expected=$consoleProcess}
-    )
-    foreach ($p in $ports) {
-        $status = Check-PortStatus -Port $p.Port -Protocol "TCP" -ExpectedService $p.Expected
-        Write-Host "  Port $($p.Port) ($($p.Desc)): " -NoNewline
+    foreach ($p in @(Get-ServerPorts)) {
+        $expected = if ($p.Name -match '^NeoDesk (client API|web console)') { $consoleProcess } else { $serverProcess }
+        $status = Check-PortStatus -Port $p.Port -Protocol $p.Proto -ExpectedService $expected
+        Write-Host "  Port $($p.Port)/$($p.Proto) ($($p.Name)): " -NoNewline
         if ($status.Listening) {
             if ($status.Conflict) {
                 Write-Host "[!] CONFLICT - $($status.ProcessName) (PID $($status.PID))" -ForegroundColor Red
@@ -5468,15 +5468,13 @@ function Do-Validate {
     $firewallProfile = Get-NetFirewallProfile -ErrorAction SilentlyContinue
     $activeProfiles = $firewallProfile | Where-Object { $_.Enabled -eq $true }
     if ($activeProfiles) {
-        # Ports that must be reachable for clients. The panel (3375/5443) is deliberately
-        # absent: it is a local port and exposing it to WAN defeats the reverse-proxy setup.
+        # Ports that must be reachable for clients. The console's are deliberately
+        # absent: exposing them to WAN defeats the reverse-proxy setup.
         # See https://neode.sk/docs/operations/ports.
-        $fwPorts = @(21116, 21117, [int]$script:GO_API_PORT)
         $fwMissing = 0
         $filters = Get-AllowedInboundPortFilters
-        foreach ($fwPort in $fwPorts) {
-            if (-not (Test-PortAllowed -Filters $filters -Port $fwPort -Proto 'TCP')) { $fwMissing++ }
-            if ($fwPort -eq 21116 -and -not (Test-PortAllowed -Filters $filters -Port $fwPort -Proto 'UDP')) { $fwMissing++ }
+        foreach ($p in @(Get-FirewallPorts | Where-Object { $_.Name -notlike 'NeoDesk web console*' })) {
+            if (-not (Test-PortAllowed -Filters $filters -Port $p.Port -Proto $p.Proto)) { $fwMissing++ }
         }
         if ($fwMissing -gt 0) {
             Write-Host "  Firewall: $fwMissing rule(s) missing" -ForegroundColor Yellow
@@ -5708,13 +5706,30 @@ function Get-FirewallPorts {
     if (-not $control) { $control = "21123" }
     if ($control -ne "0") { $ports += @{Port = [int]$control; Proto = "TCP"; Name = "NeoDesk relay node control"} }
     if (Test-BehindProxy) { return $ports }
-    $http = Get-ConsoleEnvValue -Key "CONSOLE_PORT"
-    if (-not $http) { $http = "3375" }
+    $http = Get-ConsoleHttpPort
     if ($http -ne "0") { $ports += @{Port = [int]$http; Proto = "TCP"; Name = "NeoDesk web console"} }
     if ((Get-ConsoleEnvValue -Key "HTTPS_ENABLED") -eq "true") {
         $https = Get-ConsoleEnvValue -Key "HTTPS_PORT"
         if (-not $https) { $https = "5443" }
         $ports += @{Port = [int]$https; Proto = "TCP"; Name = "NeoDesk web console HTTPS"}
+    }
+    return $ports
+}
+
+# The ports neodesk-server listens on: those of the firewall, the console's
+# also when a reverse proxy in front of it is what the firewall lets in, and
+# the API's where it has one of its own. With the console off
+# (CONSOLE_PORT=0) there is no client API port and no HTTPS port.
+function Get-ServerPorts {
+    $ports = @(Get-FirewallPorts)
+    $consolePort = [int](Get-ConsoleHttpPort)
+    if ($consolePort -eq 0) {
+        $ports = @($ports | Where-Object { $_.Name -notmatch '^NeoDesk (client API|web console)' })
+    } elseif (-not ($ports | Where-Object { $_.Port -eq $consolePort })) {
+        $ports += @{Port = $consolePort; Proto = "TCP"; Name = "NeoDesk web console"}
+    }
+    if (-not ($ports | Where-Object { $_.Port -eq [int]$script:GO_API_PORT })) {
+        $ports += @{Port = [int]$script:GO_API_PORT; Proto = "TCP"; Name = "NeoDesk API"}
     }
     return $ports
 }
@@ -5853,6 +5868,20 @@ function Configure-Firewall {
     return ($created -eq $MissingRules.Count)
 }
 
+# The label and whether the address answers. HTTPS is asked with the
+# server's check command, which takes the install's own certificate.
+function Write-AnswerStatus {
+    param([string]$Label, [string]$Url)
+    Write-Host "  $Label" -NoNewline
+    $answer = ""
+    if ($Url -like "https:*") {
+        if ((Invoke-ServerCommand -Arguments @("check", "--api=", "--panel", $Url, "--insecure") 6>$null) -eq 0) { $answer = "OK (HTTPS)" }
+    } else {
+        try { $answer = "OK (HTTP $((Invoke-WebRequest -Uri $Url -TimeoutSec 5 -UseBasicParsing -ErrorAction Stop).StatusCode))" } catch { }
+    }
+    if ($answer) { Write-Host $answer -ForegroundColor Green } else { Write-Host "UNREACHABLE" -ForegroundColor Red }
+}
+
 function Do-Diagnostics {
     Print-Header
     Write-Host "========== DIAGNOSTICS ==========" -ForegroundColor White
@@ -5902,14 +5931,14 @@ conn = sqlite3.connect(db_path)
 cursor = conn.cursor()
 
 try:
-    cursor.execute("SELECT COUNT(*) FROM peer WHERE is_deleted = 0")
+    cursor.execute("SELECT COUNT(*) FROM peers WHERE soft_deleted = 0")
     devices = cursor.fetchone()[0]
     print(f"  Devices: {devices}")
 except:
     print("  Devices: Unable to query")
 
 try:
-    cursor.execute("SELECT COUNT(*) FROM peer WHERE status = 1 AND is_deleted = 0")
+    cursor.execute("SELECT COUNT(*) FROM peers WHERE status = 'ONLINE' AND soft_deleted = 0")
     online = cursor.fetchone()[0]
     print(f"  Online:  {online}")
 except:
@@ -5924,7 +5953,8 @@ except:
 
 conn.close()
 "@
-        $pythonScript | python
+        if (Get-Command python -ErrorAction SilentlyContinue) { $pythonScript | python }
+        else { Write-Host "  Devices: not counted here (needs Python); the console shows them" }
     } else {
         Write-Host "  Database does not exist"
     }
@@ -5934,14 +5964,7 @@ conn.close()
     Write-Host "=== Port Diagnostics ===" -ForegroundColor White
     Write-Host ""
     
-    # The ports of the settings, and the console's also when a reverse proxy
-    # in front of it is what the firewall lets in
-    $portDefs = @(Get-FirewallPorts)
-    $consolePort = [int](Get-ConsoleHttpPort)
-    if ($consolePort -ne 0 -and -not ($portDefs | Where-Object { $_.Port -eq $consolePort })) {
-        $portDefs += @{Port = $consolePort; Proto = "TCP"; Name = "NeoDesk web console"}
-    }
-
+    $portDefs = @(Get-ServerPorts)
     $portIssues = 0
     foreach ($pd in $portDefs) {
         $status = Check-PortStatus -Port $pd.Port -Protocol $pd.Proto -ExpectedService "neodesk-server"
@@ -5984,25 +6007,10 @@ conn.close()
     Write-Host "=== API Connectivity ===" -ForegroundColor White
     Write-Host ""
     
-    $apiUrl = "http://127.0.0.1:$($script:GO_API_PORT)/api/server-info"
-    try {
-        $response = Invoke-WebRequest -Uri $apiUrl -TimeoutSec 5 -UseBasicParsing -ErrorAction Stop
-        Write-Host "  Server API ($($script:GO_API_PORT)): " -NoNewline
-        Write-Host "OK (HTTP $($response.StatusCode))" -ForegroundColor Green
-    } catch {
-        Write-Host "  Server API ($($script:GO_API_PORT)): " -NoNewline
-        Write-Host "UNREACHABLE" -ForegroundColor Red
-    }
-    
-    $consoleUrl = "http://127.0.0.1:$(Get-ConsoleHttpPort)/health"
-    try {
-        $response = Invoke-WebRequest -Uri $consoleUrl -TimeoutSec 5 -UseBasicParsing -ErrorAction Stop
-        Write-Host "  Web Console ($(Get-ConsoleHttpPort)):   " -NoNewline
-        Write-Host "OK (HTTP $($response.StatusCode))" -ForegroundColor Green
-    } catch {
-        Write-Host "  Web Console ($(Get-ConsoleHttpPort)):   " -NoNewline
-        Write-Host "UNREACHABLE" -ForegroundColor Red
-    }
+    Write-AnswerStatus -Label "Server API ($($script:GO_API_PORT)): " -Url "http://127.0.0.1:$($script:GO_API_PORT)/api/health"
+    $consoleUrl = Get-ConsoleHealthUrl
+    if ($consoleUrl) { Write-AnswerStatus -Label "Web Console ($(([uri]$consoleUrl).Port)):   " -Url $consoleUrl }
+    else { Write-Host "  Web Console: off (CONSOLE_PORT=0)" }
     
     # --- Diagnostics sub-menu ---
     Write-Host ""
@@ -6344,30 +6352,24 @@ function Do-RebuildGoServer {
 
     # Step 5: Start services and verify
     Print-Step "[5/5] Starting services..."
-    Start-ServicesWithVerification
-
-    # Verify
-    Start-Sleep -Seconds 3
-    $serverProcess = Get-Process -Name "neodesk-server" -ErrorAction SilentlyContinue
-    if ($serverProcess) {
+    if (Start-ServicesWithVerification) {
         Write-Host ""
         Print-Success "Go server rebuilt and deployed successfully!"
     } else {
-        Print-Error "Service failed to start after rebuild!"
+        Print-Error "The new server does not answer after the rebuild!"
         Write-Host ""
-        Write-Host "Rolling back to previous binary..." -ForegroundColor Yellow
         if (Test-Path $backupPath) {
-            # Stop again
-            Get-Process -Name "neodesk-server" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-            Start-Sleep -Seconds 2
-            Move-OverFile -Path $backupPath -Destination $installedBinary
-            Start-ServicesWithVerification | Out-Null
-            Start-Sleep -Seconds 3
-            $rollbackProcess = Get-Process -Name "neodesk-server" -ErrorAction SilentlyContinue
-            if ($rollbackProcess) {
+            Write-Host "Rolling back to previous binary..." -ForegroundColor Yellow
+            Stop-ServerService
+            $back = $false
+            try { Move-OverFile -Path $backupPath -Destination $installedBinary; $back = $true }
+            catch { Print-Error "The previous binary could not be put back: $(Get-ErrorText $_). It is kept as $backupPath" }
+            if (-not $back) {
+                Start-ServerService
+            } elseif (Start-ServicesWithVerification) {
                 Print-Success "Rollback successful - previous binary restored"
             } else {
-                Print-Error "Rollback also failed. Check event log for details."
+                Print-Error "The previous binary is back but does not answer either. See $(Get-ServerLogPath)"
             }
         } else {
             Print-Error "No backup to rollback to."
@@ -6401,6 +6403,37 @@ function Do-CompileGoOnly {
 # SSL Certificate Configuration
 #===============================================================================
 
+# Makes a new self-signed certificate for these addresses, localhost and
+# 127.0.0.1 in ssl\neodesk.crt and ssl\neodesk.key: PEM files, the only ones
+# the server reads. The server's cert command makes them; a binary without
+# it leaves that to OpenSSL. $false when there is no new pair.
+function New-SelfSignedPair {
+    param([string]$Domain, [string]$ServerIp, [string]$LanIp)
+    $sslDir = Join-Path $script:RUSTDESK_PATH "ssl"
+    $certPath = Join-Path $sslDir "neodesk.crt"
+    $keyPath = Join-Path $sslDir "neodesk.key"
+    New-Item -ItemType Directory -Path $sslDir -Force | Out-Null
+    $hosts = @(@($Domain, $ServerIp, $LanIp) | Where-Object { $_ } | Select-Object -Unique)
+    Print-Step "Generating self-signed certificate..."
+    Print-Info "For: $(($hosts + @('localhost', '127.0.0.1') | Select-Object -Unique) -join ', ')"
+    if (Test-BinaryHasCertCommand) {
+        $code = Invoke-ServerCommand -Arguments (@("cert", "--out", $sslDir, "--force") + @($hosts | ForEach-Object { "--host"; $_ }))
+    } elseif (Get-Command openssl -ErrorAction SilentlyContinue) {
+        $names = @($hosts + @("127.0.0.1", "localhost") | Select-Object -Unique | ForEach-Object { if ($_ -as [ipaddress]) { "IP:$_" } else { "DNS:$_" } }) -join ','
+        $request = @("req", "-x509", "-nodes", "-days", "3650", "-newkey", "rsa:2048", "-keyout", $keyPath, "-out", $certPath, "-subj", "/CN=$($hosts[0])/O=NeoDesk")
+        & openssl @request -addext "subjectAltName=$names" 2>&1 | Out-Null
+        # An older OpenSSL has no -addext
+        if ($LASTEXITCODE -ne 0) { & openssl @request 2>&1 | Out-Null }
+        $code = $LASTEXITCODE
+    } else {
+        Print-Error "This neodesk-server makes no certificates and OpenSSL is missing. Update NeoDesk or install OpenSSL, then try again."
+        $code = 1
+    }
+    if ($code -eq 0 -and (Test-Path $certPath) -and (Test-Path $keyPath)) { return $true }
+    Print-Error "No certificate was made; the settings stay as they are"
+    return $false
+}
+
 function Do-ConfigureSSL {
     Print-Header
     Write-Host "========== SSL CERTIFICATE CONFIGURATION ==========" -ForegroundColor White
@@ -6427,7 +6460,7 @@ function Do-ConfigureSSL {
     $sslChoice = $script:MENU_CHOICE
     if ([string]::IsNullOrEmpty($sslChoice)) { $sslChoice = "3" }
     
-    $envContent = Get-Content $envFile -Raw
+    $envContent = Get-Content $envFile -Encoding UTF8 -Raw
     $sslDir = Join-Path $script:RUSTDESK_PATH "ssl"
     
     switch ($sslChoice) {
@@ -6471,7 +6504,7 @@ function Do-ConfigureSSL {
                 $envContent = $envContent.TrimEnd() + "`nRUSTDESK_API_TLS=true`n"
             }
             
-            Set-Content $envFile -Value $envContent -NoNewline
+            [System.IO.File]::WriteAllText($envFile, $envContent)
             Print-Success "Custom SSL certificate configured"
         }
         "3" {
@@ -6497,54 +6530,9 @@ function Do-ConfigureSSL {
                     Select-Object -First 1 -ExpandProperty IPAddressToString
             }
             
-            # Build SAN list
-            $sanList = "IP:$serverIp,IP:127.0.0.1,DNS:localhost"
-            if ($lanIp -and $lanIp -ne $serverIp) {
-                $sanList = "$sanList,IP:$lanIp"
-            }
-            if ($certDomain) {
-                $sanList = "DNS:$certDomain,$sanList"
-            }
-            
-            $cn = if ($certDomain) { $certDomain } else { $serverIp }
-            
-            Print-Step "Generating self-signed certificate..."
-            Print-Info "SANs: $sanList"
-            
-            # Use openssl if available, otherwise PowerShell
-            $openssl = Get-Command openssl -ErrorAction SilentlyContinue
-            if ($openssl) {
-                $sanArg = "subjectAltName=$sanList"
-                & openssl req -x509 -nodes -days 3650 -newkey rsa:2048 `
-                    -keyout $keyPath -out $certPath `
-                    -subj "/CN=$cn/O=NeoDesk" `
-                    -addext $sanArg 2>&1 | Out-Null
-                    
-                if (-not (Test-Path $certPath)) {
-                    # Fallback for older openssl without -addext
-                    & openssl req -x509 -nodes -days 3650 -newkey rsa:2048 `
-                        -keyout $keyPath -out $certPath `
-                        -subj "/CN=$cn/O=NeoDesk" 2>&1 | Out-Null
-                }
-            } else {
-                # PowerShell self-signed cert
-                $dnsNames = @("localhost")
-                if ($certDomain) { $dnsNames += $certDomain }
-                
-                $cert = New-SelfSignedCertificate -DnsName $dnsNames `
-                    -CertStoreLocation "cert:\LocalMachine\My" `
-                    -NotAfter (Get-Date).AddYears(10) `
-                    -KeyExportPolicy Exportable
-                    
-                # Export as PFX then convert to PEM via openssl if available
-                $pfxPath = Join-Path $sslDir "neodesk.pfx"
-                $certBytes = $cert.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Pfx)
-                [System.IO.File]::WriteAllBytes($pfxPath, $certBytes)
-                
-                Print-Warning "Generated PFX certificate at $pfxPath"
-                Print-Warning "For full PEM support, install OpenSSL for Windows."
-                $certPath = $pfxPath
-                $keyPath = $pfxPath
+            if (-not (New-SelfSignedPair -Domain $certDomain -ServerIp $serverIp -LanIp $lanIp)) {
+                Press-Enter
+                return
             }
             
             $envContent = $envContent -replace 'HTTPS_ENABLED=.*', 'HTTPS_ENABLED=true'
@@ -6564,7 +6552,7 @@ function Do-ConfigureSSL {
                 $envContent = $envContent.TrimEnd() + "`nNODE_EXTRA_CA_CERTS=$certPath`n"
             }
             
-            Set-Content $envFile -Value $envContent -NoNewline
+            [System.IO.File]::WriteAllText($envFile, $envContent)
             
             # Configure Go server with TLS for signal/relay
             Set-ServerTls -CertPath $certPath -KeyPath $keyPath
@@ -6591,7 +6579,7 @@ function Do-ConfigureSSL {
             # Remove TLS args from Go server
             Set-ServerTls
             
-            Set-Content $envFile -Value $envContent -NoNewline
+            [System.IO.File]::WriteAllText($envFile, $envContent)
             Print-Success "SSL disabled. Running in HTTP mode."
         }
         "5" {
@@ -6619,49 +6607,9 @@ function Do-ConfigureSSL {
                 } | Select-Object -First 1).IPAddress
             } catch { }
             
-            # Build comprehensive SAN list
-            $sanList = "IP:$serverIp,IP:127.0.0.1,DNS:localhost"
-            if ($lanIp -and $lanIp -ne $serverIp) {
-                $sanList = "$sanList,IP:$lanIp"
-            }
-            if ($certDomain) {
-                $sanList = "DNS:$certDomain,$sanList"
-            }
-            
-            $cn = if ($certDomain) { $certDomain } else { $serverIp }
-            
-            Print-Step "Generating the certificate..."
-            Print-Info "SANs: $sanList"
-            
-            $openssl = Get-Command openssl -ErrorAction SilentlyContinue
-            if ($openssl) {
-                $sanArg = "subjectAltName=$sanList"
-                & openssl req -x509 -nodes -days 3650 -newkey rsa:4096 `
-                    -keyout $keyPath -out $certPath `
-                    -subj "/CN=$cn/O=NeoDesk" `
-                    -addext $sanArg 2>&1 | Out-Null
-                    
-                if (-not (Test-Path $certPath)) {
-                    & openssl req -x509 -nodes -days 3650 -newkey rsa:4096 `
-                        -keyout $keyPath -out $certPath `
-                        -subj "/CN=$cn/O=NeoDesk" 2>&1 | Out-Null
-                }
-            } else {
-                $dnsNames = @("localhost")
-                if ($certDomain) { $dnsNames += $certDomain }
-                
-                $cert = New-SelfSignedCertificate -DnsName $dnsNames `
-                    -CertStoreLocation "cert:\LocalMachine\My" `
-                    -NotAfter (Get-Date).AddYears(10) `
-                    -KeyExportPolicy Exportable `
-                    -KeyLength 4096
-                    
-                $pfxPath = Join-Path $sslDir "neodesk.pfx"
-                $certBytes = $cert.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Pfx)
-                [System.IO.File]::WriteAllBytes($pfxPath, $certBytes)
-                $certPath = $pfxPath
-                $keyPath = $pfxPath
-                Print-Warning "Generated PFX certificate. Install OpenSSL for PEM format."
+            if (-not (New-SelfSignedPair -Domain $certDomain -ServerIp $serverIp -LanIp $lanIp)) {
+                Press-Enter
+                return
             }
             
             # === Configure Node.js Console for HTTPS ===
@@ -6693,7 +6641,7 @@ function Do-ConfigureSSL {
             $envContent = $envContent -replace 'HBBS_API_URL=https://localhost', 'HBBS_API_URL=http://localhost'
             $envContent = $envContent -replace 'NEODESK_API_URL=https://localhost', 'NEODESK_API_URL=http://localhost'
             
-            Set-Content $envFile -Value $envContent -NoNewline
+            [System.IO.File]::WriteAllText($envFile, $envContent)
             
             # === Configure Go server with TLS for signal + relay only ===
             Set-ServerTls -CertPath $certPath -KeyPath $keyPath
@@ -6701,7 +6649,7 @@ function Do-ConfigureSSL {
             Print-Success "TLS configured"
             Write-Host ""
             Print-Info "Certificate: $certPath"
-            Print-Info "Valid: 10 years (RSA 4096-bit)"
+            Print-Info "Valid: 10 years"
             if ($lanIp -and $lanIp -ne $serverIp) {
                 Print-Info "LAN IP: $lanIp"
             }
@@ -6725,7 +6673,7 @@ function Do-ConfigureSSL {
     # ── Update API URLs in .env when SSL is enabled/disabled ──
     # Go API TLS (--tls-api) is intentionally not enabled by SSL options.
     # RustDesk desktop clients use plain HTTP on :GO_API_PORT or compat :CLIENT_API_PORT.
-    $envContent = Get-Content $envFile -Raw
+    $envContent = Get-Content $envFile -Encoding UTF8 -Raw
     $envContent = $envContent -replace 'HBBS_API_URL=https://localhost', 'HBBS_API_URL=http://localhost'
     $envContent = $envContent -replace 'NEODESK_API_URL=https://localhost', 'NEODESK_API_URL=http://localhost'
     
@@ -6743,7 +6691,13 @@ function Do-ConfigureSSL {
             if ($kept -ne $current) { Set-ServerServiceArguments -Arguments $kept | Out-Null }
         }
         
-        Print-Info "Signal/relay TLS enabled, API stays HTTP (RustDesk client compatibility)"
+        if ($sslChoice -ne "2") {
+            Print-Info "Signal/relay TLS enabled, API stays HTTP (RustDesk client compatibility)"
+        } elseif ("$current" -match '-tls-signal') {
+            Print-Info "The console and the client API use this certificate; signal and relay keep the one they had"
+        } else {
+            Print-Info "The console and the client API use this certificate; signal and relay stay without TLS"
+        }
     } else {
         # === SSL disabled (option 4) — revert API URLs to HTTP ===
         $envContent = $envContent -replace '(?m)^NODE_EXTRA_CA_CERTS=.*\r?\n?', ''
@@ -6753,7 +6707,7 @@ function Do-ConfigureSSL {
         Print-Info "All TLS disabled, API URLs reverted to HTTP"
     }
     
-    Set-Content $envFile -Value $envContent -NoNewline
+    [System.IO.File]::WriteAllText($envFile, $envContent)
     
     Write-Host ""
     if (Confirm-Action "Restart NeoDesk to apply changes?") {
@@ -6822,7 +6776,7 @@ function Do-ToggleProtocol {
 
             # Update .env
             if (Test-Path $envFile) {
-                $content = Get-Content $envFile -Raw
+                $content = Get-Content $envFile -Encoding UTF8 -Raw
                 $content = $content -replace "(?m)^HTTPS_ENABLED=.*$", "HTTPS_ENABLED=false"
                 $content = $content -replace "(?m)^RUSTDESK_API_TLS=.*$", "RUSTDESK_API_TLS=false"
                 $content = $content -replace "(?m)^ALLOW_SELF_SIGNED_CERTS=.*$", "ALLOW_SELF_SIGNED_CERTS=false"
@@ -6831,7 +6785,7 @@ function Do-ToggleProtocol {
                 $content = $content -replace "(?m)^HTTP_REDIRECT_HTTPS=.*$", "HTTP_REDIRECT_HTTPS=false"
                 $content = $content -replace "(?m)^NODE_EXTRA_CA_CERTS=.*`n?", ""
                 $content = $content -replace "(?m)^ENTERPRISE_TLS=.*`n?", ""
-                Set-Content -Path $envFile -Value $content.TrimEnd() -Encoding UTF8
+                [System.IO.File]::WriteAllText($envFile, $content.TrimEnd() + "`r`n")
             }
 
             Clear-TlsSettingsOfService
@@ -6861,23 +6815,11 @@ function Do-ToggleProtocol {
                 Write-Host ""
                 $gen = Read-Host "Generate self-signed certificate now? [Y/n]"
                 if ($gen -ne "n" -and $gen -ne "N") {
-                    if (-not (Test-Path $sslDir)) { New-Item -ItemType Directory -Path $sslDir -Force | Out-Null }
-
-                    $serverIp = try {
-                        (Invoke-WebRequest -Uri "https://api.ipify.org" -TimeoutSec 5 -UseBasicParsing).Content.Trim()
-                    } catch { "127.0.0.1" }
-
-                    & openssl req -x509 -nodes -days 3650 -newkey rsa:4096 `
-                        -keyout $keyFile -out $certFile `
-                        -subj "/CN=$serverIp/O=NeoDesk" 2>$null
-
-                    if (Test-Path $certFile) {
-                        Print-Success "Self-signed certificate generated"
-                    } else {
-                        Print-Error "Failed to generate certificate (is openssl installed?)"
+                    if (-not (New-SelfSignedPair -ServerIp (Get-PublicIP) -LanIp (Get-LocalIP))) {
                         Press-Enter
                         return
                     }
+                    Print-Success "Self-signed certificate generated"
                 } else {
                     Print-Error "Cannot enable HTTPS without certificates"
                     Print-Info "Use option C (SSL config) to set up certificates first"
@@ -6890,7 +6832,7 @@ function Do-ToggleProtocol {
 
             # Update .env
             if (Test-Path $envFile) {
-                $content = Get-Content $envFile -Raw
+                $content = Get-Content $envFile -Encoding UTF8 -Raw
                 $content = $content -replace "(?m)^HTTPS_ENABLED=.*$", "HTTPS_ENABLED=true"
                 $content = $content -replace "(?m)^SSL_CERT_PATH=.*$", "SSL_CERT_PATH=$certFile"
                 $content = $content -replace "(?m)^SSL_KEY_PATH=.*$", "SSL_KEY_PATH=$keyFile"
@@ -6903,7 +6845,7 @@ function Do-ToggleProtocol {
                 } else {
                     $content = $content -replace "(?m)^ALLOW_SELF_SIGNED_CERTS=.*$", "ALLOW_SELF_SIGNED_CERTS=true"
                 }
-                Set-Content -Path $envFile -Value $content.TrimEnd() -Encoding UTF8
+                [System.IO.File]::WriteAllText($envFile, $content.TrimEnd() + "`r`n")
             }
 
             Clear-TlsSettingsOfService

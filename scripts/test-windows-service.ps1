@@ -29,6 +29,17 @@ function Invoke-Installer([string[]]$Arguments) {
     return $LASTEXITCODE
 }
 
+# The script's menu in Windows PowerShell with these answers, one a line:
+# what it writes. The zeros after them leave every menu.
+function Invoke-Menu([string[]]$Answers) {
+    $file = Join-Path $env:TEMP 'neodesk-answers.txt'
+    [IO.File]::WriteAllText($file, ((@($Answers) + @('0') * 20) -join "`r`n"))
+    $out = (& cmd.exe /c "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$installer`" < `"$file`"") -join "`n"
+    Remove-Item $file
+    Write-Host $out
+    return $out
+}
+
 function Get-ServiceConfig { Get-CimInstance -ClassName Win32_Service -Filter "Name='$name'" }
 
 function Wait-Until([scriptblock]$Condition, [int]$Seconds) {
@@ -146,6 +157,34 @@ if ((Get-LogText) -notmatch 'NeoDesk Server') { Fail "the server writes no log t
 $acl = (& icacls (Join-Path $serverDir '.api_key')) -join "`n"
 if ($acl -notmatch "NT SERVICE\\$name" -or $acl -match 'BUILTIN\\Users') { Fail "the API key's ACL: $acl" }
 Test-BackupNow 'after the install'
+
+Step 'Validation and diagnostics find nothing wrong with it'
+$out = Invoke-Menu @('4', '', '8', '0')
+if ($out -notmatch 'INSTALLATION VALIDATION' -or $out -notmatch 'API Connectivity') { Fail 'the menu did not get to the validation and the diagnostics' }
+foreach ($word in 'CONFLICT', 'Not listening', 'rule\(s\) missing', 'Found \d+ ', 'UNREACHABLE') { if ($out -match $word) { Fail "validation or diagnostics of a healthy install say $($Matches[0])" } }
+
+Step 'The dashes of the .env template come through the install and the menu'
+function Test-EnvText([string]$When) {
+    $file = Join-Path $consoleDir '.env'
+    $text = [IO.File]::ReadAllText($file, (New-Object Text.UTF8Encoding($false, $true)))
+    if (-not $text.Contains("sessions $([char]0x2014) passwords")) { Fail "$When .env has lost the dash of its template" }
+    if ([IO.File]::ReadAllBytes($file)[0] -eq 0xEF) { Fail "$When .env starts with a byte order mark" }
+}
+Test-EnvText 'after the install'
+Invoke-Menu @('2', '2', 'main') | Out-Null
+if (-not (@(Get-Content (Join-Path $consoleDir '.env')) -contains 'UPDATE_GITHUB_BRANCH=main')) { Fail 'the menu did not save the update channel' }
+Test-EnvText 'after the change of the update channel'
+
+Step 'A new self-signed certificate from the menu'
+$crt = Join-Path $serverDir 'ssl\neodesk.crt'
+$before = (Get-FileHash $crt).Hash
+$out = Invoke-Menu @('C', '3', 'desk.example.org', 'y', '')
+if ((Get-FileHash $crt).Hash -eq $before) { Fail 'the menu made no new certificate' }
+if (-not (@(Get-Content (Join-Path $consoleDir '.env')) -contains "SSL_CERT_PATH=$crt")) { Fail 'the menu did not give the console the new certificate' }
+if (-not (Wait-Until { & curl.exe -ksf -o NUL --max-time 5 https://127.0.0.1:5443/health; ($LASTEXITCODE -eq 0) -and (Test-ServerAnswers) } 90)) { Fail 'the server does not answer with the new certificate' }
+Test-EnvText 'after the new certificate'
+$extra = @(Get-ExtraRights)
+if ($extra.Count) { Fail "after the new certificate others have rights in the folders: $($extra[0..4] -join ' | ')" }
 
 Step 'A stop of the service stops the server cleanly and it stays stopped'
 $before = (Get-LogText).Length

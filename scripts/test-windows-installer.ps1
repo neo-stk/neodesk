@@ -2856,6 +2856,257 @@ function Test-HelpDownloadsAndWording {
     if ($text -cmatch 'Enterprise' -or $text -match 'C=PL') { Fail 'neodesk.ps1 still says Enterprise or C=PL' }
 }
 
+# A run of the SSL menu with this choice: the text it writes. Nothing is
+# restarted.
+function Invoke-SslMenu([string]$Choice) {
+    function Print-Header { }
+    function Press-Enter { }
+    function Confirm-Action { $false }
+    function Get-PublicIP { '203.0.113.7' }
+    function Get-NetIPAddress { param($AddressFamily) [pscustomobject]@{ IPAddress = '192.168.1.5'; PrefixOrigin = 'Dhcp' } }
+    function Invoke-MenuChoose { param($Title, $Subtitle, $Items, $Returns) $script:MENU_CHOICE = $Choice }
+    return (Do-ConfigureSSL 6>&1 | Out-String -Width 4096)
+}
+function New-SslInstall {
+    $dir = New-TestInstall
+    Use-RealServerBinaryPath
+    Set-Content -Path (Join-Path $script:CONSOLE_PATH '.env') -Value @('HTTPS_ENABLED=false', 'SSL_CERT_PATH=', 'SSL_KEY_PATH=', 'HTTP_REDIRECT_HTTPS=false')
+    $script:fakeService = [pscustomobject]@{ PathName = '"neodesk-server.exe" -mode all'; StartName = 'NT SERVICE\NeoDeskServer'; Environment = @('NEODESK_SUPERVISOR=windows-service') }
+    return $dir
+}
+
+# The self-signed certificates of the SSL menu are PEM files, also without
+# OpenSSL: the server reads nothing else and does not start with another
+# file as its -tls-cert. Without a new pair nothing changes.
+function Test-SelfSignedCertificateFromTheMenu {
+    function Get-Command { param($Name, $ErrorAction) if ($Name -eq 'openssl') { return $null }; Microsoft.PowerShell.Core\Get-Command $Name -ErrorAction SilentlyContinue }
+    function New-SelfSignedCertificate {
+        $cert = [pscustomobject]@{ Thumbprint = 'AB' }
+        $cert | Add-Member -MemberType ScriptMethod -Name Export -Value { [byte[]](1, 2) } -PassThru
+    }
+    function Invoke-ServerCommand {
+        param([string[]]$Arguments)
+        $script:certArgs = $Arguments -join ' '
+        if ($script:certCode -eq 0) { foreach ($name in 'neodesk.crt', 'neodesk.key') { Set-Content -Path (Join-Path $Arguments[2] $name) -Value 'pem' } }
+        return $script:certCode
+    }
+    foreach ($choice in '3', '5') {
+        $dir = New-SslInstall
+        $envFile = Join-Path $script:CONSOLE_PATH '.env'
+        function Test-BinaryHasCertCommand { $true }
+        function Read-Host { param($Prompt) if ($Prompt -like 'Enter domain name*') { 'desk.example.org' } else { '' } }
+        $script:certCode = 0
+        $out = Invoke-SslMenu $choice
+        $crt = Join-Path (Join-Path $script:RUSTDESK_PATH 'ssl') 'neodesk.crt'
+        if ((Get-ConsoleEnvValue -Key 'SSL_CERT_PATH') -ne $crt -or (Get-ConsoleEnvValue -Key 'SSL_KEY_PATH') -notlike '*neodesk.key' -or -not $script:fakeService.PathName.Contains("-tls-cert `"$crt`"")) {
+            Fail "option $choice without OpenSSL: $(Get-Content $envFile) | $($script:fakeService.PathName)"
+        }
+        if ($script:certArgs -notlike 'cert --out * --force --host desk.example.org --host 203.0.113.7 --host 192.168.1.5') { Fail "option $choice asked for: $($script:certArgs)" }
+        if ((Get-ConsoleEnvValue -Key 'RUSTDESK_API_TLS') -ne $(if ($choice -eq '5') { 'true' } else { 'false' })) { Fail "option $choice sets the client API: $(Get-Content $envFile)" }
+
+        # The certificate could not be made, or nothing here makes one: an
+        # earlier pair in the folder does not count as a new one
+        foreach ($case in 'fails', 'missing') {
+            $script:certCode = 1
+            if ($case -eq 'missing') { function Test-BinaryHasCertCommand { $false } }
+            $before = (Get-Content $envFile -Raw) + $script:fakeService.PathName
+            $out = Invoke-SslMenu $choice
+            if (((Get-Content $envFile -Raw) + $script:fakeService.PathName) -ne $before) { Fail "option $choice ($case) changed the settings: $(Get-Content $envFile) | $($script:fakeService.PathName)" }
+            if ($out -match '\[OK\]' -or $out -notmatch 'No certificate was made') { Fail "option $choice ($case) says: $out" }
+        }
+        Remove-Item -Recurse -Force $dir
+    }
+}
+
+# The validation and the diagnostics look at the ports the settings name,
+# and neodesk-server is the program that should hold each: a healthy install
+# has no problem. Another program on one of them is an error. With the
+# console off its ports and the client API's are not expected.
+function Test-ValidationTakesThePortsOfTheSettings {
+    $dir = New-TestInstall
+    Use-RealServerBinaryPath
+    $envFile = Join-Path $script:CONSOLE_PATH '.env'
+    $script:DB_PATH = Join-Path $script:RUSTDESK_PATH 'db_v2.sqlite3'
+    Set-Content -Path (Join-Path $script:RUSTDESK_PATH 'neodesk-server.exe'), $script:DB_PATH, (Join-Path $script:RUSTDESK_PATH 'id_ed25519.pub') -Value 'x'
+    Set-Content -Path $envFile -Value @('API_PORT=21121', 'SIGNAL_PORT=31116', 'RELAY_PORT=31117', 'CONSOLE_PORT=8080', 'CDAP_ENABLED=N', 'TRUST_PROXY=Y')
+    $script:fakeService = [pscustomobject]@{ PathName = '"neodesk-server.exe" -mode all'; Environment = @('NEODESK_SUPERVISOR=windows-service') }
+    $script:holders = @{}
+    foreach ($port in 31114, 31115, 31116, 31117, 21121, 21123, 8080, 21114) { $script:holders[$port] = 'neodesk-server' }
+    function Print-Header { }
+    function Press-Enter { }
+    function Get-Service { param($Name, $ErrorAction) [pscustomobject]@{ Name = $Name; Status = 'Running' } }
+    function Get-NetTCPConnection { param($LocalPort, $State, $ErrorAction) if ($script:holders[$LocalPort]) { [pscustomobject]@{ OwningProcess = $LocalPort } } }
+    function Get-NetUDPEndpoint { param($LocalPort, $ErrorAction) if ($script:holders[$LocalPort]) { [pscustomobject]@{ OwningProcess = $LocalPort } } }
+    function Get-Process { param($Id, $Name, $ErrorAction) if ($Id) { [pscustomobject]@{ ProcessName = $script:holders[$Id] } } }
+    function Get-NetFirewallProfile { param($ErrorAction) [pscustomobject]@{ Name = 'Public'; Enabled = $true } }
+    Configure-Firewall *> $null
+    $out = (Do-Validate 6>&1 | Out-String -Width 4096)
+    if ($out -notmatch 'no problems found') { Fail "the validation of a healthy install: $out" }
+    if ($out -notmatch '31116/UDP') { Fail "the validation does not look at the signal port of .env: $out" }
+    $script:holders[31117] = 'other'
+    $out = (Do-Validate 6>&1 | Out-String -Width 4096)
+    if ($out -notmatch 'CONFLICT - other' -or $out -notmatch 'Found 1 error') { Fail "another program on the relay port: $out" }
+    $script:holders[31117] = 'neodesk-server'
+    $script:fwRules = @($script:fwRules | Where-Object { $_.DisplayName -ne 'NeoDesk - NeoDesk relay' })
+    $out = (Do-Validate 6>&1 | Out-String -Width 4096)
+    if ($out -notmatch '1 rule\(s\) missing') { Fail "the validation misses the closed relay port: $out" }
+    Set-Content -Path $envFile -Value @('CONSOLE_PORT=0', 'HTTPS_ENABLED=true', 'CDAP_ENABLED=N')
+    $got = (Get-ServerPorts | ForEach-Object { "$($_.Port)/$($_.Proto)" }) -join ' '
+    if ($got -ne '21114/TCP 21115/TCP 21116/TCP 21116/UDP 21117/TCP 21123/TCP') { Fail "the ports of a server without its console: $got" }
+    Remove-Item -Recurse -Force $dir
+}
+
+# The diagnostics ask the addresses the server has: the API's health, and
+# the console's over HTTPS when that is on (its HTTP port then only leads
+# there). A console that is off is not called unreachable.
+function Test-DiagnosticsAskTheServersAddresses {
+    $dir = New-TestInstall
+    $script:DB_PATH = Join-Path $dir 'none'
+    $envFile = Join-Path $script:CONSOLE_PATH '.env'
+    Set-Content -Path $envFile -Value @('CONSOLE_PORT=3375')
+    function Print-Header { }
+    function Print-Status { }
+    function Press-Enter { }
+    function Check-FirewallRules { }
+    function Check-PortStatus { param($Port, $Protocol, $ExpectedService) @{ Listening = $true; Conflict = $false; ProcessName = 'neodesk-server'; PID = 1 } }
+    function Invoke-MenuChoose { param($Title, $Subtitle, $Items, $Returns) $script:MENU_CHOICE = '0' }
+    function Get-Process { param($Name, $Id, $ErrorAction) }
+    function Invoke-WebRequest {
+        param($Uri, $TimeoutSec, [switch]$UseBasicParsing, $ErrorAction)
+        if ($Uri -notin $script:answering) { throw 'The remote server returned an error: (404) Not Found.' }
+        [pscustomobject]@{ StatusCode = 200 }
+    }
+    function Invoke-ServerCommand { param([string[]]$Arguments) $script:asked = $Arguments -join ' '; return $script:checkCode }
+    $script:checkCode = 0
+    $script:answering = @('http://127.0.0.1:21114/api/health', 'http://127.0.0.1:3375/health')
+    $out = (Do-Diagnostics 6>&1 | Out-String -Width 4096)
+    if ($out -match 'UNREACHABLE' -or ([regex]::Matches($out, 'OK \(HTTP 200\)')).Count -ne 2) { Fail "the diagnostics of a server that answers: $out" }
+    $script:answering = @()
+    $out = (Do-Diagnostics 6>&1 | Out-String -Width 4096)
+    if (([regex]::Matches($out, 'UNREACHABLE')).Count -ne 2) { Fail "the diagnostics of a server that does not answer: $out" }
+
+    $pem = Join-Path $dir 'x.pem'
+    Set-Content -Path $pem -Value 'x'
+    Set-Content -Path $envFile -Value @('CONSOLE_PORT=3375', 'HTTPS_ENABLED=true', 'HTTPS_PORT=5443', "SSL_CERT_PATH=$pem", "SSL_KEY_PATH=$pem")
+    $out = (Do-Diagnostics 6>&1 | Out-String -Width 4096)
+    if ($out -notmatch 'Web Console \(5443\):\s+OK' -or $script:asked -notmatch '--panel https://127\.0\.0\.1:5443/health --insecure') { Fail "the diagnostics of a console with HTTPS ($($script:asked)): $out" }
+    $script:checkCode = 1
+    $out = (Do-Diagnostics 6>&1 | Out-String -Width 4096)
+    if ($out -notmatch 'Web Console \(5443\):\s+UNREACHABLE') { Fail "the diagnostics of a console whose HTTPS does not answer: $out" }
+    Set-Content -Path $envFile -Value @('CONSOLE_PORT=0')
+    $out = (Do-Diagnostics 6>&1 | Out-String -Width 4096)
+    if ($out -notmatch 'Web Console: off') { Fail "the diagnostics of a server without its console: $out" }
+    Remove-Item -Recurse -Force $dir
+}
+
+# A build that fails is a failed build, also with the binary of an earlier
+# one in the source folder.
+function Test-FailedBuildIsNoBuild {
+    $dir = New-TestInstall
+    $script:GO_SERVER_SOURCE = Join-Path $dir 'neodesk-server'
+    New-Item -ItemType Directory -Path $script:GO_SERVER_SOURCE, (Join-Path $dir 'web-ui/build') -Force | Out-Null
+    Set-Content -Path (Join-Path $dir 'web-ui/build/index.html') -Value 'x'
+    Set-Content -Path (Join-Path $script:GO_SERVER_SOURCE 'neodesk-server.exe') -Value 'earlier build'
+    function git { $global:LASTEXITCODE = 0 }
+    function go { $global:LASTEXITCODE = $(if ($args[0] -eq 'build') { $script:goCode } else { 0 }) }
+    $script:goCode = 1
+    if (Compile-GoServer 6> $null) { Fail 'a failed go build counts as a build, with the binary of an earlier one' }
+    $script:goCode = 0
+    if (-not (Compile-GoServer 6> $null)) { Fail 'a go build that worked counts as failed' }
+    Remove-Item -Recurse -Force $dir
+}
+
+# Rebuild & deploy takes a new server for good only when it answers, not
+# when its process runs. Otherwise the binary from before comes back; when
+# that fails, the menu says so and where the binary is.
+function Test-RebuildThatDoesNotAnswerGoesBack {
+    function Print-Header { }
+    function Press-Enter { }
+    function Start-Sleep { param($Seconds) }
+    function Stop-ServerService { }
+    function Start-ServerService { $script:startedAgain = $true }
+    function Detect-Installation { $script:INSTALL_STATUS = 'complete' }
+    function Confirm-InstallFolders { $true }
+    function Compile-GoServer { $true }
+    function Get-Process { param($Name, $Id, $ErrorAction) [pscustomobject]@{ Name = 'neodesk-server'; Id = 1 } }
+    function Start-ServicesWithVerification {
+        $script:started += , (Get-Content (Join-Path $script:RUSTDESK_PATH 'neodesk-server.exe'))
+        return ($script:started[-1] -in $script:answers)
+    }
+    $moveOverFile = ${function:Move-OverFile}
+    foreach ($case in @(
+            @{ Name = 'a good build'; Answers = @('new'); Left = 'new'; Says = 'deployed successfully' },
+            @{ Name = 'a build that does not answer'; Answers = @('old'); Left = 'old'; Says = 'Rollback successful' },
+            @{ Name = 'neither answers'; Answers = @(); Left = 'old'; Says = 'does not answer either' },
+            @{ Name = 'the way back fails'; Answers = @('old'); Left = 'new'; Says = 'could not be put back'; Locked = $true })) {
+        $dir = New-TestInstall
+        Use-RealServerBinaryPath
+        $exe = Join-Path $script:RUSTDESK_PATH 'neodesk-server.exe'
+        $script:GO_SERVER_SOURCE = Join-Path $dir 'source'
+        New-Item -ItemType Directory -Path $script:GO_SERVER_SOURCE | Out-Null
+        Set-Content -Path $exe -Value 'old'
+        Set-Content -Path (Join-Path $script:GO_SERVER_SOURCE 'neodesk-server.exe') -Value 'new'
+        $script:started = @()
+        $script:startedAgain = $false
+        $script:answers = $case.Answers
+        $script:locked = [bool]$case.Locked
+        function Move-OverFile([string]$Path, [string]$Destination) {
+            if ($script:locked -and $Path -match '\.backup\.\d+_\d+$') { throw 'The file is in use' }
+            & $moveOverFile -Path $Path -Destination $Destination
+        }
+        $out = (Do-RebuildGoServer 6>&1 | Out-String -Width 4096)
+        if ((Get-Content $exe) -ne $case.Left) { Fail "rebuild, $($case.Name): the server is the $(Get-Content $exe) one: $out" }
+        if ($out -notmatch $case.Says) { Fail "rebuild, $($case.Name): $out" }
+        if ($case.Left -ne 'new' -and $out -match 'deployed successfully') { Fail "rebuild, $($case.Name), says it worked: $out" }
+        if ($case.Locked -and ($out -match 'Rollback successful' -or @(Get-ChildItem "$exe.backup.*").Count -ne 1)) { Fail "rebuild, $($case.Name): the binary from before is gone or the rollback said it worked: $out" }
+        if ($case.Locked -and -not $script:startedAgain) { Fail "rebuild, $($case.Name): the server stays stopped" }
+        Remove-Item -Recurse -Force $dir
+    }
+}
+
+# Custom certificate is for the console and the client API. Signal and
+# relay keep what they had, and the menu says so.
+function Test-CustomCertificateIsTheConsoles {
+    $dir = New-SslInstall
+    $pem = Join-Path $dir 'own.pem'
+    Set-Content -Path $pem -Value 'pem'
+    function Read-Host { param($Prompt) if ($Prompt -like 'Path to CA*') { '' } else { $pem } }
+    $out = Invoke-SslMenu '2'
+    if ((Get-ConsoleEnvValue -Key 'SSL_CERT_PATH') -ne $pem) { Fail "the custom certificate is not the console's: $out" }
+    if ($script:fakeService.PathName -match '-tls-' -or $out -notmatch 'stay without TLS') { Fail "signal and relay without TLS ($($script:fakeService.PathName)): $out" }
+    $script:fakeService.PathName += ' -tls-cert "a.crt" -tls-key "a.key" -tls-signal -tls-relay'
+    $before = $script:fakeService.PathName
+    $out = Invoke-SslMenu '2'
+    if ($script:fakeService.PathName -ne $before -or $out -notmatch 'keep the one they had') { Fail "signal and relay with their own certificate ($($script:fakeService.PathName)): $out" }
+    Remove-Item -Recurse -Force $dir
+}
+
+# The switch to HTTPS makes the missing certificate without OpenSSL too;
+# when none can be made, the server stays on HTTP.
+function Test-SwitchToHttpsMakesTheCertificate {
+    function Print-Header { }
+    function Press-Enter { }
+    function Get-PublicIP { '203.0.113.7' }
+    function Get-LocalIP { '192.168.1.5' }
+    function Invoke-MenuChoose { param($Title, $Subtitle, $Items, $Returns) $script:MENU_CHOICE = '2' }
+    function Read-Host { param($Prompt) if ($Prompt -like 'Restart*') { 'n' } else { '' } }
+    function Get-Command { param($Name, $ErrorAction) if ($Name -eq 'openssl') { return $null }; Microsoft.PowerShell.Core\Get-Command $Name -ErrorAction SilentlyContinue }
+    function Test-BinaryHasCertCommand { $true }
+    function Invoke-ServerCommand {
+        param([string[]]$Arguments)
+        if ($script:certCode -eq 0) { foreach ($name in 'neodesk.crt', 'neodesk.key') { Set-Content -Path (Join-Path $Arguments[2] $name) -Value 'pem' } }
+        return $script:certCode
+    }
+    $dir = New-SslInstall
+    $script:certCode = 1
+    $out = (Do-ToggleProtocol 6>&1 | Out-String -Width 4096)
+    if ((Get-ConsoleEnvValue -Key 'HTTPS_ENABLED') -ne 'false' -or $script:fakeService.PathName -match '-tls-' -or $out -notmatch 'No certificate was made') { Fail "the switch to HTTPS without a certificate: $out" }
+    $script:certCode = 0
+    $out = (Do-ToggleProtocol 6>&1 | Out-String -Width 4096)
+    if ((Get-ConsoleEnvValue -Key 'HTTPS_ENABLED') -ne 'true' -or $script:fakeService.PathName -notmatch 'neodesk\.crt" .*-tls-signal') { Fail "the switch to HTTPS without OpenSSL: $out" }
+    Remove-Item -Recurse -Force $dir
+}
+
 Test-HeaderAndColours
 Test-MenuColours
 Test-InstallMakesTheWindowsService
@@ -2913,6 +3164,13 @@ Test-NoRemovalHintAfterAHandOver
 Test-InstallerNamesTheVersionItInstalls
 Test-PostgresPasswordIsNotShown
 Test-HelpDownloadsAndWording
+Test-SelfSignedCertificateFromTheMenu
+Test-ValidationTakesThePortsOfTheSettings
+Test-DiagnosticsAskTheServersAddresses
+Test-FailedBuildIsNoBuild
+Test-RebuildThatDoesNotAnswerGoesBack
+Test-CustomCertificateIsTheConsoles
+Test-SwitchToHttpsMakesTheCertificate
 if ($script:failures -gt 0) { exit 1 }
 Write-Host 'Windows installer checks passed'
 # The stand-ins set LASTEXITCODE, and a caller such as GitHub's pwsh step
