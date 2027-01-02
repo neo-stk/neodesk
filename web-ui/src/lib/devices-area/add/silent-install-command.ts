@@ -52,6 +52,19 @@ export function installCommand(v: SilentInstallValues): string {
 	].join(' ');
 }
 
+/** The PowerShell line that downloads the MSI and installs it */
+export function powershellCommand(downloadUrl: string, v: SilentInstallValues): string {
+	const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`;
+	const args = properties(v).map((p) => quoted(`${p.name}=${msiValue(p.value)}`));
+	// Start-Process joins its arguments with spaces and quotes none of them
+	return [
+		`$m="$env:TEMP\\${MSI_NAME}"`,
+		`Invoke-WebRequest -UseBasicParsing ${quoted(downloadUrl)} -OutFile $m`,
+		`Start-Process msiexec.exe -Wait -ArgumentList ${["'/i'", `('"' + $m + '"')`, "'/qn'", ...args].join(', ')}`,
+		'Remove-Item $m -Force'
+	].join('; ');
+}
+
 /** A token as the server takes one: 16 to 128 letters, digits, - and _ */
 export function tokenLooksRight(token: string): boolean {
 	return /^[A-Za-z0-9_-]{16,128}$/.test(token.trim());

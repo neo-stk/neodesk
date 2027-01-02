@@ -73,9 +73,8 @@
 	import { folderOptions as placeFolderOptions, loadPlaces, type Places } from './placement.ts';
 	import {
 		ARCH_LABEL,
-		MSI_NAME,
 		installCommand,
-		msiValue,
+		powershellCommand,
 		properties,
 		tokenLooksRight
 	} from './silent-install-command.ts';
@@ -272,11 +271,7 @@
 		const absUrl = /^https?:\/\//i.test(downloadUrl)
 			? downloadUrl
 			: `${typeof location !== 'undefined' ? location.origin : ''}${downloadUrl}`;
-		const psArgs = properties(msiValues)
-			.map((p) => `'${`${p.name}=${msiValue(p.value)}`.replaceAll("'", "''")}'`)
-			.join(', ');
-		const escUrl = absUrl.replaceAll("'", "''");
-		return `$m="$env:TEMP\\${MSI_NAME}"; Invoke-WebRequest -UseBasicParsing '${escUrl}' -OutFile $m; Start-Process msiexec.exe -Wait -ArgumentList '/i', $m, '/qn', ${psArgs}; Remove-Item $m -Force`;
+		return powershellCommand(absUrl, msiValues);
 	});
 	const silentFolderChoices = $derived(placeFolderOptions(places.folders, t('onboard.invite.no_folder')));
 	const archChoices = $derived(
