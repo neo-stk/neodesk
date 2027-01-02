@@ -6412,6 +6412,7 @@ function New-SelfSignedPair {
     $sslDir = Join-Path $script:RUSTDESK_PATH "ssl"
     $certPath = Join-Path $sslDir "neodesk.crt"
     $keyPath = Join-Path $sslDir "neodesk.key"
+    New-Item -ItemType Directory -Path $sslDir -Force | Out-Null
     $hosts = @(@($Domain, $ServerIp, $LanIp) | Where-Object { $_ } | Select-Object -Unique)
     Print-Step "Generating self-signed certificate..."
     Print-Info "For: $(($hosts + @('localhost', '127.0.0.1') | Select-Object -Unique) -join ', ')"
@@ -6814,23 +6815,11 @@ function Do-ToggleProtocol {
                 Write-Host ""
                 $gen = Read-Host "Generate self-signed certificate now? [Y/n]"
                 if ($gen -ne "n" -and $gen -ne "N") {
-                    if (-not (Test-Path $sslDir)) { New-Item -ItemType Directory -Path $sslDir -Force | Out-Null }
-
-                    $serverIp = try {
-                        (Invoke-WebRequest -Uri "https://api.ipify.org" -TimeoutSec 5 -UseBasicParsing).Content.Trim()
-                    } catch { "127.0.0.1" }
-
-                    & openssl req -x509 -nodes -days 3650 -newkey rsa:4096 `
-                        -keyout $keyFile -out $certFile `
-                        -subj "/CN=$serverIp/O=NeoDesk" 2>$null
-
-                    if (Test-Path $certFile) {
-                        Print-Success "Self-signed certificate generated"
-                    } else {
-                        Print-Error "Failed to generate certificate (is openssl installed?)"
+                    if (-not (New-SelfSignedPair -ServerIp (Get-PublicIP) -LanIp (Get-LocalIP))) {
                         Press-Enter
                         return
                     }
+                    Print-Success "Self-signed certificate generated"
                 } else {
                     Print-Error "Cannot enable HTTPS without certificates"
                     Print-Info "Use option C (SSL config) to set up certificates first"

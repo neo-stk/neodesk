@@ -3081,6 +3081,32 @@ function Test-CustomCertificateIsTheConsoles {
     Remove-Item -Recurse -Force $dir
 }
 
+# The switch to HTTPS makes the missing certificate without OpenSSL too;
+# when none can be made, the server stays on HTTP.
+function Test-SwitchToHttpsMakesTheCertificate {
+    function Print-Header { }
+    function Press-Enter { }
+    function Get-PublicIP { '203.0.113.7' }
+    function Get-LocalIP { '192.168.1.5' }
+    function Invoke-MenuChoose { param($Title, $Subtitle, $Items, $Returns) $script:MENU_CHOICE = '2' }
+    function Read-Host { param($Prompt) if ($Prompt -like 'Restart*') { 'n' } else { '' } }
+    function Get-Command { param($Name, $ErrorAction) if ($Name -eq 'openssl') { return $null }; Microsoft.PowerShell.Core\Get-Command $Name -ErrorAction SilentlyContinue }
+    function Test-BinaryHasCertCommand { $true }
+    function Invoke-ServerCommand {
+        param([string[]]$Arguments)
+        if ($script:certCode -eq 0) { foreach ($name in 'neodesk.crt', 'neodesk.key') { Set-Content -Path (Join-Path $Arguments[2] $name) -Value 'pem' } }
+        return $script:certCode
+    }
+    $dir = New-SslInstall
+    $script:certCode = 1
+    $out = (Do-ToggleProtocol 6>&1 | Out-String -Width 4096)
+    if ((Get-ConsoleEnvValue -Key 'HTTPS_ENABLED') -ne 'false' -or $script:fakeService.PathName -match '-tls-' -or $out -notmatch 'No certificate was made') { Fail "the switch to HTTPS without a certificate: $out" }
+    $script:certCode = 0
+    $out = (Do-ToggleProtocol 6>&1 | Out-String -Width 4096)
+    if ((Get-ConsoleEnvValue -Key 'HTTPS_ENABLED') -ne 'true' -or $script:fakeService.PathName -notmatch 'neodesk\.crt" .*-tls-signal') { Fail "the switch to HTTPS without OpenSSL: $out" }
+    Remove-Item -Recurse -Force $dir
+}
+
 Test-HeaderAndColours
 Test-MenuColours
 Test-InstallMakesTheWindowsService
@@ -3144,6 +3170,7 @@ Test-DiagnosticsAskTheServersAddresses
 Test-FailedBuildIsNoBuild
 Test-RebuildThatDoesNotAnswerGoesBack
 Test-CustomCertificateIsTheConsoles
+Test-SwitchToHttpsMakesTheCertificate
 if ($script:failures -gt 0) { exit 1 }
 Write-Host 'Windows installer checks passed'
 # The stand-ins set LASTEXITCODE, and a caller such as GitHub's pwsh step
