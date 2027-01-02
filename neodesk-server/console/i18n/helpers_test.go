@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -221,7 +222,7 @@ func varSets(t testing.TB) []Vars {
 				if text == "-0" {
 					value = negZero()
 				} else {
-					value = parseFloat(strings.TrimSpace(text))
+					value, _ = strconv.ParseFloat(strings.TrimSpace(text), 64)
 				}
 			}
 			vars = append(vars, Var{Name: name, Value: value})

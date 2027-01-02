@@ -1,9 +1,11 @@
 package i18n
 
 import (
+	"cmp"
 	"errors"
-	"math"
 	"net/http"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -89,67 +91,6 @@ func LangCookie(value string, secure bool, now time.Time) string {
 	return cookie.Format(CookieName, value, cookie.Attributes{MaxAge: cookieMaxAge, Path: "/", Expires: now.Add(cookieMaxAge), Secure: secure, SameSite: "lax"})
 }
 
-// decodeURIComponent decodes %XX sequences that form valid UTF-8. ok is
-// false where JavaScript throws a URIError.
-func decodeURIComponent(s string) (string, bool) {
-	if !strings.Contains(s, "%") {
-		return s, true
-	}
-	var b strings.Builder
-	for i := 0; i < len(s); {
-		if s[i] != '%' {
-			b.WriteByte(s[i])
-			i++
-			continue
-		}
-		first, ok := percentByte(s, i)
-		if !ok {
-			return "", false
-		}
-		i += 3
-		if first < 0x80 {
-			b.WriteByte(first)
-			continue
-		}
-		n := 0
-		switch {
-		case first&0xE0 == 0xC0:
-			n = 2
-		case first&0xF0 == 0xE0:
-			n = 3
-		case first&0xF8 == 0xF0:
-			n = 4
-		default:
-			return "", false
-		}
-		seq := []byte{first}
-		for len(seq) < n {
-			next, ok := percentByte(s, i)
-			if !ok || next&0xC0 != 0x80 {
-				return "", false
-			}
-			seq = append(seq, next)
-			i += 3
-		}
-		if r, size := utf8.DecodeRune(seq); r == utf8.RuneError || size != n {
-			return "", false
-		}
-		b.Write(seq)
-	}
-	return b.String(), true
-}
-
-func percentByte(s string, i int) (byte, bool) {
-	if i+2 >= len(s) || s[i] != '%' {
-		return 0, false
-	}
-	hi, lo := hexValue(uint16(s[i+1])), hexValue(uint16(s[i+2]))
-	if hi < 0 || lo < 0 {
-		return 0, false
-	}
-	return byte(hi<<4 | lo), true
-}
-
 // --- the cookie ---
 
 // maxJSONCookie is the longest j: cookie value that is read as JSON. A
@@ -208,7 +149,7 @@ func cookieValue(str string, length int, name string) (string, bool) {
 			if valStart < valEnd {
 				val = str[valStart:valEnd]
 			}
-			if decoded, ok := decodeURIComponent(val); ok {
+			if decoded, err := url.PathUnescape(val); err == nil && utf8.ValidString(decoded) {
 				val = decoded
 			}
 			return val, true
@@ -273,22 +214,17 @@ func acceptedLanguage(has func(string) bool, header string) string {
 		raw := httpx.TrimJS(parts[0])
 		code, _, _ := strings.Cut(raw, "-")
 		q := 1.0
-		if len(parts) > 1 && parts[1] != "" {
-			q = math.NaN()
+		if len(parts) > 1 {
 			if _, value, found := strings.Cut(parts[1], "="); found {
-				value, _, _ = strings.Cut(value, "=")
-				q = parseFloat(value)
+				// A weight that can't be read counts like none
+				if n, err := strconv.ParseFloat(httpx.TrimJS(value), 64); err == nil {
+					q = n
+				}
 			}
 		}
 		list = append(list, acceptEntry{raw, code, q})
 	}
-	v8Sort(list, func(a, b acceptEntry) float64 {
-		d := b.q - a.q
-		if math.IsNaN(d) {
-			return 0
-		}
-		return d
-	})
+	slices.SortStableFunc(list, func(a, b acceptEntry) int { return cmp.Compare(b.q, a.q) })
 	for _, e := range list {
 		if has(e.raw) {
 			return e.raw
@@ -328,52 +264,4 @@ func regionalLanguage(tag string) string {
 		return lang + "-" + strings.ToUpper(subtags[0])
 	}
 	return lang
-}
-
-// parseFloat is JavaScript's parseFloat: the longest prefix that reads as
-// a decimal number after leading white space, NaN when there is none.
-func parseFloat(s string) float64 {
-	s = strings.TrimLeftFunc(s, httpx.IsJSSpace)
-	i := 0
-	if i < len(s) && (s[i] == '+' || s[i] == '-') {
-		i++
-	}
-	if strings.HasPrefix(s[i:], "Infinity") {
-		if s[0] == '-' {
-			return math.Inf(-1)
-		}
-		return math.Inf(1)
-	}
-	digits := 0
-	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-		i++
-		digits++
-	}
-	if i < len(s) && s[i] == '.' {
-		j := i + 1
-		for j < len(s) && s[j] >= '0' && s[j] <= '9' {
-			j++
-			digits++
-		}
-		if digits > 0 {
-			i = j
-		}
-	}
-	if digits == 0 {
-		return math.NaN()
-	}
-	if i < len(s) && (s[i] == 'e' || s[i] == 'E') {
-		j := i + 1
-		if j < len(s) && (s[j] == '+' || s[j] == '-') {
-			j++
-		}
-		if j < len(s) && s[j] >= '0' && s[j] <= '9' {
-			for j < len(s) && s[j] >= '0' && s[j] <= '9' {
-				j++
-			}
-			i = j
-		}
-	}
-	f, _ := strconv.ParseFloat(s[:i], 64)
-	return f
 }
