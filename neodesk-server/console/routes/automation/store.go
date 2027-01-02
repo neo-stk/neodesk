@@ -154,43 +154,33 @@ func (q *query) rows(ctx context.Context, db *store.DB, doing string) ([]record,
 		return nil, fmt.Errorf("%s: %w", doing, err)
 	}
 	defer rows.Close()
-	columns, err := rows.Columns()
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", doing, err)
+	var typed func(string) any
+	if db.IsPostgres() {
+		typed = postgresValue
 	}
-	types, err := rows.ColumnTypes()
+	columns, read, err := jsbind.ScanRows(rows, typed)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", doing, err)
 	}
 	out := []record{}
-	for rows.Next() {
-		values := make([]any, len(columns))
-		for i := range values {
-			values[i] = new(jsbind.Cell)
-			if store.IsTimeColumnOf(columns[i], types[i].DatabaseTypeName()) {
-				values[i] = new(store.Time)
-			}
-			if !db.IsPostgres() {
-				continue
-			}
-			switch strings.ToUpper(types[i].DatabaseTypeName()) {
-			case "TIMESTAMPTZ", "TIMESTAMP", "DATE":
-				values[i] = new(store.Time)
-			case "INT8", "NUMERIC":
-				values[i] = new(store.Int64String)
-			case "FLOAT4", "FLOAT8":
-				values[i] = new(store.Float)
-			}
-		}
-		if err := rows.Scan(values...); err != nil {
-			return nil, fmt.Errorf("%s: %w", doing, err)
-		}
+	for _, values := range read {
 		out = append(out, record{columns: columns, values: values})
 	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("%s: %w", doing, err)
-	}
 	return out, nil
+}
+
+// postgresValue is where a column of PostgreSQL whose type has a JSON form
+// of its own is read into, nil for any other.
+func postgresValue(typeName string) any {
+	switch typeName {
+	case "TIMESTAMPTZ", "TIMESTAMP", "DATE":
+		return new(store.Time)
+	case "INT8", "NUMERIC":
+		return new(store.Int64String)
+	case "FLOAT4", "FLOAT8":
+		return new(store.Float)
+	}
+	return nil
 }
 
 // row reads the first row of the statement, nil when it has none.

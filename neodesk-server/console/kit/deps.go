@@ -342,6 +342,19 @@ func (d *Deps) Note(r *http.Request, log *Logger, action, details string) {
 	}
 }
 
+// SMTPAnswer sends an answer of the mail service to one of the SMTP
+// routes, with the log line and the audit entry it asks for.
+func (d *Deps) SMTPAnswer(w http.ResponseWriter, r *http.Request, a mail.Answer) {
+	if a.LogError != "" {
+		d.Log.Child("Settings").Error(a.LogError)
+	}
+	if a.Audit != nil {
+		// A failure to write the audit entry does not change the answer
+		_ = d.LogAction(r, a.Audit.Action, a.Audit.Details)
+	}
+	JSON(w, r, a.Status, a.Body)
+}
+
 // ForDevice is r for the audit entry of an action on one device: the entry
 // names it, so the accounts that see the device see the entry (AuditView).
 // An action on several devices is logged without one.

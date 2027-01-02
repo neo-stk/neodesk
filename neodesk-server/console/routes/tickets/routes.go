@@ -377,6 +377,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		CreatedBy:   jsbind.String(user.Username),
 		AssignedTo:  jsbind.Of(body.Get("assigned_to")).Or(jsbind.Null),
 		SLADueAt:    jsbind.String(h.slaDue(effective.Str())),
+		Source:      sourceStaff,
 	})
 	if err != nil {
 		kit.InternalError(w, r, h.log, "Create error", err)

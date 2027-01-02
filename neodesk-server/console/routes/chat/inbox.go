@@ -954,6 +954,11 @@ func (h *inboxRoutes) cannedAdd(w http.ResponseWriter, r *http.Request) {
 		owner = 0
 	}
 	c, err := h.store().AddCanned(r.Context(), owner, kit.UserID(r), body.Title, body.Body)
+	h.cannedSaved(w, r, c, err)
+}
+
+// cannedSaved answers a saved reply, or why it could not be saved.
+func (h *inboxRoutes) cannedSaved(w http.ResponseWriter, r *http.Request, c chatstore.Canned, err error) {
 	if errors.Is(err, chatstore.ErrEmpty) {
 		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.canned_reply_needs_title_text", nil))
 		return
@@ -999,15 +1004,7 @@ func (h *inboxRoutes) cannedEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c, err := h.store().UpdateCanned(r.Context(), c.ID, body.Title, body.Body)
-	if errors.Is(err, chatstore.ErrEmpty) {
-		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.canned_reply_needs_title_text", nil))
-		return
-	}
-	if err != nil {
-		h.fail(w, r, err)
-		return
-	}
-	kit.JSON(w, r, http.StatusOK, map[string]any{"success": true, "reply": c})
+	h.cannedSaved(w, r, c, err)
 }
 
 func (h *inboxRoutes) cannedDelete(w http.ResponseWriter, r *http.Request) {

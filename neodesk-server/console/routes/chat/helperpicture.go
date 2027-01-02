@@ -2,7 +2,7 @@ package chat
 
 import (
 	"net/http"
-	"strconv"
+	"slices"
 	"strings"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/avatars"
@@ -33,33 +33,13 @@ func (h *handlers) helperPicture(w http.ResponseWriter, r *http.Request) {
 		h.errors.ServerError(w, r, err, http.StatusInternalServerError)
 		return
 	}
-	if pic == nil || len(pic.Data) == 0 || !avatarType(pic.MimeType) {
+	if pic == nil || len(pic.Data) == 0 || !avatars.Servable(pic.MimeType) {
 		kit.Fail(w, r, http.StatusNotFound, "not_found")
 		return
 	}
 	etag := `"` + pic.Version + `"`
-	header.Set("ETag", etag)
-	header.Set("X-Content-Type-Options", "nosniff")
-	header.Set("Content-Security-Policy", "default-src 'none'")
-	header.Set("Content-Disposition", "inline")
-	for _, sent := range strings.Split(r.Header.Get("If-None-Match"), ",") {
-		if strings.TrimPrefix(strings.TrimSpace(sent), "W/") == etag {
-			w.WriteHeader(http.StatusNotModified)
-			return
-		}
-	}
-	header.Set("Content-Type", pic.MimeType)
-	header.Set("Content-Length", strconv.Itoa(len(pic.Data)))
-	w.WriteHeader(http.StatusOK)
-	if r.Method != http.MethodHead {
-		_, _ = w.Write(pic.Data)
-	}
-}
-
-func avatarType(mime string) bool {
-	switch mime {
-	case avatars.TypePNG, avatars.TypeJPEG, avatars.TypeWebP, avatars.TypeGIF:
-		return true
-	}
-	return false
+	cached := slices.ContainsFunc(strings.Split(r.Header.Get("If-None-Match"), ","), func(sent string) bool {
+		return strings.TrimPrefix(strings.TrimSpace(sent), "W/") == etag
+	})
+	avatars.Send(w, r, etag, pic.MimeType, pic.Data, cached)
 }

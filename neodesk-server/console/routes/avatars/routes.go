@@ -209,7 +209,7 @@ func (h *handlers) picture(w http.ResponseWriter, r *http.Request) {
 	}
 	header := w.Header()
 	// A row without bytes is no picture
-	if row == nil || len(row.Data) == 0 || !servable(httpx.LowerASCII(row.MimeType)) {
+	if row == nil || len(row.Data) == 0 || !avatarsvc.Servable(httpx.LowerASCII(row.MimeType)) {
 		header.Set("Cache-Control", "private, no-cache")
 		kit.Fail(w, r, http.StatusNotFound, "not_found")
 		return
@@ -220,22 +220,9 @@ func (h *handlers) picture(w http.ResponseWriter, r *http.Request) {
 		cache = "private, max-age=86400"
 	}
 	header.Set("Cache-Control", cache)
-	header.Set("ETag", etag)
-	header.Set("X-Content-Type-Options", "nosniff")
-	header.Set("Content-Security-Policy", "default-src 'none'")
-	header.Set("Content-Disposition", "inline")
 	header.Set("Cross-Origin-Resource-Policy", "same-origin")
-	if matchesETag(strings.Join(r.Header.Values("If-None-Match"), ", "), etag) {
-		// No Content-Type: the HTTP server takes it off every 304
-		w.WriteHeader(http.StatusNotModified)
-		return
-	}
-	header.Set("Content-Type", httpx.LowerASCII(row.MimeType))
-	header.Set("Content-Length", strconv.Itoa(len(row.Data)))
-	w.WriteHeader(http.StatusOK)
-	if r.Method != http.MethodHead {
-		_, _ = w.Write(row.Data)
-	}
+	cached := matchesETag(strings.Join(r.Header.Values("If-None-Match"), ", "), etag)
+	avatarsvc.Send(w, r, etag, httpx.LowerASCII(row.MimeType), row.Data, cached)
 }
 
 // userID reads the id of a picture address: one to ten digits. Anything
@@ -251,15 +238,6 @@ func userID(text string) int64 {
 	}
 	id, _ := strconv.ParseInt(text, 10, 64)
 	return id
-}
-
-// servable reports the picture types the console sends.
-func servable(mime string) bool {
-	switch mime {
-	case avatarsvc.TypePNG, avatarsvc.TypeJPEG, avatarsvc.TypeWebP, avatarsvc.TypeGIF:
-		return true
-	}
-	return false
 }
 
 // matchesETag reports whether an If-None-Match header names the ETag:

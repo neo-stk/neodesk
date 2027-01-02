@@ -101,37 +101,13 @@ func (q *query) run(ctx context.Context, db *store.DB, doing string) ([]record, 
 		return nil, fmt.Errorf("%s: %w", doing, err)
 	}
 	defer rows.Close()
-	columns, err := rows.Columns()
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", doing, err)
-	}
-	types, err := rows.ColumnTypes()
+	columns, read, err := jsbind.ScanRows(rows, nil)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", doing, err)
 	}
 	out := []record{}
-	for rows.Next() {
-		values := make([]any, len(columns))
-		for i := range values {
-			values[i] = new(jsbind.Cell)
-			if store.IsTimeColumnOf(columns[i], types[i].DatabaseTypeName()) {
-				values[i] = new(store.Time)
-			}
-			if !db.IsPostgres() {
-				continue
-			}
-			switch strings.ToUpper(types[i].DatabaseTypeName()) {
-			case "TIMESTAMPTZ", "TIMESTAMP", "DATE":
-				values[i] = new(store.Time)
-			}
-		}
-		if err := rows.Scan(values...); err != nil {
-			return nil, fmt.Errorf("%s: %w", doing, err)
-		}
+	for _, values := range read {
 		out = append(out, record{columns: columns, values: values})
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("%s: %w", doing, err)
 	}
 	return out, nil
 }
@@ -262,18 +238,14 @@ type summary struct {
 // summary of a report, which replaces the one of the same device and time
 // of report, with the time of arrival.
 func upsertActivitySummary(ctx context.Context, db *store.DB, device string, s summary) error {
-	query := db.Pick(`
+	const query = `
                 INSERT INTO activity_summaries (device_id, idle_seconds, session_count, total_active_secs, reported_at, received_at)
-                VALUES (?, ?, ?, ?, ?, datetime('now'))
+                VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
                 ON CONFLICT(device_id, reported_at) DO UPDATE SET
                     idle_seconds = excluded.idle_seconds,
                     session_count = excluded.session_count,
                     total_active_secs = excluded.total_active_secs,
-                    received_at = datetime('now')`, `
-                INSERT INTO activity_summaries (device_id, idle_seconds, session_count, total_active_secs, reported_at, received_at)
-                VALUES ($1, $2, $3, $4, $5, NOW())
-                ON CONFLICT(device_id, reported_at) DO UPDATE SET
-                    idle_seconds = $2, session_count = $3, total_active_secs = $4, received_at = NOW()`)
+                    received_at = CURRENT_TIMESTAMP`
 	args, err := jsbind.Args(db.Dialect(), 5, jsbind.String(device), s.IdleSeconds, s.SessionCount, s.TotalActiveSecs, s.ReportedAt)
 	if err == nil {
 		_, err = db.Exec(ctx, query, args...)

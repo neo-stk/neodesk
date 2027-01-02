@@ -35,7 +35,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 			name = "Organization"
 		}
 		_, err := h.groups.CreateDeviceGroup(r.Context(), devicegroups.GroupData{
-			Name: jsbind.String(name), Note: jsbind.String(defaultGroupNote), TeamID: requestValue(o.Get("id")),
+			Name: jsbind.String(name), Note: jsbind.String(defaultGroupNote), TeamID: jsbind.String(o.Str("id")),
 			SourceType: jsbind.String("manual"),
 		})
 		if err != nil {
@@ -89,21 +89,6 @@ func (h *handlers) leaveTeam(ctx context.Context, orgID string) error {
 		}
 	}
 	return nil
-}
-
-// requestValue is a value of the API server's answer as a value to bind.
-func requestValue(v any) jsbind.Value {
-	switch x := v.(type) {
-	case nil:
-		return jsbind.Null
-	case bool:
-		return jsbind.Bool(x)
-	case float64:
-		return jsbind.Number(x)
-	case string:
-		return jsbind.String(x)
-	}
-	return jsbind.String(jsreq.String(v))
 }
 
 // removeMember answers DELETE /api/panel/org/{id}/members/{userId}. The

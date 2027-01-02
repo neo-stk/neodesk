@@ -259,12 +259,7 @@ func (h *handlers) getUser(w http.ResponseWriter, r *http.Request) {
 		fail(w, scim.ErrNotFound)
 		return
 	}
-	u, err := h.store.User(r.Context(), id)
-	if err != nil {
-		h.failErr(w, r, err)
-		return
-	}
-	write(w, http.StatusOK, u.JSON(h.base(r)))
+	h.answerUser(w, r, id)
 }
 
 // cleanUserName is the account name SCIM's userName gives: trimmed and in

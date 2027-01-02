@@ -426,21 +426,14 @@ type eventStats struct {
 func countEvents(ctx context.Context, db *store.DB, scope *access.DeviceScope) (eventStats, error) {
 	var s eventStats
 	scoped, args := inScope(db, scope)
-	err := db.QueryRow(ctx, db.Pick(`
+	err := db.QueryRow(ctx, `
 		SELECT
-			COUNT(*) AS total,
-			COALESCE(SUM(CASE WHEN action = 'block' THEN 1 ELSE 0 END), 0) AS blocked,
-			COALESCE(SUM(CASE WHEN action = 'log' THEN 1 ELSE 0 END), 0) AS logged,
-			COALESCE(SUM(CASE WHEN event_source = 'usb' THEN 1 ELSE 0 END), 0) AS usb_events,
-			COALESCE(SUM(CASE WHEN event_source = 'file' THEN 1 ELSE 0 END), 0) AS file_events
-		FROM dlp_events WHERE 1=1`, `
-		SELECT
-			COUNT(*)::INTEGER AS total,
-			COUNT(*) FILTER (WHERE action = 'block')::INTEGER AS blocked,
-			COUNT(*) FILTER (WHERE action = 'log')::INTEGER AS logged,
-			COUNT(*) FILTER (WHERE event_source = 'usb')::INTEGER AS usb_events,
-			COUNT(*) FILTER (WHERE event_source = 'file')::INTEGER AS file_events
-		FROM dlp_events WHERE 1=1`)+scoped, args...).Scan(&s.Total, &s.Blocked, &s.Logged, &s.USBEvents, &s.FileEvents)
+			CAST(COUNT(*) AS INTEGER) AS total,
+			CAST(COUNT(*) FILTER (WHERE action = 'block') AS INTEGER) AS blocked,
+			CAST(COUNT(*) FILTER (WHERE action = 'log') AS INTEGER) AS logged,
+			CAST(COUNT(*) FILTER (WHERE event_source = 'usb') AS INTEGER) AS usb_events,
+			CAST(COUNT(*) FILTER (WHERE event_source = 'file') AS INTEGER) AS file_events
+		FROM dlp_events WHERE 1=1`+scoped, args...).Scan(&s.Total, &s.Blocked, &s.Logged, &s.USBEvents, &s.FileEvents)
 	if err != nil {
 		return s, fmt.Errorf("count events: %w", err)
 	}

@@ -7,10 +7,10 @@ import (
 	"os"
 	"runtime"
 	"strconv"
-	"unicode/utf8"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/access"
 	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 	"github.com/neo-stk/neodesk/neodesk-server/console/qs"
@@ -123,7 +123,7 @@ const auditedPathBytes = 512
 func (h *handlers) read(w http.ResponseWriter, r *http.Request) {
 	path := queryText(r, "path", "")
 	if !access.IsSuperAdminRole(kit.Access(r).Role) {
-		h.audit(r, "server_file_read_refused", "path="+clip(path, auditedPathBytes))
+		h.audit(r, "server_file_read_refused", "path="+httpx.CutBytes(path, auditedPathBytes))
 		kit.Fail(w, r, http.StatusForbidden, ReadRefusal)
 		return
 	}
@@ -138,28 +138,13 @@ func (h *handlers) read(w http.ResponseWriter, r *http.Request) {
 	}{true, preview})
 }
 
-// clip is text cut to at most n bytes, at the start of a character.
-func clip(text string, n int) string {
-	if len(text) <= n {
-		return text
-	}
-	for n > 0 && !utf8.RuneStart(text[n]) {
-		n--
-	}
-	return text[:n]
-}
-
 // service is one entry of the service list, with the state and status
 // the old route added: the active state and the sub state, "unknown" when
 // empty.
 type service struct {
-	Name        string  `json:"name"`
-	Load        *string `json:"load,omitempty"`
-	Active      string  `json:"active"`
-	Sub         string  `json:"sub"`
-	Description string  `json:"description"`
-	State       string  `json:"state"`
-	Status      string  `json:"status"`
+	servermgmt.Unit
+	State  string `json:"state"`
+	Status string `json:"status"`
 }
 
 func (h *handlers) services(w http.ResponseWriter, r *http.Request) {
@@ -173,7 +158,7 @@ func (h *handlers) services(w http.ResponseWriter, r *http.Request) {
 		if status == "" {
 			status = state
 		}
-		list = append(list, service{Name: u.Name, Load: u.Load, Active: u.Active, Sub: u.Sub, Description: u.Description, State: state, Status: status})
+		list = append(list, service{Unit: u, State: state, Status: status})
 	}
 	kit.JSON(w, r, http.StatusOK, struct {
 		Success  bool      `json:"success"`

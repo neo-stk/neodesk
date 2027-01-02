@@ -579,18 +579,8 @@ type userPasskeysAnswer struct {
 // last used. Nothing secret is in them. "Reset two-factor sign-in"
 // removes them.
 func (h *handlers) userPasskeys(w http.ResponseWriter, r *http.Request) {
-	userID, ok := pathID(r)
+	user, ok := h.pageTarget(w, r, "Account passkeys error:")
 	if !ok {
-		invalidID(w, r)
-		return
-	}
-	user, err := accountByID(r.Context(), h.d.Store, userID)
-	if err != nil {
-		kit.ServerError(w, r, h.log, "Account passkeys error:", err)
-		return
-	}
-	if user == nil {
-		failKey(w, r, http.StatusNotFound, "users.not_found")
 		return
 	}
 	list, err := passkeys.New(h.d.Store, nil).List(r.Context(), user.ID.V)

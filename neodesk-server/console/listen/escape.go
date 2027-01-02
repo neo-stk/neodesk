@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // cannedBadRequest is what net/http writes itself, before any handler, on
@@ -118,17 +120,17 @@ func (c *escapeConn) CloseWrite() error {
 func (c *escapeConn) serveBroken(r *http.Request) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	w := &bufferedAnswer{header: http.Header{}}
+	w := &httpx.Buffered{Head: http.Header{}}
 	c.answer.ServeHTTP(w, r.WithContext(ctx))
-	if w.status == 0 {
-		w.status = http.StatusOK
+	if w.Status == 0 {
+		w.Status = http.StatusOK
 	}
-	if w.header.Get("Date") == "" {
-		w.header.Set("Date", time.Now().UTC().Format(http.TimeFormat))
+	if w.Head.Get("Date") == "" {
+		w.Head.Set("Date", time.Now().UTC().Format(http.TimeFormat))
 	}
 	res := &http.Response{
-		StatusCode: w.status, ProtoMajor: 1, ProtoMinor: 1, Header: w.header,
-		Body: io.NopCloser(&w.body), ContentLength: int64(w.body.Len()), Close: true, Request: r,
+		StatusCode: w.Status, ProtoMajor: 1, ProtoMinor: 1, Header: w.Head,
+		Body: io.NopCloser(&w.Body), ContentLength: int64(w.Body.Len()), Close: true, Request: r,
 	}
 	_ = c.Conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 	_ = res.Write(c.Conn)
@@ -206,24 +208,4 @@ func requestLine(line string) (*http.Request, bool) {
 		Method: method, URL: &url.URL{Path: path, RawQuery: query}, RequestURI: target,
 		Proto: proto, ProtoMajor: major, ProtoMinor: minor, Body: http.NoBody, Close: true,
 	}, true
-}
-
-// bufferedAnswer is a ResponseWriter that keeps the answer for writing.
-type bufferedAnswer struct {
-	header http.Header
-	status int
-	body   bytes.Buffer
-}
-
-func (a *bufferedAnswer) Header() http.Header { return a.header }
-
-func (a *bufferedAnswer) WriteHeader(status int) {
-	if a.status == 0 {
-		a.status = status
-	}
-}
-
-func (a *bufferedAnswer) Write(p []byte) (int, error) {
-	a.WriteHeader(http.StatusOK)
-	return a.body.Write(p)
 }

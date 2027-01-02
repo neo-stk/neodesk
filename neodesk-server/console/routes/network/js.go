@@ -1,10 +1,9 @@
 package network
 
 import (
-	"bytes"
 	"encoding/json"
 
-	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
 	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
 	"github.com/neo-stk/neodesk/neodesk-server/console/middleware"
 	"github.com/neo-stk/neodesk/neodesk-server/console/netmonitor"
@@ -31,47 +30,12 @@ func stringify(v middleware.Value) json.RawMessage {
 	return out
 }
 
-// member is one key of an answer with its value.
-type member struct {
-	key   string
-	value any
-}
-
-// object is a JSON object whose keys keep the order they were added in,
-// for the answers the old routes built by spreading a result into an
-// object.
-type object []member
-
-// MarshalJSON implements json.Marshaler.
-func (o object) MarshalJSON() ([]byte, error) {
-	var b bytes.Buffer
-	b.WriteByte('{')
-	for i, m := range o {
-		if i > 0 {
-			b.WriteByte(',')
-		}
-		key, err := httpx.Marshal(m.key)
-		if err != nil {
-			return nil, err
-		}
-		value, err := httpx.Marshal(m.value)
-		if err != nil {
-			return nil, err
-		}
-		b.Write(key)
-		b.WriteByte(':')
-		b.Write(value)
-	}
-	b.WriteByte('}')
-	return b.Bytes(), nil
-}
-
-// result spreads a check result into an answer: success, rtt_ms, for an
-// HTTP check status_code, and error.
-func (o object) result(res netmonitor.Result) object {
-	o = append(o, member{"success", res.Success}, member{"rtt_ms", res.RTT})
+// addResult spreads a check result into an answer and returns it:
+// success, rtt_ms, for an HTTP check status_code, and error.
+func addResult(o *goapi.Object, res netmonitor.Result) *goapi.Object {
+	o.Set("success", res.Success).Set("rtt_ms", res.RTT)
 	if res.HTTP {
-		o = append(o, member{"status_code", res.StatusCode})
+		o.Set("status_code", res.StatusCode)
 	}
-	return append(o, member{"error", res.Error})
+	return o.Set("error", res.Error)
 }

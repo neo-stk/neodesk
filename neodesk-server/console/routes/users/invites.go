@@ -88,7 +88,7 @@ func (h *handlers) usernameFromEmail(r *http.Request, email string) (string, err
 	}
 	name := base
 	for n := 2; ; n++ {
-		taken, err := usernameTaken(r.Context(), h.d.Store, name)
+		taken, err := nameTakenByOther(r.Context(), h.d.Store, 0, name)
 		if err != nil || !taken {
 			return name, err
 		}

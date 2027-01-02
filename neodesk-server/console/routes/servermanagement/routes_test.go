@@ -294,20 +294,6 @@ func TestOnlySuperAdminsOpenFiles(t *testing.T) {
 	})
 }
 
-// A refused path goes into the audit entry cut to auditedPathBytes, at a
-// character's start.
-func TestClip(t *testing.T) {
-	for _, c := range []struct {
-		text string
-		n    int
-		want string
-	}{{"abc", 5, "abc"}, {"abcdef", 3, "abc"}, {"aé", 2, "a"}, {"aé", 3, "aé"}, {"éé", 1, ""}} {
-		if got := clip(c.text, c.n); got != c.want {
-			t.Errorf("clip(%q, %d) = %q, want %q", c.text, c.n, got, c.want)
-		}
-	}
-}
-
 // The file browser only lists and reads (A194). An admin reads and lists
 // a file, and a crafted request to write, make a folder, rename or delete
 // finds no route: 404, the tree as it was, no audit entry.
