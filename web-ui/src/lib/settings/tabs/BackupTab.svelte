@@ -163,7 +163,8 @@
 	let keepSource = $state('');
 	let savedKeep = $state.raw<KeepValue>(updateKeepFromStored(0));
 
-	async function load() {
+	/** keepTyped: what is changed and not saved stays as a change */
+	async function load(keepTyped = false) {
 		try {
 			const [info, keep] = await Promise.all([
 				fullBackups ? getBackupSchedule() : Promise.resolve(null),
@@ -172,12 +173,22 @@
 			applySchedule(info);
 			keepSource = keep.source ?? '';
 			savedKeep = updateKeepFromStored(keep.count);
+			const typed = keepTyped ? draft.changes : [];
 			draft.load(backupValues(info?.schedule, keep.count));
+			for (const c of typed) draft.set(c.field as keyof BackupValues & string, c.toValue as never);
 			loadError = '';
 			loaded = true;
 		} catch (err) {
 			loadError = errorText(err, t('errors.server_error'));
 		}
+	}
+
+	/** The settings and counts a restore put back; values from before it are never left to save */
+	async function loadRestored() {
+		reloadList++;
+		void loadStats();
+		await load(true);
+		if (loadError) loaded = false;
 	}
 
 	function applySchedule(info: Awaited<ReturnType<typeof getBackupSchedule>> | null) {
@@ -478,6 +489,7 @@
 			const outcome = restoreOutcome(result, kind === 'archive' ? chosen : new Set());
 			if (filling && !result.signed_out) void loadRepair();
 			if (result.signed_out) signInAgain = letGo;
+			else void loadRestored();
 			restoreLine =
 				outcome === 'ok'
 					? ok(t(result.signed_out ? 'backup.restored' : 'backup.restore_success'))

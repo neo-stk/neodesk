@@ -388,6 +388,71 @@ describe('Backups page', () => {
 		});
 	});
 
+	test('restore: the page shows the restored schedule and keeps what is typed but not saved', async () => {
+		const restored = {
+			schedule: {
+				enabled: true,
+				interval_hours: 168,
+				retention_count: 30,
+				destination_type: 'path' as const,
+				destination_path: '/mnt/restored',
+				time_of_day: ''
+			},
+			status: null,
+			next: { at: null, time_zone: 'UTC' }
+		};
+		vi.mocked(api.restoreBackup).mockImplementationOnce(async () => {
+			vi.mocked(api.getBackupSchedule).mockResolvedValueOnce(restored);
+			return {
+				type: 'json',
+				restored: ['settings'],
+				skipped: [],
+				warnings: [],
+				requires_restart: false,
+				backed_up_at: null,
+				signed_out: false,
+				compared: true,
+				accounts_back: [],
+				accounts_back_enabled: [],
+				org_accounts_back: [],
+				missing: [],
+				incomplete: false,
+				filled: []
+			};
+		});
+		const user = userEvent.setup();
+		render(BackupTab);
+		await user.click(await ready());
+		const keep = () => screen.getByRole('spinbutton', { name: 'backup.schedule_retention' });
+		await fireEvent.input(keep(), { target: { value: '9' } });
+		vi.mocked(api.getBackupStats).mockClear();
+
+		const input = screen.getByLabelText('settings.backup_tab.restore_file') as HTMLInputElement;
+		const settingsFile = new File(['{}'], 'neodesk-settings.json');
+		Object.defineProperty(input, 'files', {
+			value: { 0: settingsFile, length: 1, item: () => settingsFile },
+			writable: true,
+			configurable: true
+		});
+		await fireEvent.change(input);
+		await user.click(screen.getByRole('button', { name: 'Review and restore…' }));
+		const dialog = await screen.findByRole('dialog');
+		await user.click(within(dialog).getByRole('button', { name: 'settings.backup_tab.confirm_button' }));
+
+		await vi.waitFor(() =>
+			expect(document.getElementById('scheduled-backup-path-control')).toHaveValue('/mnt/restored')
+		);
+		expect(keep()).toHaveValue(9);
+		expect(api.getBackupStats).toHaveBeenCalled();
+		await user.click(screen.getByRole('button', { name: /^Save/ }));
+		await vi.waitFor(() => expect(api.saveBackupSchedule).toHaveBeenCalled());
+		expect(vi.mocked(api.saveBackupSchedule).mock.calls[0]?.[0]).toMatchObject({
+			interval_hours: 168,
+			retention_count: 9,
+			destination_path: '/mnt/restored'
+		});
+	});
+
 	test("says when the next backup runs in the server's time zone, with its name", async () => {
 		// 13:00 UTC is 02:00 the next day in Auckland, whatever the browser's zone
 		const at = '2099-03-14T13:00:00.000Z';
