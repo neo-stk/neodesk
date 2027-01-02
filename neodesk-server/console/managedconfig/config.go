@@ -180,7 +180,6 @@ var (
 		"DB_TYPE":              sets.Of("sqlite", "postgres", "postgresql"),
 		"NODE_ENV":             sets.Of("development", "test", "production"),
 		"LOG_LEVEL":            sets.Of("error", "warn", "info", "debug"),
-		"SERVER_BACKEND":       sets.Of("neodesk", "rustdesk"),
 		"RUSTDESK_API_TLS":     sets.Of("auto", "true", "false"),
 		"UPDATE_GITHUB_BRANCH": sets.Of("main", "dev"),
 		"CDAP_TLS":             sets.Of("Y", "N", "y", "n", "true", "false", "1", "0"),

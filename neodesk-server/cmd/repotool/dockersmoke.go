@@ -185,7 +185,6 @@ func (s *smoke) run(o smokeOptions) (err error) {
 		"HOST=0.0.0.0",
 		"API_HOST=0.0.0.0",
 		"API_ENABLED=false",
-		"SERVER_BACKEND=neodesk",
 		"NEODESK_API_URL=http://127.0.0.1:21121/api",
 		"HBBS_API_URL=http://127.0.0.1:21121/api",
 		"RUSTDESK_PATH=/opt/neodesk/data",
