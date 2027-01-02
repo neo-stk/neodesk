@@ -9,7 +9,7 @@
 import { base } from '#lib/nav.ts';
 import { CHAT_SOCKET } from './chat.ts';
 import { DemoResponder } from './responder.ts';
-import { DemoStore, type DemoData } from './store.ts';
+import { DemoStore, STATE_KEY, type DemoData } from './store.ts';
 
 export const demoStore = new DemoStore();
 const server = new DemoResponder(demoStore);
@@ -167,6 +167,9 @@ export async function installDemo(): Promise<void> {
 	w.fetch = demoFetch;
 	// Changes are written a moment later; a page that goes away writes them now
 	addEventListener('pagehide', () => demoStore.flush());
+	addEventListener('storage', (e) => {
+		if (e.key === STATE_KEY) demoStore.sync();
+	});
 	w.WebSocket = DemoSocket;
 	w.EventSource = QuietEventSource;
 	try {

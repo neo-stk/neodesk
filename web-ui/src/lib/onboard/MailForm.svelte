@@ -5,13 +5,13 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { ApiError } from '#lib/api/client.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import { ICONS } from '#lib/util/icons.ts';
+	import { errorText } from './errors.ts';
 
 	interface Props {
 		/** What is sent, its id */
@@ -42,7 +42,8 @@
 	$effect(() => {
 		void about;
 		if (mailed) status = { message: t('onboard.result.mailed', { to: email }), tone: 'ok' };
-		else if (mailError) status = { message: t(`onboard.errors.${mailError}`), tone: 'error' };
+		else if (mailError)
+			status = { message: errorText(mailError, 'onboard.result.mail_failed'), tone: 'error' };
 		else untrack(() => (status = { message: '', tone: 'neutral' }));
 	});
 
@@ -56,11 +57,7 @@
 			await onmail(address);
 			status = { message: t('onboard.result.mailed', { to: address }), tone: 'ok' };
 		} catch (err) {
-			const code = err instanceof ApiError ? err.code : null;
-			status = {
-				message: code ? t(`onboard.errors.${code}`) : t('onboard.result.mail_failed'),
-				tone: 'error'
-			};
+			status = { message: errorText(err, 'onboard.result.mail_failed'), tone: 'error' };
 		} finally {
 			sending = false;
 		}

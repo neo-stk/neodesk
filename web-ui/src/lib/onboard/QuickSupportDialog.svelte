@@ -15,7 +15,6 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { ApiError } from '#lib/api/client.ts';
 	import { unblockDevice } from '#lib/api/devices.ts';
 	import { describeFailure, isReason } from '#lib/remote/failures.ts';
 	import { can } from '#lib/state/session.svelte.ts';
@@ -47,6 +46,7 @@
 	import { APP_NAMES, appLink, appSessionLink, DESKTOP_APPS, type DesktopApp } from '#lib/util/app-links.ts';
 	import { ICONS } from '#lib/util/icons.ts';
 	import CodeResult from './CodeResult.svelte';
+	import { errorText } from './errors.ts';
 	import { canConnect, go, isOver, POLL_MS, stateKey, stateTone, viewerPath } from './quick-support.ts';
 
 	interface Props {
@@ -75,10 +75,7 @@
 			made = await createSession({});
 			current = made.session;
 		} catch (err) {
-			error =
-				err instanceof ApiError && err.code
-					? t(`onboard.errors.${err.code}`)
-					: t('onboard.support.create_failed');
+			error = errorText(err, 'onboard.support.create_failed');
 		} finally {
 			creating = false;
 		}
@@ -152,11 +149,7 @@
 		try {
 			current = await endSession(current.id);
 		} catch (err) {
-			toast.error(
-				err instanceof ApiError && err.code
-					? t(`onboard.errors.${err.code}`)
-					: t('onboard.support.end_failed')
-			);
+			toast.error(errorText(err, 'onboard.support.end_failed'));
 		} finally {
 			ending = false;
 		}

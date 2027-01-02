@@ -43,6 +43,7 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import CodeResult from '#lib/onboard/CodeResult.svelte';
+	import { errorText } from '#lib/onboard/errors.ts';
 	import { FOLLOW_MS, nextDevice } from '#lib/onboard/guide.ts';
 	import {
 		folderOptions,
@@ -124,10 +125,7 @@
 	const refused = $derived(detail?.refused ?? null);
 	const usesLeft = $derived(detail ? detail.invite.uses_left : (made?.invite.uses_left ?? 0));
 
-	function why(err: unknown): string {
-		if (err instanceof ApiError && err.code) return t(`onboard.errors.${err.code}`);
-		return t('onboard.invite.create_failed');
-	}
+	const why = (err: unknown) => errorText(err, 'onboard.invite.create_failed');
 
 	async function refreshInvites() {
 		if (!canApprove) return;

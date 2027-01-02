@@ -1,6 +1,22 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import * as v from 'valibot';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+	InviteDetail,
+	NewInvite,
+	NewSession,
+	OnboardStatus,
+	PublicCode,
+	SupportSession
+} from '#lib/api/onboard.ts';
 import { DemoResponder } from '#lib/demo/responder.ts';
-import { DemoStore, shiftDateText, shiftDates, type Answer, type DemoData } from '#lib/demo/store.ts';
+import {
+	DemoStore,
+	STATE_KEY,
+	shiftDateText,
+	shiftDates,
+	type Answer,
+	type DemoData
+} from '#lib/demo/store.ts';
 
 const T0 = Date.parse('2026-11-01T10:00:00Z');
 const ok = (body: unknown): Answer => ({ status: 200, type: 'application/json', body });
@@ -59,6 +75,36 @@ function recording(): DemoData {
 						ip_allowlist: { value: null, source: 'none' }
 					}
 				}
+			}),
+			'/api/onboard/status': ok({
+				console: { base: 'http://desk.example.com:3375', https: false },
+				mail: false
+			}),
+			'/api/companion-releases': ok({
+				releases: [
+					{
+						tag: 'companion-v1.8.1',
+						manifest: {
+							version: '1.8.1',
+							assets: [
+								{
+									name: 'NeoDesk-Companion-1.8.1-x64.exe',
+									platform: 'windows',
+									arch: 'x86_64',
+									format: 'exe',
+									size: 27823000
+								},
+								{
+									name: 'NeoDesk-Companion-1.8.1-x64.msi',
+									platform: 'windows',
+									arch: 'x86_64',
+									format: 'msi',
+									size: 30314496
+								}
+							]
+						}
+					}
+				]
 			}),
 			'/api/enrollment/pending': ok({ success: true, data: [{ id: 'abc123def4567', hostname: 'new-pc' }] })
 		}
@@ -155,6 +201,18 @@ describe('writes', () => {
 			data: { devices: [{ id: '900100002' }] }
 		});
 	});
+
+	test('a page that closes without changes of its own leaves what was saved or reset since', () => {
+		send('DELETE', '/api/devices/900100001');
+		store.flush();
+		const saved = localStorage.getItem(STATE_KEY);
+		const other = new DemoStore();
+		other.load(recording(), T0);
+		localStorage.removeItem(STATE_KEY);
+		other.flush();
+		expect(saved).not.toBeNull();
+		expect(localStorage.getItem(STATE_KEY)).toBeNull();
+	});
 });
 
 describe('session', () => {
@@ -231,5 +289,88 @@ describe('time', () => {
 		store.load(recording(), T0 + 30 * 86_400_000);
 		const list = (get('/api/folders').body as { data: { created_at: string }[] }).data;
 		expect(list[0]?.created_at).toBe('2026-10-31T00:00:00Z');
+	});
+});
+
+describe('invites and quick support links', () => {
+	const INVITES = '/api/onboard/invites';
+	const SESSIONS = '/api/support/sessions';
+	const field = (path: string, name: string) => (get(path).body as Record<string, unknown>)[name];
+	const invite = (body: unknown = {}) => v.parse(NewInvite, send('POST', INVITES, body).body);
+	const session = () => v.parse(NewSession, send('POST', SESSIONS).body);
+
+	afterEach(() => vi.useRealTimers());
+
+	test('a new invite is open with its choices until it is revoked, and so is its page', () => {
+		store.set('/api/folders', ok({ data: { folders: [{ id: 3, name: 'Servers' }] } }));
+		const made = invite({ folder_id: 3, lifetime_hours: 24, uses: 5 });
+		expect(made.invite).toMatchObject({ folder_id: 3, folder_name: 'Servers', max_uses: 5, uses_left: 5 });
+		expect(made.link).toBe(`${location.origin}/join/${made.code}`);
+		expect(field(INVITES, 'invites')).toEqual([made.invite]);
+		const detail = `${INVITES}/${made.invite.id}`;
+		expect(v.parse(InviteDetail, get(detail).body).invite.id).toBe(made.invite.id);
+		const page = `/api/onboard/public/${made.code}`;
+		expect(v.parse(PublicCode, get(page).body).kind).toBe('join');
+
+		expect(send('DELETE', detail).status).toBe(200);
+		expect(field(INVITES, 'invites')).toEqual([]);
+		expect(get(detail).status).toBe(404);
+		expect(get(page).status).toBe(404);
+	});
+
+	test('a quick support session waits until its link is cancelled', () => {
+		const made = session();
+		const own = `${SESSIONS}/${made.session.id}`;
+		const state = `/api/onboard/public/${made.code}/state`;
+		expect(field(own, 'session')).toMatchObject({ status: 'waiting' });
+		expect(get(state).body).toMatchObject({ state: 'waiting' });
+
+		const ended = (send('DELETE', own).body as { session: unknown }).session;
+		expect(v.parse(SupportSession, ended)).toMatchObject({ status: 'expired', ended_by: 'supporter' });
+		expect(field(own, 'session')).toMatchObject({ status: 'expired' });
+		expect(field(SESSIONS, 'sessions')).toEqual([]);
+		expect(get(state).status).toBe(404);
+	});
+
+	test('a link stops at its end', () => {
+		vi.useFakeTimers();
+		invite({ lifetime_hours: 1 });
+		const own = `${SESSIONS}/${session().session.id}`;
+		vi.setSystemTime(Date.now() + 3_600_001);
+		expect(field(INVITES, 'invites')).toEqual([]);
+		expect(field(SESSIONS, 'sessions')).toEqual([]);
+		expect(field(own, 'session')).toMatchObject({ status: 'expired', ended_by: '' });
+	});
+
+	test('the demo sends no mail and says so', () => {
+		const made = invite();
+		const to = { code: made.code, to: 'ana@example.com' };
+		expect(send('POST', `${INVITES}/${made.invite.id}/mail`, to)).toMatchObject({
+			status: 409,
+			body: { code: 'smtp_not_configured' }
+		});
+	});
+
+	test('the page of a link offers the published Companion for each system', () => {
+		const page = v.parse(PublicCode, get(`/api/onboard/public/${invite().code}`).body);
+		expect(page.downloads).toEqual([
+			{
+				app: 'companion',
+				os: 'windows',
+				arch: 'x64',
+				format: 'exe',
+				version: '1.8.1',
+				size_bytes: 27823000,
+				file: 'NeoDesk-Companion-1.8.1-x64.exe',
+				url: 'https://github.com/neo-stk/neodesk-client/releases/download/companion-v1.8.1/NeoDesk-Companion-1.8.1-x64.exe'
+			}
+		]);
+	});
+
+	test('the console is on HTTPS, as the links are', () => {
+		expect(v.parse(OnboardStatus, get('/api/onboard/status').body).console).toEqual({
+			base: 'https://desk.example.com',
+			https: true
+		});
 	});
 });

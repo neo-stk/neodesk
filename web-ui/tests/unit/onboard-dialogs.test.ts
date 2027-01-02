@@ -189,6 +189,13 @@ describe('Add a computer', () => {
 		});
 	});
 
+	test('an error code without a text shows what failed, not its key', async () => {
+		routes['POST /api/onboard/invites'] = () => ({ status: 201, body: { success: true } });
+		render(AddComputerDialog, { folders: [], onclose: vi.fn() });
+		expect(await screen.findByText('onboard.invite.create_failed')).toBeInTheDocument();
+		expect(screen.queryByText('onboard.errors.invalid_response')).toBeNull();
+	});
+
 	test('opens with the Companion download and the link, without a form in front', async () => {
 		render(AddComputerDialog, {
 			folders: [{ id: 7, name: 'Office', color: '', icon: '' }],

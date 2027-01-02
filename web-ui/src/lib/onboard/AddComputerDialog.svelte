@@ -17,7 +17,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { Folder } from '#lib/api/devices.ts';
-	import { ApiError } from '#lib/api/client.ts';
 	import {
 		createInvite,
 		getInvite,
@@ -62,6 +61,7 @@
 	import ValueField from '#lib/ui/ValueField.svelte';
 	import { poll } from '#lib/state/live.ts';
 	import { ICONS } from '#lib/util/icons.ts';
+	import { errorText } from './errors.ts';
 	import { deviceLabel, FOLLOW_MS, nextDevice } from './guide.ts';
 	import MailForm from './MailForm.svelte';
 	import {
@@ -194,10 +194,7 @@
 		});
 	});
 
-	function why(err: unknown): string {
-		if (err instanceof ApiError && err.code) return t(`onboard.errors.${err.code}`);
-		return t('onboard.invite.create_failed');
-	}
+	const why = (err: unknown) => errorText(err, 'onboard.invite.create_failed');
 
 	/** Make the invite for the choices; the one it replaces is revoked unless a computer joined with it */
 	async function create() {
