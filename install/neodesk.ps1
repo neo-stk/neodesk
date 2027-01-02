@@ -6401,6 +6401,36 @@ function Do-CompileGoOnly {
 # SSL Certificate Configuration
 #===============================================================================
 
+# Makes a new self-signed certificate for these addresses, localhost and
+# 127.0.0.1 in ssl\neodesk.crt and ssl\neodesk.key: PEM files, the only ones
+# the server reads. The server's cert command makes them; a binary without
+# it leaves that to OpenSSL. $false when there is no new pair.
+function New-SelfSignedPair {
+    param([string]$Domain, [string]$ServerIp, [string]$LanIp)
+    $sslDir = Join-Path $script:RUSTDESK_PATH "ssl"
+    $certPath = Join-Path $sslDir "neodesk.crt"
+    $keyPath = Join-Path $sslDir "neodesk.key"
+    $hosts = @(@($Domain, $ServerIp, $LanIp) | Where-Object { $_ } | Select-Object -Unique)
+    Print-Step "Generating self-signed certificate..."
+    Print-Info "For: $(($hosts + @('localhost', '127.0.0.1') | Select-Object -Unique) -join ', ')"
+    if (Test-BinaryHasCertCommand) {
+        $code = Invoke-ServerCommand -Arguments (@("cert", "--out", $sslDir, "--force") + @($hosts | ForEach-Object { "--host"; $_ }))
+    } elseif (Get-Command openssl -ErrorAction SilentlyContinue) {
+        $names = @($hosts + @("127.0.0.1", "localhost") | Select-Object -Unique | ForEach-Object { if ($_ -as [ipaddress]) { "IP:$_" } else { "DNS:$_" } }) -join ','
+        $request = @("req", "-x509", "-nodes", "-days", "3650", "-newkey", "rsa:2048", "-keyout", $keyPath, "-out", $certPath, "-subj", "/CN=$($hosts[0])/O=NeoDesk")
+        & openssl @request -addext "subjectAltName=$names" 2>&1 | Out-Null
+        # An older OpenSSL has no -addext
+        if ($LASTEXITCODE -ne 0) { & openssl @request 2>&1 | Out-Null }
+        $code = $LASTEXITCODE
+    } else {
+        Print-Error "This neodesk-server makes no certificates and OpenSSL is missing. Update NeoDesk or install OpenSSL, then try again."
+        $code = 1
+    }
+    if ($code -eq 0 -and (Test-Path $certPath) -and (Test-Path $keyPath)) { return $true }
+    Print-Error "No certificate was made; the settings stay as they are"
+    return $false
+}
+
 function Do-ConfigureSSL {
     Print-Header
     Write-Host "========== SSL CERTIFICATE CONFIGURATION ==========" -ForegroundColor White
@@ -6497,54 +6527,9 @@ function Do-ConfigureSSL {
                     Select-Object -First 1 -ExpandProperty IPAddressToString
             }
             
-            # Build SAN list
-            $sanList = "IP:$serverIp,IP:127.0.0.1,DNS:localhost"
-            if ($lanIp -and $lanIp -ne $serverIp) {
-                $sanList = "$sanList,IP:$lanIp"
-            }
-            if ($certDomain) {
-                $sanList = "DNS:$certDomain,$sanList"
-            }
-            
-            $cn = if ($certDomain) { $certDomain } else { $serverIp }
-            
-            Print-Step "Generating self-signed certificate..."
-            Print-Info "SANs: $sanList"
-            
-            # Use openssl if available, otherwise PowerShell
-            $openssl = Get-Command openssl -ErrorAction SilentlyContinue
-            if ($openssl) {
-                $sanArg = "subjectAltName=$sanList"
-                & openssl req -x509 -nodes -days 3650 -newkey rsa:2048 `
-                    -keyout $keyPath -out $certPath `
-                    -subj "/CN=$cn/O=NeoDesk" `
-                    -addext $sanArg 2>&1 | Out-Null
-                    
-                if (-not (Test-Path $certPath)) {
-                    # Fallback for older openssl without -addext
-                    & openssl req -x509 -nodes -days 3650 -newkey rsa:2048 `
-                        -keyout $keyPath -out $certPath `
-                        -subj "/CN=$cn/O=NeoDesk" 2>&1 | Out-Null
-                }
-            } else {
-                # PowerShell self-signed cert
-                $dnsNames = @("localhost")
-                if ($certDomain) { $dnsNames += $certDomain }
-                
-                $cert = New-SelfSignedCertificate -DnsName $dnsNames `
-                    -CertStoreLocation "cert:\LocalMachine\My" `
-                    -NotAfter (Get-Date).AddYears(10) `
-                    -KeyExportPolicy Exportable
-                    
-                # Export as PFX then convert to PEM via openssl if available
-                $pfxPath = Join-Path $sslDir "neodesk.pfx"
-                $certBytes = $cert.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Pfx)
-                [System.IO.File]::WriteAllBytes($pfxPath, $certBytes)
-                
-                Print-Warning "Generated PFX certificate at $pfxPath"
-                Print-Warning "For full PEM support, install OpenSSL for Windows."
-                $certPath = $pfxPath
-                $keyPath = $pfxPath
+            if (-not (New-SelfSignedPair -Domain $certDomain -ServerIp $serverIp -LanIp $lanIp)) {
+                Press-Enter
+                return
             }
             
             $envContent = $envContent -replace 'HTTPS_ENABLED=.*', 'HTTPS_ENABLED=true'
@@ -6619,49 +6604,9 @@ function Do-ConfigureSSL {
                 } | Select-Object -First 1).IPAddress
             } catch { }
             
-            # Build comprehensive SAN list
-            $sanList = "IP:$serverIp,IP:127.0.0.1,DNS:localhost"
-            if ($lanIp -and $lanIp -ne $serverIp) {
-                $sanList = "$sanList,IP:$lanIp"
-            }
-            if ($certDomain) {
-                $sanList = "DNS:$certDomain,$sanList"
-            }
-            
-            $cn = if ($certDomain) { $certDomain } else { $serverIp }
-            
-            Print-Step "Generating the certificate..."
-            Print-Info "SANs: $sanList"
-            
-            $openssl = Get-Command openssl -ErrorAction SilentlyContinue
-            if ($openssl) {
-                $sanArg = "subjectAltName=$sanList"
-                & openssl req -x509 -nodes -days 3650 -newkey rsa:4096 `
-                    -keyout $keyPath -out $certPath `
-                    -subj "/CN=$cn/O=NeoDesk" `
-                    -addext $sanArg 2>&1 | Out-Null
-                    
-                if (-not (Test-Path $certPath)) {
-                    & openssl req -x509 -nodes -days 3650 -newkey rsa:4096 `
-                        -keyout $keyPath -out $certPath `
-                        -subj "/CN=$cn/O=NeoDesk" 2>&1 | Out-Null
-                }
-            } else {
-                $dnsNames = @("localhost")
-                if ($certDomain) { $dnsNames += $certDomain }
-                
-                $cert = New-SelfSignedCertificate -DnsName $dnsNames `
-                    -CertStoreLocation "cert:\LocalMachine\My" `
-                    -NotAfter (Get-Date).AddYears(10) `
-                    -KeyExportPolicy Exportable `
-                    -KeyLength 4096
-                    
-                $pfxPath = Join-Path $sslDir "neodesk.pfx"
-                $certBytes = $cert.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Pfx)
-                [System.IO.File]::WriteAllBytes($pfxPath, $certBytes)
-                $certPath = $pfxPath
-                $keyPath = $pfxPath
-                Print-Warning "Generated PFX certificate. Install OpenSSL for PEM format."
+            if (-not (New-SelfSignedPair -Domain $certDomain -ServerIp $serverIp -LanIp $lanIp)) {
+                Press-Enter
+                return
             }
             
             # === Configure Node.js Console for HTTPS ===
@@ -6701,7 +6646,7 @@ function Do-ConfigureSSL {
             Print-Success "TLS configured"
             Write-Host ""
             Print-Info "Certificate: $certPath"
-            Print-Info "Valid: 10 years (RSA 4096-bit)"
+            Print-Info "Valid: 10 years"
             if ($lanIp -and $lanIp -ne $serverIp) {
                 Print-Info "LAN IP: $lanIp"
             }

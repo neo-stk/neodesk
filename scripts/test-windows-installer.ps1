@@ -2856,6 +2856,68 @@ function Test-HelpDownloadsAndWording {
     if ($text -cmatch 'Enterprise' -or $text -match 'C=PL') { Fail 'neodesk.ps1 still says Enterprise or C=PL' }
 }
 
+# A run of the SSL menu with this choice: the text it writes. Nothing is
+# restarted.
+function Invoke-SslMenu([string]$Choice) {
+    function Print-Header { }
+    function Press-Enter { }
+    function Confirm-Action { $false }
+    function Get-PublicIP { '203.0.113.7' }
+    function Get-NetIPAddress { param($AddressFamily) [pscustomobject]@{ IPAddress = '192.168.1.5'; PrefixOrigin = 'Dhcp' } }
+    function Invoke-MenuChoose { param($Title, $Subtitle, $Items, $Returns) $script:MENU_CHOICE = $Choice }
+    return (Do-ConfigureSSL 6>&1 | Out-String -Width 4096)
+}
+function New-SslInstall {
+    $dir = New-TestInstall
+    Use-RealServerBinaryPath
+    Set-Content -Path (Join-Path $script:CONSOLE_PATH '.env') -Value @('HTTPS_ENABLED=false', 'SSL_CERT_PATH=', 'SSL_KEY_PATH=', 'HTTP_REDIRECT_HTTPS=false')
+    $script:fakeService = [pscustomobject]@{ PathName = '"neodesk-server.exe" -mode all'; StartName = 'NT SERVICE\NeoDeskServer'; Environment = @('NEODESK_SUPERVISOR=windows-service') }
+    return $dir
+}
+
+# The self-signed certificates of the SSL menu are PEM files, also without
+# OpenSSL: the server reads nothing else and does not start with another
+# file as its -tls-cert. Without a new pair nothing changes.
+function Test-SelfSignedCertificateFromTheMenu {
+    function Get-Command { param($Name, $ErrorAction) if ($Name -eq 'openssl') { return $null }; Microsoft.PowerShell.Core\Get-Command $Name -ErrorAction SilentlyContinue }
+    function New-SelfSignedCertificate {
+        $cert = [pscustomobject]@{ Thumbprint = 'AB' }
+        $cert | Add-Member -MemberType ScriptMethod -Name Export -Value { [byte[]](1, 2) } -PassThru
+    }
+    function Invoke-ServerCommand {
+        param([string[]]$Arguments)
+        $script:certArgs = $Arguments -join ' '
+        if ($script:certCode -eq 0) { foreach ($name in 'neodesk.crt', 'neodesk.key') { Set-Content -Path (Join-Path $Arguments[2] $name) -Value 'pem' } }
+        return $script:certCode
+    }
+    foreach ($choice in '3', '5') {
+        $dir = New-SslInstall
+        $envFile = Join-Path $script:CONSOLE_PATH '.env'
+        function Test-BinaryHasCertCommand { $true }
+        function Read-Host { param($Prompt) if ($Prompt -like 'Enter domain name*') { 'desk.example.org' } else { '' } }
+        $script:certCode = 0
+        $out = Invoke-SslMenu $choice
+        $crt = Join-Path (Join-Path $script:RUSTDESK_PATH 'ssl') 'neodesk.crt'
+        if ((Get-ConsoleEnvValue -Key 'SSL_CERT_PATH') -ne $crt -or (Get-ConsoleEnvValue -Key 'SSL_KEY_PATH') -notlike '*neodesk.key' -or -not $script:fakeService.PathName.Contains("-tls-cert `"$crt`"")) {
+            Fail "option $choice without OpenSSL: $(Get-Content $envFile) | $($script:fakeService.PathName)"
+        }
+        if ($script:certArgs -notlike 'cert --out * --force --host desk.example.org --host 203.0.113.7 --host 192.168.1.5') { Fail "option $choice asked for: $($script:certArgs)" }
+        if ((Get-ConsoleEnvValue -Key 'RUSTDESK_API_TLS') -ne $(if ($choice -eq '5') { 'true' } else { 'false' })) { Fail "option $choice sets the client API: $(Get-Content $envFile)" }
+
+        # The certificate could not be made, or nothing here makes one: an
+        # earlier pair in the folder does not count as a new one
+        foreach ($case in 'fails', 'missing') {
+            $script:certCode = 1
+            if ($case -eq 'missing') { function Test-BinaryHasCertCommand { $false } }
+            $before = (Get-Content $envFile -Raw) + $script:fakeService.PathName
+            $out = Invoke-SslMenu $choice
+            if (((Get-Content $envFile -Raw) + $script:fakeService.PathName) -ne $before) { Fail "option $choice ($case) changed the settings: $(Get-Content $envFile) | $($script:fakeService.PathName)" }
+            if ($out -match '\[OK\]' -or $out -notmatch 'No certificate was made') { Fail "option $choice ($case) says: $out" }
+        }
+        Remove-Item -Recurse -Force $dir
+    }
+}
+
 Test-HeaderAndColours
 Test-MenuColours
 Test-InstallMakesTheWindowsService
@@ -2913,6 +2975,7 @@ Test-NoRemovalHintAfterAHandOver
 Test-InstallerNamesTheVersionItInstalls
 Test-PostgresPasswordIsNotShown
 Test-HelpDownloadsAndWording
+Test-SelfSignedCertificateFromTheMenu
 if ($script:failures -gt 0) { exit 1 }
 Write-Host 'Windows installer checks passed'
 # The stand-ins set LASTEXITCODE, and a caller such as GitHub's pwsh step
