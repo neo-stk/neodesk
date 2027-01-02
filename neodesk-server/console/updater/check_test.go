@@ -59,7 +59,7 @@ func TestChannelWritesThroughTheManagedConfiguration(t *testing.T) {
 		t.Errorf("backup %q", data)
 	}
 
-	saves := managedconfig.New(managedconfig.Options{EnvFile: in.opts.EnvFile, PID: 77})
+	saves := managedconfig.New(managedconfig.Options{EnvFile: in.opts.EnvFile})
 	const rounds = 100
 	var wg sync.WaitGroup
 	wg.Add(2)

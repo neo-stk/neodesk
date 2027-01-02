@@ -27,6 +27,8 @@ import (
 	"path"
 	"path/filepath"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 const (
@@ -228,7 +230,7 @@ func (o *openFile) ReadDir(n int) ([]fs.DirEntry, error) {
 // into StampFile. It answers the number of files and their bytes. A
 // symbolic link or another irregular file in from is an error, and so is a
 // file at the top of from named like StampFile or Placeholder.
-func Copy(from, to string) (files int, size int64, err error) {
+func Copy(from, to string) (count int, size int64, err error) {
 	src, err := filepath.Abs(from)
 	if err != nil {
 		return 0, 0, err
@@ -271,11 +273,14 @@ func Copy(from, to string) (files int, size int64, err error) {
 		if err != nil {
 			return err
 		}
-		if err := copyFile(name, target, info.ModTime()); err != nil {
+		if err := files.Copy(name, target, os.O_TRUNC, 0o644); err != nil {
+			return err
+		}
+		if err := os.Chtimes(target, info.ModTime(), info.ModTime()); err != nil {
 			return err
 		}
 		stamp[slash] = info.ModTime().UnixNano()
-		files++
+		count++
 		size += info.Size()
 		return nil
 	})
@@ -285,7 +290,7 @@ func Copy(from, to string) (files int, size int64, err error) {
 	if err := writeStamp(dst, stamp); err != nil {
 		return 0, 0, fmt.Errorf("write the times of %s: %w", to, err)
 	}
-	return files, size, nil
+	return count, size, nil
 }
 
 // Stamp records the times of a folder that is embedded where it is,
@@ -364,24 +369,4 @@ func emptyFolder(dir string) error {
 		}
 	}
 	return nil
-}
-
-func copyFile(from, to string, modified time.Time) error {
-	in, err := os.Open(from)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		_ = out.Close()
-		return err
-	}
-	if err := out.Close(); err != nil {
-		return err
-	}
-	return os.Chtimes(to, modified, modified)
 }

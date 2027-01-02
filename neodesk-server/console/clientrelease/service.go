@@ -41,6 +41,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // DefaultRepo is the client fork.
@@ -756,11 +757,11 @@ func (s *Service) store(rel *release, gh githubRelease, sums, sig []byte) error 
 		return err
 	}
 	for name, data := range map[string][]byte{"release.json": meta, s.track.meta: sums, s.track.sig: sig} {
-		if err := writeAtomic(filepath.Join(dir, name), data); err != nil {
+		if err := files.Replace(filepath.Join(dir, name), data, 0o600); err != nil {
 			return err
 		}
 	}
-	if err := writeAtomic(filepath.Join(s.cacheDir(), "current"), []byte(rel.tag+"\n")); err != nil {
+	if err := files.Replace(filepath.Join(s.cacheDir(), "current"), []byte(rel.tag+"\n"), 0o600); err != nil {
 		return err
 	}
 	entries, err := os.ReadDir(s.cacheDir())
@@ -1000,22 +1001,6 @@ func (s *Service) download(ctx context.Context, a asset, path, want string) erro
 	}
 	if got := hex.EncodeToString(h.Sum(nil)); got != want {
 		return fmt.Errorf("SHA-256 %s does not match %s", got, want)
-	}
-	return os.Rename(tmp.Name(), path)
-}
-
-func writeAtomic(path string, data []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".write-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
 	}
 	return os.Rename(tmp.Name(), path)
 }

@@ -417,21 +417,7 @@ func writeFile(path string, data []byte) error {
 // copyFile copies a file. A failure reads as Node's does: "ENOENT: no such
 // file or directory, copyfile '<from>' -> '<to>'".
 func copyFile(from, to string) error {
-	both := from + "' -> '" + to
-	in, err := os.Open(from)
-	if err != nil {
-		return fsError(err, "copyfile", both)
-	}
-	defer in.Close()
-	out, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o666)
-	if err != nil {
-		return fsError(err, "copyfile", both)
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		_ = out.Close()
-		return fsError(err, "copyfile", both)
-	}
-	return fsError(out.Close(), "copyfile", both)
+	return fsError(files.Copy(from, to, os.O_TRUNC, 0o666), "copyfile", from+"' -> '"+to)
 }
 
 // trimmedFont is font && font.trim() for a font setting.

@@ -196,7 +196,6 @@ func (w *oracleWorld) boot() {
 		},
 		Now:    w.now,
 		Random: w,
-		PID:    4242,
 		Logger: quiet{},
 	})
 	for _, kind := range []string{"connection-mode", "advanced-file", "billing-clock", "env-config"} {

@@ -34,7 +34,7 @@ func newFixture(t *testing.T) fixture {
 	env := map[string]string{"NEODESK_PATH": f.server, "DATA_DIR": f.data}
 	f.cfg = New(Options{
 		ConsoleDir: f.console, Getenv: func(k string) string { return env[k] }, Allowed: []string{"PORT", "SESSION_SECRET", "DB_PATH", "LOG_LEVEL", "TRUST_PROXY", "SERVER_TIMEZONE"},
-		Now: func() time.Time { return time.Date(2026, 11, 18, 10, 20, 30, 456e6, time.UTC) }, PID: 9,
+		Now: func() time.Time { return time.Date(2026, 11, 18, 10, 20, 30, 456e6, time.UTC) },
 	})
 	return f
 }
@@ -135,8 +135,8 @@ func TestApplyAndRestore(t *testing.T) {
 	if info, _ := os.Stat(env); runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Errorf("mode %o", info.Mode().Perm())
 	}
-	if _, err := os.Stat(env + ".tmp-9"); err == nil {
-		t.Error("the temporary file stays")
+	if left, _ := filepath.Glob(filepath.Join(f.console, "*.tmp-*")); len(left) != 0 {
+		t.Errorf("the temporary file stays: %v", left)
 	}
 	if err := f.cfg.RestoreBackup(applied.BackupPath); err != nil {
 		t.Fatal(err)

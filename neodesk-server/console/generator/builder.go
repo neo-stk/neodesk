@@ -308,20 +308,13 @@ func (s *Service) writeBuilderState(patch *goapi.Object) (*goapi.Object, error) 
 	return next, nil
 }
 
-// replaceBuilderState writes state as the state file, through a temporary
-// file.
+// replaceBuilderState writes state as the state file.
 func (s *Service) replaceBuilderState(state *goapi.Object) error {
 	if err := os.MkdirAll(s.builderRoot(), 0o777); err != nil {
 		return nodeFSError(err, "mkdir", s.builderRoot())
 	}
-	temporary := fmt.Sprintf("%s.tmp-%d-%d", s.builderStatePath(), s.opts.PID, s.opts.Now().UnixMilli())
-	if err := writeFileMode(temporary, []byte(jsjson.WellFormed(stringifyIndent(state)+"\n")), 0o600); err != nil {
-		return err
-	}
-	if err := os.Rename(temporary, s.builderStatePath()); err != nil {
-		return nodeFSError(err, "rename", temporary)
-	}
-	return nil
+	text := jsjson.WellFormed(stringifyIndent(state) + "\n")
+	return nodeFSError(files.Replace(s.builderStatePath(), []byte(text), 0o600), "write", s.builderStatePath())
 }
 
 // InstalledCommit is the commit of the source snapshot when it is a full

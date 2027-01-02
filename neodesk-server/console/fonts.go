@@ -3,10 +3,11 @@ package console
 import (
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // copyOldFonts fills the folder of installed fonts (DATA_DIR/fonts) once
@@ -76,28 +77,11 @@ func copyTree(from, to string) error {
 		case d.IsDir():
 			return os.Mkdir(target, info.Mode().Perm()|0o700)
 		case d.Type().IsRegular():
-			if err := copyFile(name, target, info.Mode().Perm()); err != nil {
+			if err := files.Copy(name, target, os.O_EXCL, info.Mode().Perm()); err != nil {
 				return err
 			}
 			return os.Chtimes(target, info.ModTime(), info.ModTime())
 		}
 		return nil
 	})
-}
-
-func copyFile(from, to string, mode fs.FileMode) error {
-	in, err := os.Open(from)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		_ = out.Close()
-		return err
-	}
-	return out.Close()
 }

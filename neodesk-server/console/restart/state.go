@@ -9,11 +9,11 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"strconv"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // read is the parsed transaction file, nil when it is missing or broken.
@@ -42,8 +42,7 @@ func (s *Service) load() *goapi.Object {
 	return state
 }
 
-// write saves the transaction: a temporary file beside it, then a rename,
-// so a reader never sees half a file.
+// write saves the transaction; a reader never sees half a file.
 func (s *Service) write(state *goapi.Object) error {
 	if err := os.MkdirAll(s.opts.DataDir, 0o777); err != nil {
 		return fmt.Errorf("create the data folder: %w", err)
@@ -56,12 +55,7 @@ func (s *Service) write(state *goapi.Object) error {
 	if err := json.Indent(&text, compact, "", "  "); err != nil {
 		return fmt.Errorf("encode the restart transaction: %w", err)
 	}
-	path := s.StatePath()
-	tmp := path + ".tmp-" + strconv.Itoa(s.opts.PID)
-	if err := os.WriteFile(tmp, text.Bytes(), 0o600); err != nil {
-		return fmt.Errorf("write the restart transaction: %w", err)
-	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := files.Replace(s.StatePath(), text.Bytes(), 0o600); err != nil {
 		return fmt.Errorf("write the restart transaction: %w", err)
 	}
 	return nil

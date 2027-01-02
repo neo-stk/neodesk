@@ -49,7 +49,7 @@ func mustRegister(t *testing.T, s *Service, user int64, key string) *Public {
 }
 
 func TestStateFileIsPrivateAndWhole(t *testing.T) {
-	s := newService(t, Options{PID: 77})
+	s := newService(t, Options{})
 	public := mustRegister(t, s, 5, "cdap-enabled")
 
 	if got, want := s.StatePath(), filepath.Join(s.opts.DataDir, ".restart-transaction.json"); got != want {
@@ -62,8 +62,8 @@ func TestStateFileIsPrivateAndWhole(t *testing.T) {
 	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Errorf("the transaction file has mode %o, want 600", info.Mode().Perm())
 	}
-	if _, err := os.Stat(s.StatePath() + ".tmp-77"); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("the temporary file is still there: %v", err)
+	if left, _ := filepath.Glob(filepath.Join(s.opts.DataDir, "*.tmp-*")); len(left) != 0 {
+		t.Errorf("the temporary file is still there: %v", left)
 	}
 	raw, err := os.ReadFile(s.StatePath())
 	if err != nil {
