@@ -131,7 +131,7 @@ func (s *Service) Update(ctx context.Context, id string, in Input) (*Target, []s
 		return nil, nil, err
 	}
 	in.Kind = t.Kind
-	if err := s.apply(ctx, t, in, cloneOpened(opened)); err != nil {
+	if err := s.apply(ctx, t, in, opened); err != nil {
 		return nil, nil, err
 	}
 	if in.Enabled != nil && *in.Enabled && !old.Enabled {
@@ -150,17 +150,6 @@ func (s *Service) Update(ctx context.Context, id string, in Input) (*Target, []s
 	}
 	now, _ := s.Open(t)
 	return t, Changes(&old, t, opened, now), nil
-}
-
-func cloneOpened(o Opened) Opened {
-	c := Opened{Secret: o.Secret, Headers: map[string]string{}, Secrets: map[string]string{}}
-	for k, v := range o.Headers {
-		c.Headers[k] = v
-	}
-	for k, v := range o.Secrets {
-		c.Secrets[k] = v
-	}
-	return c
 }
 
 // RotateSecret gives a webhook a new random signing secret and returns it;
@@ -298,7 +287,7 @@ func (s *Service) apply(ctx context.Context, t *Target, in Input, opened Opened)
 			}
 			canon := textproto.CanonicalMIMEHeaderKey(name)
 			if Keep(value) {
-				old, ok := lookupHeader(opened.Headers, canon)
+				old, ok := opened.Headers[canon] // stored names are canonical
 				if !ok {
 					return invalid("headers", "Enter a value for the header "+name+".")
 				}
@@ -383,15 +372,6 @@ func originOf(address any) string {
 		port = map[string]string{"http": "80", "https": "443"}[u.Scheme]
 	}
 	return u.Scheme + "://" + strings.ToLower(u.Hostname()) + ":" + port
-}
-
-func lookupHeader(h map[string]string, canon string) (string, bool) {
-	for k, v := range h {
-		if textproto.CanonicalMIMEHeaderKey(k) == canon {
-			return v, true
-		}
-	}
-	return "", false
 }
 
 func (s *Service) seal(t *Target, o Opened) error {

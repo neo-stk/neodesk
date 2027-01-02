@@ -461,9 +461,7 @@ func (c *syslogConn) write(msg []byte, framing string) error {
 	c.used = time.Now()
 	if c.stream {
 		if framing == syslogNewline {
-			if len(msg) > syslogNewlineMax {
-				return errNewlineTooLarge
-			}
+			// every replacement is longer than what it replaces
 			line := syslogLineBreaks.Replace(string(msg))
 			if len(line) > syslogNewlineMax {
 				return errNewlineTooLarge
@@ -888,42 +886,25 @@ func cefDataValue(v any) string {
 	}
 }
 
-// auditDataOf reads an event's "audit" data, as made or as read back from
-// the queue's JSON.
-func auditDataOf(ev Event) (AuditData, bool) {
-	switch a := ev.Data["audit"].(type) {
-	case AuditData:
-		return a, true
-	case nil:
-		return AuditData{}, false
-	default:
-		raw, err := json.Marshal(a)
-		if err != nil {
-			return AuditData{}, false
-		}
-		var out AuditData
-		if json.Unmarshal(raw, &out) != nil {
-			return AuditData{}, false
-		}
-		return out, true
-	}
-}
+// auditDataOf reads an event's "audit" data.
+func auditDataOf(ev Event) (AuditData, bool) { return dataOf[AuditData](ev, "audit") }
 
 // signInDataOf reads an event's "signin" data.
-func signInDataOf(ev Event) (SignIn, bool) {
-	switch v := ev.Data["signin"].(type) {
-	case SignIn:
+func signInDataOf(ev Event) (SignIn, bool) { return dataOf[SignIn](ev, "signin") }
+
+// dataOf reads a part of an event's data, as made or as read back from the
+// queue's JSON.
+func dataOf[T any](ev Event, key string) (T, bool) {
+	var out, none T
+	switch v := ev.Data[key].(type) {
+	case T:
 		return v, true
 	case nil:
-		return SignIn{}, false
+		return none, false
 	default:
 		raw, err := json.Marshal(v)
-		if err != nil {
-			return SignIn{}, false
-		}
-		var out SignIn
-		if json.Unmarshal(raw, &out) != nil {
-			return SignIn{}, false
+		if err != nil || json.Unmarshal(raw, &out) != nil {
+			return none, false
 		}
 		return out, true
 	}
