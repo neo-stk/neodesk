@@ -582,9 +582,24 @@ func (s *Server) handleRegisterPeerWS(msg *pb.RegisterPeer, remoteAddr string) (
 		if !ok {
 			return nil, false
 		}
-		s.db.UpdatePeerStatus(id, "ONLINE", remoteAddr, "signal")
 
-		return registerPeerResponse(!hasPK), true
+		requestPk := !hasPK
+		if requestPk {
+			// A transport held for a device that has no key of its own yet. While
+			// it still waits for approval, ask for its key only until its request
+			// has one, so the approval can bind it; once notePendingRegisterPk has
+			// it, stay quiet until the approval.
+			if waiting, needsKey := s.waitingEnrollment(id); waiting {
+				requestPk = needsKey
+			} else if s.idHeldForAnotherDevice(id) {
+				// The request is gone but the ID is still held for another device:
+				// its join was rejected. Drop the lingering transport.
+				s.peers.Remove(id)
+				return nil, false
+			}
+		}
+		s.db.UpdatePeerStatus(id, "ONLINE", remoteAddr, "signal")
+		return registerPeerResponse(requestPk), true
 	}
 
 	if s.rejectIfPeerSoftDeleted(id, clientHost) {
@@ -599,12 +614,13 @@ func (s *Server) handleRegisterPeerWS(msg *pb.RegisterPeer, remoteAddr string) (
 		s.auditRefusal(audit.ActionPeerRegistrationRejected, clientHost, id, map[string]string{
 			"reason": "enrollment_policy",
 		})
-		if s.isPendingEnrollment(id) {
+		if waiting, needsKey := s.waitingEnrollment(id); waiting {
 			// Keep the authenticated WS transport alive while approval is
-			// pending. Session delivery remains blocked by
+			// pending, and ask for the key once while the request has none so
+			// the approval can bind it. Session delivery remains blocked by
 			// targetAcceptsInboundSession until the DB peer row exists.
 			s.retainPendingSignalPeer(id, remoteAddr, nil, msg.Serial, peer.ConnWS)
-			return registerPeerResponse(false), true
+			return registerPeerResponse(needsKey), true
 		}
 		return nil, false
 	}

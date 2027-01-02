@@ -322,8 +322,10 @@ func TestHandleRegisterPeerWSManagedRetainsPendingTransport(t *testing.T) {
 	srv, database := newTestSignalServer(t, config.EnrollmentModeManaged)
 
 	resp, _ := srv.handleRegisterPeerWS(&pb.RegisterPeer{Id: "WSDENY1", Serial: 1}, "203.0.113.11:51234")
-	if resp == nil || resp.GetRegisterPeerResponse() == nil || resp.GetRegisterPeerResponse().GetRequestPk() {
-		t.Fatalf("handleRegisterPeerWS should retain pending transport without requesting PK: %+v", resp)
+	// The transport is kept so the approval can reach it, and a waiting device
+	// with no key on file is asked for it so the approval can bind it.
+	if resp == nil || resp.GetRegisterPeerResponse() == nil || !resp.GetRegisterPeerResponse().GetRequestPk() {
+		t.Fatalf("handleRegisterPeerWS should retain the pending transport and ask for its key: %+v", resp)
 	}
 	if entry := srv.peers.Get("WSDENY1"); entry != nil {
 		if entry.ConnType != peer.ConnWS {

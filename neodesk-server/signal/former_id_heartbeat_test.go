@@ -31,8 +31,11 @@ func TestFormerIDHeartbeatWaitsInOpenMode(t *testing.T) {
 
 		beat(srv)
 
-		if entry := srv.peers.Get("OLDHB1"); entry != nil {
-			t.Errorf("a former ID came online from a heartbeat: %+v", entry)
+		// The waiting transport may be held in memory so the approval can reach
+		// it and ask it for its key, but the device is not online: it has no
+		// key, no device row, stays queued and takes no session until approval.
+		if entry := srv.peers.Get("OLDHB1"); entry != nil && len(entry.PK) != 0 {
+			t.Errorf("a former ID came online with a key from a heartbeat: %+v", entry)
 		}
 		if p, err := database.GetPeer("OLDHB1"); err != nil || p != nil {
 			t.Errorf("a heartbeat made a peer row for a former ID: %+v, %v", p, err)
