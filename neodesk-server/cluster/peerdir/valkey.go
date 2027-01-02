@@ -105,7 +105,6 @@ type Directory struct {
 }
 
 var _ peer.Directory = (*Directory)(nil)
-var _ peer.BatchLookup = (*Directory)(nil)
 
 // New returns the directory of the pod named self in client, with every
 // key behind prefix.

@@ -34,8 +34,8 @@ func TestRelayTicketNamesThePanelAccount(t *testing.T) {
 			}
 		}
 	}()
-	srv.tcpPunchConns.Store(normalizeAddrKey(initiatorAddr.String()), &tcpPunchConn{conn: server, createdAt: time.Now()})
-	srv.panelConns.Store(normalizeAddrKey(initiatorAddr.String()), &panelConn{conn: server, userID: 42})
+	srv.tcpPunchConns.Store(peer.NormalizeAddr(initiatorAddr.String()), &tcpPunchConn{conn: server, createdAt: time.Now()})
+	srv.panelConns.Store(peer.NormalizeAddr(initiatorAddr.String()), &panelConn{conn: server, userID: 42})
 	forward := func(relayUUID string) relay.LivePair {
 		t.Helper()
 		srv.handleRelayResponseForward(&pb.RendezvousMessage{
@@ -105,8 +105,8 @@ func TestARelayResponseAfterTheViewerLeftIsForwardedUnderItsTicket(t *testing.T)
 			got <- n
 		}
 	}()
-	srv.tcpPunchConns.Store(normalizeAddrKey(initiatorAddr.String()), &tcpPunchConn{conn: server, createdAt: time.Now()})
-	srv.panelConns.Store(normalizeAddrKey(initiatorAddr.String()), &panelConn{conn: server, userID: 42})
+	srv.tcpPunchConns.Store(peer.NormalizeAddr(initiatorAddr.String()), &tcpPunchConn{conn: server, createdAt: time.Now()})
+	srv.panelConns.Store(peer.NormalizeAddr(initiatorAddr.String()), &panelConn{conn: server, userID: 42})
 
 	const relayUUID = "l555-after-the-viewer-left"
 	if refuse := srv.admitSession(nil, relayUUID, panelWebRemoteInitiatorID, "TGTL555", srv.panelAccount(initiatorAddr), srv.panelSession(initiatorAddr)); refuse != "" {
@@ -115,7 +115,7 @@ func TestARelayResponseAfterTheViewerLeftIsForwardedUnderItsTicket(t *testing.T)
 	// What handleRequestRelayTCP notes for the device's answer
 	srv.storePendingUUID("TGTL555", initiatorAddr, relayUUID, panelWebRemoteInitiatorID)
 	// The viewer closed its rendezvous socket
-	srv.panelConns.Delete(normalizeAddrKey(initiatorAddr.String()))
+	srv.panelConns.Delete(peer.NormalizeAddr(initiatorAddr.String()))
 
 	srv.handleRelayResponseForward(&pb.RendezvousMessage{
 		Union: &pb.RendezvousMessage_RelayResponse{

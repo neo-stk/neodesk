@@ -218,7 +218,7 @@ func TestRegisterPkWithoutIdentityIsRefusedForKnownPeer(t *testing.T) {
 	victimAddr := udpAddr("203.0.113.84", 40000)
 	putKeyedVictim(t, srv, database, "VICTIM04", victimAddr)
 	attacker := "198.51.100.8:47777"
-	srv.tcpPunchConns.Store(normalizeAddrKey(attacker), &tcpPunchConn{createdAt: time.Now()})
+	srv.tcpPunchConns.Store(peer.NormalizeAddr(attacker), &tcpPunchConn{createdAt: time.Now()})
 
 	for _, msg := range []*pb.RegisterPk{
 		{Id: "VICTIM04"},
@@ -310,10 +310,11 @@ func TestRegisterPkNeedsBothFieldsWhenOneIsStored(t *testing.T) {
 // another pod.
 type onePeerElsewhere struct{ entry peer.Entry }
 
-func (d *onePeerElsewhere) Publish([]*peer.Entry) peer.PublishResult { return peer.PublishResult{} }
-func (d *onePeerElsewhere) Withdraw([]string)                        {}
-func (d *onePeerElsewhere) ByIP(string) []*peer.Entry                { return nil }
-func (d *onePeerElsewhere) LookupAddr(string) (*peer.Entry, bool)    { return nil, false }
+func (d *onePeerElsewhere) Publish([]*peer.Entry) peer.PublishResult   { return peer.PublishResult{} }
+func (d *onePeerElsewhere) Withdraw([]string)                          {}
+func (d *onePeerElsewhere) ByIP(string) []*peer.Entry                  { return nil }
+func (d *onePeerElsewhere) LookupAddr(string) (*peer.Entry, bool)      { return nil, false }
+func (d *onePeerElsewhere) LookupMany([]string) map[string]*peer.Entry { return nil }
 func (d *onePeerElsewhere) Lookup(id string) (*peer.Entry, bool) {
 	e := d.entry
 	return &e, id == e.ID

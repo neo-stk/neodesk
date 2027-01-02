@@ -48,8 +48,8 @@ type PacketChannel interface {
 // forwards is which ip:port came through which node.
 type forwards struct {
 	mu  sync.Mutex
-	udp map[string]udpForward // normalizeAddrKey -> node and channel
-	tcp map[string]tcpForward // normalizeAddrKey -> node, open streams
+	udp map[string]udpForward // peer.NormalizeAddr -> node and channel
+	tcp map[string]tcpForward // peer.NormalizeAddr -> node, open streams
 
 	once sync.Once
 	ws   *forwardHTTP
@@ -73,7 +73,7 @@ func (s *Server) forwardNode(addr net.Addr) string {
 	if s == nil || addr == nil {
 		return ""
 	}
-	return s.forwardNodeKey(normalizeAddrKey(addr.String()))
+	return s.forwardNodeKey(peer.NormalizeAddr(addr.String()))
 }
 
 func (s *Server) forwardNodeKey(key string) string {
@@ -129,7 +129,7 @@ func (s *Server) nodeServes(nodeID, deviceID string) bool {
 func (s *Server) sameWay(e *peer.Entry, addr *net.UDPAddr) bool {
 	node, own := s.forwardNodeUDP(addr), ""
 	if e.Owner == "" {
-		own = s.forwardNodeKey(normalizeAddrKey(e.IP))
+		own = s.forwardNodeKey(peer.NormalizeAddr(e.IP))
 	}
 	return own == node || node != "" && s.nodeServes(node, e.ID)
 }
@@ -138,7 +138,7 @@ func (s *Server) sameWay(e *peer.Entry, addr *net.UDPAddr) bool {
 // reached this server's own socket and no live peer is registered at addr. One
 // that is keeps its node.
 func (s *Server) heardDirectly(addr *net.UDPAddr) {
-	f, key := &s.fwd, normalizeAddrKey(addr.String())
+	f, key := &s.fwd, peer.NormalizeAddr(addr.String())
 	f.mu.Lock()
 	_, forwarded := f.udp[key]
 	f.mu.Unlock()
@@ -160,7 +160,7 @@ func (s *Server) PeerForwardNode(id string) string {
 	if e == nil {
 		return ""
 	}
-	return s.forwardNodeKey(normalizeAddrKey(e.IP))
+	return s.forwardNodeKey(peer.NormalizeAddr(e.IP))
 }
 
 // ForwardedPeers counts the peers that reach this server through the
@@ -168,7 +168,7 @@ func (s *Server) PeerForwardNode(id string) string {
 func (s *Server) ForwardedPeers(nodeID string) int {
 	n := 0
 	s.peers.ForEach(func(e *peer.Entry) {
-		if e.Owner == "" && s.forwardNodeKey(normalizeAddrKey(e.IP)) == nodeID {
+		if e.Owner == "" && s.forwardNodeKey(peer.NormalizeAddr(e.IP)) == nodeID {
 			n++
 		}
 	})
@@ -206,7 +206,7 @@ func (s *Server) trackTCPForward(key, node string) func() {
 // returns when the stream is over and closes c.
 func (s *Server) ServeForwardedTCP(nodeID, service string, c net.Conn) {
 	remote := c.RemoteAddr().String()
-	key := normalizeAddrKey(remote)
+	key := peer.NormalizeAddr(remote)
 	if !s.carries(nodeID, c.RemoteAddr()) {
 		log.Printf("[signal] Refused a connection of %s through relay node %s: a computer of another organization is registered there", remote, nodeID)
 		c.Close()
@@ -257,7 +257,7 @@ func (s *Server) ServeForwardedUDP(nodeID string, ch PacketChannel) {
 		if !s.carries(nodeID, from) {
 			continue
 		}
-		key := normalizeAddrKey(from.String())
+		key := peer.NormalizeAddr(from.String())
 		f := &s.fwd
 		f.mu.Lock()
 		if f.udp == nil {
@@ -306,7 +306,7 @@ func (s *Server) dropUDPForwards(ch PacketChannel) {
 // sendForwardedUDP sends data to addr through the node it came through;
 // handled is false when addr did not come through a node.
 func (s *Server) sendForwardedUDP(data []byte, addr *net.UDPAddr) (handled, ok bool) {
-	key := normalizeAddrKey(addr.String())
+	key := peer.NormalizeAddr(addr.String())
 	f := &s.fwd
 	f.mu.Lock()
 	e, found := f.udp[key]

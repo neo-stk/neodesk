@@ -107,8 +107,8 @@ func TestRequestRelayTCPUsesActiveWSTransportForAdvertisement(t *testing.T) {
 	if pending == nil {
 		t.Fatal("expected pending relay entry")
 	}
-	if pending.advertisedAddr != normalizeAddrKey("203.0.113.50:0") {
-		t.Fatalf("advertised address = %q, want %q", pending.advertisedAddr, normalizeAddrKey("203.0.113.50:0"))
+	if pending.advertisedAddr != peer.NormalizeAddr("203.0.113.50:0") {
+		t.Fatalf("advertised address = %q, want %q", pending.advertisedAddr, peer.NormalizeAddr("203.0.113.50:0"))
 	}
 }
 
@@ -2356,7 +2356,7 @@ func TestTCPSessionPeerIDAuthorizesWithoutFindByAddr(t *testing.T) {
 	putOnlinePeer(srv, "TGTSESS1", "203.0.113.82", 52000, peer.ConnTCP)
 
 	addr := "198.51.100.82:51000"
-	srv.tcpPunchConns.Store(normalizeAddrKey(addr), &tcpPunchConn{
+	srv.tcpPunchConns.Store(peer.NormalizeAddr(addr), &tcpPunchConn{
 		createdAt: time.Now(),
 		peerID:    "SESSINIT1",
 	})
@@ -2540,7 +2540,7 @@ func TestHandleRelayResponseForwardAuthorizesRelayTicket(t *testing.T) {
 			}
 		}
 	}()
-	srv.tcpPunchConns.Store(normalizeAddrKey(initiatorAddr.String()), &tcpPunchConn{
+	srv.tcpPunchConns.Store(peer.NormalizeAddr(initiatorAddr.String()), &tcpPunchConn{
 		conn:      server,
 		createdAt: time.Now(),
 		peerID:    "INIT356",

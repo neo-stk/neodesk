@@ -6,6 +6,7 @@ import (
 	"math"
 	"net"
 
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
 	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 	"google.golang.org/protobuf/encoding/protowire"
 )
@@ -233,7 +234,7 @@ func (s *Server) panelConnAt(addr *net.UDPAddr) (*panelConn, bool) {
 	if addr == nil {
 		return nil, false
 	}
-	value, ok := s.panelConns.Load(normalizeAddrKey(addr.String()))
+	value, ok := s.panelConns.Load(peer.NormalizeAddr(addr.String()))
 	if !ok {
 		return nil, false
 	}

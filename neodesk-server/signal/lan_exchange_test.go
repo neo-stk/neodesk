@@ -84,7 +84,7 @@ func TestNativeLANExchangeForwardsResponseToTCPInitiator(t *testing.T) {
 		client.Close()
 		server.Close()
 	})
-	srv.tcpPunchConns.Store(normalizeAddrKey(initiatorAddr.String()), &tcpPunchConn{
+	srv.tcpPunchConns.Store(peer.NormalizeAddr(initiatorAddr.String()), &tcpPunchConn{
 		conn:      server,
 		createdAt: time.Now(),
 		peerID:    "LANINITTCP481",

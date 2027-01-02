@@ -386,23 +386,12 @@ func (m *Map) UpdateHeartbeat(id string, addr *net.UDPAddr, serial int32) bool {
 // address, and the address of its last RegisterPk when it has none. ip is
 // nil when the entry holds no parseable address.
 func (m *Map) Endpoint(id string) (ip net.IP, connType ConnType, ok bool) {
-	m.mu.RLock()
-	e, ok := m.entries[id]
-	if ok {
-		ip, connType = entryEndpoint(e)
-		m.mu.RUnlock()
-		return ip, connType, true
-	}
-	ds := m.dir
-	m.mu.RUnlock()
-	if ds == nil {
+	e := m.Get(id)
+	if e == nil {
 		return nil, 0, false
 	}
-	if r := m.remote(ds, id); r != nil {
-		ip, connType = entryEndpoint(r)
-		return ip, connType, true
-	}
-	return nil, 0, false
+	ip, connType = entryEndpoint(e)
+	return ip, connType, true
 }
 
 func entryEndpoint(e *Entry) (net.IP, ConnType) {
@@ -459,22 +448,11 @@ func (m *Map) MoveToTCP(id string, grace time.Duration) bool {
 
 // Keys returns copies of a peer's uuid and public key.
 func (m *Map) Keys(id string) (uuid, pk []byte, ok bool) {
-	m.mu.RLock()
-	e, ok := m.entries[id]
-	if ok {
-		uuid, pk = append([]byte(nil), e.UUID...), append([]byte(nil), e.PK...)
-		m.mu.RUnlock()
-		return uuid, pk, true
-	}
-	ds := m.dir
-	m.mu.RUnlock()
-	if ds == nil {
+	e := m.Get(id)
+	if e == nil {
 		return nil, nil, false
 	}
-	if r := m.remote(ds, id); r != nil {
-		return append([]byte(nil), r.UUID...), append([]byte(nil), r.PK...), true
-	}
-	return nil, nil, false
+	return append([]byte(nil), e.UUID...), append([]byte(nil), e.PK...), true
 }
 
 // SetKeys stores a peer's public key, and its uuid unless uuid is empty.
@@ -518,20 +496,8 @@ func (m *Map) RefuseKey(id string, ip net.IP) bool {
 
 // KeyRefused reports whether the live peer's key is refused (RefuseKey).
 func (m *Map) KeyRefused(id string) bool {
-	m.mu.RLock()
-	e, ok := m.entries[id]
-	if ok {
-		refused := e.KeyRefused
-		m.mu.RUnlock()
-		return refused
-	}
-	ds := m.dir
-	m.mu.RUnlock()
-	if ds == nil {
-		return false
-	}
-	r := m.remote(ds, id)
-	return r != nil && r.KeyRefused
+	e := m.Get(id)
+	return e != nil && e.KeyRefused
 }
 
 // RecordRegisterPk stores the keys of an accepted RegisterPk and binds the
@@ -693,6 +659,13 @@ func (m *Map) TouchHeartbeat(id string) bool {
 	if e.KeyRefused {
 		return false
 	}
+	m.touchLocked(id, e)
+	return true
+}
+
+// touchLocked counts a heartbeat of e, the entry of id. The caller holds the
+// lock.
+func (m *Map) touchLocked(id string, e *Entry) {
 	e.LastReg = time.Now()
 	e.MissedBeats = 0
 	tierChanged := e.StatusTier != StatusOnline
@@ -703,7 +676,6 @@ func (m *Map) TouchHeartbeat(id string) bool {
 	} else {
 		m.markBeatLocked(id)
 	}
-	return true
 }
 
 // Remove deletes a peer from the map. Returns the removed entry (nil if not found).
@@ -775,16 +747,7 @@ func (m *Map) TouchWSHeartbeat(conn interface{}) bool {
 		if e.WSConn != conn {
 			continue
 		}
-		e.LastReg = time.Now()
-		e.MissedBeats = 0
-		tierChanged := e.StatusTier != StatusOnline
-		e.StatusTier = StatusOnline
-		e.HeartbeatCount++
-		if tierChanged {
-			m.markLocked(e.ID)
-		} else {
-			m.markBeatLocked(e.ID)
-		}
+		m.touchLocked(e.ID, e)
 		return true
 	}
 	return false
@@ -877,20 +840,8 @@ func (m *Map) CleanExpired(timeout time.Duration) []string {
 // IsOnline returns true if a peer is in the map, not expired and its key
 // is not refused (Entry.Reachable).
 func (m *Map) IsOnline(id string, timeout time.Duration) bool {
-	m.mu.RLock()
-	e, ok := m.entries[id]
-	if ok {
-		online := e.Reachable(timeout)
-		m.mu.RUnlock()
-		return online
-	}
-	ds := m.dir
-	m.mu.RUnlock()
-	if ds == nil {
-		return false
-	}
-	r := m.remote(ds, id)
-	return r != nil && r.Reachable(timeout)
+	e := m.Get(id)
+	return e != nil && e.Reachable(timeout)
 }
 
 // OnlineStates returns a bitmask of online states for the given peer IDs.
@@ -923,7 +874,7 @@ func (m *Map) OnlineStates(ids []string, timeout time.Duration) []byte {
 	for j, i := range missing {
 		want[j] = ids[i]
 	}
-	found := lookupMany(ds.d, want)
+	found := ds.d.LookupMany(want)
 	if len(found) == 0 {
 		return states
 	}
@@ -1040,9 +991,10 @@ func (m *Map) ForEach(fn func(e *Entry)) {
 	}
 }
 
-// normalizePeerAddr produces a canonical "ip:port" for exact endpoint matching.
-// IPv4-mapped IPv6 addresses are reduced to IPv4 form (same as signal normalizeAddrKey).
-func normalizePeerAddr(addr string) string {
+// NormalizeAddr produces a canonical "ip:port" for exact endpoint matching and
+// for map keys. IPv4-mapped IPv6 addresses like [::ffff:1.2.3.4] are reduced to
+// their IPv4 form, so the TCP and the UDP form of the same endpoint match.
+func NormalizeAddr(addr string) string {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
 		return addr
@@ -1065,15 +1017,15 @@ func (m *Map) FindByAddr(addr *net.UDPAddr) *Entry {
 	if addr == nil || addr.IP == nil {
 		return nil
 	}
-	want := normalizePeerAddr(addr.String())
+	want := NormalizeAddr(addr.String())
 	m.mu.RLock()
 	for _, e := range m.entries {
-		if e.UDPAddr != nil && normalizePeerAddr(e.UDPAddr.String()) == want {
+		if e.UDPAddr != nil && NormalizeAddr(e.UDPAddr.String()) == want {
 			c := e.clone()
 			m.mu.RUnlock()
 			return c
 		}
-		if e.IP != "" && normalizePeerAddr(e.IP) == want {
+		if e.IP != "" && NormalizeAddr(e.IP) == want {
 			c := e.clone()
 			m.mu.RUnlock()
 			return c
@@ -1088,8 +1040,8 @@ func (m *Map) FindByAddr(addr *net.UDPAddr) *Entry {
 	if !ok || r == nil || m.hasLocal(r.ID) {
 		return nil
 	}
-	if (r.UDPAddr == nil || normalizePeerAddr(r.UDPAddr.String()) != want) &&
-		(r.IP == "" || normalizePeerAddr(r.IP) != want) {
+	if (r.UDPAddr == nil || NormalizeAddr(r.UDPAddr.String()) != want) &&
+		(r.IP == "" || NormalizeAddr(r.IP) != want) {
 		return nil // the directory's address index is behind the entry
 	}
 	return r

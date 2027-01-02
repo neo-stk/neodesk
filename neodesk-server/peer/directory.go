@@ -10,11 +10,12 @@ import (
 
 // Directory is the cluster-wide view of peers registered on other pods.
 type Directory interface {
-	Publish(entries []*Entry) PublishResult // owner pod writes its entries (copies, no conns)
-	Withdraw(ids []string)                  // owner pod removes them
-	Lookup(id string) (*Entry, bool)        // entry of a peer registered on another pod
-	LookupAddr(addr string) (*Entry, bool)  // by "ip:port" (UDPAddr.String())
-	ByIP(ip string) []*Entry                // live peers whose address has this IP
+	Publish(entries []*Entry) PublishResult    // owner pod writes its entries (copies, no conns)
+	Withdraw(ids []string)                     // owner pod removes them
+	Lookup(id string) (*Entry, bool)           // entry of a peer registered on another pod
+	LookupMany(ids []string) map[string]*Entry // Lookup of many ids in one round trip, without those it doesn't find
+	LookupAddr(addr string) (*Entry, bool)     // by "ip:port" (UDPAddr.String())
+	ByIP(ip string) []*Entry                   // live peers whose address has this IP
 }
 
 // PublishResult says what a Publish found about peers that moved between
@@ -24,13 +25,6 @@ type Directory interface {
 type PublishResult struct {
 	Took    map[string]string
 	Refused []string
-}
-
-// BatchLookup is implemented by a Directory that can look up many ids in
-// one round trip. OnlineStates uses it when the directory has it, and
-// Lookup per id otherwise.
-type BatchLookup interface {
-	LookupMany(ids []string) map[string]*Entry
 }
 
 // flushEvery is the shortest time between two flushes to the directory.
@@ -413,19 +407,5 @@ func (m *Map) remoteByIP(ds *dirState, ip net.IP) []*Entry {
 		out = append(out, e)
 	}
 	m.mu.RUnlock()
-	return out
-}
-
-// lookupMany looks ids up in the directory, in one call when it can.
-func lookupMany(d Directory, ids []string) map[string]*Entry {
-	if b, ok := d.(BatchLookup); ok {
-		return b.LookupMany(ids)
-	}
-	out := make(map[string]*Entry, len(ids))
-	for _, id := range ids {
-		if e, ok := d.Lookup(id); ok && e != nil {
-			out[id] = e
-		}
-	}
 	return out
 }

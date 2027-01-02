@@ -31,7 +31,7 @@ func pendingLANKey(targetID string, initiatorAddr *net.UDPAddr) string {
 	if initiatorAddr == nil {
 		return targetID + "\x00"
 	}
-	return targetID + "\x00" + normalizeAddrKey(initiatorAddr.String())
+	return targetID + "\x00" + peer.NormalizeAddr(initiatorAddr.String())
 }
 
 func (s *Server) signedLANTargetKey(targetID string, target *peer.Entry) []byte {
@@ -67,7 +67,7 @@ func (s *Server) lanFallbackResponse(targetID string, target *peer.Entry, relayS
 
 func (s *Server) deliverLANResponse(p *pendingLAN, msg *pb.RendezvousMessage) bool {
 	if p.initiatorTransport == peer.ConnTCP &&
-		s.forwardToInitiator(normalizeAddrKey(p.initiatorAddr.String()), msg) {
+		s.forwardToInitiator(peer.NormalizeAddr(p.initiatorAddr.String()), msg) {
 		return true
 	}
 	return s.sendUDP(msg, p.initiatorAddr)

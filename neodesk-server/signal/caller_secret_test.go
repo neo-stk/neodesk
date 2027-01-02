@@ -70,11 +70,11 @@ func TestTheCallerSecretGoesOnlyToTheInitiatorOverASecureChannel(t *testing.T) {
 			}
 			if atAddr != nil {
 				atAddr.createdAt = time.Now()
-				srv.tcpPunchConns.Store(normalizeAddrKey(initiator.String()), atAddr)
+				srv.tcpPunchConns.Store(peer.NormalizeAddr(initiator.String()), atAddr)
 			}
 			if c.from.isPanel() {
 				// The bridge's proof names a signed-in viewer
-				srv.panelConns.Store(normalizeAddrKey(initiator.String()), &panelConn{userID: 42, session: strings.Repeat("b8", 16)})
+				srv.panelConns.Store(peer.NormalizeAddr(initiator.String()), &panelConn{userID: 42, session: strings.Repeat("b8", 16)})
 			}
 			relayUUID := "secret-" + uuid.NewString()
 			resp := srv.requestRelayTCP(&pb.RequestRelay{Id: "SECRTGT01", Uuid: relayUUID, Token: token}, initiator, peer.ConnTCP, c.from)
@@ -163,7 +163,7 @@ func TestTheDevicesRelayResponseCarriesNoSecretOfItsOwn(t *testing.T) {
 		t.Cleanup(func() { client.Close(); server.Close() })
 		got := readForwarded(client)
 		pc := &tcpPunchConn{conn: server, panel: true, panelTLS: secure, createdAt: time.Now()}
-		srv.tcpPunchConns.Store(normalizeAddrKey(initiatorAddr.String()), pc)
+		srv.tcpPunchConns.Store(peer.NormalizeAddr(initiatorAddr.String()), pc)
 		srv.storePendingRelayFor("SECRTGT03", initiatorAddr, initiatorAddr, "", panelWebRemoteInitiatorID, 42, "console-42", pc)
 		relayUUID := "devsecret-" + uuid.NewString()
 		rr := &pb.RelayResponse{SocketAddr: cryptopkg.EncodeAddr(initiatorAddr), Uuid: relayUUID, Union: &pb.RelayResponse_Id{Id: "SECRTGT03"}}
@@ -232,7 +232,7 @@ func TestAnAdmittedSessionsForwardCarriesNoDeviceSecret(t *testing.T) {
 		}
 	}()
 	pc := &tcpPunchConn{conn: server, panel: true, panelTLS: true, createdAt: time.Now()}
-	srv.tcpPunchConns.Store(normalizeAddrKey(initiatorAddr.String()), pc)
+	srv.tcpPunchConns.Store(peer.NormalizeAddr(initiatorAddr.String()), pc)
 	relayUUID := "admitted-" + uuid.NewString()
 	if adm := srv.admitSessionErr(nil, relayUUID, panelWebRemoteInitiatorID, "SECRTGT04", 42, "console-42"); adm.reason != "" {
 		t.Fatalf("admission %+v", adm)
@@ -294,7 +294,7 @@ func TestTheSecretGoesOnlyToTheConnectionThePunchCameOn(t *testing.T) {
 				ownClient, ownServer := net.Pipe()
 				t.Cleanup(func() { ownClient.Close(); ownServer.Close() })
 				from = &tcpPunchConn{conn: ownServer, panel: true, panelTLS: true, createdAt: time.Now()}
-				srv.tcpPunchConns.Store(normalizeAddrKey(initiatorAddr.String()), from)
+				srv.tcpPunchConns.Store(peer.NormalizeAddr(initiatorAddr.String()), from)
 				client = ownClient
 			}
 			srv.storePendingRelayFor("SECRTGT06", initiatorAddr, initiatorAddr, "", panelWebRemoteInitiatorID, 42, strings.Repeat("d4", 16), from)
@@ -305,7 +305,7 @@ func TestTheSecretGoesOnlyToTheConnectionThePunchCameOn(t *testing.T) {
 				// Another bridge of a browser on HTTPS holds the address now
 				other, otherServer := net.Pipe()
 				t.Cleanup(func() { other.Close(); otherServer.Close() })
-				srv.tcpPunchConns.Store(normalizeAddrKey(initiatorAddr.String()), &tcpPunchConn{conn: otherServer, panel: true, panelTLS: true, createdAt: time.Now()})
+				srv.tcpPunchConns.Store(peer.NormalizeAddr(initiatorAddr.String()), &tcpPunchConn{conn: otherServer, panel: true, panelTLS: true, createdAt: time.Now()})
 				client = other
 			}
 			got := readForwarded(client)
@@ -354,7 +354,7 @@ func TestAnAnswerWithoutIdComesOnlyFromThePendingTarget(t *testing.T) {
 			client, server := net.Pipe()
 			t.Cleanup(func() { client.Close(); server.Close() })
 			from := &tcpPunchConn{conn: server, panel: true, panelTLS: true, createdAt: time.Now()}
-			srv.tcpPunchConns.Store(normalizeAddrKey(initiatorAddr.String()), from)
+			srv.tcpPunchConns.Store(peer.NormalizeAddr(initiatorAddr.String()), from)
 			srv.storePendingRelayFor("SECRTGT07", initiatorAddr, initiatorAddr, "", panelWebRemoteInitiatorID, 42, strings.Repeat("e5", 16), from)
 			got := readForwarded(client)
 			relayUUID := "noid-" + uuid.NewString()

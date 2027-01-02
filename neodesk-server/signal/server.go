@@ -195,7 +195,7 @@ type Server struct {
 	// initiator's addr key and forward the message over their TCP connection.
 	tcpPunchConns sync.Map // map[string]*tcpPunchConn
 
-	// wsPunchConns maps normalizeAddrKey(ip:port) → *codec.WSConn for WebSocket
+	// wsPunchConns maps peer.NormalizeAddr(ip:port) → *codec.WSConn for WebSocket
 	// initiators waiting for async PunchHole/RelayResponse. Exact port
 	// matching avoids delivering signed PKs to the wrong peer behind shared NAT.
 	wsPunchConns sync.Map // map[string]*codec.WSConn
@@ -217,7 +217,7 @@ type Server struct {
 	pendingRelayByAdvertised sync.Map // map[targetID + "\x00" + advertisedAddr]*pendingUUID
 
 	// pendingPunches tracks P2P-first fallback timers per initiator address.
-	// Key=normalizeAddrKey(initiatorAddr), Value=*pendingPunch.
+	// Key=peer.NormalizeAddr(initiatorAddr), Value=*pendingPunch.
 	pendingPunches sync.Map // map[string]*pendingPunch
 
 	// pendingLANs tracks native LAN address exchanges independently from relay
@@ -293,7 +293,7 @@ type Server struct {
 
 	// panelProof is the encoded secret field the console's bridge sends
 	// first (see panel_proof.go); panelConns holds the open TCP
-	// connections that sent it, by normalizeAddrKey of their address.
+	// connections that sent it, by peer.NormalizeAddr of their address.
 	panelProof []byte
 	panelConns sync.Map // map[string]*panelConn
 
@@ -800,25 +800,6 @@ func (s *Server) serveTCP() {
 	})
 }
 
-// normalizeAddrKey produces a canonical "ip:port" string suitable for use as
-// a map key.  IPv4-mapped IPv6 addresses like [::ffff:1.2.3.4] are reduced to
-// their IPv4 form so that TCP and UDP representations of the same endpoint
-// always match.
-func normalizeAddrKey(addr string) string {
-	host, port, err := net.SplitHostPort(addr)
-	if err != nil {
-		return addr
-	}
-	ip := net.ParseIP(host)
-	if ip == nil {
-		return addr
-	}
-	if ip4 := ip.To4(); ip4 != nil {
-		return net.JoinHostPort(ip4.String(), port)
-	}
-	return addr
-}
-
 // handleTCPConn handles a single TCP signal connection.
 // Matches Rust hbbs behavior: reads framed protobuf in a loop.
 // PunchHoleRequest, RequestRelay, and RegisterPk keep the connection alive
@@ -833,7 +814,7 @@ func (s *Server) handleTCPConn(conn net.Conn) {
 	defer conn.Close()
 
 	rawAddr := conn.RemoteAddr().String()
-	addrKey := normalizeAddrKey(rawAddr)
+	addrKey := peer.NormalizeAddr(rawAddr)
 
 	// Attempt secure TCP handshake (KeyExchange).
 	// New clients (≥1.2.x) expect the server to send a KeyExchange first.
@@ -1137,7 +1118,7 @@ func unknownProtobufFieldNumbers(b []byte) []int32 {
 // connection open and let it time out naturally via the handleTCPConn read loop
 // (30s timeout) or when the client closes its side.
 func (s *Server) forwardToTCPInitiator(initiatorAddr string, msg *pb.RendezvousMessage) bool {
-	normAddr := normalizeAddrKey(initiatorAddr)
+	normAddr := peer.NormalizeAddr(initiatorAddr)
 	val, ok := s.tcpPunchConns.Load(normAddr)
 	if !ok {
 		return false
@@ -1159,12 +1140,12 @@ func (s *Server) forwardToInitiator(initiatorAddr string, msg *pb.RendezvousMess
 	if s.forwardToLocalInitiator(initiatorAddr, msg) {
 		return true
 	}
-	key := normalizeAddrKey(initiatorAddr)
+	key := peer.NormalizeAddr(initiatorAddr)
 	if pod := s.ownerOf("sig:conn:" + key); pod != "" {
 		return s.call(pod, "signal.forward-initiator", remoteMsg{Key: key, Msg: marshalMsg(msg)})
 	}
 	log.Printf("[signal] initiator forwarding: no TCP/WS conn for key %q (raw=%q)",
-		normalizeAddrKey(initiatorAddr), initiatorAddr)
+		peer.NormalizeAddr(initiatorAddr), initiatorAddr)
 	return false
 }
 
@@ -1179,7 +1160,7 @@ func (s *Server) registerWSPunchConn(addr string, wsc *codec.WSConn) {
 	if wsc == nil || addr == "" {
 		return
 	}
-	key := normalizeAddrKey(addr)
+	key := peer.NormalizeAddr(addr)
 	s.wsPunchConns.Store(key, wsc)
 	s.noteConn(key)
 }
@@ -1189,7 +1170,7 @@ func (s *Server) unregisterWSPunchConn(addr string, wsc *codec.WSConn) {
 	if wsc == nil || addr == "" {
 		return
 	}
-	key := normalizeAddrKey(addr)
+	key := peer.NormalizeAddr(addr)
 	s.wsPunchConns.CompareAndDelete(key, wsc)
 }
 
@@ -1200,7 +1181,7 @@ func (s *Server) forwardToWSInitiator(initiatorAddr string, msg *pb.RendezvousMe
 	// A caller secret goes only to the connection its request came on
 	// (carriesSecret), never to one found by its address
 	stripCallerSecret(msg)
-	normAddr := normalizeAddrKey(initiatorAddr)
+	normAddr := peer.NormalizeAddr(initiatorAddr)
 	if val, ok := s.wsPunchConns.Load(normAddr); ok {
 		wsc, ok := val.(*codec.WSConn)
 		if !ok || wsc == nil {
@@ -1509,11 +1490,11 @@ func pendingRelayKey(targetID string, initiatorAddr *net.UDPAddr) string {
 	if initiatorAddr == nil {
 		return targetID + "\x00"
 	}
-	return targetID + "\x00" + normalizeAddrKey(initiatorAddr.String())
+	return targetID + "\x00" + peer.NormalizeAddr(initiatorAddr.String())
 }
 
 func pendingRelayAdvertisedKey(targetID, advertisedAddr string) string {
-	return targetID + "\x00" + normalizeAddrKey(advertisedAddr)
+	return targetID + "\x00" + peer.NormalizeAddr(advertisedAddr)
 }
 
 // storePendingUUID stores relay session correlation for later RelayResponse
@@ -1553,10 +1534,10 @@ func (s *Server) storePendingRelayFor(targetID string, correlationAddr, advertis
 		entry.secretConn = from
 	}
 	if correlationAddr != nil {
-		entry.correlationAddr = normalizeAddrKey(correlationAddr.String())
+		entry.correlationAddr = peer.NormalizeAddr(correlationAddr.String())
 	}
 	if advertisedAddr != nil {
-		entry.advertisedAddr = normalizeAddrKey(advertisedAddr.String())
+		entry.advertisedAddr = peer.NormalizeAddr(advertisedAddr.String())
 	}
 	// Merge with an existing entry for the same endpoint so a later UUID
 	// fill-in does not wipe initiator identity (or vice versa).
@@ -1625,7 +1606,7 @@ func (s *Server) getPendingRelayByAdvertised(targetID string, advertisedAddr *ne
 		return s.sharedPendingAt("sig:penda:" + key)
 	}
 
-	want := normalizeAddrKey(advertisedAddr.String())
+	want := peer.NormalizeAddr(advertisedAddr.String())
 	var found *pendingUUID
 	s.pendingRelayByAdvertised.Range(func(_, value any) bool {
 		pu, ok := value.(*pendingUUID)
