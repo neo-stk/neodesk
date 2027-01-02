@@ -316,6 +316,36 @@ export interface RDFileActionEvent {
 	newName?: string;
 }
 
+/**
+ * file_action_error: the change wasn't made. error is the device's own
+ * words, or one of the reasons the file sheet has words for: exists,
+ * access, gone, silent.
+ */
+export interface RDFileActionErrorEvent extends RDFileActionEvent {
+	error: string;
+}
+
+/** A change the device was asked for and hasn't answered yet */
+interface RDPendingChange {
+	resolve: () => void;
+	reject: (err: Error) => void;
+	timer: ReturnType<typeof setTimeout>;
+}
+
+/** How long a device may take to answer one change */
+const CHANGE_LIMIT_MS = 30_000;
+/** How many files of a folder are asked for at once when it is deleted */
+const DELETES_AT_ONCE = 16;
+
+/** A file of a folder that couldn't be deleted */
+class FileNotDeleted extends Error {
+	path: string;
+	constructor(path: string, why: string) {
+		super(why);
+		this.path = path;
+	}
+}
+
 interface RDPendingOverwrite {
 	resolve: (skip: boolean) => void;
 	prompt?: RDFileOverwritePromptEvent;
@@ -395,6 +425,7 @@ export class RDFileTransfer {
 	_pendingDirReads: Map<string, RDPendingDirRead>;
 	/** Pending remote mkdir promises */
 	_pendingCreates: Map<number, RDPendingCreate>;
+	_pendingChanges: Map<number, RDPendingChange>;
 	/** Queued folder jobs (max one active) */
 	_folderJobQueue: RDFolderJob[];
 	/** Active folder job */
@@ -441,6 +472,7 @@ export class RDFileTransfer {
 		this._pendingOverwrite = new Map();
 		this._pendingDirReads = new Map();
 		this._pendingCreates = new Map();
+		this._pendingChanges = new Map();
 		this._folderJobQueue = [];
 		this._activeFolderJob = null;
 	}
@@ -521,6 +553,17 @@ export class RDFileTransfer {
 		return dir + (dir.endsWith(sep) ? '' : sep) + (fileName || '');
 	}
 
+	/** What separates the folders of a path: on Linux and macOS a backslash is part of a name */
+	static separatorOf(path: string): string {
+		return !path.startsWith('/') && path.includes('\\') ? '\\' : '/';
+	}
+
+	/** The last name of a path */
+	static remoteName(path: string): string {
+		const end = path.replace(/[\\/]+$/, '');
+		return end.slice(end.lastIndexOf(RDFileTransfer.separatorOf(end)) + 1);
+	}
+
 	/**
 	 * Parent directory for remote browse navigation (Windows drive roots + Unix).
 	 * Bare `C:` is not a drive root — Win32 resolves it to the process cwd on that drive.
@@ -532,7 +575,7 @@ export class RDFileTransfer {
 		if (!parent) return '';
 		// Already at Windows drive root (C: or C:\ after strip) → drive list
 		if (/^[A-Za-z]:$/.test(parent)) return '';
-		const sep = parent.includes('\\') ? '\\' : '/';
+		const sep = RDFileTransfer.separatorOf(parent);
 		const lastSep = parent.lastIndexOf(sep);
 		if (lastSep > 0) {
 			parent = parent.substring(0, lastSep);
@@ -1026,9 +1069,53 @@ export class RDFileTransfer {
 	 */
 	createDir(path: string): void {
 		if (!this._enabled) return;
-		const id = this._nextId++;
-		this._sendMessage(this._proto.buildFileDirCreate(id, path));
-		this._emit('file_action', { action: 'create_dir', path: path } satisfies RDFileActionEvent);
+		this._tell(
+			{ action: 'create_dir', path: path },
+			this._change((id) => this._proto.buildFileDirCreate(id, path))
+		);
+	}
+
+	/** Ask the device for a change; it settles with the device's answer */
+	_change(build: (id: number) => MessageInit): Promise<void> {
+		return this._runWithConnection(
+			() =>
+				new Promise<void>((resolve, reject) => {
+					const id = this._nextId++;
+					const timer = setTimeout(() => this._settleChange(id, 'silent'), CHANGE_LIMIT_MS);
+					this._pendingChanges.set(id, { resolve: resolve, reject: reject, timer: timer });
+					try {
+						this._sendMessage(build(id));
+					} catch (err) {
+						this._settleChange(id, errorMessage(err) || String(err));
+					}
+				})
+		);
+	}
+
+	/** The answer to a change: done, or why not. False when id is none */
+	_settleChange(id: number, error?: string): boolean {
+		const pending = this._pendingChanges.get(id);
+		if (!pending) return false;
+		clearTimeout(pending.timer);
+		this._pendingChanges.delete(id);
+		if (error === undefined) pending.resolve();
+		else pending.reject(new Error(error));
+		return true;
+	}
+
+	/** Tell the sheet when a change is done, and why it wasn't made */
+	_tell(event: RDFileActionEvent, change: Promise<void>): void {
+		change.then(
+			() => this._emit('file_action', event),
+			(err: unknown) => {
+				this._emit('file_action', event);
+				this._emit('file_action_error', {
+					...event,
+					path: err instanceof FileNotDeleted ? err.path : event.path,
+					error: errorMessage(err) || String(err)
+				} satisfies RDFileActionErrorEvent);
+			}
+		);
 	}
 
 	/**
@@ -1058,7 +1145,10 @@ export class RDFileTransfer {
 	/**
 	 * Background read_dir that does not clobber the modal's current listing.
 	 */
-	readDirAsync(path: string | null | undefined): Promise<RDRemoteFileEntry[]> {
+	readDirAsync(
+		path: string | null | undefined,
+		hidden: boolean = this._showHidden
+	): Promise<RDRemoteFileEntry[]> {
 		if (!this._enabled) return Promise.reject(new Error('File transfer not enabled'));
 		const key = this._normalizeRemotePathKey(path);
 		return this._runWithConnection(() => {
@@ -1073,7 +1163,7 @@ export class RDFileTransfer {
 				}, 10000);
 				this._pendingDirReads.set(key, { resolve: resolve, reject: reject, timer: timer });
 				try {
-					this._sendMessage(this._proto.buildReadDir(path || '', this._showHidden));
+					this._sendMessage(this._proto.buildReadDir(path || '', hidden));
 				} catch (err) {
 					clearTimeout(timer);
 					this._pendingDirReads.delete(key);
@@ -1531,19 +1621,63 @@ export class RDFileTransfer {
 	 */
 	removeFile(path: string): void {
 		if (!this._enabled) return;
-		const id = this._nextId++;
-		this._sendMessage(this._proto.buildFileRemove(id, path, 0));
-		this._emit('file_action', { action: 'remove_file', path: path } satisfies RDFileActionEvent);
+		this._tell(
+			{ action: 'remove_file', path: path },
+			this._change((id) => this._proto.buildFileRemove(id, path, 0))
+		);
 	}
 
 	/**
-	 * Delete directory on remote
+	 * Delete directory on remote, with what is in it when recursive
 	 */
 	removeDir(path: string, recursive: boolean): void {
 		if (!this._enabled) return;
-		const id = this._nextId++;
-		this._sendMessage(this._proto.buildFileRemoveDir(id, path, recursive));
-		this._emit('file_action', { action: 'remove_dir', path: path } satisfies RDFileActionEvent);
+		this._tell(
+			{ action: 'remove_dir', path: path },
+			recursive
+				? this._deleteFolder(path)
+				: this._change((id) => this._proto.buildFileRemoveDir(id, path, false))
+		);
+	}
+
+	/**
+	 * Delete a folder with what is in it. The device takes only folders
+	 * without files, removes the links in them, and says it is done also
+	 * when something is left. So its files are deleted one by one first, and
+	 * the folder is looked up afterwards. The first file that can't be
+	 * deleted ends it.
+	 */
+	async _deleteFolder(path: string): Promise<void> {
+		const files = await this._filesBelow(path);
+		const worker = async (): Promise<void> => {
+			for (let file = files.pop(); file !== undefined; file = files.pop()) {
+				const target = file;
+				try {
+					await this._change((id) => this._proto.buildFileRemove(id, target, 0));
+				} catch (err) {
+					files.length = 0;
+					throw new FileNotDeleted(target, errorMessage(err) || String(err));
+				}
+			}
+		};
+		await Promise.all(Array.from({ length: DELETES_AT_ONCE }, worker));
+		await this._change((id) => this._proto.buildFileRemoveDir(id, path, true));
+		const left = await this.readDirAsync(RDFileTransfer.parentRemotePath(path), true);
+		if (left.some((e) => e.name === RDFileTransfer.remoteName(path))) throw new Error('access');
+	}
+
+	/** The files below a folder, hidden ones too. A link is none, and what it points to isn't looked at */
+	async _filesBelow(path: string): Promise<string[]> {
+		const files: string[] = [];
+		const folders = [path];
+		for (let folder = folders.pop(); folder !== undefined; folder = folders.pop()) {
+			for (const e of await this.readDirAsync(folder, true)) {
+				const child = RDFileTransfer.buildRemoteFilePath(folder, e.name);
+				if (e.entryType === this.FILE_TYPE.DIR) folders.push(child);
+				else if (e.entryType === this.FILE_TYPE.FILE) files.push(child);
+			}
+		}
+		return files;
 	}
 
 	/**
@@ -1551,9 +1685,10 @@ export class RDFileTransfer {
 	 */
 	rename(path: string, newName: string): void {
 		if (!this._enabled) return;
-		const id = this._nextId++;
-		this._sendMessage(this._proto.buildFileRename(id, path, newName));
-		this._emit('file_action', { action: 'rename', path: path, newName: newName } satisfies RDFileActionEvent);
+		this._tell(
+			{ action: 'rename', path: path, newName: newName },
+			this._change((id) => this._proto.buildFileRename(id, path, newName))
+		);
 	}
 
 	// ---- Incoming message handlers ----
@@ -1875,6 +2010,7 @@ export class RDFileTransfer {
 	 */
 	_handleDone(done: FileTransferDone): void {
 		const id = Number(done.id);
+		if (this._settleChange(id)) return;
 		const transfer = this._transfers.get(id);
 		if (!transfer) return;
 		if (transfer.type === 'download') {
@@ -1970,6 +2106,7 @@ export class RDFileTransfer {
 	 */
 	_handleError(error: FileTransferError): void {
 		const id = Number(error.id);
+		if (this._settleChange(id, String(error.error || 'access'))) return;
 		const pendingCreate = this._pendingCreates.get(id);
 		if (pendingCreate) {
 			clearTimeout(pendingCreate.timer);
@@ -1988,6 +2125,14 @@ export class RDFileTransfer {
 		const transfer = this._transfers.get(id);
 		// A listing the device refused (its listings answer as job 0): say
 		// so now instead of waiting for the browse timeout
+		if (id === 0 && this._browsePending == null && this._pendingDirReads.size === 1) {
+			for (const [key, read] of this._pendingDirReads) {
+				clearTimeout(read.timer);
+				this._pendingDirReads.delete(key);
+				read.reject(new Error(String(error.error || 'access')));
+			}
+			return;
+		}
 		if (!transfer && this._browseTimeout && this._browsePending != null) {
 			clearTimeout(this._browseTimeout);
 			this._browseTimeout = null;

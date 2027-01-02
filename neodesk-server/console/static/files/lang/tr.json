@@ -8580,7 +8580,14 @@
     "zip_too_many": "Klasörde tek bir ZIP arşivi için fazla dosya var (en fazla {count}).",
     "block_input_failed": "{name} üzerindeki giriş engellenemedi.",
     "unblock_input_failed": "{name} üzerindeki giriş engeli kaldırılamadı.",
-    "file_blocked_by_data_protection": "Bu dosya, kuruluşunuzun veri koruma politikası tarafından engellendi."
+    "file_blocked_by_data_protection": "Bu dosya, kuruluşunuzun veri koruma politikası tarafından engellendi.",
+    "file_create_failed": "{name} oluşturulamadı: {error}",
+    "file_delete_failed": "{name} silinemedi: {error}",
+    "file_rename_failed": "{name} yeniden adlandırılamadı: {error}",
+    "file_deleting": "{name} siliniyor…",
+    "file_reason_exists": "bu ad zaten kullanılıyor",
+    "file_reason_access": "erişim reddedildi veya bir program onu açık tutuyor",
+    "file_reason_gone": "artık yok"
   },
   "remote_dashboard": {
     "all_devices": "Tüm cihazlar",

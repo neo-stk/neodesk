@@ -8652,7 +8652,14 @@
     "zip_too_many": "Folder zawiera za dużo plików na jedno archiwum ZIP (najwyżej {count}).",
     "block_input_failed": "Nie udało się zablokować wprowadzania na {name}.",
     "unblock_input_failed": "Nie udało się odblokować wprowadzania na {name}.",
-    "file_blocked_by_data_protection": "Ten plik jest zablokowany przez politykę ochrony danych Twojej organizacji."
+    "file_blocked_by_data_protection": "Ten plik jest zablokowany przez politykę ochrony danych Twojej organizacji.",
+    "file_create_failed": "Nie udało się utworzyć {name}: {error}",
+    "file_delete_failed": "Nie udało się usunąć {name}: {error}",
+    "file_rename_failed": "Nie udało się zmienić nazwy {name}: {error}",
+    "file_deleting": "Usuwanie {name}…",
+    "file_reason_exists": "ta nazwa jest już zajęta",
+    "file_reason_access": "brak dostępu albo jest otwarte w jakimś programie",
+    "file_reason_gone": "już nie istnieje"
   },
   "remote_dashboard": {
     "all_devices": "Wszystkie urządzenia",

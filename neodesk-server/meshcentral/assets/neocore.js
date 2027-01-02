@@ -685,7 +685,11 @@ function files_tunnel_end() {
 }
 
 function fileMessage(ws, action, reqid) {
-    ws.write(Buffer.from(JSON.stringify({ action: action, reqid: reqid })));
+    fileAnswer(ws, { action: action, reqid: reqid });
+}
+
+function fileAnswer(ws, message) {
+    ws.write(Buffer.from(JSON.stringify(message)));
 }
 
 // A download goes out as downloadstart, pieces with a zero byte in front,
@@ -758,6 +762,9 @@ function getDirectoryInfo(dirPath) {
     try {
         var base = dirPath || (process.platform === 'win32' ? 'C:\\' : '/');
         var names = fs.readdirSync(base);
+        // The agent lists nothing for a folder that isn't there. Not asked
+        // for a drive of Windows, which is no folder
+        if (names.length === 0 && !/^[A-Za-z]:[\\/]?$/.test(base) && !fs.existsSync(base)) ret.error = 'gone';
         for (var i = 0; i < names.length; i++) {
             var full = joinPath(base, names[i]);
             try {
@@ -787,17 +794,15 @@ function handleFilesCommand(ws, data) {
             ws.write(Buffer.from(JSON.stringify(response)));
             break;
         }
-        case 'mkdir': try { fs.mkdirSync(cmd.path); } catch (ex) { /* ignore */ } break;
-        case 'mkfile': try { fs.closeSync(fs.openSync(cmd.path, 'w')); } catch (ex) { /* ignore */ } break;
+        case 'mkdir': {
+            var taken = fs.existsSync(cmd.path);
+            try { if (!taken) fs.mkdirSync(cmd.path); } catch (ex) { /* said below */ }
+            fileAnswer(ws, { action: 'mkdir', reqid: cmd.reqid, path: cmd.path, error: taken ? 'exists' : fs.existsSync(cmd.path) ? undefined : 'access' });
+            break;
+        }
         case 'rm': {
-            if (!cmd.delfiles) break;
-            for (var j = 0; j < cmd.delfiles.length; j++) {
-                var target = joinPath(cmd.path, cmd.delfiles[j]);
-                try {
-                    if (cmd.rec) deleteFolderRecursive(target);
-                    else fs.unlinkSync(target);
-                } catch (ex) { /* ignore */ }
-            }
+            var names = cmd.delfiles || [];
+            for (var j = 0; j < names.length; j++) deleteEntry(ws, cmd, String(names[j]));
             break;
         }
         case 'download':
@@ -828,15 +833,58 @@ function handleFilesCommand(ws, data) {
     }
 }
 
-function deleteFolderRecursive(p) {
-    if (!fs.existsSync(p)) return;
-    var entries = fs.readdirSync(p);
-    for (var i = 0; i < entries.length; i++) {
-        var cur = joinPath(p, entries[i]);
-        if (fs.lstatSync(cur).isDirectory()) deleteFolderRecursive(cur);
-        else fs.unlinkSync(cur);
+// deleteEntry deletes a file or a folder of cmd.path and answers once it is
+// gone or can't be deleted. A name that isn't one of the folder's is refused.
+function deleteEntry(ws, cmd, name) {
+    var windows = process.platform === 'win32';
+    var answer = function (gone) {
+        fileAnswer(ws, { action: 'rm', reqid: cmd.reqid, path: cmd.path, name: name, error: gone ? undefined : 'access' });
+    };
+    if (!name || name === '.' || name === '..' || name.indexOf('/') >= 0 || (windows && name.indexOf('\\') >= 0)) {
+        answer(false);
+        return;
     }
-    fs.rmdirSync(p);
+    var target = joinPath(cmd.path || '/', name);
+    if (windows) target = target.split('/').join('\\');
+    try {
+        // Takes a file, an empty folder and a link, never what a link points to
+        if (cmd.rec && windows) fs.rmdirSync(target);
+        else fs.unlinkSync(target);
+    } catch (ex) {
+        if (cmd.rec) deleteFolder(target, answer);
+        else answer(!fs.existsSync(target));
+        return;
+    }
+    answer(true);
+}
+
+// deleteFolder deletes a folder with what is in it. The agent's own file
+// functions follow links and can't tell one, so the system's command does
+// it, which removes the links it finds and leaves what they point to. On
+// Windows the path is read from the environment after the line is parsed:
+// nothing in a name is taken for a command.
+function deleteFolder(target, answer) {
+    var child;
+    var index = nextCommandIndex++;
+    var ignore = function () { };
+    try {
+        if (process.platform === 'win32') {
+            child = childProcess.execFile(process.env.windir + '\\system32\\cmd.exe',
+                ['cmd', '/d', '/v:on', '/c', 'rd /s /q "!NEODESK_FOLDER!"'], { env: { NEODESK_FOLDER: target } });
+        } else {
+            child = childProcess.execFile('/bin/rm', ['rm', '-rf', '--', target]);
+        }
+    } catch (ex) {
+        answer(false);
+        return;
+    }
+    commands[index] = child;
+    child.stdout.on('data', ignore);
+    child.stderr.on('data', ignore);
+    child.on('exit', function () {
+        delete commands[index];
+        answer(!fs.existsSync(target));
+    });
 }
 
 function openTunnel(data) {

@@ -8613,7 +8613,14 @@
     "zip_too_many": "Složka má pro jeden archiv ZIP příliš mnoho souborů (nejvýše {count}).",
     "block_input_failed": "Vstup na {name} se nepodařilo zablokovat.",
     "unblock_input_failed": "Vstup na {name} se nepodařilo odblokovat.",
-    "file_blocked_by_data_protection": "Tento soubor blokuje zásada ochrany dat vaší organizace."
+    "file_blocked_by_data_protection": "Tento soubor blokuje zásada ochrany dat vaší organizace.",
+    "file_create_failed": "Položku {name} se nepodařilo vytvořit: {error}",
+    "file_delete_failed": "Položku {name} se nepodařilo smazat: {error}",
+    "file_rename_failed": "Položku {name} se nepodařilo přejmenovat: {error}",
+    "file_deleting": "Maže se {name}…",
+    "file_reason_exists": "tento název už je použitý",
+    "file_reason_access": "přístup byl odepřen nebo ji má otevřenou některý program",
+    "file_reason_gone": "už neexistuje"
   },
   "remote_dashboard": {
     "all_devices": "Všechna zařízení",

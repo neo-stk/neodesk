@@ -8580,7 +8580,14 @@
     "zip_too_many": "โฟลเดอร์มีไฟล์มากเกินกว่าจะรวมเป็นไฟล์ ZIP เดียว (สูงสุด {count} ไฟล์)",
     "block_input_failed": "บล็อกการป้อนข้อมูลบน {name} ไม่ได้",
     "unblock_input_failed": "ปลดบล็อกการป้อนข้อมูลบน {name} ไม่ได้",
-    "file_blocked_by_data_protection": "ไฟล์นี้ถูกบล็อกโดยนโยบายการปกป้องข้อมูลขององค์กรของคุณ"
+    "file_blocked_by_data_protection": "ไฟล์นี้ถูกบล็อกโดยนโยบายการปกป้องข้อมูลขององค์กรของคุณ",
+    "file_create_failed": "สร้าง {name} ไม่ได้: {error}",
+    "file_delete_failed": "ลบ {name} ไม่ได้: {error}",
+    "file_rename_failed": "เปลี่ยนชื่อ {name} ไม่ได้: {error}",
+    "file_deleting": "กำลังลบ {name}…",
+    "file_reason_exists": "ชื่อนี้ถูกใช้แล้ว",
+    "file_reason_access": "ไม่มีสิทธิ์เข้าถึงหรือมีโปรแกรมเปิดอยู่",
+    "file_reason_gone": "ไม่มีอยู่แล้ว"
   },
   "remote_dashboard": {
     "all_devices": "อุปกรณ์ทั้งหมด",

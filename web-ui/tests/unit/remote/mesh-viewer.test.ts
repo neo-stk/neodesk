@@ -576,6 +576,39 @@ describe('mesh file transfer', () => {
 		]);
 	});
 
+	test('a change is done when the agent says so, and says why it was not made', async () => {
+		const sent: Record<string, unknown>[] = [];
+		const events: [string, unknown][] = [];
+		const ft = new f.MeshFileTransfer('mesh01', (ev: string, data: unknown) => events.push([ev, data]));
+		ft._ws = {
+			readyState: WebSocket.OPEN,
+			send: (d: string) => sent.push(JSON.parse(d))
+		} as unknown as WebSocket;
+		ft._relayReady = true;
+		ft.enable();
+		ft.createDir('/srv/new');
+		// On Linux a backslash is part of the name
+		ft.removeFile('/srv/a\\b');
+		ft.removeDir('C:\\Users\\old', true);
+		await vi.waitFor(() => expect(sent).toHaveLength(3));
+		expect(sent).toMatchObject([
+			{ action: 'mkdir', path: '/srv/new' },
+			{ action: 'rm', path: '/srv', delfiles: ['a\\b'], rec: 0 },
+			{ action: 'rm', path: 'C:\\Users', delfiles: ['old'], rec: 1 }
+		]);
+		expect(events).toEqual([]);
+		ft._onJson(JSON.stringify({ action: 'mkdir', reqid: sent[0]!.reqid, error: 'exists' }));
+		ft._onJson(JSON.stringify({ action: 'rm', reqid: sent[1]!.reqid }));
+		ft._onJson(JSON.stringify({ action: 'rm', reqid: sent[2]!.reqid, error: 'access' }));
+		expect(events).toEqual([
+			['file_action', undefined],
+			['file_action_error', { action: 'create_dir', path: '/srv/new', error: 'exists' }],
+			['file_action', undefined],
+			['file_action', undefined],
+			['file_action_error', { action: 'remove_dir', path: 'C:\\Users\\old', error: 'access' }]
+		]);
+	});
+
 	test('an upload sends each chunk once, in order, then says it is done', async () => {
 		const sent: unknown[] = [];
 		const events: [string, Record<string, unknown>][] = [];
@@ -694,6 +727,15 @@ test('the agent says what is a folder, not the name', () => {
 		['.config', true],
 		['README', false]
 	]);
+});
+
+test('a folder the agent cannot read is an error, not an empty folder', () => {
+	const events: [string, unknown][] = [];
+	const ft = new MeshFileTransfer('mesh01', (event: string, data: unknown) => events.push([event, data]));
+	ft._onJson(JSON.stringify({ action: 'ls', path: '/home', dir: [{ n: 'notes', s: 1, t: 3, dt: 1 }] }));
+	ft._onJson(JSON.stringify({ action: 'ls', path: '/root', dir: [], error: 'Error: no access' }));
+	expect(events.at(-1)).toEqual(['file_browse_error', { path: '/root', error: 'Error: no access' }]);
+	expect(ft.currentPath).toBe('/home');
 });
 
 describe('file sheet: a second factor for the file transfer session', () => {

@@ -8580,7 +8580,14 @@
     "zip_too_many": "फ़ोल्डर में एक ZIP संग्रह के लिए बहुत अधिक फ़ाइलें हैं (अधिकतम {count})।",
     "block_input_failed": "{name} पर इनपुट ब्लॉक नहीं किया जा सका।",
     "unblock_input_failed": "{name} पर इनपुट अनब्लॉक नहीं किया जा सका।",
-    "file_blocked_by_data_protection": "यह फ़ाइल तुम्हारे संगठन की डेटा सुरक्षा नीति द्वारा अवरुद्ध है।"
+    "file_blocked_by_data_protection": "यह फ़ाइल तुम्हारे संगठन की डेटा सुरक्षा नीति द्वारा अवरुद्ध है।",
+    "file_create_failed": "{name} नहीं बनाया जा सका: {error}",
+    "file_delete_failed": "{name} नहीं हटाया जा सका: {error}",
+    "file_rename_failed": "{name} का नाम नहीं बदला जा सका: {error}",
+    "file_deleting": "{name} हटाया जा रहा है…",
+    "file_reason_exists": "यह नाम पहले से उपयोग में है",
+    "file_reason_access": "पहुँच की अनुमति नहीं है या यह किसी प्रोग्राम में खुला है",
+    "file_reason_gone": "यह अब मौजूद नहीं है"
   },
   "remote_dashboard": {
     "all_devices": "सभी डिवाइस",

@@ -8699,7 +8699,14 @@
     "zip_too_many": "يحتوي المجلد على ملفات أكثر مما يتسع له أرشيف ZIP واحد (بحد أقصى {count}).",
     "block_input_failed": "تعذّر حظر الإدخال على {name}.",
     "unblock_input_failed": "تعذّر إلغاء حظر الإدخال على {name}.",
-    "file_blocked_by_data_protection": "هذا الملف محظور بموجب سياسة حماية البيانات في مؤسستك."
+    "file_blocked_by_data_protection": "هذا الملف محظور بموجب سياسة حماية البيانات في مؤسستك.",
+    "file_create_failed": "تعذّر إنشاء {name}: {error}",
+    "file_delete_failed": "تعذّر حذف {name}: {error}",
+    "file_rename_failed": "تعذّرت إعادة تسمية {name}: {error}",
+    "file_deleting": "جارٍ حذف {name}…",
+    "file_reason_exists": "الاسم مستخدم بالفعل",
+    "file_reason_access": "الوصول مرفوض أو أن برنامجًا يفتحه",
+    "file_reason_gone": "لم يعد موجودًا"
   },
   "remote_dashboard": {
     "all_devices": "كل الأجهزة",

@@ -8574,7 +8574,14 @@
         "zip_too_many": "The folder has too many files for one ZIP archive (at most {count}).",
         "block_input_failed": "The input on {name} couldn't be blocked.",
         "unblock_input_failed": "The input on {name} couldn't be unblocked.",
-        "file_blocked_by_data_protection": "This file is blocked by your organization's data protection policy."
+        "file_blocked_by_data_protection": "This file is blocked by your organization's data protection policy.",
+        "file_create_failed": "{name} couldn't be created: {error}",
+        "file_delete_failed": "{name} couldn't be deleted: {error}",
+        "file_rename_failed": "{name} couldn't be renamed: {error}",
+        "file_deleting": "Deleting {name}…",
+        "file_reason_exists": "the name is taken",
+        "file_reason_access": "access is denied or a program has it open",
+        "file_reason_gone": "it isn't there any more"
     },
     "remote_dashboard": {
         "all_devices": "All devices",

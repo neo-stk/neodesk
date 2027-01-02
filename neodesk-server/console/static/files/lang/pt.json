@@ -8574,7 +8574,14 @@
     "zip_too_many": "A pasta tem arquivos demais para um arquivo ZIP (no máximo {count}).",
     "block_input_failed": "Não foi possível bloquear a entrada em {name}.",
     "unblock_input_failed": "Não foi possível desbloquear a entrada em {name}.",
-    "file_blocked_by_data_protection": "Este ficheiro está bloqueado pela política de proteção de dados da sua organização."
+    "file_blocked_by_data_protection": "Este ficheiro está bloqueado pela política de proteção de dados da sua organização.",
+    "file_create_failed": "Não foi possível criar {name}: {error}",
+    "file_delete_failed": "Não foi possível eliminar {name}: {error}",
+    "file_rename_failed": "Não foi possível mudar o nome de {name}: {error}",
+    "file_deleting": "A eliminar {name}…",
+    "file_reason_exists": "o nome já está a ser usado",
+    "file_reason_access": "acesso negado ou um programa tem-no aberto",
+    "file_reason_gone": "já não existe"
   },
   "remote_dashboard": {
     "all_devices": "Todos os dispositivos",

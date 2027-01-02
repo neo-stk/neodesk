@@ -8574,7 +8574,14 @@
     "zip_too_many": "폴더에 파일이 너무 많아서 ZIP 압축 파일 하나에 담을 수 없습니다(최대 {count}개).",
     "block_input_failed": "{name}의 입력을 차단하지 못했습니다.",
     "unblock_input_failed": "{name}의 입력 차단을 해제하지 못했습니다.",
-    "file_blocked_by_data_protection": "이 파일은 조직의 데이터 보호 정책에 의해 차단되었습니다."
+    "file_blocked_by_data_protection": "이 파일은 조직의 데이터 보호 정책에 의해 차단되었습니다.",
+    "file_create_failed": "{name}을(를) 만들지 못했습니다: {error}",
+    "file_delete_failed": "{name}을(를) 삭제하지 못했습니다: {error}",
+    "file_rename_failed": "{name}의 이름을 바꾸지 못했습니다: {error}",
+    "file_deleting": "{name} 삭제 중…",
+    "file_reason_exists": "이미 사용 중인 이름입니다",
+    "file_reason_access": "접근이 거부되었거나 프로그램에서 열려 있습니다",
+    "file_reason_gone": "더 이상 존재하지 않습니다"
   },
   "remote_dashboard": {
     "all_devices": "모든 장치",

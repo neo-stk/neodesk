@@ -8580,7 +8580,14 @@
     "zip_too_many": "Mappen har för många filer för ett ZIP-arkiv (högst {count}).",
     "block_input_failed": "Det gick inte att blockera inmatningen på {name}.",
     "unblock_input_failed": "Det gick inte att häva blockeringen av inmatningen på {name}.",
-    "file_blocked_by_data_protection": "Den här filen blockeras av organisationens dataskyddspolicy."
+    "file_blocked_by_data_protection": "Den här filen blockeras av organisationens dataskyddspolicy.",
+    "file_create_failed": "Det gick inte att skapa {name}: {error}",
+    "file_delete_failed": "Det gick inte att ta bort {name}: {error}",
+    "file_rename_failed": "Det gick inte att byta namn på {name}: {error}",
+    "file_deleting": "Tar bort {name}…",
+    "file_reason_exists": "namnet används redan",
+    "file_reason_access": "åtkomst nekas eller så har ett program det öppet",
+    "file_reason_gone": "den finns inte längre"
   },
   "remote_dashboard": {
     "all_devices": "Alla enheter",

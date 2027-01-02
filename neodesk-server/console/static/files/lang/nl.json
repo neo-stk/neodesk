@@ -8574,7 +8574,14 @@
     "zip_too_many": "De map bevat te veel bestanden voor één ZIP-archief (hoogstens {count}).",
     "block_input_failed": "De invoer op {name} kon niet worden geblokkeerd.",
     "unblock_input_failed": "De invoer op {name} kon niet worden gedeblokkeerd.",
-    "file_blocked_by_data_protection": "Dit bestand wordt geblokkeerd door het gegevensbeschermingsbeleid van uw organisatie."
+    "file_blocked_by_data_protection": "Dit bestand wordt geblokkeerd door het gegevensbeschermingsbeleid van uw organisatie.",
+    "file_create_failed": "{name} kon niet worden gemaakt: {error}",
+    "file_delete_failed": "{name} kon niet worden verwijderd: {error}",
+    "file_rename_failed": "De naam van {name} kon niet worden gewijzigd: {error}",
+    "file_deleting": "{name} wordt verwijderd…",
+    "file_reason_exists": "de naam is al in gebruik",
+    "file_reason_access": "geen toegang, of een programma heeft het open",
+    "file_reason_gone": "deze bestaat niet meer"
   },
   "remote_dashboard": {
     "all_devices": "Alle apparaten",

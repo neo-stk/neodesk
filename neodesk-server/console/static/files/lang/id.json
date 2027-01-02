@@ -8580,7 +8580,14 @@
     "zip_too_many": "Folder berisi terlalu banyak file untuk satu arsip ZIP (paling banyak {count}).",
     "block_input_failed": "Input di {name} tidak dapat diblokir.",
     "unblock_input_failed": "Blokir input di {name} tidak dapat dibuka.",
-    "file_blocked_by_data_protection": "File ini diblokir oleh kebijakan perlindungan data organisasi Anda."
+    "file_blocked_by_data_protection": "File ini diblokir oleh kebijakan perlindungan data organisasi Anda.",
+    "file_create_failed": "{name} tidak dapat dibuat: {error}",
+    "file_delete_failed": "{name} tidak dapat dihapus: {error}",
+    "file_rename_failed": "Nama {name} tidak dapat diubah: {error}",
+    "file_deleting": "Menghapus {name}…",
+    "file_reason_exists": "nama sudah dipakai",
+    "file_reason_access": "akses ditolak atau sedang dibuka oleh sebuah program",
+    "file_reason_gone": "sudah tidak ada"
   },
   "remote_dashboard": {
     "all_devices": "Semua perangkat",

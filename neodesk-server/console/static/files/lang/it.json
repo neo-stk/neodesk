@@ -8574,7 +8574,14 @@
     "zip_too_many": "La cartella contiene troppi file per un archivio ZIP (al massimo {count}).",
     "block_input_failed": "Non è stato possibile bloccare l'input su {name}.",
     "unblock_input_failed": "Non è stato possibile sbloccare l'input su {name}.",
-    "file_blocked_by_data_protection": "Questo file è bloccato dalla politica di protezione dei dati della tua organizzazione."
+    "file_blocked_by_data_protection": "Questo file è bloccato dalla politica di protezione dei dati della tua organizzazione.",
+    "file_create_failed": "Impossibile creare {name}: {error}",
+    "file_delete_failed": "Impossibile eliminare {name}: {error}",
+    "file_rename_failed": "Impossibile rinominare {name}: {error}",
+    "file_deleting": "Eliminazione di {name}…",
+    "file_reason_exists": "il nome è già in uso",
+    "file_reason_access": "accesso negato, oppure un programma lo sta usando",
+    "file_reason_gone": "non esiste più"
   },
   "remote_dashboard": {
     "all_devices": "Tutti i dispositivi",

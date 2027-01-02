@@ -8574,7 +8574,14 @@
     "zip_too_many": "Der Ordner hat zu viele Dateien für ein ZIP-Archiv (höchstens {count}).",
     "block_input_failed": "Die Eingabe an {name} konnte nicht gesperrt werden.",
     "unblock_input_failed": "Die Eingabe an {name} konnte nicht entsperrt werden.",
-    "file_blocked_by_data_protection": "Diese Datei ist durch die Datenschutzrichtlinie deiner Organisation blockiert."
+    "file_blocked_by_data_protection": "Diese Datei ist durch die Datenschutzrichtlinie deiner Organisation blockiert.",
+    "file_create_failed": "{name} ließ sich nicht anlegen: {error}",
+    "file_delete_failed": "{name} ließ sich nicht löschen: {error}",
+    "file_rename_failed": "{name} ließ sich nicht umbenennen: {error}",
+    "file_deleting": "{name} wird gelöscht…",
+    "file_reason_exists": "der Name ist schon vergeben",
+    "file_reason_access": "kein Zugriff, oder ein Programm hat es geöffnet",
+    "file_reason_gone": "es gibt ihn nicht mehr"
   },
   "remote_dashboard": {
     "all_devices": "Alle Geräte",

@@ -143,6 +143,26 @@ describe('the actions the sheet offers', () => {
 	});
 });
 
+test('a change that was not made is said above the list until another folder is open', () => {
+	const s = session('900100001', { currentPath: '/srv' });
+	const sheet = new FileTransferModal();
+	sheet.open(s);
+	const note = () => sheet._el!.querySelector('.ft-note')!.textContent;
+	s.emit('file_dir', { path: '/srv', entries: [] });
+	s.emit('file_action_error', { action: 'remove_dir', path: '/srv/old', error: 'access' });
+	expect(note()).toBe("old couldn't be deleted: access is denied or a program has it open");
+	s.emit('file_action_error', { action: 'remove_dir', path: '/srv/old/sub/a.txt', error: 'in use' });
+	expect(note()).toBe("old/sub/a.txt couldn't be deleted: in use");
+	s.emit('file_action_error', { action: 'remove_file', path: '/srv/$&.txt', error: 'os error 13 {name}' });
+	expect(note()).toBe("$&.txt couldn't be deleted: os error 13 {name}");
+	// The list is read again after a change
+	s.emit('file_dir', { path: '/srv', entries: [] });
+	expect(note()).not.toBe('');
+	s.emit('file_dir', { path: '/home', entries: [] });
+	expect(note()).toBe('');
+	sheet.close();
+});
+
 describe('overwrite prompts', () => {
 	test('concurrent overwrite prompts queue in order and survive closing and reopening the sheet', () => {
 		const confirmOverwrite = vi.fn();

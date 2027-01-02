@@ -8580,7 +8580,14 @@
     "zip_too_many": "Mappen har for mange filer for ett ZIP-arkiv (høyst {count}).",
     "block_input_failed": "Inndata på {name} kunne ikke blokkeres.",
     "unblock_input_failed": "Blokkeringen av inndata på {name} kunne ikke oppheves.",
-    "file_blocked_by_data_protection": "Denne filen er blokkert av organisasjonens databeskyttelsespolicy."
+    "file_blocked_by_data_protection": "Denne filen er blokkert av organisasjonens databeskyttelsespolicy.",
+    "file_create_failed": "Kunne ikke opprette {name}: {error}",
+    "file_delete_failed": "Kunne ikke slette {name}: {error}",
+    "file_rename_failed": "Kunne ikke gi nytt navn til {name}: {error}",
+    "file_deleting": "Sletter {name}…",
+    "file_reason_exists": "navnet er allerede i bruk",
+    "file_reason_access": "ingen tilgang, eller et program har det åpent",
+    "file_reason_gone": "den finnes ikke lenger"
   },
   "remote_dashboard": {
     "all_devices": "Alle enheter",

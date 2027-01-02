@@ -277,3 +277,119 @@ describe('the remote-to-remote limit', () => {
 		setStrings('en', 'ltr', {});
 	});
 });
+
+/** A device's folder: what is in it by name. An array stands for a link to somewhere else */
+interface Tree {
+	[name: string]: Tree | string | [string];
+}
+
+/**
+ * A device that deletes as the NeoDesk app does (hbb_common fs.rs): a
+ * folder loses its links and empty folders, and the answer is done also
+ * when something is left.
+ */
+function device(t: Awaited<ReturnType<typeof setup>>, root: Tree, refuse: Record<string, string> = {}) {
+	const at = (path: string) => {
+		const names = path.split('/').filter(Boolean);
+		const name = names.pop() ?? '';
+		const parent = names.reduce<Tree>((dir, n) => dir[n] as Tree, root);
+		return { parent, name };
+	};
+	const folder = (path: string) => (path === '/' ? root : (at(path).parent[at(path).name] as Tree));
+	const kind = (v: Tree[string]) => (typeof v === 'string' ? 4 : Array.isArray(v) ? 2 : 0);
+	const prune = (dir: Tree): boolean => {
+		for (const [name, v] of Object.entries(dir)) {
+			if (kind(v) === 2 || (kind(v) === 0 && prune(v as Tree))) Reflect.deleteProperty(dir, name);
+		}
+		return Object.keys(dir).length === 0;
+	};
+	const asked: string[] = [];
+	t.ft._sendMessage = (msg) => {
+		const a = (msg as { fileAction: Record<string, { id: number; path: string; includeHidden?: boolean }> })
+			.fileAction;
+		const [what, req] = Object.entries(a)[0]!;
+		asked.push(what + ' ' + req.path);
+		const answer = (): object => {
+			if (refuse[req.path]) return { error: { id: req.id ?? 0, error: refuse[req.path] } };
+			if (what === 'readDir') {
+				const entries = Object.entries(folder(req.path))
+					.filter(([name]) => req.includeHidden || !name.startsWith('.'))
+					.map(([name, v]) => ({ name, entryType: kind(v) }));
+				return { dir: { path: req.path, entries } };
+			}
+			const { parent, name } = at(req.path);
+			if (what === 'removeFile' || prune(parent[name] as Tree)) Reflect.deleteProperty(parent, name);
+			return { done: { id: req.id } };
+		};
+		queueMicrotask(() => t.respond(answer()));
+	};
+	return asked;
+}
+
+describe('deleting a folder', () => {
+	test('takes its files, hidden ones too, and never what a link points to', async () => {
+		const t = await setup();
+		const root: Tree = {
+			old: { 'a.txt': 'a', '.hidden': 'h', sub: { deep: { 'b.txt': 'b' }, empty: {} }, link: ['/keep'] },
+			keep: { 'c.txt': 'c' }
+		};
+		const asked = device(t, root);
+		t.ft.removeDir('/old', true);
+		await vi.waitFor(() => expect(t.named('file_action')).toHaveLength(1));
+		expect(root).toEqual({ keep: { 'c.txt': 'c' } });
+		expect(asked.filter((a) => a.includes('link') || a.includes('keep'))).toEqual([]);
+		expect(t.named('file_action_error')).toEqual([]);
+	});
+
+	test('stops at a file that stays and names it', async () => {
+		const t = await setup();
+		const root: Tree = { old: { 'open.docx': 'x' } };
+		const asked = device(t, root, { '/old/open.docx': 'Used by another process (os error 32)' });
+		t.ft.removeDir('/old', true);
+		await vi.waitFor(() => expect(t.named('file_action_error')).toHaveLength(1));
+		expect(t.named('file_action_error')[0]).toEqual({
+			action: 'remove_dir',
+			path: '/old/open.docx',
+			error: 'Used by another process (os error 32)'
+		});
+		expect(asked).not.toContain('removeDir /old');
+	});
+
+	test('a folder in it that cannot be read is an error at once', async () => {
+		const t = await setup();
+		device(t, { old: { locked: { 'a.txt': 'a' } } }, { '/old/locked': 'Permission denied (os error 13)' });
+		t.ft.removeDir('/old', true);
+		await vi.waitFor(() => expect(t.named('file_action_error')).toHaveLength(1));
+		expect(t.named('file_action_error')[0]).toMatchObject({ error: 'Permission denied (os error 13)' });
+	});
+
+	test('the device says done but the folder is still there', async () => {
+		const t = await setup();
+		const root: Tree = { old: {} };
+		device(t, root);
+		const send = t.ft._sendMessage;
+		t.ft._sendMessage = (msg) => {
+			send(msg);
+			// Something new landed in it in the meantime
+			if ('removeDir' in (msg as { fileAction: object }).fileAction) (root.old as Tree)['new.txt'] = 'n';
+		};
+		t.ft.removeDir('/old', true);
+		await vi.waitFor(() => expect(t.named('file_action_error')).toHaveLength(1));
+		expect(t.named('file_action_error')[0]).toMatchObject({ path: '/old', error: 'access' });
+	});
+});
+
+test('a new folder, a deletion and a new name the device refuses are said, and end no transfer', async () => {
+	const t = await setup();
+	t.ft.createDir('/root/new');
+	t.ft.removeFile('/root/a.txt');
+	t.ft.rename('/root/a.txt', 'b.txt');
+	for (const id of [1, 2, 3]) t.respond({ error: { id, error: 'Permission denied (os error 13)' } });
+	await vi.waitFor(() => expect(t.named('file_action_error')).toHaveLength(3));
+	expect(t.named('file_action_error').map((e) => e.action + ' ' + e.path)).toEqual([
+		'create_dir /root/new',
+		'remove_file /root/a.txt',
+		'rename /root/a.txt'
+	]);
+	expect(t.named('file_transfer_error')).toEqual([]);
+});

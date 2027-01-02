@@ -8620,7 +8620,14 @@
     "zip_too_many": "Folderul are prea multe fișiere pentru o singură arhivă ZIP (cel mult {count}).",
     "block_input_failed": "Introducerea pe {name} nu a putut fi blocată.",
     "unblock_input_failed": "Introducerea pe {name} nu a putut fi deblocată.",
-    "file_blocked_by_data_protection": "Acest fișier este blocat de politica de protecție a datelor din organizația ta."
+    "file_blocked_by_data_protection": "Acest fișier este blocat de politica de protecție a datelor din organizația ta.",
+    "file_create_failed": "{name} nu a putut fi creat: {error}",
+    "file_delete_failed": "{name} nu a putut fi șters: {error}",
+    "file_rename_failed": "{name} nu a putut fi redenumit: {error}",
+    "file_deleting": "Se șterge {name}…",
+    "file_reason_exists": "numele este deja folosit",
+    "file_reason_access": "acces refuzat sau un program îl are deschis",
+    "file_reason_gone": "nu mai există"
   },
   "remote_dashboard": {
     "all_devices": "Toate dispozitivele",
