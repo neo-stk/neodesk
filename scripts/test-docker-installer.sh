@@ -1063,27 +1063,28 @@ test_summary_names_the_console_ports_it_serves() (
     rm -rf "$TEST_DIR"
 )
 
+# install_sh ARGS...: install.sh's main with ARGS, into $dir/opt; the
+# download of the manager gives a stand-in that records how it ran
+install_sh() {
+    (
+        INSTALL_DIR="$dir/opt"
+        NEODESK_RAW_BASE="https://raw.githubusercontent.com/example/fork/feature-x"
+        # shellcheck disable=SC1091
+        source "$SCRIPT_ROOT/install/install.sh"
+        require_root() { :; }
+        fetch_url_to_file() {
+            printf '#!/bin/sh\n# NEODESK_DOCKER_SOURCED stand-in\nprintf "%%s\\n" "$*" > "%s/manager-args"\nprintf "%%s\\n" "$ADMIN_PASSWORD|$NEODESK_RAW_BASE" > "%s/manager-env"\n' "$dir" "$dir" > "$2"
+        }
+        main
+    ) > "$dir/out" 2>&1
+}
+
 # install.sh's Docker path runs neodesk-docker.sh in the compose folder
 # of the install folder with the options it was given (a split install is
 # taken over with --adopt), and its uninstall runs it for the same folder.
 test_install_sh_runs_the_manager() (
     local dir
     dir=$(mktemp -d)
-    # install_sh ARGS...: install.sh's main with ARGS; the download of the
-    # manager gives a stand-in that records how it ran
-    install_sh() {
-        (
-            INSTALL_DIR="$dir/opt"
-            NEODESK_RAW_BASE="https://raw.githubusercontent.com/example/fork/feature-x"
-            # shellcheck disable=SC1091
-            source "$SCRIPT_ROOT/install/install.sh"
-            require_root() { :; }
-            fetch_url_to_file() {
-                printf '#!/bin/sh\n# NEODESK_DOCKER_SOURCED stand-in\nprintf "%%s\\n" "$*" > "%s/manager-args"\nprintf "%%s\\n" "$ADMIN_PASSWORD|$NEODESK_RAW_BASE" > "%s/manager-env"\n' "$dir" "$dir" > "$2"
-            }
-            main
-        ) > "$dir/out" 2>&1
-    }
     ADMIN_PASSWORD='Docker-Admin-1' install_sh || fail "install.sh's Docker path failed: $(cat "$dir/out")"
     [ -x "$dir/opt/docker/neodesk-docker.sh" ] || fail "the manager is not in the compose folder"
     [ "$(cat "$dir/manager-args")" = "install --dir $dir/opt/docker --yes" ] \
@@ -1188,21 +1189,6 @@ test_traefik_errors_say_what_to_do() (
 test_install_sh_passes_the_domain() (
     local dir
     dir=$(mktemp -d)
-    # install_sh ARGS...: install.sh's main with ARGS and a stand-in manager
-    install_sh() {
-        (
-            INSTALL_DIR="$dir/opt"
-            # shellcheck disable=SC1091
-            source "$SCRIPT_ROOT/install/install.sh" "$@"
-            require_root() { :; }
-            fetch_manager() {
-                mkdir -p "$(dirname "$2")"
-                printf '#!/bin/sh\n# NEODESK_DOCKER_SOURCED stand-in\nprintf "%%s\\n" "$*" > "%s/manager-args"\n' "$dir" > "$2"
-                chmod +x "$2"
-            }
-            main
-        ) > "$dir/out" 2>&1
-    }
     install_sh --domain console.example.com --letsencrypt-email ops@neodesk-test.de --letsencrypt-staging || fail "install.sh with --domain failed: $(cat "$dir/out")"
     [ "$(cat "$dir/manager-args")" = "install --dir $dir/opt/docker --yes --domain console.example.com --email ops@neodesk-test.de --letsencrypt-staging" ] \
         || fail "the manager ran with the domain as: $(cat "$dir/manager-args")"

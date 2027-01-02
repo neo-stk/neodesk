@@ -341,6 +341,14 @@ Logs: cd <folder> && docker compose logs -f neodesk
 EOF
 }
 
+# is_on VALUE: a setting's value that means yes
+is_on() {
+    case "${1,,}" in
+        1|y|yes|true|on) return 0 ;;
+    esac
+    return 1
+}
+
 parse_args() {
     while [ $# -gt 0 ]; do
         case "$1" in
@@ -400,24 +408,13 @@ parse_args() {
     if [ -n "$CONSOLE_PORT_SET" ] && ! [[ "$CONSOLE_PORT_SET" =~ ^[0-9]+$ && "$CONSOLE_PORT_SET" -ge 1 && "$CONSOLE_PORT_SET" -le 65535 ]]; then
         die "--console-port must be a port number, not $CONSOLE_PORT_SET"
     fi
-    case "${USE_POSTGRES,,}" in
-        1|y|yes|true|on) USE_POSTGRES=true ;;
-        *) USE_POSTGRES=false ;;
-    esac
-    case "${SKIP_FIREWALL,,}" in
-        1|y|yes|true|on) SKIP_FIREWALL=true ;;
-        *) SKIP_FIREWALL=false ;;
-    esac
+    is_on "$USE_POSTGRES" && USE_POSTGRES=true || USE_POSTGRES=false
+    is_on "$SKIP_FIREWALL" && SKIP_FIREWALL=true || SKIP_FIREWALL=false
     [ -z "$IMPORT_KEYS" ] || check_import_keys
-    case "${LETSENCRYPT_STAGING,,}" in
-        1|y|yes|true|on) LETSENCRYPT_STAGING=true ;;
-        *) LETSENCRYPT_STAGING=false ;;
-    esac
-    case "${IPV6_SET,,}" in
-        "") ;;
-        1|y|yes|true|on) IPV6_SET=true ;;
-        *) IPV6_SET=false ;;
-    esac
+    is_on "$LETSENCRYPT_STAGING" && LETSENCRYPT_STAGING=true || LETSENCRYPT_STAGING=false
+    if [ -n "$IPV6_SET" ]; then
+        is_on "$IPV6_SET" && IPV6_SET=true || IPV6_SET=false
+    fi
     DOMAIN_SET="${DOMAIN_SET,,}"
     if [ -n "$DOMAIN_SET" ]; then
         [ "$TRAEFIK_ACTION" != off ] || die "--domain and --no-traefik contradict each other" "Give one of them."
@@ -661,9 +658,7 @@ console_firewall_ports() {
         *) return 0 ;;
     esac
     printf '%s, ' "$(console_port)"
-    case "$(env_get HTTPS_ENABLED | tr '[:upper:]' '[:lower:]')" in
-        1|y|yes|true|on) printf '%s, ' "$(console_https_port)" ;;
-    esac
+    if is_on "$(env_get HTTPS_ENABLED)"; then printf '%s, ' "$(console_https_port)"; fi
 }
 
 sha_of() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1; }
@@ -2776,15 +2771,10 @@ server_version_number() {
     printf '%s\n' "$raw" | awk 'NR==1 { for (i=1; i<=NF; i++) if ($i ~ /^v?[0-9]+\.[0-9]+\.[0-9]+/) { sub(/^v/, "", $i); print $i; exit } }'
 }
 
-updater_puid() {
+# updater_id KEY: the account (PUID) or group (PGID) the server runs as
+updater_id() {
     local v
-    v=$(env_get PUID)
-    [[ "$v" =~ ^[0-9]+$ ]] && printf '%s\n' "$v" || printf '10001\n'
-}
-
-updater_pgid() {
-    local v
-    v=$(env_get PGID)
+    v=$(env_get "$1")
     [[ "$v" =~ ^[0-9]+$ ]] && printf '%s\n' "$v" || printf '10001\n'
 }
 
@@ -2857,8 +2847,8 @@ setup_host_updater() {
         return 0
     fi
     mkdir -p "$dir"
-    puid=$(updater_puid)
-    pgid=$(updater_pgid)
+    puid=$(updater_id PUID)
+    pgid=$(updater_id PGID)
     if [ "$(id -u)" -eq 0 ]; then
         chown "root:${pgid}" "$dir" 2>/dev/null || chown "${puid}:${pgid}" "$dir" 2>/dev/null || true
         chmod 1770 "$dir" 2>/dev/null || true
