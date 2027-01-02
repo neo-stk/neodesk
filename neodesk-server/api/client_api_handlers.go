@@ -903,7 +903,7 @@ func (s *Server) mergeAdminTagsIntoAB(data string) string {
 	}
 
 	// Extract existing tags array
-	var existingTags []string
+	existingTags := []string{}
 	if tagsRaw, ok := ab["tags"].([]any); ok {
 		for _, t := range tagsRaw {
 			if ts, ok := t.(string); ok {
@@ -1002,20 +1002,13 @@ func (s *Server) mergeAdminTagsIntoAB(data string) string {
 		if !hasAdminTags {
 			continue
 		}
-		// Get existing peer tags
+		// The peer keeps its own tags, and the admin tags it lacks follow
 		existing := make(map[string]bool)
+		merged := make([]string, 0, len(atags))
 		if arr, ok := p["tags"].([]any); ok {
 			for _, v := range arr {
 				if s, ok := v.(string); ok {
 					existing[s] = true
-				}
-			}
-		}
-		// Add admin tags that aren't already present
-		merged := make([]string, 0, len(existing)+len(atags))
-		if arr, ok := p["tags"].([]any); ok {
-			for _, v := range arr {
-				if s, ok := v.(string); ok {
 					merged = append(merged, s)
 				}
 			}
@@ -1041,18 +1034,8 @@ func (s *Server) mergeAdminTagsIntoAB(data string) string {
 
 	// Write back the modified peers and tags into the original map
 	// Use filtered list (banned/deleted peers removed)
-	peersAny := make([]any, len(filtered))
-	for i, p := range filtered {
-		peersAny[i] = p
-	}
-	ab["peers"] = peersAny
-
-	// Convert tags to []any
-	tagsAny := make([]any, len(existingTags))
-	for i, t := range existingTags {
-		tagsAny[i] = t
-	}
-	ab["tags"] = tagsAny
+	ab["peers"] = filtered
+	ab["tags"] = existingTags
 
 	// Re-serialize — all other fields (tag_colors, rule, etc.) are preserved
 	out, err := json.Marshal(ab)
