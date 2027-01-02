@@ -64,7 +64,13 @@
 		permissionSentences,
 		signInFacts
 	} from '#lib/people/user-page.ts';
-	import { mayChangeUser, providerOf, roleDescription, roleLabel as labelOfRole } from '#lib/people/users.ts';
+	import {
+		mayChangeUser,
+		providerLabelKey,
+		providerOf,
+		roleDescription,
+		roleLabel as labelOfRole
+	} from '#lib/people/users.ts';
 	import { loadCustomRoles } from '#lib/state/custom-roles.svelte.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { onRefresh, setPageTitle } from '#lib/shell/page.svelte.ts';
@@ -121,7 +127,7 @@
 		return labelOfRole(role, t);
 	}
 	function providerLabel(provider: string): string {
-		const key = `users.provider_${provider}`;
+		const key = providerLabelKey(provider);
 		const text = t(key);
 		return text === key ? provider : text;
 	}

@@ -25,6 +25,7 @@
 	import { formatDateTime } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
+	import { providerLabelKey } from '#lib/people/users.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -171,7 +172,7 @@
 		{#if external}
 			<p class="form-hint">
 				{t('users.email_from_provider_hint', {
-					provider: t(`users.provider_${current.auth_provider.trim().toLowerCase()}`)
+					provider: t(providerLabelKey(current.auth_provider.trim().toLowerCase()))
 				})}
 			</p>
 		{:else if !current.mail_ready}
