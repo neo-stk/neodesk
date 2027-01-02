@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"math"
 	"math/big"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -339,57 +340,25 @@ func hasOwn(v any, key string) bool {
 // writes them.
 func Stringify(v any) string {
 	var b strings.Builder
-	writeJSON(&b, v)
+	jsjson.Write(&b, v, writeOther)
 	return b.String()
 }
 
-func writeJSON(b *strings.Builder, v any) {
+// writeOther writes what only this package's values hold.
+func writeOther(b *strings.Builder, v any) {
 	switch x := v.(type) {
-	case nil, undefinedType:
+	case undefinedType:
 		b.WriteString("null")
-	case bool:
-		if x {
-			b.WriteString("true")
-		} else {
-			b.WriteString("false")
-		}
-	case float64:
-		if math.IsNaN(x) || math.IsInf(x, 0) {
-			b.WriteString("null")
-		} else {
-			b.WriteString(httpx.JSNumberString(x))
-		}
-	case string:
-		jsjson.WriteQuoted(b, x)
-	case []any:
-		b.WriteByte('[')
-		for i, e := range x {
-			if i > 0 {
-				b.WriteByte(',')
-			}
-			writeJSON(b, e)
-		}
-		b.WriteByte(']')
 	case *Object:
 		if x == nil {
 			b.WriteString("null")
 			return
 		}
-		b.WriteByte('{')
-		first := true
-		for _, k := range x.Keys() {
-			if x.m[k] == Undefined {
-				continue
-			}
-			if !first {
-				b.WriteByte(',')
-			}
-			first = false
-			jsjson.WriteQuoted(b, k)
-			b.WriteByte(':')
-			writeJSON(b, x.m[k])
+		keys := x.Keys()
+		if slices.ContainsFunc(keys, func(k string) bool { return x.m[k] == Undefined }) {
+			keys = slices.DeleteFunc(slices.Clone(keys), func(k string) bool { return x.m[k] == Undefined })
 		}
-		b.WriteByte('}')
+		jsjson.WriteObject(b, keys, func(k string) any { return x.m[k] }, writeOther)
 	case jsonMarshaler:
 		raw, err := x.MarshalJSON()
 		if err != nil {

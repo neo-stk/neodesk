@@ -3,6 +3,7 @@ package jsjson
 import (
 	"encoding/json"
 	"math"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -132,6 +133,52 @@ func WriteQuoted(b *strings.Builder, s string) {
 	b.WriteByte('"')
 	b.WriteString(s)
 	b.WriteByte('"')
+}
+
+// Write writes v as JSON.stringify does: nil as null, a bool, a float64 in its
+// shortest form or as null when it is not finite, a text, and the values of a
+// list. other writes everything else, such as the objects of the package that
+// calls it (WriteObject).
+func Write(b *strings.Builder, v any, other func(b *strings.Builder, v any)) {
+	switch x := v.(type) {
+	case nil:
+		b.WriteString("null")
+	case bool:
+		b.WriteString(strconv.FormatBool(x))
+	case float64:
+		if math.IsNaN(x) || math.IsInf(x, 0) {
+			b.WriteString("null")
+			return
+		}
+		b.WriteString(jsbind.NumberString(x))
+	case string:
+		WriteQuoted(b, x)
+	case []any:
+		b.WriteByte('[')
+		for i, item := range x {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			Write(b, item, other)
+		}
+		b.WriteByte(']')
+	default:
+		other(b, v)
+	}
+}
+
+// WriteObject writes an object with the given keys and their values.
+func WriteObject(b *strings.Builder, keys []string, value func(key string) any, other func(b *strings.Builder, v any)) {
+	b.WriteByte('{')
+	for i, key := range keys {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		WriteQuoted(b, key)
+		b.WriteByte(':')
+		Write(b, value(key), other)
+	}
+	b.WriteByte('}')
 }
 
 // Quoted is a text that goes into JSON as JSON.stringify writes it, for

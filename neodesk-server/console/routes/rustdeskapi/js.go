@@ -10,6 +10,8 @@ import (
 	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
 	"github.com/neo-stk/neodesk/neodesk-server/console/middleware"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/jsreq"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/anylist"
 )
 
 // The route file read request values the way JavaScript does. Values are
@@ -155,104 +157,18 @@ func parseIntText(text string) float64 {
 // isFinite is Number.isFinite for a number.
 func isFinite(f float64) bool { return !math.IsNaN(f) && !math.IsInf(f, 0) }
 
-// stringify is JSON.stringify(v) of a value: undefined gives "" (Node
-// stored the text "undefined" nowhere, the callers check first), NaN and
-// the infinities are null, numbers have JavaScript's shortest form, and
-// strings escape only what JSON needs.
+// stringify is JSON.stringify(v) of a value. A list of texts is a list, and a
+// value that is missing (undefined) is null.
 func stringify(v any) string {
 	var b strings.Builder
-	writeJSON(&b, v)
+	jsreq.WriteJSON(&b, v, func(b *strings.Builder, v any) {
+		if texts, ok := v.([]string); ok {
+			jsreq.WriteJSON(b, anylist.Of(texts), nil)
+			return
+		}
+		b.WriteString("null")
+	})
 	return b.String()
-}
-
-func writeJSON(b *strings.Builder, v any) {
-	switch x := v.(type) {
-	case undefined, nil:
-		b.WriteString("null")
-	case bool:
-		if x {
-			b.WriteString("true")
-		} else {
-			b.WriteString("false")
-		}
-	case float64:
-		if !isFinite(x) {
-			b.WriteString("null")
-			return
-		}
-		b.WriteString(jsbind.NumberString(x))
-	case string:
-		writeJSONString(b, x)
-	case []any:
-		b.WriteByte('[')
-		for i, item := range x {
-			if i > 0 {
-				b.WriteByte(',')
-			}
-			writeJSON(b, item)
-		}
-		b.WriteByte(']')
-	case []string:
-		b.WriteByte('[')
-		for i, item := range x {
-			if i > 0 {
-				b.WriteByte(',')
-			}
-			writeJSONString(b, item)
-		}
-		b.WriteByte(']')
-	case *goapi.Object:
-		if x == nil {
-			b.WriteString("null")
-			return
-		}
-		b.WriteByte('{')
-		for i, key := range x.Keys() {
-			if i > 0 {
-				b.WriteByte(',')
-			}
-			writeJSONString(b, key)
-			b.WriteByte(':')
-			writeJSON(b, x.Get(key))
-		}
-		b.WriteByte('}')
-	default:
-		b.WriteString("null")
-	}
-}
-
-// writeJSONString writes a JSON string the way JSON.stringify does: ", \
-// and the control characters escaped, everything else as it is.
-func writeJSONString(b *strings.Builder, s string) {
-	const hexDigits = "0123456789abcdef"
-	b.WriteByte('"')
-	for _, r := range s {
-		switch r {
-		case '"':
-			b.WriteString(`\"`)
-		case '\\':
-			b.WriteString(`\\`)
-		case '\b':
-			b.WriteString(`\b`)
-		case '\f':
-			b.WriteString(`\f`)
-		case '\n':
-			b.WriteString(`\n`)
-		case '\r':
-			b.WriteString(`\r`)
-		case '\t':
-			b.WriteString(`\t`)
-		default:
-			if r < 0x20 {
-				b.WriteString(`\u00`)
-				b.WriteByte(hexDigits[r>>4])
-				b.WriteByte(hexDigits[r&0xF])
-				continue
-			}
-			b.WriteRune(r)
-		}
-	}
-	b.WriteByte('"')
 }
 
 // clamp is Math.min(hi, Math.max(lo, f)).
