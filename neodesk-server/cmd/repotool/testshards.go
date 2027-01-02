@@ -2,6 +2,8 @@ package main
 
 import (
 	"bufio"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -54,6 +56,7 @@ const (
 // NEODESK_TEST_POSTGRES_DSN. --no-postgres takes the packages --postgres
 // leaves out.
 //
+//	test-shards check --set NAME --shards N [--postgres | --no-postgres] --results DIR [-- go test flags]
 //	test-shards merge --out FILE TIMES...
 //
 // The times are in .github/test-times.json: per set (a database) the
@@ -76,26 +79,34 @@ const (
 // run that long (each part gets the time that is left, builds not
 // counted), so its name and stack are printed. On SIGINT or SIGTERM it
 // names what is still running, prints what those tests wrote and has Go
-// print their stacks. merge adds such files up into a times file.
+// print their stacks.
+//
+// check fails when a test of the source has no result in what the shards of a
+// run wrote to --times-out, or when two of them had different plans. Shard K's
+// file is DIR/test-times-NAME-K/test-times.json, as CI uploads it. merge adds
+// such files up into a times file.
 func testShards(root string, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: repotool test-shards plan|run|merge [flags]")
+		fmt.Fprintln(stderr, "usage: repotool test-shards plan|run|check|merge [flags]")
 		return 2
 	}
 	switch args[0] {
-	case "plan", "run":
-		return testShardsPlanOrRun(root, args[0], args[1:], stdout, stderr)
+	case "plan", "run", "check":
+		return testShardsOf(root, args[0], args[1:], stdout, stderr)
 	case "merge":
 		return testShardsMerge(args[1:], stdout, stderr)
 	}
-	fmt.Fprintf(stderr, "repotool test-shards: unknown action %q (plan, run or merge)\n", args[0])
+	fmt.Fprintf(stderr, "repotool test-shards: unknown action %q (plan, run, check or merge)\n", args[0])
 	return 2
 }
 
 // testTimes is the times file: per set, the packages by name.
 type testTimes struct {
-	About string                         `json:"about,omitempty"`
-	Sets  map[string]map[string]*pkgTime `json:"sets"`
+	About string `json:"about,omitempty"`
+	// Plan is in the files that run writes: a fingerprint of the plan of all
+	// shards, as this one made it.
+	Plan string                         `json:"plan,omitempty"`
+	Sets map[string]map[string]*pkgTime `json:"sets"`
 }
 
 // pkgTime is what one package took: all of it, its top-level tests and
@@ -442,6 +453,7 @@ func shardSeconds(parts []shardPart) float64 {
 // shardFlags are the flags plan and run share.
 type shardFlags struct {
 	times, set, dir, timesOut string
+	results                   string
 	shards, shard             int
 	splitOver                 float64
 	timeLimit                 time.Duration
@@ -459,6 +471,7 @@ func parseShardFlags(action string, args []string, stderr io.Writer) (*shardFlag
 	fs.BoolVar(&f.postgres, "postgres", false, "only the packages whose tests run on PostgreSQL too")
 	fs.BoolVar(&f.noPostgres, "no-postgres", false, "only the packages whose tests don't run on PostgreSQL")
 	fs.StringVar(&f.timesOut, "times-out", "", "write the times of this run to this file")
+	fs.StringVar(&f.results, "results", "", "the folder with what the shards wrote to --times-out")
 	fs.IntVar(&f.shards, "shards", 0, "the number of shards")
 	fs.IntVar(&f.shard, "shard", 0, "the shard to run, from 1")
 	fs.Float64Var(&f.splitOver, "split-over", 0, "cut a package or test that takes longer than this many seconds")
@@ -476,6 +489,8 @@ func parseShardFlags(action string, args []string, stderr io.Writer) (*shardFlag
 		fmt.Fprintf(stderr, "test-shards %s: --shards must be 1 or more\n", action)
 	case action == "run" && (f.shard < 1 || f.shard > f.shards):
 		fmt.Fprintf(stderr, "test-shards run: --shard must be between 1 and %d\n", f.shards)
+	case action == "check" && f.results == "":
+		fmt.Fprintln(stderr, "test-shards check: --results is required")
 	default:
 		for _, a := range f.goFlags {
 			if a == "-run" || a == "-skip" || strings.HasPrefix(a, "-run=") || strings.HasPrefix(a, "-skip=") || a == "-json" {
@@ -488,7 +503,7 @@ func parseShardFlags(action string, args []string, stderr io.Writer) (*shardFlag
 	return nil, false
 }
 
-func testShardsPlanOrRun(root, action string, args []string, stdout, stderr io.Writer) int {
+func testShardsOf(root, action string, args []string, stdout, stderr io.Writer) int {
 	f, ok := parseShardFlags(action, args, stderr)
 	if !ok {
 		return 2
@@ -512,6 +527,9 @@ func testShardsPlanOrRun(root, action string, args []string, stdout, stderr io.W
 		}
 		pkgs = slices.DeleteFunc(pkgs, func(p testPackage) bool { return slices.Contains(onPostgres, p.name) != f.postgres })
 	}
+	if action == "check" {
+		return checkResults(f, pkgs, stdout, stderr)
+	}
 	now, err := withNewTests(times.Sets[f.set], pkgs)
 	if err != nil {
 		fmt.Fprintf(stderr, "test-shards %s: %v\n", action, err)
@@ -530,7 +548,73 @@ func testShardsPlanOrRun(root, action string, args []string, stdout, stderr io.W
 	}
 	parts := shards[f.shard-1]
 	printShard(stdout, f.shard, f.shards, parts)
-	return runShard(dir, f, parts, stdout, stderr)
+	return runShard(dir, f, parts, planFingerprint(shards), stdout, stderr)
+}
+
+func planFingerprint(shards [][]shardPart) string {
+	h := sha256.New()
+	for _, parts := range shards {
+		fmt.Fprintf(h, "%q\n", shardRuns(parts, nil))
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// checkResults compares what the shards of a run wrote with the tests the
+// packages have. A test that failed or was skipped has a result.
+func checkResults(f *shardFlags, pkgs []testPackage, stdout, stderr io.Writer) int {
+	code := 0
+	done := map[string]map[string]bool{}
+	plans := map[string][]string{}
+	for k := 1; k <= f.shards; k++ {
+		t, err := readTestTimes(filepath.Join(f.results, fmt.Sprintf("test-times-%s-%d", f.set, k), "test-times.json"))
+		if err != nil {
+			fmt.Fprintf(stderr, "test-shards check: no results of shard %d of %d: %v\n", k, f.shards, err)
+			code = 1
+			continue
+		}
+		plans[t.Plan] = append(plans[t.Plan], strconv.Itoa(k))
+		for pkg, pt := range t.Sets[f.set] {
+			if done[pkg] == nil {
+				done[pkg] = map[string]bool{}
+			}
+			for test := range pt.Tests {
+				done[pkg][test] = true
+			}
+		}
+	}
+	if len(plans) > 1 {
+		fmt.Fprintf(stderr, "test-shards check: the shards of %s had %d different plans:\n", f.set, len(plans))
+		for _, plan := range slices.Sorted(maps.Keys(plans)) {
+			fmt.Fprintf(stderr, "  shards %s\n", strings.Join(plans[plan], ", "))
+		}
+		code = 1
+	}
+	all, missing := 0, 0
+	for _, pkg := range pkgs {
+		tests, err := pkg.tests()
+		if err != nil {
+			fmt.Fprintln(stderr, "test-shards check:", err)
+			return 1
+		}
+		left := slices.DeleteFunc(slices.Clone(tests), func(t string) bool { return done[pkg.name][t] })
+		all += len(tests)
+		missing += len(left)
+		switch {
+		case len(left) == 0:
+		case len(left) == len(tests):
+			fmt.Fprintf(stderr, "  %s: none of its %d tests\n", pkg.name, len(tests))
+		default:
+			fmt.Fprintf(stderr, "  %s: %s\n", pkg.name, strings.Join(left, ", "))
+		}
+	}
+	if missing > 0 {
+		fmt.Fprintf(stderr, "test-shards check: %d of the %d tests of %s have no result: no shard ran them, or their package ended before them\n", missing, all, f.set)
+		return 1
+	}
+	if code == 0 {
+		fmt.Fprintf(stdout, "%s: all %d tests have a result\n", f.set, all)
+	}
+	return code
 }
 
 func printShard(w io.Writer, shard, shards int, parts []shardPart) {
@@ -578,7 +662,7 @@ func packagesWithTests(dir string, goFlags []string) ([]testPackage, error) {
 	args := []string{"list", "-f", "{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}\t{{.Dir}}\t{{join .TestGoFiles \",\"}},{{join .XTestGoFiles \",\"}}{{end}}"}
 	for i, a := range goFlags {
 		switch {
-		case strings.HasPrefix(a, "-tags="):
+		case strings.HasPrefix(a, "-tags="), a == "-race":
 			args = append(args, a)
 		case a == "-tags" && i+1 < len(goFlags):
 			args = append(args, a, goFlags[i+1])
@@ -722,7 +806,7 @@ func timeoutFlag(limit, elapsed time.Duration) string {
 // runShard runs the go test calls of a shard, longest first and one test
 // binary per CPU at a time, as go test runs the packages of one call, but
 // never two of the same package.
-func runShard(dir string, f *shardFlags, parts []shardPart, stdout, stderr io.Writer) int {
+func runShard(dir string, f *shardFlags, parts []shardPart, plan string, stdout, stderr io.Writer) int {
 	runs := shardRuns(parts, f.goFlags)
 	module, err := goOutput(dir, "list", "-m")
 	if err != nil {
@@ -802,7 +886,7 @@ func runShard(dir string, f *shardFlags, parts []shardPart, stdout, stderr io.Wr
 	}
 	if f.timesOut != "" {
 		dropShortSubtests(out.times)
-		t := &testTimes{Sets: map[string]map[string]*pkgTime{f.set: out.times}}
+		t := &testTimes{Plan: plan, Sets: map[string]map[string]*pkgTime{f.set: out.times}}
 		if err := writeTestTimes(f.timesOut, t); err != nil {
 			fmt.Fprintln(stderr, "test-shards run:", err)
 			return 1
