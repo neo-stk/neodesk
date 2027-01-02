@@ -1186,6 +1186,17 @@ func TestFleetScanReachesANewOrganizationDeviceAtTheNextRound(t *testing.T) {
 	}
 }
 
+// A device with very many programs can report them: the list may be longer
+// than the body of other requests.
+func TestFleetSoftwareReportTakesALongList(t *testing.T) {
+	srv, _ := fleetServer(t)
+	program := `{"name":"` + strings.Repeat("n", 1000) + `"}`
+	list := program + strings.Repeat(","+program, 1499)
+	if status, body := asConsole(t, srv, http.MethodPost, "/api/fleet/software", `{"device_id":"PEERAAA1","software":[`+list+`]}`); status != http.StatusOK {
+		t.Errorf("1500 programs in %d bytes: %d %s", len(list), status, body)
+	}
+}
+
 // A device's software list is no scan: the score, the last scan and a scan
 // that is still open stay as they are, and the next round still scans a
 // device that only reported its software.

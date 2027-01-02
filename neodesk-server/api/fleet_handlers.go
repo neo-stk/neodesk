@@ -1408,6 +1408,9 @@ func (s *Server) fleetRunOfDevice(deviceID string, taskID, runID int64) (*db.Fle
 	return nil, nil
 }
 
+// fleetSoftwareMaxBytes is the longest body of POST /api/fleet/software.
+const fleetSoftwareMaxBytes = 2 * 1024 * 1024
+
 // handleFleetAgentSoftware stores the installed programs an agent
 // reports over REST for the device of its token.
 func (s *Server) handleFleetAgentSoftware(w http.ResponseWriter, r *http.Request) {
@@ -1415,7 +1418,7 @@ func (s *Server) handleFleetAgentSoftware(w http.ResponseWriter, r *http.Request
 		DeviceID string          `json:"device_id"`
 		Software []fleetSoftware `json:"software"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2*1024*1024)).Decode(&body); err != nil || body.DeviceID == "" {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, fleetSoftwareMaxBytes)).Decode(&body); err != nil || body.DeviceID == "" {
 		badFleetRequest(w, "The request needs device_id and software")
 		return
 	}

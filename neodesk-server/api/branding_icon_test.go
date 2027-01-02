@@ -179,9 +179,12 @@ func TestClientBrandingSavesLogoAndIconAtTheLimit(t *testing.T) {
 		"logo":            map[string]string{"mime": "image/png", "data_base64": big},
 		"icon":            map[string]string{"mime": "image/png", "data_base64": big},
 	}
-	rec := saveClientBrandingBody(t, srv, body)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("logo and icon at 512 KiB each: %d %.200s", rec.Code, rec.Body.String())
+	raw := string(must(json.Marshal(body)))
+	if status, answer := asConsole(t, srv, http.MethodPost, "/api/branding", raw); status != http.StatusOK {
+		t.Fatalf("logo and icon at their limits from the console: %d %.200s", status, answer)
+	}
+	if status, answer := listenerCall(t, srv, http.MethodPost, "/api/branding", raw, map[string]string{"X-API-Key": testAPIKey}); status != http.StatusOK {
+		t.Fatalf("logo and icon at their limits from the API port: %d %.200s", status, answer)
 	}
 	stored := srv.storedBrandingConfig()
 	if stored.Logo == nil || stored.Logo.DataBase64 != big || stored.Icon == nil || stored.Icon.DataBase64 != big {
