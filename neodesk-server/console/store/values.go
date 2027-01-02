@@ -585,8 +585,8 @@ func (f Float) MarshalJSON() ([]byte, error) {
 // JSONText is a column that holds JSON, sent the way the driver returned
 // it: the stored text as a JSON string when the column is text (always on
 // SQLite), the parsed value when the column is PostgreSQL json or jsonb.
-// Use it where the console passed the column through untouched; use
-// JSONParsed where it parsed the text first.
+// Use it where the console passed the column through untouched, and
+// Restringify where it parsed the text first.
 type JSONText struct {
 	state jsonState
 	text  string
@@ -636,80 +636,13 @@ func (j JSONText) MarshalJSON() ([]byte, error) {
 	case jsonString:
 		return jsQuote(nil, j.text), nil
 	}
-	return jsRestringify(j.text)
+	return Restringify(j.text)
 }
 
-// JSONParsed is a column that holds JSON, sent as the parsed value on both
-// databases. Fallback is the JSON to send when the text does not parse
-// ("[]", "{}"); empty means null. NULL is null.
-type JSONParsed struct {
-	Fallback string
-	state    jsonState
-	text     string
-	src      source
-}
-
-func (j *JSONParsed) setSource(s source) { j.src = s }
-
-// Scan implements sql.Scanner.
-func (j *JSONParsed) Scan(src any) error {
-	col := j.src
-	*j = JSONParsed{Fallback: j.Fallback}
-	switch v := src.(type) {
-	case nil:
-		return nil
-	case string:
-		j.text = v
-	case []byte:
-		j.text = string(v)
-	default:
-		return fmt.Errorf("store: cannot scan %T into store.JSONParsed", src)
-	}
-	j.state = jsonString
-	if col.known && col.dialect == Postgres && (col.typ == TypeJSON || col.typ == TypeJSONB) {
-		j.state = jsonValue
-	}
-	return nil
-}
-
-// IsNull reports whether the column was NULL.
-func (j JSONParsed) IsNull() bool { return j.state == jsonNull }
-
-// MarshalJSON implements json.Marshaler.
-func (j JSONParsed) MarshalJSON() ([]byte, error) {
-	fallback := j.Fallback
-	if fallback == "" {
-		fallback = "null"
-	}
-	switch j.state {
-	case jsonNull:
-		return []byte("null"), nil
-	case jsonValue:
-		// The driver had parsed the column already. An object or array went
-		// out as it was; a string was parsed once more, as text.
-		text := strings.TrimSpace(j.text)
-		if !strings.HasPrefix(text, `"`) {
-			return jsRestringify(text)
-		}
-		var inner string
-		if err := json.Unmarshal([]byte(text), &inner); err != nil {
-			return []byte(fallback), nil
-		}
-		if out, err := jsRestringify(inner); err == nil {
-			return out, nil
-		}
-		return []byte(fallback), nil
-	}
-	if out, err := jsRestringify(j.text); err == nil {
-		return out, nil
-	}
-	return []byte(fallback), nil
-}
-
-// jsRestringify returns what JSON.stringify(JSON.parse(text)) returns in
+// Restringify returns what JSON.stringify(JSON.parse(text)) returns in
 // JavaScript: no white space, numbers as doubles, keys that are array
 // indexes first, of two equal keys the last value.
-func jsRestringify(text string) ([]byte, error) {
+func Restringify(text string) ([]byte, error) {
 	dec := json.NewDecoder(strings.NewReader(text))
 	dec.UseNumber()
 	out, err := jsValue(dec, nil)

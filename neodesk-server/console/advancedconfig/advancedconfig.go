@@ -409,7 +409,7 @@ type Content struct {
 	Size            int64  `json:"size_bytes"`
 	Mtime           string `json:"mtime"`
 	RequiresRestart string `json:"requires_restart"`
-	Content         Text   `json:"content"`
+	Content         string `json:"content"`
 }
 
 // ReadFile reads a file of the catalog.
@@ -445,7 +445,7 @@ func (s *Service) ReadFile(id string) (*Content, error) {
 	}
 	return &Content{
 		ID: def.id, Path: path, Size: info.Size(), Mtime: mtimeOf(info),
-		RequiresRestart: def.requiresRestart, Content: Text(httpx.DecodeUTF8(data)),
+		RequiresRestart: def.requiresRestart, Content: httpx.DecodeUTF8(data),
 	}, nil
 }
 

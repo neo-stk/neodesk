@@ -344,14 +344,9 @@ func (v Value) JSON() string {
 		}
 		return "[" + strings.Join(parts, ",") + "]"
 	}
-	raw := string(v.object.Raw())
-	var parsed store.JSONParsed
-	if err := parsed.Scan(raw); err != nil {
-		return raw
-	}
-	out, err := parsed.MarshalJSON()
+	out, err := store.Restringify(string(v.object.Raw()))
 	if err != nil {
-		return raw
+		return "null"
 	}
 	return string(out)
 }

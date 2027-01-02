@@ -77,8 +77,6 @@ func newValue(t *testing.T, c valueCase) any {
 		return new(store.Float)
 	case "JSONText":
 		return new(store.JSONText)
-	case "JSONParsed":
-		return &store.JSONParsed{Fallback: c.Fallback}
 	case "NullString":
 		return new(store.NullString)
 	}
@@ -120,15 +118,34 @@ func TestValuesMatchNode(t *testing.T) {
 			if c.Go == "none" {
 				continue
 			}
+			if c.Go == "JSONParsed" {
+				// Node parsed these. Restringify does that for the text
+				// of a text column; what a jsonb column or a NULL gave
+				// was the reading of the column, which no caller needs.
+				var text store.NullString
+				if !strings.Contains(c.Query, "c_text") {
+					continue
+				}
+				if err := db.QueryRow(ctx, c.Query).Scan(&text); err != nil {
+					t.Errorf("%s: scan: %v", c.Name, err)
+				} else if text.Valid {
+					got, err := store.Restringify(text.String)
+					if err != nil {
+						got = []byte(c.Fallback)
+					}
+					if string(got) != c.Parsed {
+						t.Errorf("%s: Restringify = %s, Node sent %s", c.Name, got, c.Parsed)
+					}
+					replayed[c.Go]++
+				}
+				continue
+			}
 			value := newValue(t, c)
 			if err := store.SelectRow(ctx, db, c.Query).Scan(value); err != nil {
 				t.Errorf("%s (%s): scan: %v", c.Name, c.Go, err)
 				continue
 			}
 			want := c.JSON
-			if c.Go == "JSONParsed" {
-				want = c.Parsed
-			}
 			if c.Go == "Time" {
 				want = apiTimeJSON(t, c.JSON)
 				if m := literalPattern.FindStringSubmatch(c.Insert); m != nil && strings.Contains(c.Insert, "(c_date)") {
@@ -223,9 +240,8 @@ func TestValuesNeedTheColumnType(t *testing.T) {
 
 		var flag store.Bool
 		var text store.NullString
-		parsed := store.JSONParsed{Fallback: "[]"}
-		if err := db.QueryRow(ctx, `SELECT c_integer, c_text, c_text FROM vec WHERE c_integer = 1 OR c_text = 'not json' ORDER BY c_integer`).Scan(&flag, &text, &parsed); err != nil {
-			t.Errorf("plain scan into Bool, NullString and JSONParsed: %v", err)
+		if err := db.QueryRow(ctx, `SELECT c_integer, c_text FROM vec WHERE c_integer = 1 OR c_text = 'not json' ORDER BY c_integer`).Scan(&flag, &text); err != nil {
+			t.Errorf("plain scan into Bool and NullString: %v", err)
 		}
 		// A NULL needs no column type.
 		var nothing store.Time

@@ -309,10 +309,9 @@ func (s *Service) Status(ctx context.Context) Status {
 }
 
 // NewestVersion is the version of the release this cache follows (the tag's
-// version, e.g. "1.7.0" for "desktop-v1.7.0"), "" when no release is known
-// yet: no internet, or neither GitHub nor the folder have been read. It
-// reads only what the last Run loaded, so the device list can call it per
-// request without reaching GitHub or re-reading and re-hashing the folder.
+// version; a local folder's tag is the newest its packages carry), or ""
+// before a release was looked at. It does not look at GitHub, which Prime
+// and OpenForApp do.
 func (s *Service) NewestVersion() string {
 	s.mu.Lock()
 	rel := s.current
@@ -320,18 +319,7 @@ func (s *Service) NewestVersion() string {
 	if rel == nil {
 		return ""
 	}
-	if v := versionFromTag(rel.tag); v != "" && v != "local" {
-		return v
-	}
-	// A local folder's tag is "local": take the newest version its
-	// packages carry instead.
-	best := ""
-	for _, a := range rel.assets {
-		if best == "" || updater.CompareVersions(a.version, best) > 0 {
-			best = a.version
-		}
-	}
-	return best
+	return versionFromTag(rel.tag)
 }
 
 // UsesLocalDir reports whether a local folder stands in for GitHub

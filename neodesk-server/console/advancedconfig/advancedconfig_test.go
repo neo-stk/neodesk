@@ -227,16 +227,6 @@ func TestFailedRestoreKeepsTheFile(t *testing.T) {
 	}
 }
 
-func TestTextIsWrittenAsJSONStringify(t *testing.T) {
-	b, err := httpx.Marshal(Text("a\b\f\n\r\t\x01\x1f\"\\<>&\u2028é"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(b) != `"a\b\f\n\r\t\u0001\u001f\"\\<>&`+"\u2028"+`é"` {
-		t.Errorf("%s", b)
-	}
-}
-
 func TestDecodeUTF8(t *testing.T) {
 	for in, want := range map[string]string{
 		"plain":                    "plain",
