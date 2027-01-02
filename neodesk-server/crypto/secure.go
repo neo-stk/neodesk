@@ -100,7 +100,7 @@ func (c *Cipher) Open(sealed []byte) ([]byte, error) {
 // SecureTCPConn wraps a net.Conn with NaCl secretbox encryption/decryption.
 // After the key exchange, all reads and writes go through this wrapper.
 type SecureTCPConn struct {
-	conn net.Conn
+	net.Conn
 	*Cipher
 }
 
@@ -112,59 +112,17 @@ func makeNonce(counter uint64) [24]byte {
 	return nonce
 }
 
-// Read reads and decrypts data from the underlying connection.
-// This implements the io.Reader interface at the raw level, but for
-// the RustDesk protocol we use ReadMessage instead.
-func (sc *SecureTCPConn) Read(p []byte) (int, error) {
-	return sc.conn.Read(p)
-}
-
-// Write writes data to the underlying connection.
-func (sc *SecureTCPConn) Write(p []byte) (int, error) {
-	return sc.conn.Write(p)
-}
-
-// Close closes the underlying connection.
-func (sc *SecureTCPConn) Close() error {
-	return sc.conn.Close()
-}
-
-// RemoteAddr returns the remote address.
-func (sc *SecureTCPConn) RemoteAddr() net.Addr {
-	return sc.conn.RemoteAddr()
-}
-
-// LocalAddr returns the local address.
-func (sc *SecureTCPConn) LocalAddr() net.Addr {
-	return sc.conn.LocalAddr()
-}
-
-// SetDeadline sets the read and write deadlines.
-func (sc *SecureTCPConn) SetDeadline(t time.Time) error {
-	return sc.conn.SetDeadline(t)
-}
-
-// SetReadDeadline sets the read deadline.
-func (sc *SecureTCPConn) SetReadDeadline(t time.Time) error {
-	return sc.conn.SetReadDeadline(t)
-}
-
-// SetWriteDeadline sets the write deadline.
-func (sc *SecureTCPConn) SetWriteDeadline(t time.Time) error {
-	return sc.conn.SetWriteDeadline(t)
-}
-
 // ReadMessage reads a framed message, decrypts it, and unmarshals the protobuf.
 func (sc *SecureTCPConn) ReadMessage(timeout time.Duration) (*pb.RendezvousMessage, error) {
 	if timeout > 0 {
-		if err := sc.conn.SetReadDeadline(time.Now().Add(timeout)); err != nil {
+		if err := sc.Conn.SetReadDeadline(time.Now().Add(timeout)); err != nil {
 			return nil, fmt.Errorf("secure: set deadline: %w", err)
 		}
-		defer sc.conn.SetReadDeadline(time.Time{})
+		defer sc.Conn.SetReadDeadline(time.Time{})
 	}
 
 	// Read the framed ciphertext
-	ciphertext, err := codec.ReadRawBytes(sc.conn, 0) // deadline already set above
+	ciphertext, err := codec.ReadRawBytes(sc.Conn, 0) // deadline already set above
 	if err != nil {
 		return nil, err
 	}
@@ -194,20 +152,20 @@ func (sc *SecureTCPConn) WriteMessage(msg *pb.RendezvousMessage) error {
 		return fmt.Errorf("secure: marshal: %w", err)
 	}
 
-	return codec.WriteRawBytes(sc.conn, sc.Seal(data))
+	return codec.WriteRawBytes(sc.Conn, sc.Seal(data))
 }
 
 // ReadRawDecrypted reads a framed encrypted message and decrypts it to raw bytes.
 // Useful for relay scenarios where we decrypt, then re-encrypt for another connection.
 func (sc *SecureTCPConn) ReadRawDecrypted(timeout time.Duration) ([]byte, error) {
 	if timeout > 0 {
-		if err := sc.conn.SetReadDeadline(time.Now().Add(timeout)); err != nil {
+		if err := sc.Conn.SetReadDeadline(time.Now().Add(timeout)); err != nil {
 			return nil, fmt.Errorf("secure: set deadline: %w", err)
 		}
-		defer sc.conn.SetReadDeadline(time.Time{})
+		defer sc.Conn.SetReadDeadline(time.Time{})
 	}
 
-	ciphertext, err := codec.ReadRawBytes(sc.conn, 0)
+	ciphertext, err := codec.ReadRawBytes(sc.Conn, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -218,7 +176,7 @@ func (sc *SecureTCPConn) ReadRawDecrypted(timeout time.Duration) ([]byte, error)
 // WriteRawEncrypted encrypts raw bytes and writes a framed message.
 // Useful for relay scenarios where we received decrypted data from another connection.
 func (sc *SecureTCPConn) WriteRawEncrypted(data []byte) error {
-	return codec.WriteRawBytes(sc.conn, sc.Seal(data))
+	return codec.WriteRawBytes(sc.Conn, sc.Seal(data))
 }
 
 // HandshakeResult holds the outcome of the TCP security handshake.
@@ -322,7 +280,7 @@ func negotiateSecureTCP(conn net.Conn, edPriv ed25519.PrivateKey, curvePub, curv
 		return &HandshakeResult{FirstMsg: first}, nil
 	}
 	log.Printf("[signal] Secure TCP established with %s (key exchange version %d)", conn.RemoteAddr(), cipher.version)
-	return &HandshakeResult{Secure: true, SecureConn: &SecureTCPConn{conn: conn, Cipher: cipher}}, nil
+	return &HandshakeResult{Secure: true, SecureConn: &SecureTCPConn{Conn: conn, Cipher: cipher}}, nil
 }
 
 // exchangeKeys sends the server's KeyExchange and reads the client's answer.

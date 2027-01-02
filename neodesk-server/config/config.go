@@ -454,6 +454,21 @@ func readSwitch(name string, field *bool) {
 	*field = on
 }
 
+// readInt sets *field from the variable name when it holds a whole number of
+// at least lowest. Another value is logged and leaves the field as it is.
+func readInt(name string, lowest int, field *int) {
+	value := strings.TrimSpace(os.Getenv(name))
+	if value == "" {
+		return
+	}
+	n, err := strconv.Atoi(value)
+	if err != nil || n < lowest {
+		log.Printf("[config] %s=%q is no number this setting takes: it stays %d", name, value, *field)
+		return
+	}
+	*field = n
+}
+
 // readText sets *field from the variable name; an unset or empty one leaves
 // the field as it is.
 func readText(name string, field *string) {
@@ -477,11 +492,7 @@ func (c *Config) LoadEnv() {
 	} else if v := os.Getenv("PORT"); v != "" {
 		log.Printf("[config] PORT=%s is not read: the ID server listens on SIGNAL_PORT (now %d) and the console on CONSOLE_PORT", v, c.SignalPort)
 	}
-	if v := os.Getenv("RELAY_PORT"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			c.RelayPort = n
-		}
-	}
+	readInt("RELAY_PORT", 0, &c.RelayPort)
 	// GO_API_PORT takes precedence over API_PORT.
 	// Shared .env sets API_PORT=21121 for the Node Client API compat proxy; Go handlers
 	// stay on GO_API_PORT (default 21114). Without this, LoadEnv would override -api-port.
@@ -532,31 +543,15 @@ func (c *Config) LoadEnv() {
 			c.LogLevel = strings.ToLower(strings.TrimSpace(v))
 		}
 	}
-	if v := os.Getenv("ADMIN_PORT"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			c.AdminPort = n
-		}
-	}
+	readInt("ADMIN_PORT", 0, &c.AdminPort)
 	readText("JWT_SECRET", &c.JWTSecret)
 	readText("ORG_PEER_VAULT_KEY", &c.OrgPeerVaultKey)
 	readText("REMOTE_TARGET_VAULT_KEY", &c.RemoteTargetVaultKey)
 	readText("GUACD_ADDRESS", &c.GuacdAddress)
-	if v := os.Getenv("JWT_EXPIRY_HOURS"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			c.JWTExpiry = n
-		}
-	}
-	if v := os.Getenv("CLIENT_SESSION_EXPIRY_DAYS"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 {
-			c.ClientSessionExpiryDays = n
-		}
-	}
+	readInt("JWT_EXPIRY_HOURS", 0, &c.JWTExpiry)
+	readInt("CLIENT_SESSION_EXPIRY_DAYS", 1, &c.ClientSessionExpiryDays)
 	readSwitch("CLIENT_SESSION_SLIDING", &c.ClientSessionSliding)
-	if v := os.Getenv("CLIENT_SESSION_MAX_DAYS"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 {
-			c.ClientSessionMaxDays = n
-		}
-	}
+	readInt("CLIENT_SESSION_MAX_DAYS", 1, &c.ClientSessionMaxDays)
 	readText("ADMIN_PASSWORD", &c.AdminPassword)
 	readSwitch("FORCE_HTTPS", &c.ForceHTTPS)
 	// TRUST_PROXY also holds the console's hop counts and address lists
@@ -594,19 +589,12 @@ func (c *Config) LoadEnv() {
 			c.PanelSignalProxyCIDRs = nets
 		}
 	}
-	if v := os.Getenv("RELAY_MAX_CONNS_PER_IP"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			c.RelayMaxConnsIP = n
-		}
-	}
+	// 0 and less: no limit
+	readInt("RELAY_MAX_CONNS_PER_IP", math.MinInt, &c.RelayMaxConnsIP)
 	// Allow tuning the per-IP signal/registration rate limit
 	// without recompiling. Useful for large NAT deployments where many
 	// devices share the same public IP. Set to 0 to disable entirely.
-	if v := os.Getenv("SIGNAL_RATE_LIMIT_PER_IP"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
-			c.SignalRateLimitPerIP = n
-		}
-	}
+	readInt("SIGNAL_RATE_LIMIT_PER_IP", 0, &c.SignalRateLimitPerIP)
 	readSwitch("ALLOW_LEGACY_OUTBOUND", &c.AllowLegacyOutbound)
 	// When both peers share the same public IP, the LAN
 	// hole-punch path requires NAT hairpinning, which many consumer
@@ -632,11 +620,7 @@ func (c *Config) LoadEnv() {
 	// connections are attempted before relay. Set P2P_FIRST=N to restore the
 	// legacy behavior of answering the initiator immediately (always relay).
 	readSwitch("P2P_FIRST", &connection.P2PFirst)
-	if v := os.Getenv("P2P_FALLBACK_MS"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
-			connection.P2PFallbackMs = n
-		}
-	}
+	readInt("P2P_FALLBACK_MS", 0, &connection.P2PFallbackMs)
 	if connection.AlwaysUseRelay || !connection.P2PFirst {
 		connection.Mode = "relay_only"
 	} else {
@@ -680,11 +664,7 @@ func (c *Config) LoadEnv() {
 			readSwitch("ENROLLMENT_MODE_ENV_OVERRIDE", &c.EnrollmentModeEnvOverride)
 		}
 	}
-	if v := os.Getenv("CDAP_PORT"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			c.CDAPPort = n
-		}
-	}
+	readInt("CDAP_PORT", 0, &c.CDAPPort)
 	readSwitch("CDAP_ENABLED", &c.CDAPEnabled)
 	readSwitch("CDAP_TLS", &c.CDAPTLS)
 	// Required TLS turns TLS on; turning the requirement off leaves
@@ -693,34 +673,18 @@ func (c *Config) LoadEnv() {
 	if c.CDAPTLSRequired {
 		c.CDAPTLS = true
 	}
-	if v := os.Getenv("CDAP_RATE_LIMIT"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 {
-			c.CDAPRateLimit = n
-		}
-	}
+	readInt("CDAP_RATE_LIMIT", 1, &c.CDAPRateLimit)
 	readSwitch("MESH_ENABLED", &c.MeshCentralEnabled)
 	readText("MESH_CORE_VERSION", &c.MeshCoreVersion)
 	readText("MESH_AGENT_CERT_FILE", &c.MeshAgentCertFile)
 	readText("MESH_WEB_CERT_FILE", &c.MeshWebCertFile)
 	readText("MESH_ASSETS_DIR", &c.MeshAssetsDir)
-	if v := os.Getenv("MESH_RATE_LIMIT"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 {
-			c.MeshRateLimit = n
-		}
-	}
+	readInt("MESH_RATE_LIMIT", 1, &c.MeshRateLimit)
 	readText("NTP_SERVERS", &c.NTPServers)
-	if v := os.Getenv("BILLING_MAX_CLOCK_SKEW_MS"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 {
-			c.BillingMaxClockSkewMS = n
-		}
-	}
+	readInt("BILLING_MAX_CLOCK_SKEW_MS", 1, &c.BillingMaxClockSkewMS)
 	readSwitch("BILLING_REQUIRE_SYNCED_CLOCK", &c.BillingRequireSyncedClock)
 	readSwitch("BILLING_TRUST_OS_NTP", &c.BillingTrustOSNTP)
-	if v := os.Getenv("BILLING_ROUNDING_MINUTES"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 {
-			c.BillingRoundingMinutes = n
-		}
-	}
+	readInt("BILLING_ROUNDING_MINUTES", 1, &c.BillingRoundingMinutes)
 	readSwitch("BILLING_REQUIRE_WORK_REPORT", &c.BillingRequireWorkReport)
 	if v, ok := os.LookupEnv(serverzone.EnvVar); ok {
 		c.ServerTimezone = strings.TrimSpace(v)

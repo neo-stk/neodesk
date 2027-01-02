@@ -776,7 +776,7 @@ func (pg *PostgresDB) Migrate() error {
 	}
 	statements = append(statements, fleetSchema("BIGSERIAL PRIMARY KEY", "BIGINT")...)
 	statements = append(statements, responseSchema("BIGSERIAL PRIMARY KEY", "BIGINT")...)
-	statements = append(statements, postgresSitesSchema...)
+	statements = append(statements, sitesSchema("TIMESTAMPTZ", "NOW()", "BOOLEAN", "FALSE")...)
 	statements = append(statements, postgresSharedAddressBookSchema...)
 	statements = append(statements, devicePasswordSchema("BIGINT")...)
 

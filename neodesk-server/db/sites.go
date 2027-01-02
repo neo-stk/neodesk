@@ -111,24 +111,25 @@ var ErrSiteTokenInvalid = errors.New("site enrollment token is invalid, used or 
 
 // The tables of sites and relay nodes. They have no foreign keys: DeleteSite
 // removes the rows of a site from every table itself, the same way on both
-// databases.
-var sqliteSitesSchema = []string{
-	`CREATE TABLE IF NOT EXISTS sites (
+// databases. timestamp, now, boolean and no are the engine's words.
+func sitesSchema(timestamp, now, boolean, no string) []string {
+	return []string{
+		`CREATE TABLE IF NOT EXISTS sites (
 		id TEXT PRIMARY KEY,
 		org_id TEXT NOT NULL DEFAULT '',
 		name TEXT NOT NULL,
 		vpn_group TEXT NOT NULL DEFAULT '',
-		created_at TEXT NOT NULL DEFAULT (datetime('now'))
+		created_at ` + timestamp + ` NOT NULL DEFAULT ` + now + `
 	)`,
-	`CREATE INDEX IF NOT EXISTS idx_sites_org ON sites(org_id)`,
-	`CREATE TABLE IF NOT EXISTS site_networks (
+		`CREATE INDEX IF NOT EXISTS idx_sites_org ON sites(org_id)`,
+		`CREATE TABLE IF NOT EXISTS site_networks (
 		id TEXT PRIMARY KEY,
 		site_id TEXT NOT NULL,
 		cidr TEXT NOT NULL,
 		kind TEXT NOT NULL
 	)`,
-	`CREATE INDEX IF NOT EXISTS idx_site_networks_site ON site_networks(site_id)`,
-	`CREATE TABLE IF NOT EXISTS relay_nodes (
+		`CREATE INDEX IF NOT EXISTS idx_site_networks_site ON site_networks(site_id)`,
+		`CREATE TABLE IF NOT EXISTS relay_nodes (
 		id TEXT PRIMARY KEY,
 		site_id TEXT NOT NULL,
 		name TEXT NOT NULL DEFAULT '',
@@ -136,94 +137,38 @@ var sqliteSitesSchema = []string{
 		lan_addr TEXT NOT NULL DEFAULT '',
 		public_addr TEXT NOT NULL DEFAULT '',
 		version TEXT NOT NULL DEFAULT '',
-		last_seen TEXT,
-		created_at TEXT NOT NULL DEFAULT (datetime('now')),
-		revoked_at TEXT
+		last_seen ` + timestamp + `,
+		created_at ` + timestamp + ` NOT NULL DEFAULT ` + now + `,
+		revoked_at ` + timestamp + `
 	)`,
-	`CREATE INDEX IF NOT EXISTS idx_relay_nodes_site ON relay_nodes(site_id)`,
-	`CREATE TABLE IF NOT EXISTS site_enrollment_tokens (
+		`CREATE INDEX IF NOT EXISTS idx_relay_nodes_site ON relay_nodes(site_id)`,
+		`CREATE TABLE IF NOT EXISTS site_enrollment_tokens (
 		token_hash TEXT PRIMARY KEY,
 		site_id TEXT NOT NULL,
 		created_by TEXT NOT NULL DEFAULT '',
-		created_at TEXT NOT NULL DEFAULT (datetime('now')),
-		expires_at TEXT NOT NULL,
-		used_at TEXT,
+		created_at ` + timestamp + ` NOT NULL DEFAULT ` + now + `,
+		expires_at ` + timestamp + ` NOT NULL,
+		used_at ` + timestamp + `,
 		used_by_node TEXT NOT NULL DEFAULT ''
 	)`,
-	`CREATE INDEX IF NOT EXISTS idx_site_enrollment_tokens_site ON site_enrollment_tokens(site_id)`,
-	`CREATE TABLE IF NOT EXISTS site_pins (
+		`CREATE INDEX IF NOT EXISTS idx_site_enrollment_tokens_site ON site_enrollment_tokens(site_id)`,
+		`CREATE TABLE IF NOT EXISTS site_pins (
 		kind TEXT NOT NULL,
 		ref TEXT NOT NULL,
 		site_id TEXT NOT NULL,
 		PRIMARY KEY (kind, ref)
 	)`,
-	`CREATE INDEX IF NOT EXISTS idx_site_pins_site ON site_pins(site_id)`,
-	`CREATE TABLE IF NOT EXISTS site_reachability (
+		`CREATE INDEX IF NOT EXISTS idx_site_pins_site ON site_pins(site_id)`,
+		`CREATE TABLE IF NOT EXISTS site_reachability (
 		from_node TEXT NOT NULL,
 		to_node TEXT NOT NULL,
 		via TEXT NOT NULL,
-		ok INTEGER NOT NULL DEFAULT 0,
+		ok ` + boolean + ` NOT NULL DEFAULT ` + no + `,
 		rtt_ms INTEGER NOT NULL DEFAULT 0,
-		checked_at TEXT NOT NULL DEFAULT (datetime('now')),
+		checked_at ` + timestamp + ` NOT NULL DEFAULT ` + now + `,
 		PRIMARY KEY (from_node, to_node, via)
 	)`,
-}
-
-var postgresSitesSchema = []string{
-	`CREATE TABLE IF NOT EXISTS sites (
-		id         TEXT PRIMARY KEY,
-		org_id     TEXT NOT NULL DEFAULT '',
-		name       TEXT NOT NULL,
-		vpn_group  TEXT NOT NULL DEFAULT '',
-		created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-	)`,
-	`CREATE INDEX IF NOT EXISTS idx_sites_org ON sites(org_id)`,
-	`CREATE TABLE IF NOT EXISTS site_networks (
-		id      TEXT PRIMARY KEY,
-		site_id TEXT NOT NULL,
-		cidr    TEXT NOT NULL,
-		kind    TEXT NOT NULL
-	)`,
-	`CREATE INDEX IF NOT EXISTS idx_site_networks_site ON site_networks(site_id)`,
-	`CREATE TABLE IF NOT EXISTS relay_nodes (
-		id          TEXT PRIMARY KEY,
-		site_id     TEXT NOT NULL,
-		name        TEXT NOT NULL DEFAULT '',
-		public_key  TEXT NOT NULL UNIQUE,
-		lan_addr    TEXT NOT NULL DEFAULT '',
-		public_addr TEXT NOT NULL DEFAULT '',
-		version     TEXT NOT NULL DEFAULT '',
-		last_seen   TIMESTAMPTZ,
-		created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-		revoked_at  TIMESTAMPTZ
-	)`,
-	`CREATE INDEX IF NOT EXISTS idx_relay_nodes_site ON relay_nodes(site_id)`,
-	`CREATE TABLE IF NOT EXISTS site_enrollment_tokens (
-		token_hash   TEXT PRIMARY KEY,
-		site_id      TEXT NOT NULL,
-		created_by   TEXT NOT NULL DEFAULT '',
-		created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-		expires_at   TIMESTAMPTZ NOT NULL,
-		used_at      TIMESTAMPTZ,
-		used_by_node TEXT NOT NULL DEFAULT ''
-	)`,
-	`CREATE INDEX IF NOT EXISTS idx_site_enrollment_tokens_site ON site_enrollment_tokens(site_id)`,
-	`CREATE TABLE IF NOT EXISTS site_pins (
-		kind    TEXT NOT NULL,
-		ref     TEXT NOT NULL,
-		site_id TEXT NOT NULL,
-		PRIMARY KEY (kind, ref)
-	)`,
-	`CREATE INDEX IF NOT EXISTS idx_site_pins_site ON site_pins(site_id)`,
-	`CREATE TABLE IF NOT EXISTS site_reachability (
-		from_node  TEXT NOT NULL,
-		to_node    TEXT NOT NULL,
-		via        TEXT NOT NULL,
-		ok         BOOLEAN NOT NULL DEFAULT FALSE,
-		rtt_ms     INTEGER NOT NULL DEFAULT 0,
-		checked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-		PRIMARY KEY (from_node, to_node, via)
-	)`,
+	}
 }
 
 // orNow is t, or the current time when t is zero.
