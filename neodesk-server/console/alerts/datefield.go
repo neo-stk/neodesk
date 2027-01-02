@@ -7,9 +7,8 @@ import (
 	"fmt"
 	"math"
 	"strconv"
-	"time"
-
 	"strings"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alertreading"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
@@ -49,11 +48,10 @@ import (
 // doesn't count as raised: the first check after the window and its grace
 // time sends it, once, and the job checks every hour while such a date
 // waits. Quiet hours write the alert marked for their summary, and it
-// counts as raised. A
-// device alerts again when its date changes to another date that is
-// within range; a date that leaves the range and comes back unchanged
-// stays quiet. A rule that is checked the first time alerts once for
-// every date already in range, also the ones in the past.
+// counts as raised. A device alerts again when its date changes to another
+// date that is within range; a date that leaves the range and comes back
+// unchanged stays quiet. A rule that is checked the first time alerts once
+// for every date already in range, also the ones in the past.
 //
 // The console checks these rules once a day (RunDateFields), and a rule
 // right after it is saved; in a cluster the instance with the lease
@@ -435,9 +433,9 @@ func plural(n int64, word string) string {
 // RunDateFields is the console's "date field alerts" job: once an hour it
 // looks whether the day has changed since its last check (in the engine's
 // time zone) and checks the date field rules when it has, the first time an
-// hour after the start, and every hour while a held date waits to be sent. A tick while the lease is
-// elsewhere checks nothing; a check that fails is tried again an hour
-// later.
+// hour after the start, and every hour while a held date waits to be sent. A
+// tick while the lease is elsewhere checks nothing; a check that fails is
+// tried again an hour later.
 func (e *Engine) RunDateFields(ctx context.Context) {
 	ticker := time.NewTicker(DateFieldCheckEvery)
 	defer ticker.Stop()

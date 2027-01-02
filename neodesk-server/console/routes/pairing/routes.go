@@ -89,7 +89,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 // {"label":"..."}: it makes one code. The label is cut to 64 characters.
 func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	name := labelOf(kit.Body(r).Get("label"))
-	result := h.d.GoAPI.CreatePairingCode(r.Context(), name.String())
+	result := h.d.GoAPI.CreatePairingCode(r.Context(), name)
 	if !result.Bool("success") {
 		upstream(w, r, http.StatusBadGateway, result)
 		return
@@ -99,8 +99,8 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	// The server sends the id as text. An entry that cannot be written
 	// must not hide a code the operator has not seen yet.
 	details := "Created pairing code " + data.Str("id")
-	if len(name) > 0 {
-		details += " (" + name.String() + ")"
+	if name != "" {
+		details += " (" + name + ")"
 	}
 	h.d.Note(r, h.log, "pairing_code_created", details)
 

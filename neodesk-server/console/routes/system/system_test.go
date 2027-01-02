@@ -648,9 +648,9 @@ func TestRunShell(t *testing.T) {
 }
 
 func TestTextRules(t *testing.T) {
-	for in, want := range map[string]float64{"12.5": 12.5, " 3x": 3, "abc": 0, "": 0, "1e2": 100, "1e": 1, ".5": 0.5, "5.": 5, "-2.5%": -2.5, "+7": 7, "-": 0, ".": 0, "0x10": 0, "1.2.3": 1.2} {
-		if got := parseFloat(in); got != want {
-			t.Errorf("parseFloat(%q) = %v, want %v", in, got, want)
+	for in, want := range map[string]float64{"65432": 65432, "-1": -1, "abc": 0, "": 0, "1,5": 0, "NaN": 0, "Infinity": 0} {
+		if got := whole(in); got != want {
+			t.Errorf("whole(%q) = %v, want %v", in, got, want)
 		}
 	}
 	if got := substring("ab\U0001F600cd", 3); got != "ab" {

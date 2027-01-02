@@ -82,7 +82,7 @@ func TestNameVectors(t *testing.T) {
 			continue
 		}
 		headers++
-		if got := contentDisposition(stored); got != latin1Bytes(disposition) {
+		if got := httpx.ContentDisposition(stored); got != latin1Bytes(disposition) {
 			t.Errorf("%q: Content-Disposition %q, Node has %q", v.Name, got, latin1Bytes(disposition))
 		}
 	}
@@ -119,7 +119,7 @@ func FuzzNames(f *testing.F) {
 		if got := strings.TrimSuffix(stored, webui.Extname(stored)); got != stored[:32] && utf8.ValidString(name) {
 			t.Fatalf("%q: the stored name %q gives the id %q", name, stored, got)
 		}
-		header := contentDisposition(stored)
+		header := httpx.ContentDisposition(stored)
 		if !strings.HasPrefix(header, "attachment; filename") {
 			t.Fatalf("%q: header %q", name, header)
 		}

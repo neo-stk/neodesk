@@ -51,7 +51,7 @@ func readProcesses(proc fs.FS, uptime float64) ([]process, error) {
 		if len(stat) < 22 {
 			continue
 		}
-		n := func(i int) float64 { return parseFloat(stat[i]) }
+		n := func(i int) float64 { return whole(stat[i]) }
 		p := found{pid: e.Name(), comm: text[start+1 : end], memory: n(21) * float64(os.Getpagesize())}
 		if age := uptime - n(19)/clockTicks; age > 0 {
 			p.cpu = math.Round((n(11)+n(12))/clockTicks/age*1000) / 10

@@ -1,7 +1,6 @@
 package system
 
 import (
-	"math"
 	"net/url"
 	"strconv"
 	"strings"
@@ -15,51 +14,10 @@ import (
 // trim is String.prototype.trim.
 func trim(s string) string { return strings.TrimFunc(s, httpx.IsJSSpace) }
 
-// parseFloat is parseFloat(s) || 0: the number at the start of the text,
-// 0 when there is none.
-func parseFloat(s string) float64 {
-	s = strings.TrimLeftFunc(s, httpx.IsJSSpace)
-	end, digits := 0, 0
-	if end < len(s) && (s[end] == '+' || s[end] == '-') {
-		end++
-	}
-	if strings.HasPrefix(s[end:], "Infinity") {
-		if s[0] == '-' {
-			return math.Inf(-1)
-		}
-		return math.Inf(1)
-	}
-	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
-		end++
-		digits++
-	}
-	if end < len(s) && s[end] == '.' {
-		end++
-		for end < len(s) && s[end] >= '0' && s[end] <= '9' {
-			end++
-			digits++
-		}
-	}
-	if digits == 0 {
-		return 0
-	}
-	if end < len(s) && (s[end] == 'e' || s[end] == 'E') {
-		exp := end + 1
-		if exp < len(s) && (s[exp] == '+' || s[exp] == '-') {
-			exp++
-		}
-		if exp < len(s) && s[exp] >= '0' && s[exp] <= '9' {
-			for exp < len(s) && s[exp] >= '0' && s[exp] <= '9' {
-				exp++
-			}
-			end = exp
-		}
-	}
-	f, _ := strconv.ParseFloat(strings.TrimSuffix(s[:end], "."), 64)
-	if math.IsNaN(f) {
-		return 0
-	}
-	return f
+// whole is the whole number a text holds, 0 when it holds none.
+func whole(s string) float64 {
+	n, _ := strconv.ParseInt(s, 10, 64)
+	return float64(n)
 }
 
 // substring is s.substring(0, n), counted in UTF-16 units.

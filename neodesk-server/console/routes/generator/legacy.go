@@ -1,13 +1,13 @@
 package generator
 
 import (
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
 	"math"
 	"net/http"
 	"strconv"
 	"strings"
-	"unicode/utf16"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
 
 	gen "github.com/neodeskapp/neodesk/neodesk-server/console/generator"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -122,65 +122,4 @@ func requestRelayPort(port any) string {
 		return ""
 	}
 	return strconv.Itoa(int(n))
-}
-
-// contentDisposition is the Content-Disposition of a download under name
-// (the content-disposition package Express used): attachment;
-// filename="..." for printable Latin-1 names, with filename* added (or in
-// its place) for other names and for names with a %XX in them.
-func contentDisposition(name string) string {
-	us := utf16.Encode([]rune(name))
-	quotable := len(us) > 0
-	fallback := make([]byte, len(us))
-	hasFallback := false
-	for i, u := range us {
-		if !(u >= 0x20 && u <= 0x7e || u >= 0x80 && u <= 0xff) {
-			quotable = false
-		}
-		if u >= 0x20 && u <= 0x7e || u >= 0xa0 && u <= 0xff {
-			fallback[i] = byte(u)
-		} else {
-			fallback[i], hasFallback = '?', true
-		}
-	}
-	var b strings.Builder
-	b.WriteString("attachment")
-	if quotable || hasFallback {
-		b.WriteString(`; filename="`)
-		for _, c := range fallback {
-			if c == '\\' || c == '"' {
-				b.WriteByte('\\')
-			}
-			b.WriteByte(c)
-		}
-		b.WriteByte('"')
-	}
-	if hasFallback || !quotable || hasHexEscape(name) {
-		b.WriteString("; filename*=UTF-8''")
-		const upperhex = "0123456789ABCDEF"
-		for i := 0; i < len(name); i++ {
-			c := name[i]
-			if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.IndexByte("-_.!~", c) >= 0 {
-				b.WriteByte(c)
-				continue
-			}
-			b.WriteByte('%')
-			b.WriteByte(upperhex[c>>4])
-			b.WriteByte(upperhex[c&15])
-		}
-	}
-	return b.String()
-}
-
-func hasHexEscape(s string) bool {
-	for i := 0; i+2 < len(s); i++ {
-		if s[i] == '%' && isHex(s[i+1]) && isHex(s[i+2]) {
-			return true
-		}
-	}
-	return false
-}
-
-func isHex(c byte) bool {
-	return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
 }

@@ -1,11 +1,11 @@
 package pairing
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
@@ -24,8 +24,7 @@ func labelValue(raw string) (v middleware.Value, ok bool) {
 }
 
 // FuzzLabel reads any JSON value as a label: the label is at most 64
-// UTF-16 units of valid text, and its JSON form is a JSON string that
-// reads back as the same text.
+// UTF-16 units of valid text.
 func FuzzLabel(f *testing.F) {
 	for _, seed := range []string{
 		`"Front desk"`, `"  x  "`, `""`, `null`, `0`, `-0`, `12.5`, `1e999`, `true`, `false`,
@@ -40,21 +39,12 @@ func FuzzLabel(f *testing.F) {
 		if !ok {
 			return
 		}
-		l := labelOf(v)
-		if len(l) > maxLabel {
-			t.Fatalf("%q gives a label of %d units", raw, len(l))
+		text := labelOf(v)
+		if units := utf16.Encode([]rune(text)); len(units) > maxLabel {
+			t.Fatalf("%q gives a label of %d units", raw, len(units))
 		}
-		text := l.String()
 		if !utf8.ValidString(text) {
 			t.Fatalf("%q gives a label that is not valid text: %q", raw, text)
-		}
-		encoded, err := l.MarshalJSON()
-		if err != nil || !json.Valid(encoded) {
-			t.Fatalf("%q gives the JSON %s (%v)", raw, encoded, err)
-		}
-		var back string
-		if err := json.Unmarshal(encoded, &back); err != nil || back != text {
-			t.Fatalf("%q: the JSON %s reads back as %q, the label is %q (%v)", raw, encoded, back, text, err)
 		}
 	})
 }
