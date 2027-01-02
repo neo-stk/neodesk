@@ -940,23 +940,13 @@ node_mode() {
     [ "$rc" = 0 ] || die "neodesk.sh --node failed (exit $rc); its output is above"
 }
 
-run_native_management_action() {
-    local native_installer
-    native_installer=$(native_manager)
-    [ -x "$native_installer" ] || die "Native NeoDesk manager not found at ${native_installer}"
-    local args=()
-    [ "$CHECK_CAPABILITIES" = true ] && args+=(--check-permissions)
-    local change
-    for change in "${MANAGED_CONFIG_CHANGES[@]}"; do
-        args+=(--set-config "$change")
-    done
-    "$native_installer" "${args[@]}"
-}
-
-run_docker_management_action() {
-    local manager="${INSTALL_DIR}/docker/neodesk-docker.sh"
-    [ -x "$manager" ] || die "Docker NeoDesk manager not found at ${manager}"
-    local args=(--dir "${INSTALL_DIR}/docker")
+# run_management_action KIND MANAGER [ARGS...]: the installed MANAGER, with
+# ARGS first, checks the permissions or saves the settings given
+run_management_action() {
+    local kind="$1" manager="$2"
+    shift 2
+    [ -x "$manager" ] || die "$kind NeoDesk manager not found at ${manager}"
+    local args=("$@")
     [ "$CHECK_CAPABILITIES" = true ] && args+=(--check-permissions)
     local change
     for change in "${MANAGED_CONFIG_CHANGES[@]}"; do
@@ -995,8 +985,8 @@ main() {
 
     if [ "$CHECK_CAPABILITIES" = true ] || [ "${#MANAGED_CONFIG_CHANGES[@]}" -gt 0 ]; then
         case "$INSTALL_MODE" in
-            docker) run_docker_management_action ;;
-            native) run_native_management_action ;;
+            docker) run_management_action Docker "${INSTALL_DIR}/docker/neodesk-docker.sh" --dir "${INSTALL_DIR}/docker" ;;
+            native) run_management_action Native "$(native_manager)" ;;
             *) die "Unknown install mode: $INSTALL_MODE" ;;
         esac
         exit $?

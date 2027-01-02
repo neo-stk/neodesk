@@ -2126,9 +2126,9 @@ echo "RELEASE INSTALLER $* HANDED=$NEODESK_HANDED_OVER HINT=$NEODESK_BINARY_RELE
     case "$out" in *"matches"*) fail "the hand-over checked the file itself: $out" ;; esac
     case "$out" in *"RELEASE INSTALLER --update --binary $bin HANDED=1 HINT=v4.0.0-rc.2"*) ;; *) fail "the update of a release's file was not handed to its release's installer: $out" ;; esac
     [ ! -e "$TEST_DIR/ran" ] || fail "the file ran before the hand-over"
-    # --release goes to an installer that takes it, not to an older one
+    # --release goes on to the release's installer
     out=$(BINARY_RELEASE_GIVEN=v4.0.0-rc.2 update --update --binary "$bin" --release 4.0.0-rc.2)
-    case "$out" in *"RELEASE INSTALLER --update --binary $bin HANDED=1"*) ;; *) fail "--release went to an installer without it: $out" ;; esac
+    case "$out" in *"RELEASE INSTALLER --update --binary $bin --release 4.0.0-rc.2 HANDED=1"*) ;; *) fail "--release did not reach the release's installer: $out" ;; esac
     # A release older than this installer: it goes on itself
     out=$(VERSION=4.0.0 update --update --binary "$bin")
     case "$out" in *"UPDATED BY THE INSTALLED SCRIPT"*) ;; *) fail "the update was handed to an older release's installer: $out" ;; esac
