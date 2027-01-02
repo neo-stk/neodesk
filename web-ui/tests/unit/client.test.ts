@@ -4,6 +4,7 @@ import {
 	api,
 	ApiError,
 	clientMessages,
+	download,
 	request,
 	setCsrfToken,
 	setUnauthorizedHandler,
@@ -132,6 +133,14 @@ describe('request', () => {
 		setUnauthorizedHandler(handler);
 		replies.push(() => json({ success: false, code: 'session_idle' }, 401));
 		await expect(request('/api/x')).rejects.toMatchObject({ status: 401 });
+		expect(handler).toHaveBeenCalledWith('session_idle');
+	});
+
+	test('a download with an ended session calls it too', async () => {
+		const handler = vi.fn();
+		setUnauthorizedHandler(handler);
+		replies.push(() => json({ success: false, code: 'session_idle' }, 401));
+		await expect(download('/api/x', 'x.csv')).rejects.toMatchObject({ status: 401 });
 		expect(handler).toHaveBeenCalledWith('session_idle');
 	});
 

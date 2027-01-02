@@ -303,7 +303,9 @@ export async function download(
 			res.status === 403
 				? clientMessages.permission
 				: said || clientMessages.failed.replace('{status}', String(res.status));
-		throw new ApiError(message, res.status, { code: typeof o.code === 'string' ? o.code : null, data });
+		const code = typeof o.code === 'string' ? o.code : null;
+		if (res.status === 401) onUnauthorized(code);
+		throw new ApiError(message, res.status, { code, data });
 	}
 	const name = (res.headers.get('Content-Disposition') ?? '').match(/filename="?([^";]+)"?/i)?.[1];
 	return { blob: await res.blob(), filename: name || fallbackName };
