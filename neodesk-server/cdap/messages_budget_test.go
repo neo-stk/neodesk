@@ -1,6 +1,7 @@
 package cdap
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -68,5 +69,24 @@ func TestStoredMessagesHaveALimitForEachDevice(t *testing.T) {
 	}
 	if messages, _ := w.db.GetChatHistory("plc-2", 1000); len(messages) != maxChatMessages {
 		t.Errorf("%d chat messages of one device, want %d", len(messages), maxChatMessages)
+	}
+}
+
+// A text that is too long ends with a whole letter: PostgreSQL refuses half a
+// one, and with it the message.
+func TestLongMessagesEndWithAWholeLetter(t *testing.T) {
+	w := newCDAPWorld(t)
+	createAPIKey(t, w.db, "apikey-global-0123456789abcdef", "ga", auth.RoleGlobalAdmin, "")
+	c := w.connect(t, "apikey-global-0123456789abcdef", "plc-1")
+	// Two bytes each, and one letter in front shifts them over the limit
+	long := "x" + strings.Repeat("ж", 3000)
+	c.send("help_request", map[string]any{"message": long})
+	c.send("chat_message", map[string]any{"text": long})
+	c.count()
+	if requests, err := w.db.ListHelpRequests(db.HelpRequestFilter{}); err != nil || len(requests) != 1 || requests[0].Message != long[:2047] {
+		t.Errorf("help requests: %d %v, want one with whole letters up to 2048 bytes", len(requests), err)
+	}
+	if messages, err := w.db.GetChatHistory("plc-1", 10); err != nil || len(messages) != 1 || messages[0].Text != long[:4095] {
+		t.Errorf("chat messages: %d %v, want one with whole letters up to 4096 bytes", len(messages), err)
 	}
 }
