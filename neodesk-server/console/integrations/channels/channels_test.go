@@ -604,3 +604,14 @@ func TestPushoverPostsItsKeysToTheAPI(t *testing.T) {
 		}
 	})
 }
+
+// Without language files each event has its English title.
+func TestEveryEventHasATitleWithoutLanguageFiles(t *testing.T) {
+	for _, ty := range append([]integrations.Type{integrations.WebhookTest}, integrations.Types...) {
+		p := alert()
+		p.Event.Type = ty
+		if m := (Options{}).Compose(&integrations.Target{Name: "Ops"}, p); strings.TrimSpace(m.Title) == "" {
+			t.Errorf("%s has no title", ty)
+		}
+	}
+}
