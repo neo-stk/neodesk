@@ -520,6 +520,12 @@ func (g *gate) runCheck(id, label, command string, args []string, o runOptions) 
 	if cwd == "" {
 		cwd = g.root
 	}
+	return g.record(id, label, commandText, cwd, started, r, status, detail)
+}
+
+// record adds the result of a command that ran to the report and says how it
+// went.
+func (g *gate) record(id, label, commandText, cwd string, started time.Time, r procResult, status, detail string) *gateResult {
 	rec := &gateResult{
 		ID:         id,
 		Label:      label,
@@ -556,15 +562,7 @@ func (g *gate) runRepotool(id, label string, args []string) *gateResult {
 	if code != 0 {
 		detail = fmt.Sprintf("Exit code %d", code)
 	}
-	rec := &gateResult{
-		ID: id, Label: label, Status: status, Required: true,
-		Command: commandText, Cwd: g.root, StartedAt: isoTime(started),
-		DurationMs: time.Since(started).Milliseconds(), ExitCode: r.code,
-		Detail: detail, Stdout: r.stdout, Stderr: r.stderr,
-	}
-	g.report.Results = append(g.report.Results, rec)
-	fmt.Fprintf(g.stdout, "[%s] %s (%d ms): %s\n", status, label, rec.DurationMs, detail)
-	return rec
+	return g.record(id, label, commandText, g.root, started, r, status, detail)
 }
 
 func (g *gate) addInternal(id, label, status, detail string) *gateResult {

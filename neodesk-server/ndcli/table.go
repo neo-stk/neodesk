@@ -233,13 +233,6 @@ var (
 	routePattern = regexp.MustCompile(`^(GET|POST|PUT|PATCH|DELETE|ALL) /\S*$`)
 )
 
-// reserved are the flag names every command has.
-var reserved = map[string]bool{
-	"url": true, "token": true, "token-file": true, "config": true, "json": true, "insecure": true,
-	"ca-cert": true, "allow-http": true, "timeout": true, "verbose": true, "yes": true, "output": true,
-	"help": true, "query": true, "field": true, "raw-field": true, "data": true, "file": true, "version": true,
-}
-
 // Parse reads and checks a command table.
 func Parse(data []byte) (*Table, error) {
 	var t Table
@@ -279,7 +272,8 @@ func Parse(data []byte) (*Table, error) {
 		seen := map[string]bool{}
 		for _, f := range c.Flags {
 			switch {
-			case !flagPattern.MatchString(f.Name) || reserved[f.Name] || seen[f.Name]:
+			// The long names of the options every command has are taken.
+			case !flagPattern.MatchString(f.Name) || globalValue[f.Name] == f.Name || globalBool[f.Name] == f.Name || seen[f.Name]:
 				return nil, fmt.Errorf("command table: %s: flag %q", c.Name, f.Name)
 			case f.In != "query" && f.In != "body":
 				return nil, fmt.Errorf("command table: %s: flag %q is in %q", c.Name, f.Name, f.In)

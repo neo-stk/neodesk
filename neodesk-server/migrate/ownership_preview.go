@@ -44,6 +44,18 @@ type ownershipCounts struct {
 	Hold              int `json:"hold"`
 }
 
+// add counts n records with the disposition.
+func (c *ownershipCounts) add(disposition ownershipDisposition, n int) {
+	switch disposition {
+	case ownershipDirect:
+		c.Direct += n
+	case ownershipDecision:
+		c.OperatorDecisions += n
+	case ownershipHold:
+		c.Hold += n
+	}
+}
+
 type recordingAssetCounts struct {
 	Recordings  int   `json:"recordings"`
 	Pieces      int   `json:"pieces"`
@@ -254,14 +266,7 @@ func (p *ownershipPreview) add(f ownershipFinding) {
 	if f.ID == "" {
 		f.Disposition, f.Reason, f.OrganizationID = ownershipHold, "missing_record_identifier", ""
 	}
-	switch f.Disposition {
-	case ownershipDirect:
-		p.report.Counts.Direct++
-	case ownershipDecision:
-		p.report.Counts.OperatorDecisions++
-	case ownershipHold:
-		p.report.Counts.Hold++
-	}
+	p.report.Counts.add(f.Disposition, 1)
 	p.report.Findings = append(p.report.Findings, f)
 }
 
