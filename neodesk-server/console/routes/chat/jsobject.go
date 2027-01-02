@@ -1,7 +1,6 @@
 package chat
 
 import (
-	"sort"
 	"strconv"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
@@ -70,21 +69,8 @@ func (o *object) spread(v jsjson.Value) *object {
 
 // json writes the object.
 func (o *object) json() []byte {
-	var index, named []string
-	for _, k := range o.keys {
-		if isArrayIndex(k) {
-			index = append(index, k)
-		} else {
-			named = append(named, k)
-		}
-	}
-	sort.SliceStable(index, func(i, j int) bool {
-		a, _ := strconv.ParseUint(index[i], 10, 64)
-		b, _ := strconv.ParseUint(index[j], 10, 64)
-		return a < b
-	})
 	buf := []byte{'{'}
-	for i, k := range append(index, named...) {
+	for i, k := range jsjson.PropertyOrder(o.keys) {
 		if i > 0 {
 			buf = append(buf, ',')
 		}
@@ -97,15 +83,6 @@ func (o *object) json() []byte {
 
 // text is the object as JSON text, for a socket.
 func (o *object) text() string { return string(o.json()) }
-
-// isArrayIndex reports whether key is a canonical array index, 0 to 2^32-2.
-func isArrayIndex(key string) bool {
-	if key == "" || (len(key) > 1 && key[0] == '0') {
-		return false
-	}
-	n, err := strconv.ParseUint(key, 10, 64)
-	return err == nil && n <= 1<<32-2
-}
 
 // array writes JSON texts as one JSON array.
 func array(items [][]byte) []byte {

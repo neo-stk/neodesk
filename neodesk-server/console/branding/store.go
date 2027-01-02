@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
@@ -94,7 +95,7 @@ type Profile struct {
 func (p Profile) MarshalJSON() ([]byte, error) {
 	var b strings.Builder
 	b.WriteString(`{"id":` + strconv.FormatInt(p.ID, 10) + `,"name":`)
-	quoteJSON(&b, p.Name)
+	jsjson.WriteQuoted(&b, p.Name)
 	for _, field := range []struct {
 		name  string
 		value jsonMarshaler

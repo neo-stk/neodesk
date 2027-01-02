@@ -148,7 +148,7 @@ func (p *parser) object(depth int) (Value, error) {
 func PropertyOrder(added []string) []string {
 	var indexes, names []string
 	for _, key := range added {
-		if _, ok := arrayIndex(key); ok {
+		if _, ok := ArrayIndex(key); ok {
 			indexes = append(indexes, key)
 		} else {
 			names = append(names, key)
@@ -158,16 +158,16 @@ func PropertyOrder(added []string) []string {
 		return names
 	}
 	sort.Slice(indexes, func(a, b int) bool {
-		x, _ := arrayIndex(indexes[a])
-		y, _ := arrayIndex(indexes[b])
+		x, _ := ArrayIndex(indexes[a])
+		y, _ := ArrayIndex(indexes[b])
 		return x < y
 	})
 	return append(indexes, names...)
 }
 
-// arrayIndex reads a key that is an array index: a whole number from 0
+// ArrayIndex reads a key that is an array index: a whole number from 0
 // to 4294967294 written without zeros in front.
-func arrayIndex(key string) (uint64, bool) {
+func ArrayIndex(key string) (uint64, bool) {
 	if key == "" || len(key) > 10 || len(key) > 1 && key[0] == '0' {
 		return 0, false
 	}

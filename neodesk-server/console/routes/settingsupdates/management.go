@@ -2,10 +2,9 @@ package settingsupdates
 
 import (
 	"errors"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 	"github.com/neo-stk/neodesk/neodesk-server/renamed"
 	"net/http"
-	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
@@ -191,7 +190,7 @@ func changesOf(v middleware.Value) ([]managedconfig.Change, bool) {
 		return nil, false
 	}
 	var out []managedconfig.Change
-	for _, key := range jsKeyOrder(obj.Keys()) {
+	for _, key := range jsjson.PropertyOrder(obj.Keys()) {
 		member := obj.Get(key)
 		var value any
 		switch member.Kind() {
@@ -207,32 +206,4 @@ func changesOf(v middleware.Value) ([]managedconfig.Change, bool) {
 		out = append(out, managedconfig.Change{Key: key, Value: value})
 	}
 	return out, true
-}
-
-// jsKeyOrder orders keys as JavaScript lists an object's own keys:
-// array indexes (0 to 2^32-2 written without leading zeros) first, in
-// numeric order, then the others as they came.
-func jsKeyOrder(keys []string) []string {
-	var indexes, others []string
-	for _, key := range keys {
-		if isArrayIndex(key) {
-			indexes = append(indexes, key)
-		} else {
-			others = append(others, key)
-		}
-	}
-	sort.SliceStable(indexes, func(i, j int) bool {
-		a, _ := strconv.ParseUint(indexes[i], 10, 64)
-		b, _ := strconv.ParseUint(indexes[j], 10, 64)
-		return a < b
-	})
-	return append(indexes, others...)
-}
-
-func isArrayIndex(key string) bool {
-	if key == "" || (len(key) > 1 && key[0] == '0') {
-		return false
-	}
-	n, err := strconv.ParseUint(key, 10, 64)
-	return err == nil && n < 1<<32-1
 }

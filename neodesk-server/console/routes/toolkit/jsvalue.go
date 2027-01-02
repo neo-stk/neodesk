@@ -2,14 +2,12 @@ package toolkit
 
 import (
 	"math"
-	"math/big"
-	"regexp"
-	"sort"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 	"github.com/neo-stk/neodesk/neodesk-server/console/middleware"
 )
 
@@ -70,7 +68,7 @@ type jsText string
 // MarshalJSON writes the text as JSON.stringify would.
 func (t jsText) MarshalJSON() ([]byte, error) {
 	var b strings.Builder
-	quoteJSON(&b, string(t))
+	jsjson.WriteQuoted(&b, string(t))
 	return []byte(b.String()), nil
 }
 
@@ -118,44 +116,7 @@ func (o *object) Set(key string, value any) {
 	o.m[key] = value
 }
 
-func (o *object) keys() []string {
-	type indexed struct {
-		n   uint64
-		key string
-	}
-	var idx []indexed
-	var rest []string
-	for _, k := range o.order {
-		if n, ok := arrayIndex(k); ok {
-			idx = append(idx, indexed{n, k})
-		} else {
-			rest = append(rest, k)
-		}
-	}
-	sort.Slice(idx, func(i, j int) bool { return idx[i].n < idx[j].n })
-	out := make([]string, 0, len(o.order))
-	for _, e := range idx {
-		out = append(out, e.key)
-	}
-	return append(out, rest...)
-}
-
-// arrayIndex reads a key that is a whole number from 0 to 2^32-2 written
-// without leading zeros.
-func arrayIndex(key string) (uint64, bool) {
-	if key == "" || len(key) > 10 || (len(key) > 1 && key[0] == '0') {
-		return 0, false
-	}
-	var n uint64
-	for i := 0; i < len(key); i++ {
-		c := key[i]
-		if c < '0' || c > '9' {
-			return 0, false
-		}
-		n = n*10 + uint64(c-'0')
-	}
-	return n, n <= 4294967294
-}
+func (o *object) keys() []string { return jsjson.PropertyOrder(o.order) }
 
 // truthy is JavaScript's truthiness of a parsed JSON value.
 func truthy(v any) bool {
@@ -210,36 +171,6 @@ func jsString(v any) (text string, ok bool) {
 	return "", false
 }
 
-var (
-	decimalLiteral = regexp.MustCompile(`^[+-]?(?:Infinity|[0-9]+\.?[0-9]*(?:[eE][+-]?[0-9]+)?|\.[0-9]+(?:[eE][+-]?[0-9]+)?)$`)
-	radixLiteral   = regexp.MustCompile(`^0(?:[xX][0-9a-fA-F]+|[oO][0-7]+|[bB][01]+)$`)
-)
-
-// stringToNumber is Number(text): the empty text is 0, a decimal, hex,
-// octal or binary literal is its value, anything else is NaN.
-func stringToNumber(s string) float64 {
-	s = strings.TrimFunc(s, httpx.IsJSSpace)
-	switch {
-	case s == "":
-		return 0
-	case radixLiteral.MatchString(s):
-		base := map[byte]int{'x': 16, 'X': 16, 'o': 8, 'O': 8, 'b': 2, 'B': 2}[s[1]]
-		n, _ := new(big.Int).SetString(s[2:], base)
-		f, _ := new(big.Float).SetInt(n).Float64()
-		return f
-	case decimalLiteral.MatchString(s):
-		if strings.HasSuffix(s, "Infinity") {
-			if s[0] == '-' {
-				return math.Inf(-1)
-			}
-			return math.Inf(1)
-		}
-		f, _ := strconv.ParseFloat(s, 64)
-		return f
-	}
-	return math.NaN()
-}
-
 // toNumber is Number(v) for a parsed JSON value, with ok as in jsString.
 func toNumber(v any) (n float64, ok bool) {
 	switch x := v.(type) {
@@ -253,13 +184,13 @@ func toNumber(v any) (n float64, ok bool) {
 	case float64:
 		return x, true
 	case string:
-		return stringToNumber(x), true
+		return jsbind.ParseNumber(x), true
 	}
 	text, ok := jsString(v)
 	if !ok {
 		return 0, false
 	}
-	return stringToNumber(text), true
+	return jsbind.ParseNumber(text), true
 }
 
 // parseInt is parseInt(String(v), 10) for a body value: white space, a
@@ -303,7 +234,7 @@ func writeJSON(b *strings.Builder, v any) {
 			b.WriteString(httpx.JSNumberString(x))
 		}
 	case string:
-		quoteJSON(b, x)
+		jsjson.WriteQuoted(b, x)
 	case []any:
 		b.WriteByte('[')
 		for i, e := range x {
@@ -319,7 +250,7 @@ func writeJSON(b *strings.Builder, v any) {
 			if i > 0 {
 				b.WriteByte(',')
 			}
-			quoteJSON(b, k)
+			jsjson.WriteQuoted(b, k)
 			b.WriteByte(':')
 			writeJSON(b, x.m[k])
 		}
@@ -330,47 +261,3 @@ func writeJSON(b *strings.Builder, v any) {
 }
 
 const hexDigits = "0123456789abcdef"
-
-// quoteJSON writes a text as a JSON string: control characters and lone
-// surrogate halves escaped, everything else as it is.
-func quoteJSON(b *strings.Builder, s string) {
-	b.WriteByte('"')
-	start := 0
-	for i := 0; i < len(s); {
-		c := s[i]
-		var esc string
-		size := 1
-		switch {
-		case c == '"':
-			esc = `\"`
-		case c == '\\':
-			esc = `\\`
-		case c == '\b':
-			esc = `\b`
-		case c == '\f':
-			esc = `\f`
-		case c == '\n':
-			esc = `\n`
-		case c == '\r':
-			esc = `\r`
-		case c == '\t':
-			esc = `\t`
-		case c < 0x20:
-			esc = `\u00` + string(hexDigits[c>>4]) + string(hexDigits[c&0xF])
-		case c >= utf8.RuneSelf && isLoneHalf(s, i):
-			u := 0xD000 | uint16(s[i+1]&0x3F)<<6 | uint16(s[i+2]&0x3F)
-			esc = `\u` + string(hexDigits[u>>12]) + string(hexDigits[u>>8&0xF]) + string(hexDigits[u>>4&0xF]) + string(hexDigits[u&0xF])
-			size = 3
-		}
-		if esc == "" {
-			i++
-			continue
-		}
-		b.WriteString(s[start:i])
-		b.WriteString(esc)
-		i += size
-		start = i
-	}
-	b.WriteString(s[start:])
-	b.WriteByte('"')
-}
