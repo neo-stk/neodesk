@@ -340,8 +340,8 @@ func lookupText(ctx context.Context, db *store.DB, query string, args ...any) (s
 }
 
 // assignmentDisplayRefs is the summary with the ids of the devices and the
-// names of the accounts behind the guids. On SQLite a failed device
-// lookup ends the device list quietly; on PostgreSQL it fails the call.
+// names of the accounts behind the guids. A failed lookup fails the call: a
+// shorter list would pass for the whole one.
 func assignmentDisplayRefs(ctx context.Context, db *store.DB, strategyGUID string) (*goapi.Object, error) {
 	summary, err := assignmentSummary(ctx, db, strategyGUID)
 	if err != nil {
@@ -355,10 +355,7 @@ func assignmentDisplayRefs(ctx context.Context, db *store.DB, strategyGUID strin
 			continue
 		}
 		if err != nil {
-			if db.IsPostgres() {
-				return nil, fmt.Errorf("load the devices of strategy %q: %w", strategyGUID, err)
-			}
-			break
+			return nil, fmt.Errorf("load the devices of strategy %q: %w", strategyGUID, err)
 		}
 		if id.Valid && (!db.IsPostgres() || id.String != "") {
 			peerIDs = append(peerIDs, id.String)
