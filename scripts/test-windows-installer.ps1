@@ -3016,6 +3016,54 @@ function Test-FailedBuildIsNoBuild {
     Remove-Item -Recurse -Force $dir
 }
 
+# Rebuild & deploy takes a new server for good only when it answers, not
+# when its process runs. Otherwise the binary from before comes back; when
+# that fails, the menu says so and where the binary is.
+function Test-RebuildThatDoesNotAnswerGoesBack {
+    function Print-Header { }
+    function Press-Enter { }
+    function Start-Sleep { param($Seconds) }
+    function Stop-ServerService { }
+    function Start-ServerService { $script:startedAgain = $true }
+    function Detect-Installation { $script:INSTALL_STATUS = 'complete' }
+    function Confirm-InstallFolders { $true }
+    function Compile-GoServer { $true }
+    function Get-Process { param($Name, $Id, $ErrorAction) [pscustomobject]@{ Name = 'neodesk-server'; Id = 1 } }
+    function Start-ServicesWithVerification {
+        $script:started += , (Get-Content (Join-Path $script:RUSTDESK_PATH 'neodesk-server.exe'))
+        return ($script:started[-1] -in $script:answers)
+    }
+    $moveOverFile = ${function:Move-OverFile}
+    foreach ($case in @(
+            @{ Name = 'a good build'; Answers = @('new'); Left = 'new'; Says = 'deployed successfully' },
+            @{ Name = 'a build that does not answer'; Answers = @('old'); Left = 'old'; Says = 'Rollback successful' },
+            @{ Name = 'neither answers'; Answers = @(); Left = 'old'; Says = 'does not answer either' },
+            @{ Name = 'the way back fails'; Answers = @('old'); Left = 'new'; Says = 'could not be put back'; Locked = $true })) {
+        $dir = New-TestInstall
+        Use-RealServerBinaryPath
+        $exe = Join-Path $script:RUSTDESK_PATH 'neodesk-server.exe'
+        $script:GO_SERVER_SOURCE = Join-Path $dir 'source'
+        New-Item -ItemType Directory -Path $script:GO_SERVER_SOURCE | Out-Null
+        Set-Content -Path $exe -Value 'old'
+        Set-Content -Path (Join-Path $script:GO_SERVER_SOURCE 'neodesk-server.exe') -Value 'new'
+        $script:started = @()
+        $script:startedAgain = $false
+        $script:answers = $case.Answers
+        $script:locked = [bool]$case.Locked
+        function Move-OverFile([string]$Path, [string]$Destination) {
+            if ($script:locked -and $Path -match '\.backup\.\d+_\d+$') { throw 'The file is in use' }
+            & $moveOverFile -Path $Path -Destination $Destination
+        }
+        $out = (Do-RebuildGoServer 6>&1 | Out-String -Width 4096)
+        if ((Get-Content $exe) -ne $case.Left) { Fail "rebuild, $($case.Name): the server is the $(Get-Content $exe) one: $out" }
+        if ($out -notmatch $case.Says) { Fail "rebuild, $($case.Name): $out" }
+        if ($case.Left -ne 'new' -and $out -match 'deployed successfully') { Fail "rebuild, $($case.Name), says it worked: $out" }
+        if ($case.Locked -and ($out -match 'Rollback successful' -or @(Get-ChildItem "$exe.backup.*").Count -ne 1)) { Fail "rebuild, $($case.Name): the binary from before is gone or the rollback said it worked: $out" }
+        if ($case.Locked -and -not $script:startedAgain) { Fail "rebuild, $($case.Name): the server stays stopped" }
+        Remove-Item -Recurse -Force $dir
+    }
+}
+
 Test-HeaderAndColours
 Test-MenuColours
 Test-InstallMakesTheWindowsService
@@ -3077,6 +3125,7 @@ Test-SelfSignedCertificateFromTheMenu
 Test-ValidationTakesThePortsOfTheSettings
 Test-DiagnosticsAskTheServersAddresses
 Test-FailedBuildIsNoBuild
+Test-RebuildThatDoesNotAnswerGoesBack
 if ($script:failures -gt 0) { exit 1 }
 Write-Host 'Windows installer checks passed'
 # The stand-ins set LASTEXITCODE, and a caller such as GitHub's pwsh step

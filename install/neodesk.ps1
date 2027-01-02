@@ -6347,30 +6347,24 @@ function Do-RebuildGoServer {
 
     # Step 5: Start services and verify
     Print-Step "[5/5] Starting services..."
-    Start-ServicesWithVerification
-
-    # Verify
-    Start-Sleep -Seconds 3
-    $serverProcess = Get-Process -Name "neodesk-server" -ErrorAction SilentlyContinue
-    if ($serverProcess) {
+    if (Start-ServicesWithVerification) {
         Write-Host ""
         Print-Success "Go server rebuilt and deployed successfully!"
     } else {
-        Print-Error "Service failed to start after rebuild!"
+        Print-Error "The new server does not answer after the rebuild!"
         Write-Host ""
-        Write-Host "Rolling back to previous binary..." -ForegroundColor Yellow
         if (Test-Path $backupPath) {
-            # Stop again
-            Get-Process -Name "neodesk-server" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-            Start-Sleep -Seconds 2
-            Move-OverFile -Path $backupPath -Destination $installedBinary
-            Start-ServicesWithVerification | Out-Null
-            Start-Sleep -Seconds 3
-            $rollbackProcess = Get-Process -Name "neodesk-server" -ErrorAction SilentlyContinue
-            if ($rollbackProcess) {
+            Write-Host "Rolling back to previous binary..." -ForegroundColor Yellow
+            Stop-ServerService
+            $back = $false
+            try { Move-OverFile -Path $backupPath -Destination $installedBinary; $back = $true }
+            catch { Print-Error "The previous binary could not be put back: $(Get-ErrorText $_). It is kept as $backupPath" }
+            if (-not $back) {
+                Start-ServerService
+            } elseif (Start-ServicesWithVerification) {
                 Print-Success "Rollback successful - previous binary restored"
             } else {
-                Print-Error "Rollback also failed. Check event log for details."
+                Print-Error "The previous binary is back but does not answer either. See $(Get-ServerLogPath)"
             }
         } else {
             Print-Error "No backup to rollback to."
