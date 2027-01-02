@@ -2,8 +2,9 @@ package serverinfo
 
 import (
 	"errors"
-	"io/fs"
 	"syscall"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/uverror"
 )
 
 // FileError is a failed file operation with a message in the form Node
@@ -32,27 +33,8 @@ func nodeError(err error, call, target string) error {
 	if errors.As(err, &already) {
 		return err
 	}
-	code, text := "", ""
-	var errno syscall.Errno
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		code, text = "ENOENT", "no such file or directory"
-	case errors.As(err, &errno) && errno == syscall.EPERM:
-		code, text = "EPERM", "operation not permitted"
-	case errors.Is(err, fs.ErrPermission):
-		code, text = "EACCES", "permission denied"
-	case errors.Is(err, syscall.EISDIR):
-		code, text = "EISDIR", "illegal operation on a directory"
-	case errors.Is(err, syscall.ENOTDIR):
-		code, text = "ENOTDIR", "not a directory"
-	case errors.Is(err, syscall.EROFS):
-		code, text = "EROFS", "read-only file system"
-	case errors.Is(err, syscall.ENOSPC):
-		code, text = "ENOSPC", "no space left on device"
-	default:
-		return &FileError{msg: err.Error(), err: err}
-	}
-	return &FileError{Code: code, msg: code + ": " + text + ", " + call + " '" + target + "'", err: err}
+	code, _ := uverror.Of(err)
+	return &FileError{Code: code, msg: uverror.Message(err, call, target), err: err}
 }
 
 // nodeReadError wraps the error of reading a file. Node opens a directory
