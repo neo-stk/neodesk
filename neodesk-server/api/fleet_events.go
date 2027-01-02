@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/neo-stk/neodesk/neodesk-server/db"
@@ -139,18 +140,20 @@ func eventTriggerProblem(n *wfNode) string {
 
 // eventRunsPerHour is a trigger's limit of runs per device and hour.
 func eventRunsPerHour(n *wfNode) int {
-	if k, err := strconv.Atoi(n.Config["per_hour"]); err == nil && k >= 1 && k <= eventRunsPerHourMax {
-		return k
-	}
-	return eventRunsPerHourDefault
+	return eventLimit(n, "per_hour", eventRunsPerHourMax, eventRunsPerHourDefault)
 }
 
 // eventRunsAllPerHour is a trigger's limit of runs an hour across devices.
 func eventRunsAllPerHour(n *wfNode) int {
-	if k, err := strconv.Atoi(n.Config["per_hour_all"]); err == nil && k >= 1 && k <= eventRunsAllPerHourMax {
+	return eventLimit(n, "per_hour_all", eventRunsAllPerHourMax, eventRunsAllPerHourDefault)
+}
+
+// eventLimit is the trigger's setting key when it is 1 to most, else fallback.
+func eventLimit(n *wfNode, key string, most, fallback int) int {
+	if k, err := strconv.Atoi(n.Config[key]); err == nil && k >= 1 && k <= most {
 		return k
 	}
-	return eventRunsAllPerHourDefault
+	return fallback
 }
 
 // eventMatches reports whether the trigger wants the event.
@@ -318,17 +321,7 @@ func eventWhat(ev WorkflowEvent) string {
 // pruneLimitedRuns deletes the rows of events over a limit that are older
 // than a day, at most once an hour.
 func (s *Server) pruneLimitedRuns() {
-	now := s.now()
-	last := s.fleet.limitedPruned.Load()
-	if last != 0 && now.Sub(time.Unix(0, last)) < time.Hour {
-		return
-	}
-	if !s.fleet.limitedPruned.CompareAndSwap(last, now.UnixNano()) {
-		return
-	}
-	if _, err := s.db.Fleet().DeleteLimitedFleetRuns(now.Add(-limitedRunsKept)); err != nil {
-		log.Printf("[fleet] pruning the rows of limited event runs: %v", err)
-	}
+	s.pruneHourly(&s.fleet.limitedPruned, limitedRunsKept, s.db.Fleet().DeleteLimitedFleetRuns, "the rows of limited event runs")
 }
 
 // fleetEventsKept is how long a stored fleet event waits for a console:
@@ -338,12 +331,18 @@ const fleetEventsKept = 7 * 24 * time.Hour
 // pruneFleetEvents deletes the fleet events nobody took, at most once an
 // hour.
 func (s *Server) pruneFleetEvents() {
+	s.pruneHourly(&s.fleet.eventsPruned, fleetEventsKept, s.db.Fleet().DeleteFleetEvents, "the stored events")
+}
+
+// pruneHourly deletes what is older than kept, unless last, the time of the
+// latest call that did, is less than an hour old.
+func (s *Server) pruneHourly(last *atomic.Int64, kept time.Duration, remove func(time.Time) (int64, error), what string) {
 	now := s.now()
-	last := s.fleet.eventsPruned.Load()
-	if last != 0 && now.Sub(time.Unix(0, last)) < time.Hour || !s.fleet.eventsPruned.CompareAndSwap(last, now.UnixNano()) {
+	before := last.Load()
+	if before != 0 && now.Sub(time.Unix(0, before)) < time.Hour || !last.CompareAndSwap(before, now.UnixNano()) {
 		return
 	}
-	if _, err := s.db.Fleet().DeleteFleetEvents(now.Add(-fleetEventsKept)); err != nil {
-		log.Printf("[fleet] pruning the stored events: %v", err)
+	if _, err := remove(now.Add(-kept)); err != nil {
+		log.Printf("[fleet] pruning %s: %v", what, err)
 	}
 }

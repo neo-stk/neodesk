@@ -103,14 +103,24 @@ func (s *Server) handleListRemoteTargets(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, map[string]any{"targets": targets})
 }
 
-func (s *Server) handleGetRemoteTarget(w http.ResponseWriter, r *http.Request) {
+// remoteTargetOr404 is the target the path names. It answers 404 or 500
+// itself and reports false when there is none.
+func (s *Server) remoteTargetOr404(w http.ResponseWriter, r *http.Request) (*db.RemoteTarget, bool) {
 	target, err := s.db.GetRemoteTarget(r.PathValue("id"))
 	if err != nil {
 		writeInternalError(w, err, "GetRemoteTarget")
-		return
+		return nil, false
 	}
 	if target == nil {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "remote target not found"})
+		return nil, false
+	}
+	return target, true
+}
+
+func (s *Server) handleGetRemoteTarget(w http.ResponseWriter, r *http.Request) {
+	target, ok := s.remoteTargetOr404(w, r)
+	if !ok {
 		return
 	}
 	writeJSON(w, http.StatusOK, target)
@@ -186,14 +196,8 @@ func (s *Server) handleTestRemoteTarget(w http.ResponseWriter, r *http.Request) 
 }
 
 func (s *Server) handleUpdateRemoteTarget(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	target, err := s.db.GetRemoteTarget(id)
-	if err != nil {
-		writeInternalError(w, err, "GetRemoteTarget")
-		return
-	}
-	if target == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "remote target not found"})
+	target, ok := s.remoteTargetOr404(w, r)
+	if !ok {
 		return
 	}
 	var body remoteTargetRequest
@@ -278,13 +282,8 @@ func (s *Server) handleDeleteRemoteTarget(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) handleGetRemoteTargetCredentialStatus(w http.ResponseWriter, r *http.Request) {
-	target, err := s.db.GetRemoteTarget(r.PathValue("id"))
-	if err != nil {
-		writeInternalError(w, err, "GetRemoteTarget")
-		return
-	}
-	if target == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "remote target not found"})
+	target, ok := s.remoteTargetOr404(w, r)
+	if !ok {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -301,13 +300,8 @@ func (s *Server) handleSetRemoteTargetCredentials(w http.ResponseWriter, r *http
 		})
 		return
 	}
-	target, err := s.db.GetRemoteTarget(r.PathValue("id"))
-	if err != nil {
-		writeInternalError(w, err, "GetRemoteTarget")
-		return
-	}
-	if target == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "remote target not found"})
+	target, ok := s.remoteTargetOr404(w, r)
+	if !ok {
 		return
 	}
 	var body remoteTargetCredentialRequest
@@ -348,13 +342,8 @@ func (s *Server) handleSetRemoteTargetCredentials(w http.ResponseWriter, r *http
 }
 
 func (s *Server) handleClearRemoteTargetCredentials(w http.ResponseWriter, r *http.Request) {
-	target, err := s.db.GetRemoteTarget(r.PathValue("id"))
-	if err != nil {
-		writeInternalError(w, err, "GetRemoteTarget")
-		return
-	}
-	if target == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "remote target not found"})
+	target, ok := s.remoteTargetOr404(w, r)
+	if !ok {
 		return
 	}
 	target.CredentialMode = "prompt"
@@ -373,13 +362,8 @@ func (s *Server) handleClearRemoteTargetCredentials(w http.ResponseWriter, r *ht
 }
 
 func (s *Server) handleAcceptRemoteTargetCertificate(w http.ResponseWriter, r *http.Request) {
-	target, err := s.db.GetRemoteTarget(r.PathValue("id"))
-	if err != nil {
-		writeInternalError(w, err, "GetRemoteTarget")
-		return
-	}
-	if target == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "remote target not found"})
+	target, ok := s.remoteTargetOr404(w, r)
+	if !ok {
 		return
 	}
 	var body struct {

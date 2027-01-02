@@ -146,6 +146,32 @@ func TestResponseRouteRefusesWhatTheDeviceCantDo(t *testing.T) {
 	}
 }
 
+// A refusal of the action itself is answered by name and audited with the
+// same reason.
+func TestResponseRouteNamesWhyAnActionIsRefused(t *testing.T) {
+	d := newResponseDevice(t, CapResponseIsolate, CapResponseLockScreen)
+	audited := recordAudit(d.srv)
+	refused := func(action, reason string) {
+		t.Helper()
+		var code int
+		var out map[string]any
+		for range 100 {
+			if code, out = callResponse(t, d.srv, http.MethodPost, d.id, auth.RoleSuperAdmin, "", map[string]any{"action": action}); code != http.StatusAccepted {
+				break
+			}
+		}
+		if code != http.StatusConflict || out["error"] != reason {
+			t.Fatalf("%s: %d %v, want 409 %s", action, code, out, reason)
+		}
+		entries := audited.of("device_response_requested")
+		if last := entries[len(entries)-1]; !strings.Contains(last.Details, "reason="+reason) {
+			t.Fatalf("%s: audit entry %+v, want reason %s", action, last, reason)
+		}
+	}
+	refused("release", "no_change")
+	refused("lock_screen", "too_many_open")
+}
+
 type fakeGuard map[string]string
 
 func (g fakeGuard) ProtectedHosts(context.Context) map[string]string { return g }
