@@ -114,7 +114,9 @@
   },
   {
    "roles": [
-    "global_admin"
+    "global_admin",
+    "super_admin",
+    "admin"
    ],
    "status": 200,
    "headers": {
@@ -165,65 +167,6 @@
        "operator_id": "admin",
        "session_id": "demo-bs-006",
        "summary": "Re-enrolled scanner after factory reset"
-      }
-     ]
-    }
-   }
-  },
-  {
-   "roles": [
-    "super_admin",
-    "admin"
-   ],
-   "status": 200,
-   "headers": {
-    "cache-control": "no-cache, no-store, must-revalidate",
-    "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
-    "content-type": "application/json; charset=utf-8",
-    "cross-origin-resource-policy": "same-origin",
-    "etag": "<present>",
-    "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
-    "ratelimit-limit": "1000000",
-    "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "<n>",
-    "ratelimit-reset": "<n>",
-    "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": [
-     "__csrf_h=<value>; Path=/; HttpOnly; SameSite=Lax",
-     "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax"
-    ],
-    "x-content-type-options": "nosniff",
-    "x-dns-prefetch-control": "off",
-    "x-download-options": "noopen",
-    "x-frame-options": "DENY",
-    "x-permitted-cross-domain-policies": "none",
-    "x-xss-protection": "0"
-   },
-   "volatile": [
-    {
-     "path": "reports[*].created_at",
-     "format": "9999-99-99A99:99:99.999A"
-    }
-   ],
-   "body": {
-    "kind": "json",
-    "json": {
-     "reports": [
-      {
-       "created_at": "<volatile>",
-       "id": 8,
-       "operator_id": "e2e_global_admin",
-       "session_id": "demo-bs-009",
-       "summary": "   ",
-       "ticket_ref": "#1"
-      },
-      {
-       "category": "software",
-       "created_at": "<volatile>",
-       "id": 7,
-       "operator_id": "admin",
-       "session_id": "demo-bs-007",
-       "summary": "Checked Windows update loop, cleared cache"
       }
      ]
     }

@@ -607,7 +607,7 @@ func (s *Service) billStretch(sess *db.BillingSession, a *activeSession, package
 // SubmitWorkReport attaches a technician report and closes the session. A
 // session that still runs goes on, and closes when it ends.
 func (s *Service) SubmitWorkReport(sessionID, operatorID, summary, category, ticketRef string) error {
-	summary = httpx.CutBytes(summary, 8000)
+	summary = httpx.CutBytes(strings.TrimSpace(summary), 8000)
 	if summary == "" {
 		return errors.New("summary required")
 	}

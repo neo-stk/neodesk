@@ -61,3 +61,20 @@ func TestAReportWrittenWhileTheSessionRuns(t *testing.T) {
 		}
 	})
 }
+
+// A report of white space alone says nothing and is refused; the session
+// keeps waiting.
+func TestABlankWorkReportIsRefused(t *testing.T) {
+	started := time.Date(2026, 3, 10, 9, 0, 0, 0, time.UTC)
+	eachDatabase(t, func(t *testing.T, database db.Database) {
+		svc, a := startAmountSession(t, database, "EUR", 60, 0, 6000, started, started.Add(time.Hour))
+		svc.requireReport = true
+		svc.finalizeSession(a)
+		if err := svc.SubmitWorkReport("s1", "OP1", " \n\t ", "", ""); err == nil || err.Error() != "summary required" {
+			t.Errorf("a blank report: %v, want summary required", err)
+		}
+		if sess := finished(t, database); sess.Status != StatusPendingReport {
+			t.Errorf("the session is %s, want it waiting for its report", sess.Status)
+		}
+	})
+}
