@@ -419,12 +419,15 @@ func (s *Server) handlePostPeerResponse(w http.ResponseWriter, r *http.Request) 
 	var capErr *ResponseCapabilityError
 	var invalid *ResponseInvalidError
 	if err != nil {
-		reason := "failed"
+		status, reason := http.StatusConflict, "failed"
+		var answer map[string]string
 		switch {
 		case errors.As(err, &capErr):
 			reason = "capability_missing"
+			answer = map[string]string{"error": reason, "capability": capErr.Capability}
 		case errors.As(err, &invalid):
-			reason = "invalid_" + invalid.Field
+			status, reason = http.StatusBadRequest, "invalid_"+invalid.Field
+			answer = map[string]string{"error": reason, "field": invalid.Field}
 		case errors.Is(err, ErrResponseNoChange):
 			reason = "no_change"
 		case errors.Is(err, ErrResponseTooMany):
@@ -433,33 +436,18 @@ func (s *Server) handlePostPeerResponse(w http.ResponseWriter, r *http.Request) 
 			reason = "server_address_unknown"
 		case errors.Is(err, ErrResponseNoKey):
 			reason = "device_key_missing"
+		case errors.Is(err, ErrResponseDevice):
+			status, answer = http.StatusNotFound, map[string]string{"error": "device_not_found"}
 		}
 		s.auditRefused(r, id, kind, reason)
-	}
-	switch {
-	case errors.Is(err, ErrResponseTooMany):
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "too_many_open"})
-		return
-	case errors.Is(err, ErrResponseServerAddress):
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "server_address_unknown"})
-		return
-	case errors.As(err, &capErr):
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "capability_missing", "capability": capErr.Capability})
-		return
-	case errors.As(err, &invalid):
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_" + invalid.Field, "field": invalid.Field})
-		return
-	case errors.Is(err, ErrResponseNoChange):
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "no_change"})
-		return
-	case errors.Is(err, ErrResponseNoKey):
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "device_key_missing"})
-		return
-	case errors.Is(err, ErrResponseDevice):
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "device_not_found"})
-		return
-	case err != nil:
-		writeInternalError(w, err, "IssueResponse")
+		switch {
+		case answer != nil:
+			writeJSON(w, status, answer)
+		case reason == "failed":
+			writeInternalError(w, err, "IssueResponse")
+		default:
+			writeJSON(w, status, map[string]string{"error": reason})
+		}
 		return
 	}
 	fields := []string{"action=" + kind, "action_id=" + action.ActionID, "status=" + action.Status}
