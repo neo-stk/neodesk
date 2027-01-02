@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -21,14 +22,7 @@ type guard struct {
 	wrappers    []string // the names of the other s.* wrappers
 }
 
-func (g guard) has(wrapper string) bool {
-	for _, w := range g.wrappers {
-		if w == wrapper {
-			return true
-		}
-	}
-	return false
-}
+func (g guard) has(wrapper string) bool { return slices.Contains(g.wrappers, wrapper) }
 
 // constants reads the string constants of the auth package by name.
 func constants(t *testing.T) map[string]string {
@@ -316,11 +310,7 @@ func TestEveryRouteNamesItsPermission(t *testing.T) {
 			}
 			ok := len(g.permissions) > 0
 			for _, p := range g.permissions {
-				fits := false
-				for _, want := range class.permissions {
-					fits = fits || p == want
-				}
-				ok = ok && fits
+				ok = ok && slices.Contains(class.permissions, p)
 			}
 			for _, role := range g.roles {
 				ok = ok || role == "admin"

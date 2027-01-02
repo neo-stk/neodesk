@@ -1027,13 +1027,13 @@ func (s *Server) routes() *http.ServeMux {
 	// MeshCentral compatibility REST
 	mux.HandleFunc("GET /api/mesh/server-id", s.requirePermission(auth.PermServerConfig, s.handleMeshServerID))
 	mux.HandleFunc("GET /api/mesh/status", s.requirePermission(auth.PermDeviceView, s.handleMeshStatus))
-	mux.HandleFunc("GET /api/mesh/groups", s.requirePermission(auth.PermServerConfig, s.handleMeshGroupsList))
-	mux.HandleFunc("POST /api/mesh/groups", s.requirePermission(auth.PermServerConfig, s.handleMeshGroupsSave))
-	mux.HandleFunc("GET /api/mesh/download.msh", s.requirePermission(auth.PermServerConfig, s.handleMeshDownloadMSH))
-	mux.HandleFunc("POST /api/mesh/devices/{id}/desktop", s.requirePermission(auth.PermDeviceConnect, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshDesktopTunnel, "mesh")))))
-	mux.HandleFunc("POST /api/mesh/devices/{id}/terminal", s.requirePermission(auth.PermMeshTerminal, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshTerminalTunnel, "mesh")))))
-	mux.HandleFunc("POST /api/mesh/devices/{id}/files", s.requirePermission(auth.PermMeshFiles, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshFilesTunnel, "mesh")))))
-	mux.HandleFunc("POST /api/mesh/devices/{id}/share", s.requirePermission(auth.PermDeviceConnect, s.requirePermission(auth.PermGuestCreate, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshShareCreate, "mesh"))))))
+	mux.HandleFunc("GET /api/mesh/groups", s.requirePermission(auth.PermServerConfig, s.meshOn(s.handleMeshGroupsList)))
+	mux.HandleFunc("POST /api/mesh/groups", s.requirePermission(auth.PermServerConfig, s.meshOn(s.handleMeshGroupsSave)))
+	mux.HandleFunc("GET /api/mesh/download.msh", s.requirePermission(auth.PermServerConfig, s.meshOn(s.handleMeshDownloadMSH)))
+	mux.HandleFunc("POST /api/mesh/devices/{id}/desktop", s.requirePermission(auth.PermDeviceConnect, s.scopedDevice(s.unblocked("id", s.atDevice(s.meshOn(s.handleMeshDesktopTunnel), "mesh")))))
+	mux.HandleFunc("POST /api/mesh/devices/{id}/terminal", s.requirePermission(auth.PermMeshTerminal, s.scopedDevice(s.unblocked("id", s.atDevice(s.meshOn(s.handleMeshTerminalTunnel), "mesh")))))
+	mux.HandleFunc("POST /api/mesh/devices/{id}/files", s.requirePermission(auth.PermMeshFiles, s.scopedDevice(s.unblocked("id", s.atDevice(s.meshOn(s.handleMeshFilesTunnel), "mesh")))))
+	mux.HandleFunc("POST /api/mesh/devices/{id}/share", s.requirePermission(auth.PermDeviceConnect, s.requirePermission(auth.PermGuestCreate, s.scopedDevice(s.unblocked("id", s.atDevice(s.meshOn(s.handleMeshShareCreate), "mesh"))))))
 
 	// Guest Access Links (temporary NeoDesk Viewer allowlist links)
 	mux.HandleFunc("POST /api/guest/access-links", s.requirePermission(auth.PermGuestCreate, s.handleGuestAccessCreate))
@@ -1043,18 +1043,18 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /api/guest/access-links/consume", s.requirePermission(auth.PermGuestCreate, s.handleGuestAccessConsume))
 	mux.HandleFunc("POST /api/guest/access-links/events", s.inProcessOnly(s.handleGuestAccessEvent))
 	mux.HandleFunc("GET /api/guest/access-links/peers", s.handleGuestAccessPeers)
-	mux.HandleFunc("POST /api/mesh/devices/{id}/tcp", s.requirePermission(auth.PermDeviceConnect, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshTcpRelay, "mesh")))))
-	mux.HandleFunc("POST /api/mesh/devices/{id}/udp", s.requirePermission(auth.PermDeviceConnect, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshUdpRelay, "mesh")))))
-	mux.HandleFunc("POST /api/mesh/devices/{id}/power", s.requirePermission(auth.PermMeshPower, s.scopedDevice(s.atDevice(s.handleMeshPower, "mesh"))))
-	mux.HandleFunc("POST /api/mesh/devices/{id}/group", s.requirePermission(auth.PermServerConfig, s.scopedDevice(s.atDevice(s.handleMeshDeviceGroup, "mesh"))))
-	mux.HandleFunc("GET /api/mesh/recordings", s.requirePermission(auth.PermDeviceView, s.handleMeshRecordingsList))
-	mux.HandleFunc("GET /api/mesh/recordings/{id}", s.requirePermission(auth.PermDeviceConnect, s.handleMeshRecordingDownload))
+	mux.HandleFunc("POST /api/mesh/devices/{id}/tcp", s.requirePermission(auth.PermDeviceConnect, s.scopedDevice(s.unblocked("id", s.atDevice(s.meshOn(s.handleMeshTcpRelay), "mesh")))))
+	mux.HandleFunc("POST /api/mesh/devices/{id}/udp", s.requirePermission(auth.PermDeviceConnect, s.scopedDevice(s.unblocked("id", s.atDevice(s.meshOn(s.handleMeshUdpRelay), "mesh")))))
+	mux.HandleFunc("POST /api/mesh/devices/{id}/power", s.requirePermission(auth.PermMeshPower, s.scopedDevice(s.atDevice(s.meshOn(s.handleMeshPower), "mesh"))))
+	mux.HandleFunc("POST /api/mesh/devices/{id}/group", s.requirePermission(auth.PermServerConfig, s.scopedDevice(s.atDevice(s.meshOn(s.handleMeshDeviceGroup), "mesh"))))
+	mux.HandleFunc("GET /api/mesh/recordings", s.requirePermission(auth.PermDeviceView, s.meshOn(s.handleMeshRecordingsList)))
+	mux.HandleFunc("GET /api/mesh/recordings/{id}", s.requirePermission(auth.PermDeviceConnect, s.meshOn(s.handleMeshRecordingDownload)))
 	mux.HandleFunc("GET /api/session/recordings", s.requirePermission(auth.PermDeviceView, s.handleSessionRecordingsList))
 	// A command runs on the device like one typed into its terminal, so the
 	// exec routes ask the terminal permission of the transport: the mesh
 	// route mesh.terminal, the unified route the one of the transport the
 	// device is connected over (handleUnifiedPeerExec).
-	mux.HandleFunc("POST /api/mesh/devices/{id}/exec", s.requirePermission(auth.PermMeshTerminal, s.scopedDevice(s.atDevice(s.handleMeshExec, "mesh"))))
+	mux.HandleFunc("POST /api/mesh/devices/{id}/exec", s.requirePermission(auth.PermMeshTerminal, s.scopedDevice(s.atDevice(s.meshOn(s.handleMeshExec), "mesh"))))
 	mux.HandleFunc("POST /api/peers/{id}/exec", s.requireAnyPermission([]string{auth.PermMeshTerminal, auth.PermCDAPTerminal}, s.scopedDevice(s.atDevice(s.handleUnifiedPeerExec, "mesh", "cdap"))))
 
 	if s.meshGw != nil {

@@ -15,6 +15,17 @@ import (
 	"github.com/neo-stk/neodesk/neodesk-server/meshcentral"
 )
 
+// meshOn answers 404 on a server without MeshCentral compatibility.
+func (s *Server) meshOn(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if s.meshGw == nil {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh disabled"})
+			return
+		}
+		next(w, r)
+	}
+}
+
 func (s *Server) handleMeshServerID(w http.ResponseWriter, r *http.Request) {
 	if s.meshGw == nil {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh compatibility disabled"})
@@ -45,10 +56,6 @@ func (s *Server) handleMeshStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleMeshGroupsList(w http.ResponseWriter, r *http.Request) {
-	if s.meshGw == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh disabled"})
-		return
-	}
 	groups, err := s.meshGw.ListGroups()
 	if err != nil {
 		log.Printf("[mesh] %v", err)
@@ -59,10 +66,6 @@ func (s *Server) handleMeshGroupsList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleMeshGroupsSave(w http.ResponseWriter, r *http.Request) {
-	if s.meshGw == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh disabled"})
-		return
-	}
 	var body struct {
 		Groups []struct {
 			meshcentral.MeshGroup
@@ -137,10 +140,6 @@ func (s *Server) auditAsks(r *http.Request, action audit.Action, target, event s
 var meshGroupIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
 
 func (s *Server) handleMeshDownloadMSH(w http.ResponseWriter, r *http.Request) {
-	if s.meshGw == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh disabled"})
-		return
-	}
 	meshName := r.URL.Query().Get("name")
 	if meshName == "" {
 		meshName = "NeoDesk Mesh"
@@ -173,10 +172,6 @@ func (s *Server) handleMeshDownloadMSH(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleMeshDesktopTunnel(w http.ResponseWriter, r *http.Request) {
-	if s.meshGw == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh disabled"})
-		return
-	}
 	peerID := r.PathValue("id")
 	username := usernameFromRequest(r)
 	viewOnly := false
@@ -237,10 +232,6 @@ func (s *Server) answerTunnel(w http.ResponseWriter, relayID, browserURL string,
 // it is listed with the others, can be taken back and ends as they do.
 // POST /api/mesh/devices/{id}/share
 func (s *Server) handleMeshShareCreate(w http.ResponseWriter, r *http.Request) {
-	if s.meshGw == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh disabled"})
-		return
-	}
 	peerID := r.PathValue("id")
 	var body struct {
 		TTLMinutes int  `json:"ttl_minutes"`
@@ -269,10 +260,6 @@ func (s *Server) handleMeshShareCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleMeshTerminalTunnel(w http.ResponseWriter, r *http.Request) {
-	if s.meshGw == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh disabled"})
-		return
-	}
 	peerID := r.PathValue("id")
 	username := usernameFromRequest(r)
 	relayBase := r.URL.Query().Get("relay_base")
@@ -287,10 +274,6 @@ func (s *Server) handleMeshTerminalTunnel(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) handleMeshFilesTunnel(w http.ResponseWriter, r *http.Request) {
-	if s.meshGw == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh disabled"})
-		return
-	}
 	peerID := r.PathValue("id")
 	username := usernameFromRequest(r)
 	relayBase := r.URL.Query().Get("relay_base")
@@ -305,10 +288,6 @@ func (s *Server) handleMeshFilesTunnel(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleMeshTcpRelay(w http.ResponseWriter, r *http.Request) {
-	if s.meshGw == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh disabled"})
-		return
-	}
 	peerID := r.PathValue("id")
 	username := usernameFromRequest(r)
 	var body struct {
@@ -331,10 +310,6 @@ func (s *Server) handleMeshTcpRelay(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleMeshUdpRelay(w http.ResponseWriter, r *http.Request) {
-	if s.meshGw == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh disabled"})
-		return
-	}
 	peerID := r.PathValue("id")
 	username := usernameFromRequest(r)
 	var body struct {
@@ -357,10 +332,6 @@ func (s *Server) handleMeshUdpRelay(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleMeshPower(w http.ResponseWriter, r *http.Request) {
-	if s.meshGw == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh disabled"})
-		return
-	}
 	peerID := r.PathValue("id")
 	username := usernameFromRequest(r)
 	var body struct {
@@ -426,10 +397,6 @@ func meshPowerActionType(action string) int {
 }
 
 func (s *Server) handleMeshExec(w http.ResponseWriter, r *http.Request) {
-	if s.meshGw == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh disabled"})
-		return
-	}
 	peerID := r.PathValue("id")
 	username := usernameFromRequest(r)
 	var body struct {
@@ -495,10 +462,6 @@ func usernameFromRequest(r *http.Request) string {
 }
 
 func (s *Server) handleMeshRecordingsList(w http.ResponseWriter, r *http.Request) {
-	if s.meshGw == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh disabled"})
-		return
-	}
 	list, err := meshcentral.ListMeshRecordings(s.cfg.ServerDataDir())
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -530,10 +493,6 @@ func keepRecordings[T any](s *Server, r *http.Request, list []T, name func(T) st
 }
 
 func (s *Server) handleMeshRecordingDownload(w http.ResponseWriter, r *http.Request) {
-	if s.meshGw == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh disabled"})
-		return
-	}
 	id := r.PathValue("id")
 	path, err := meshcentral.MeshRecordingPath(s.cfg.ServerDataDir(), id)
 	if err != nil {
@@ -579,10 +538,6 @@ func (s *Server) handleSessionRecordingsList(w http.ResponseWriter, r *http.Requ
 }
 
 func (s *Server) handleMeshDeviceGroup(w http.ResponseWriter, r *http.Request) {
-	if s.meshGw == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh disabled"})
-		return
-	}
 	peerID := r.PathValue("id")
 	var body struct {
 		GroupID string `json:"group_id"`
