@@ -268,7 +268,7 @@
 							<dd>{loaded.idp.entity_id}</dd>
 							<dt>{t('settings.saml_idp_sso')}</dt>
 							<dd>{loaded.idp.sso_url}</dd>
-							{#each loaded.idp.certificates ?? [] as c (c.subject + c.not_after)}
+							{#each loaded.idp.certificates ?? [] as c, i (i)}
 								<dt>{t('settings.saml_idp_certificate')}</dt>
 								<dd>
 									{c.subject}, {t('settings.saml_valid_until')}

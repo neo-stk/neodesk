@@ -222,6 +222,13 @@ describe('SAML', () => {
 		expect(go).toHaveBeenCalledWith('/api/auth/saml/test');
 	});
 
+	test('a certificate the metadata names twice does not stop the panel', async () => {
+		const idp = { ...IDP, certificates: [...IDP.certificates, ...IDP.certificates] };
+		serve({ [`GET ${SAML}`]: settings({ idp }), [`GET ${SAML}/test`]: null });
+		render(SamlPanel, { roles: ROLES });
+		expect(await screen.findAllByText('settings.saml_idp_certificate')).toHaveLength(2);
+	});
+
 	test('a failed test says why', async () => {
 		serve({
 			[`GET ${SAML}`]: settings({ idp: IDP }),
