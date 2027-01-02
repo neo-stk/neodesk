@@ -13,6 +13,7 @@ import { blake2b } from '@noble/hashes/blake2.js';
 import { sha3_256 } from '@noble/hashes/sha3.js';
 import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
 import nacl from 'tweetnacl';
+import { concat } from '#lib/util/bytes.ts';
 
 const KEM_KEY_SIZE = 1184;
 const X25519_SIZE = 32;
@@ -63,14 +64,4 @@ export function hybridKey(secret: Uint8Array, label: string, parts: Uint8Array[]
 		return [length, part];
 	});
 	return blake2b(concat(framed), { key: secret, dkLen: 32 });
-}
-
-function concat(parts: Uint8Array[]): Uint8Array {
-	const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-	let at = 0;
-	for (const p of parts) {
-		out.set(p, at);
-		at += p.length;
-	}
-	return out;
 }

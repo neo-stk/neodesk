@@ -22,6 +22,7 @@
  */
 
 import { socketUrl } from '#lib/remote/terminal/terminal.ts';
+import { fromBase64 } from '#lib/util/bytes.ts';
 import { qualityReport, type Counters, type StreamState, QUALITY_MS } from './desktop.ts';
 import { joinPath, parentPath, readEntries, type FileEntry } from './model.ts';
 
@@ -206,10 +207,7 @@ export class VideoSession extends Channel {
 export function base64Bytes(data: string): Uint8Array | null {
 	if (!BASE64.test(data)) return null;
 	try {
-		const raw = atob(data);
-		const out = new Uint8Array(raw.length);
-		for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-		return out;
+		return fromBase64(data);
 	} catch {
 		return null;
 	}

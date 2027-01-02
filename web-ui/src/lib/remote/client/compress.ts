@@ -2,6 +2,7 @@
  * NeoDesk Viewer - zstd compression helpers
  * Shared by file transfer and clipboard sync (RustDesk wire format).
  */
+import { concat } from '#lib/util/bytes.ts';
 import { fieldOf } from './fields.ts';
 import { ZstdTooLarge, zstdDecompress } from './zstd.ts';
 
@@ -134,13 +135,7 @@ export const RDCompress = {
 			}
 			chunks.push(value);
 		}
-		const out = new Uint8Array(total);
-		let offset = 0;
-		for (const chunk of chunks) {
-			out.set(chunk, offset);
-			offset += chunk.length;
-		}
-		return out;
+		return concat(chunks);
 	},
 
 	/**
