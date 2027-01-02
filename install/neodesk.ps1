@@ -4589,7 +4589,7 @@ function Print-Status {
     if (Test-Path $script:CONSOLE_PATH) {
         $consoleTypeLabel = switch ($script:CONSOLE_TYPE) {
             "go" { " (inside neodesk-server)" }
-            "nodejs" { " (Node.js; Update moves it into neodesk-server)" }
+            "nodejs" { " (Node.js; this installer does not upgrade it)" }
             default { "" }
         }
         Write-Host "  Web Console:  " -NoNewline; Write-Host "[OK]$consoleTypeLabel" -ForegroundColor Green
