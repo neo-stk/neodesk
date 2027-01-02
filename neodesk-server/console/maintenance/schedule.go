@@ -173,26 +173,6 @@ func addWall(t time.Time, min int) time.Time {
 // RunAt is the run that contains t, if any. An open Once window counts
 // as running from its start.
 func (s Schedule) RunAt(t time.Time) (Run, bool) {
-	if s.Kind == Cron {
-		// The run that holds t started at most its length (and an hour
-		// for a clock change) before t; look at the starts from there on
-		sched, err := cron.Parse(s.Cron)
-		if err != nil || checkDuration(s.DurationMin) != nil {
-			return Run{}, false
-		}
-		at := t.In(s.zone()).Add(-time.Duration(s.DurationMin+61) * time.Minute)
-		for i := 0; i < 200; i++ {
-			next := sched.Next(at)
-			if next.IsZero() || next.After(t) {
-				break
-			}
-			if r := (Run{next, addWall(next, s.DurationMin)}); r.Contains(t) {
-				return r, true
-			}
-			at = next
-		}
-		return Run{}, false
-	}
 	for _, r := range s.Runs(t.Add(-time.Duration(MaxDurationMin+1)*time.Minute), t.Add(time.Minute)) {
 		if r.Contains(t) {
 			return r, true
