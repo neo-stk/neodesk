@@ -173,11 +173,7 @@ func (d document) parsed(column, fallback string) (json.RawMessage, error) {
 	if !json.Valid([]byte(text)) {
 		return nil, errNotJSON(column)
 	}
-	var restringify store.JSONParsed
-	if err := restringify.Scan(text); err != nil {
-		return nil, err
-	}
-	return restringify.MarshalJSON()
+	return store.Restringify(text)
 }
 
 // unreadable is what a list answers for a document column that holds no

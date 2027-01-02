@@ -24,11 +24,7 @@ func parseInt(v middleware.Value) netmonitor.Number {
 // no white space, numbers as JavaScript prints them, keys that are array
 // indexes first.
 func stringify(v middleware.Value) json.RawMessage {
-	var parsed store.JSONParsed
-	if err := parsed.Scan(string(v.Raw())); err != nil {
-		return json.RawMessage("null")
-	}
-	out, err := parsed.MarshalJSON()
+	out, err := store.Restringify(string(v.Raw()))
 	if err != nil {
 		return json.RawMessage("null")
 	}

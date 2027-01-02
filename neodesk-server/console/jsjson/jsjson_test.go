@@ -240,11 +240,7 @@ func FuzzParse(f *testing.F) {
 		if !utf8.ValidString(text) || strings.Contains(string(out), `\ud`) {
 			return
 		}
-		var other store.JSONParsed
-		if err := other.Scan(text); err != nil {
-			t.Fatal(err)
-		}
-		if want, _ := other.MarshalJSON(); string(want) != string(out) {
+		if want, err := store.Restringify(text); err != nil || string(want) != string(out) {
 			t.Fatalf("Parse(%q) writes %q, package store writes %q", text, out, want)
 		}
 	})

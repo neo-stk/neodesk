@@ -54,11 +54,8 @@ func FuzzStoredConfig(f *testing.F) {
 		// The console's other reading of stored JSON agrees. It has no way
 		// to keep half a surrogate pair, so those texts are left out.
 		if !strings.Contains(out, `\ud`) && utf8.ValidString(text) && out != "null" {
-			var other store.JSONParsed
-			if err := other.Scan(text); err == nil {
-				if theirs, err := other.MarshalJSON(); err == nil && string(theirs) != out {
-					t.Fatalf("%q: %q here, %q in package store", text, out, theirs)
-				}
+			if theirs, err := store.Restringify(text); err != nil || string(theirs) != out {
+				t.Fatalf("%q: %q here, %q in package store (%v)", text, out, theirs, err)
 			}
 		}
 

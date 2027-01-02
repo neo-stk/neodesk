@@ -560,7 +560,6 @@ column and marshal it the way Node sent it (DECISIONS D2 and D3).
 | `Int64String` | ids, counts, sizes | a number; a string for PostgreSQL `bigint` and `numeric` (`"42"`); `null` for NULL |
 | `Float` | `REAL`, `double precision` | a number; for a PostgreSQL `real` the short form of the four-byte value (`0.1`); `null` for NULL, NaN and infinity |
 | `JSONText` | JSON columns the console passed through | text column: the text as a JSON string. `json` or `jsonb` column: the value |
-| `JSONParsed` | JSON columns the console parsed (`safeJsonParse(value, fallback)`) | the value on both databases; `Fallback` (`"[]"`, `"{}"`) when the text does not parse; `null` for NULL |
 | `NullString` | nullable text | the text or `null`; `OrEmpty()` and `OrNull()` for the places where the console wrote "the value or else an empty string" or "the value or else null" |
 
 A value has to know its column's type: a PostgreSQL `integer` and a `bigint`
@@ -583,8 +582,8 @@ they take a `Querier`, so they work on a `DB` and in a transaction:
     err := store.SelectRow(ctx, db, `SELECT COUNT(*) FROM tickets`).Scan(&total)   // 5 on SQLite, "5" on PostgreSQL
 
 `Time`, `Int64String`, `Float` and `JSONText` return an error when a value
-that needs the column type is scanned without it. `Bool`, `NullString` and
-`JSONParsed` work with a plain scan too.
+that needs the column type is scanned without it. `Bool` and `NullString` work
+with a plain scan too.
 
 For values that do not come from a scan:
 `store.NewInt64String(id, shape.Table("users").Type("id"))`.
@@ -617,7 +616,7 @@ SQLite:
 
 | Declared type | better-sqlite3 gives | JSON from Node | Go driver gives | Read with |
 |---|---|---|---|---|
-| `TEXT` | string | `"2026-11-10 01:05:50"` | `string` | `Time`, `NullString`, `JSONText`, `JSONParsed`, `string` |
+| `TEXT` | string | `"2026-11-10 01:05:50"` | `string` | `Time`, `NullString`, `JSONText`, `string` |
 | `INTEGER` | number | `1`, `5000000000` | `int64` | `Int64String`, `Bool`, `int64` |
 | `REAL` | number | `0.1`, `2` | `float64` | `Float`, `float64` |
 | `BLOB` | Buffer | `{"type":"Buffer","data":[...]}` | `[]byte` | `[]byte` |
@@ -639,7 +638,7 @@ PostgreSQL:
 
 | Column type | node-postgres gives | JSON from Node | Go driver gives (type name) | Read with |
 |---|---|---|---|---|
-| `text` | string | `"plain"` | `string` (`TEXT`) | `NullString`, `JSONText`, `JSONParsed`, `Time`, `string` |
+| `text` | string | `"plain"` | `string` (`TEXT`) | `NullString`, `JSONText`, `Time`, `string` |
 | `integer`, `smallint`, `serial` | number | `42` | `int64` (`INT4`, `INT2`) | `Int64String`, `Bool`, `int64` |
 | `bigint`, `bigserial` | string | `"42"`, `"5000000000"` | `int64` (`INT8`) | `Int64String` |
 | `COUNT(*)`, `SUM(integer)` | string | `"75"` | `int64` (`INT8`) | `Int64String` |
@@ -653,18 +652,15 @@ PostgreSQL:
 | `timestamptz` infinity | Infinity | `null` | `string` `"infinity"` | `Time` |
 | `timestamp` (no zone) | Date, read as local time of the process | with `TZ=Europe/Berlin`: `2026-11-10 01:05:51.694` gives `"2026-11-10T00:05:51.694Z"` | `time.Time` in UTC with the stored clock reading (`TIMESTAMP`) | `Time` |
 | `date` | Date at local midnight | with `TZ=Europe/Berlin`: `"2026-11-09T23:00:00.000Z"` | `time.Time` (`DATE`) | `Time` |
-| `jsonb` | the parsed value | `{"2":{"x":null},"10":[1,100],"a":1}`: numbers as doubles, keys that are array indexes first | `[]byte` with PostgreSQL's text (`JSONB`) | `JSONText`, `JSONParsed` |
-| `json` | the parsed value | `{"b":2,"a":1}` for the stored `{"b": 1,  "a": 1.0, "b": 2}` | `[]byte` (`JSON`) | `JSONText`, `JSONParsed` |
+| `jsonb` | the parsed value | `{"2":{"x":null},"10":[1,100],"a":1}`: numbers as doubles, keys that are array indexes first | `[]byte` with PostgreSQL's text (`JSONB`) | `JSONText` |
+| `json` | the parsed value | `{"b":2,"a":1}` for the stored `{"b": 1,  "a": 1.0, "b": 2}` | `[]byte` (`JSON`) | `JSONText` |
 | `bytea` | Buffer | `{"type":"Buffer","data":[...]}` | `[]byte` (`BYTEA`) | `[]byte` |
 
 None of the console's own columns is `timestamp` without zone or `date`; the
 rule is there for columns of other tables a query may touch.
 
-`safeJsonParse(null, fallback)` is `null`, not the fallback: `JSON.parse(null)`
-does not throw. `JSONParsed` does the same. On a `jsonb` column a stored JSON
-string is parsed a second time by `safeJsonParse` (`"5"` becomes `5`, `"text"`
-becomes the fallback); `JSONParsed` does that too when it knows the column
-type.
+Where the console parsed a text before it sent it (`safeJsonParse`),
+`store.Restringify` gives the same bytes.
 
 Not covered: `LocalWallClock` follows Go's rules for a clock reading that
 does not exist or exists twice on the day the clocks change, which may differ
