@@ -122,9 +122,9 @@ func TestJavaScriptVectors(t *testing.T) {
 				t.Errorf("offset of %q = %s, Node has %s", v.Text, got, v.Offset)
 			}
 		case "slice":
-			cut := Slice(v.Text, 64)
+			cut := httpx.JSFirst(v.Text, 64)
 			if cut != v.Cut {
-				t.Errorf("Slice(%q, 64) = %q, Node has %q", v.Text, cut, v.Cut)
+				t.Errorf("httpx.JSFirst(%q, 64) = %q, Node has %q", v.Text, cut, v.Cut)
 			}
 		default:
 			t.Fatalf("unknown function %q", v.Fn)

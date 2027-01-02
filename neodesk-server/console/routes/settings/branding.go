@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
@@ -185,7 +184,7 @@ func queryText(r *http.Request, name, fallback string, limit int) (string, error
 			return "", err
 		}
 	}
-	return goapipath.Slice(text, limit), nil
+	return httpx.JSFirst(text, limit), nil
 }
 
 // localFonts answers GET /api/settings/fonts/local: the fonts installed on

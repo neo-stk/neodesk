@@ -8,7 +8,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 
@@ -137,21 +136,11 @@ func trimmed(value middleware.Value) (string, bool) {
 	return strings.TrimFunc(s, httpx.IsJSSpace), true
 }
 
-// firstUnits is s.slice(0, n): the first n characters as JavaScript
-// counts them.
-func firstUnits(s string, n int) string {
-	u := utf16.Encode([]rune(s))
-	if len(u) <= n {
-		return s
-	}
-	return string(utf16.Decode(u[:n]))
-}
-
 // description is the description of a request: trimmed and cut to 500
 // characters, "" when it is no string.
 func description(value middleware.Value) string {
 	text, _ := trimmed(value)
-	return firstUnits(text, 500)
+	return httpx.JSFirst(text, 500)
 }
 
 // newID makes the id of a new flow: 8 random bytes in hex.
@@ -256,7 +245,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	}
 	name := string(existing.Name)
 	if given, _ := trimmed(body.Get("name")); given != "" {
-		name = firstUnits(given, 100)
+		name = httpx.JSFirst(given, 100)
 	}
 	about := string(existing.Description)
 	if value := body.Get("description"); value.Exists() {
@@ -443,7 +432,7 @@ func (h *handlers) importFlow(w http.ResponseWriter, r *http.Request) {
 	if name == "" {
 		name = "Imported Flow"
 	}
-	if err := h.store(w, r, firstUnits(name, 100), description(body.Get("description")), text); err != nil {
+	if err := h.store(w, r, httpx.JSFirst(name, 100), description(body.Get("description")), text); err != nil {
 		h.failed(w, r, "import flow", err, "Failed to import flow")
 	}
 }

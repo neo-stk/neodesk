@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 )
@@ -231,7 +231,7 @@ func LoadPicture(ctx context.Context, picture string, opts FetchOptions) (Pictur
 		img, err = ParseDataURL(value, 0)
 	case hasPrefixFold(value, "http://"), hasPrefixFold(value, "https://"):
 		img, err = FetchURL(ctx, value, opts)
-		sourceURL = goapipath.Slice(value, 2048)
+		sourceURL = httpx.JSFirst(value, 2048)
 	default:
 		err = invalidURL("Picture is neither an http(s) URL nor a data:image URL")
 	}

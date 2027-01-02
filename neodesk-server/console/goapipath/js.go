@@ -4,7 +4,6 @@ import (
 	"math"
 	"math/big"
 	"strings"
-	"unicode/utf16"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
@@ -38,16 +37,4 @@ func ParseInt(text string) float64 {
 		value = -value
 	}
 	return value
-}
-
-// Slice is text.slice(0, n): the first n UTF-16 code units of text. A
-// character outside the basic plane counts as two; when the cut falls
-// between them, the half that is left becomes U+FFFD, which is what
-// such a half turns into when the text goes into a URL or into JSON.
-func Slice(text string, n int) string {
-	units := utf16.Encode([]rune(text))
-	if len(units) <= n {
-		return text
-	}
-	return string(utf16.Decode(units[:n]))
 }

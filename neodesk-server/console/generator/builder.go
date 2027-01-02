@@ -385,7 +385,7 @@ func (s *Service) runCommand(ctx context.Context, name string, args []string, di
 	if err != nil {
 		return res, err
 	}
-	res.Stdout, res.Stderr = lastChars(res.Stdout, 16000), lastChars(res.Stderr, 16000)
+	res.Stdout, res.Stderr = httpx.JSLast(res.Stdout, 16000), httpx.JSLast(res.Stderr, 16000)
 	return res, nil
 }
 
@@ -797,7 +797,7 @@ func (s *Service) RunBuild(ctx context.Context, request *goapi.Object, progress 
 		return BuildResult{}, codeError("neodesk_client_build_timeout")
 	}
 	if res.Code != 0 {
-		return BuildResult{}, codeError("neodesk_client_build_failed:" + codeText(res.Code) + ":" + lastChars(res.Stderr, 4000))
+		return BuildResult{}, codeError("neodesk_client_build_failed:" + codeText(res.Code) + ":" + httpx.JSLast(res.Stderr, 4000))
 	}
 	return BuildResult{OutputDir: outputDir}, nil
 }

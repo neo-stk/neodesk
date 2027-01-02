@@ -77,3 +77,26 @@ func TestParseJSInt64(t *testing.T) {
 		}
 	}
 }
+
+func TestTextCutByJavaScriptLength(t *testing.T) {
+	for _, c := range []struct {
+		text        string
+		n           int
+		first, last string
+	}{
+		{"Büro", 4, "Büro", "Büro"},
+		{"Büro", 2, "Bü", "ro"},
+		{"Büro", 0, "", ""},
+		{"a😀b", 2, "a\ufffd", "\ufffdb"},
+		{"a😀b", 3, "a😀", "😀b"},
+		{"a\xffb\xffc", 2, "a\ufffd", "\ufffdc"},
+		{"a\xff", 2, "a\xff", "a\xff"},
+	} {
+		if got := JSFirst(c.text, c.n); got != c.first {
+			t.Errorf("JSFirst(%q, %d) = %q, want %q", c.text, c.n, got, c.first)
+		}
+		if got := JSLast(c.text, c.n); got != c.last {
+			t.Errorf("JSLast(%q, %d) = %q, want %q", c.text, c.n, got, c.last)
+		}
+	}
+}

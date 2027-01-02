@@ -194,39 +194,11 @@ func writeValue(b *bytes.Buffer, v any) {
 // that read back as the same number, an exponent only beyond 21 digits or
 // below a millionth, and null for what is no finite number.
 func writeNumber(b *bytes.Buffer, f float64) {
-	switch {
-	case math.IsNaN(f) || math.IsInf(f, 0):
+	if math.IsNaN(f) || math.IsInf(f, 0) {
 		b.WriteString("null")
 		return
-	case f == 0:
-		b.WriteByte('0')
-		return
-	case f < 0:
-		b.WriteByte('-')
-		f = -f
 	}
-	mantissa, expText, _ := strings.Cut(strconv.FormatFloat(f, 'e', -1, 64), "e")
-	exp, _ := strconv.Atoi(expText)
-	digits := strings.Replace(mantissa, ".", "", 1)
-	k, n := len(digits), exp+1
-	switch {
-	case k <= n && n <= 21:
-		b.WriteString(digits + strings.Repeat("0", n-k))
-	case 0 < n && n <= 21:
-		b.WriteString(digits[:n] + "." + digits[n:])
-	case -6 < n && n <= 0:
-		b.WriteString("0." + strings.Repeat("0", -n) + digits)
-	default:
-		b.WriteString(digits[:1])
-		if k > 1 {
-			b.WriteString("." + digits[1:])
-		}
-		if n-1 < 0 {
-			b.WriteString("e-" + strconv.Itoa(1-n))
-		} else {
-			b.WriteString("e+" + strconv.Itoa(n-1))
-		}
-	}
+	b.WriteString(httpx.JSNumberString(f))
 }
 
 // member is element[key] for an element of a stored list that is an

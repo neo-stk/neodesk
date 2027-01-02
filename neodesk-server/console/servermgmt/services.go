@@ -8,7 +8,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -185,7 +184,7 @@ func (s *Service) ControlService(ctx context.Context, name, action string) (*Con
 	}
 	return &ControlResult{
 		Name: name, Action: action, ExitCode: code,
-		Stdout: lastUnits(httpx.DecodeUTF8(stdout), 4096), Stderr: lastUnits(httpx.DecodeUTF8(stderr), 4096),
+		Stdout: httpx.JSLast(httpx.DecodeUTF8(stdout), 4096), Stderr: httpx.JSLast(httpx.DecodeUTF8(stderr), 4096),
 	}, nil
 }
 
@@ -208,16 +207,6 @@ func (s *Service) output(ctx context.Context, timeout time.Duration, name string
 		return ""
 	}
 	return jsbind.Trim(httpx.DecodeUTF8(stdout))
-}
-
-// lastUnits is text.slice(-n): the last n UTF-16 code units. A character
-// cut in half at the start becomes U+FFFD.
-func lastUnits(text string, n int) string {
-	units := utf16.Encode([]rune(text))
-	if len(units) <= n {
-		return text
-	}
-	return string(utf16.Decode(units[len(units)-n:]))
 }
 
 // runCommand runs a command without a shell, standard input empty, and

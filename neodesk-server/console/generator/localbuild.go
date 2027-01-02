@@ -135,7 +135,7 @@ func (b *localBuilder) main(ctx context.Context, requestPath, sourceDir, outputD
 		return err
 	}
 	if build.Code != 0 {
-		return codeError("local_builder_compile_failed:" + lastChars(build.Stderr, 4000))
+		return codeError("local_builder_compile_failed:" + httpx.JSLast(build.Stderr, 4000))
 	}
 	progress(78, "packaging")
 	type artifact struct {
@@ -269,7 +269,7 @@ func (b *localBuilder) ensureFlutterRustBridge(ctx context.Context, sourceDir st
 			return err
 		}
 		if install.Code != 0 {
-			return codeError("local_builder_bridge_codegen_install_failed:" + lastChars(install.Stderr, 4000))
+			return codeError("local_builder_bridge_codegen_install_failed:" + httpx.JSLast(install.Stderr, 4000))
 		}
 	}
 	pub, err := b.run(ctx, flutter, []string{"pub", "get"}, filepath.Join(sourceDir, "flutter"), env)
@@ -277,14 +277,14 @@ func (b *localBuilder) ensureFlutterRustBridge(ctx context.Context, sourceDir st
 		return err
 	}
 	if pub.Code != 0 {
-		return codeError("local_builder_flutter_pub_get_failed:" + lastChars(pub.Stderr, 4000))
+		return codeError("local_builder_flutter_pub_get_failed:" + httpx.JSLast(pub.Stderr, 4000))
 	}
 	ffigen, err := b.run(ctx, dart, []string{"pub", "global", "activate", "ffigen", "--version", "5.0.1"}, sourceDir, env)
 	if err != nil {
 		return err
 	}
 	if ffigen.Code != 0 {
-		return codeError("local_builder_ffigen_install_failed:" + lastChars(ffigen.Stderr, 4000))
+		return codeError("local_builder_ffigen_install_failed:" + httpx.JSLast(ffigen.Stderr, 4000))
 	}
 	args := []string{"--rust-input", "./src/flutter_ffi.rs", "--dart-output", "./flutter/lib/generated_bridge.dart", "--c-output", "./flutter/macos/Runner/bridge_generated.h"}
 	if b.windows && env["LIBCLANG_PATH"] != "" {
@@ -297,7 +297,7 @@ func (b *localBuilder) ensureFlutterRustBridge(ctx context.Context, sourceDir st
 		return err
 	}
 	if generated.Code != 0 {
-		return codeError("local_builder_bridge_codegen_failed:" + lastChars(generated.Stderr, 4000))
+		return codeError("local_builder_bridge_codegen_failed:" + httpx.JSLast(generated.Stderr, 4000))
 	}
 	macHeader := filepath.Join(sourceDir, "flutter", "macos", "Runner", "bridge_generated.h")
 	if files.Exists(macHeader) {
@@ -426,7 +426,7 @@ func (b *localBuilder) packageLinuxDeb(ctx context.Context, request any, target 
 		return "", err
 	}
 	if res.Code != 0 {
-		return "", codeError("local_builder_deb_failed:" + lastChars(res.Stderr, 2000))
+		return "", codeError("local_builder_deb_failed:" + httpx.JSLast(res.Stderr, 2000))
 	}
 	return artifact, nil
 }
@@ -479,7 +479,7 @@ func (b *localBuilder) packageLinuxRpm(ctx context.Context, request any, bundle 
 		return "", err
 	}
 	if res.Code != 0 {
-		return "", codeError("local_builder_rpm_failed:" + lastChars(res.Stderr, 2000))
+		return "", codeError("local_builder_rpm_failed:" + httpx.JSLast(res.Stderr, 2000))
 	}
 	artifact := filepath.Join(outputDir, linuxPackage+"-"+generationOf(request)+"-linux-"+bundle.arch+".rpm")
 	built := filepath.Join(top, "RPMS", bundle.arch, linuxPackage+"-"+version+"-1."+bundle.arch+".rpm")
@@ -530,7 +530,7 @@ func (b *localBuilder) packageLinuxArch(ctx context.Context, request any, bundle
 		return "", err
 	}
 	if res.Code != 0 {
-		return "", codeError("local_builder_arch_failed:" + lastChars(res.Stderr, 2000))
+		return "", codeError("local_builder_arch_failed:" + httpx.JSLast(res.Stderr, 2000))
 	}
 	return artifact, nil
 }
@@ -618,7 +618,7 @@ func (b *localBuilder) packageTarget(ctx context.Context, request any, target *g
 		return "", err
 	}
 	if res.Code != 0 {
-		return "", codeError("local_builder_tar_failed:" + lastChars(res.Stderr, 2000))
+		return "", codeError("local_builder_tar_failed:" + httpx.JSLast(res.Stderr, 2000))
 	}
 	return archivePath, nil
 }

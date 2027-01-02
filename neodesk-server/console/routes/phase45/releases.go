@@ -16,7 +16,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionupdates"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -349,8 +348,8 @@ func (h *handlers) activate(w http.ResponseWriter, r *http.Request) {
 		h.d.WebUI.ServerError(w, r, err, http.StatusInternalServerError)
 		return
 	}
-	deviceID = goapipath.Slice(branding.Trim(deviceID), 128)
-	displayName = goapipath.Slice(branding.Trim(displayName), 120)
+	deviceID = httpx.JSFirst(branding.Trim(deviceID), 128)
+	displayName = httpx.JSFirst(branding.Trim(displayName), 120)
 	folder := field(r, "folder_id")
 	if folder == branding.Undefined {
 		folder = nil
