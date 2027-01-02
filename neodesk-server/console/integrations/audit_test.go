@@ -3,6 +3,7 @@ package integrations
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/auditlog"
 	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // eachAudited is each with the audit log's chain.
@@ -158,6 +160,93 @@ func TestTwoInstancesForwardEveryEntryOnce(t *testing.T) {
 			}
 		}
 	})
+}
+
+// An entry that can't be queued holds up the feed, which says so and goes on
+// with it later. Without that a SIEM would get nothing more and nobody knew.
+func TestTheAuditFeedSaysWhenAnEntryCannotBeQueued(t *testing.T) {
+	eachAudited(t, func(t *testing.T, db *store.DB, log *auditlog.Log) {
+		ctx := context.Background()
+		s := newService(t, db, &clock{t: time.Unix(1_800_000_000, 0)}, &audit{})
+		forward(t, s)
+		webhook(t, s, newReceiver(t, 200).srv.URL, AuditEntry)
+		if err := log.Write(ctx, 0, "test_action", "entry", ""); err != nil {
+			t.Fatal(err)
+		}
+		rename := func(from, to string) {
+			t.Helper()
+			if _, err := db.Exec(ctx, "ALTER TABLE "+from+" RENAME TO "+to); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rename("integration_events", "integration_events_away")
+		if n, err := s.ForwardAudit(ctx); err == nil || n != 0 {
+			t.Errorf("with no queue: %d entries, error %v; want none and an error", n, err)
+		}
+		rename("integration_events_away", "integration_events")
+		if n, err := s.ForwardAudit(ctx); err != nil || n == 0 {
+			t.Errorf("with the queue back: %d entries, error %v", n, err)
+		}
+	})
+}
+
+// logLines are the lines a service logs.
+type logLines struct {
+	mu    sync.Mutex
+	lines []string
+}
+
+func (l *logLines) Info(args ...any) { l.Error(args...) }
+func (l *logLines) Error(args ...any) {
+	l.mu.Lock()
+	l.lines = append(l.lines, fmt.Sprint(args...))
+	l.mu.Unlock()
+}
+
+// A feed that is stuck says so once, not with every pass, and once more
+// when it works again.
+func TestAStuckAuditFeedIsLoggedOnce(t *testing.T) {
+	db := storetest.Migrated(t)
+	if err := Ensure(context.Background(), db); err != nil {
+		t.Fatal(err)
+	}
+	s := newService(t, db, &clock{t: time.Unix(1_800_000_000, 0)}, &audit{})
+	said := &logLines{}
+	s.o.Logger = said
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	rename := func(from, to string) {
+		t.Helper()
+		if _, err := db.Exec(context.Background(), "ALTER TABLE "+from+" RENAME TO "+to); err != nil {
+			t.Error(err)
+		}
+	}
+	rename("integration_cursors", "away")
+	passes := 0
+	s.RunAuditFeed(ctx, func() bool {
+		passes++
+		switch passes {
+		case 6:
+			rename("away", "integration_cursors")
+		case 9:
+			stop()
+			return false
+		}
+		s.PokeAudit() // the next pass follows at once
+		return true
+	})
+	want := []string{
+		"Forwarding the audit log: ", "Forwarding the audit log: works again after 5 failed tries",
+	}
+	var got []string
+	for _, line := range said.lines {
+		if strings.HasPrefix(line, want[0]) {
+			got = append(got, line)
+		}
+	}
+	if len(got) != 2 || !strings.Contains(got[0], "integration_cursors") || got[1] != want[1] {
+		t.Errorf("the log of five failed passes and three good ones: %q", got)
+	}
 }
 
 func TestSignInOf(t *testing.T) {

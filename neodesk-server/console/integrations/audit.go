@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/neo-stk/neodesk/neodesk-server/console/auditlog"
 	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/failures"
 )
 
 // The audit feed turns the audit log into events: each entry, once it is
@@ -343,16 +345,18 @@ func (s *Service) ForwardAudit(ctx context.Context) (int, error) {
 		}
 	}
 	last := pos
+	var stuck error
 	for _, e := range entries {
 		if wanted[AuditType(e.Action)] {
 			if _, err := s.emit(ctx, s.AuditEvent(ctx, e)); err != nil {
+				stuck = fmt.Errorf("entry %d: %w", e.Seq, err)
 				break
 			}
 		}
 		last = e.Seq
 	}
 	if last == pos {
-		return 0, nil
+		return 0, stuck
 	}
 	// another instance that moved the cursor meanwhile wins; the events'
 	// keys drop what both queued
@@ -360,7 +364,7 @@ func (s *Service) ForwardAudit(ctx context.Context) (int, error) {
 		last, ms(s.o.Now()), auditCursor, pos); err != nil {
 		return 0, err
 	}
-	return int(last - pos), nil
+	return int(last - pos), stuck
 }
 
 // idleDue reports whether a feed nobody wants moves its cursor now: at
@@ -388,25 +392,30 @@ func (s *Service) PokeAudit() {
 
 // RunAuditFeed runs ForwardAudit and ForwardServerEvents while held reports
 // true (nil: always), after every new entry of the audit log and every few
-// seconds, until ctx ends.
+// seconds, until ctx ends. An error that stays is logged once an hour
+// (failures.Log).
 func (s *Service) RunAuditFeed(ctx context.Context, held func() bool) {
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
+	feeds := []*struct {
+		what   string
+		pass   func(context.Context) (int, error)
+		failed failures.Log
+	}{{what: "the audit log", pass: s.ForwardAudit}, {what: "the server events", pass: s.ForwardServerEvents}}
 	for {
 		if held == nil || held() {
-			for _, feed := range []struct {
-				what string
-				pass func(context.Context) (int, error)
-			}{{"the audit log", s.ForwardAudit}, {"the server events", s.ForwardServerEvents}} {
-				for {
-					n, err := feed.pass(ctx)
-					if err != nil {
-						s.logError("Forwarding "+feed.what+":", err)
-						break
-					}
-					if n < auditBatch {
-						break
-					}
+			for _, feed := range feeds {
+				n, err := feed.pass(ctx)
+				for err == nil && n >= auditBatch {
+					n, err = feed.pass(ctx)
+				}
+				line := feed.failed.Note(err, s.o.Now())
+				switch {
+				case line == "":
+				case err != nil:
+					s.logError("Forwarding " + feed.what + ": " + line)
+				default:
+					s.logInfo("Forwarding " + feed.what + ": " + line)
 				}
 			}
 		}

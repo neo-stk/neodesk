@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"slices"
 	"sort"
@@ -155,19 +156,24 @@ func (s *Service) ForwardServerEvents(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	last := pos
+	var stuck error
 	for _, e := range list {
 		ty, _ := serverSignIn(e)
 		if _, carried := CarriedServerEvents[e.Action]; !carried && wanted[ty] {
 			if _, err := s.emit(ctx, s.ServerEventEntry(ctx, e)); err != nil {
+				stuck = fmt.Errorf("event %d: %w", e.ID, err)
 				break
 			}
 		}
 		last = e.ID
 	}
 	if last == pos {
-		return 0, nil
+		return 0, stuck
 	}
-	return len(list), move(last)
+	if err := move(last); err != nil {
+		return 0, err
+	}
+	return len(list), stuck
 }
 
 // ServerEventEntry is the event of a server event. The row names who
