@@ -276,6 +276,10 @@ EOF
 
 while [ $# -gt 0 ]; do
     case "$1" in
+        --install-dir|--version|--branch|--relay-mode|--relay-servers|--admin-password|--domain)
+            [ $# -ge 2 ] || die "$1 needs a value" ;;
+    esac
+    case "$1" in
         --docker) INSTALL_MODE="docker"; shift ;;
         --migrate-split) MIGRATE_SPLIT=true; shift ;;
         --split) die "--split is gone: NeoDesk runs as one container. An existing split install moves with --migrate-split" ;;

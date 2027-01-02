@@ -328,14 +328,23 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         --relay-servers|--relay)
+            if [ $# -lt 2 ]; then
+                echo "ERROR: $1 needs the address clients reach this server at"
+                exit 1
+            fi
             RELAY_SERVERS="$2"
             shift 2
             ;;
         --protocol)
             echo "NOTE: --protocol does nothing; switch HTTP and HTTPS with sudo neodesk-setup, Toggle HTTP/HTTPS"
-            shift 2
+            shift
+            [ $# -eq 0 ] || shift
             ;;
         --pg-uri)
+            if [ $# -lt 2 ]; then
+                echo "ERROR: --pg-uri needs the address of a PostgreSQL database (postgres://user:password@host:5432/database)"
+                exit 1
+            fi
             POSTGRESQL_URI="$2"
             USE_POSTGRESQL=true
             shift 2

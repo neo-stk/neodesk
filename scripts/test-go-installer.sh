@@ -651,6 +651,22 @@ test_enterprise_tls_keeps_the_client_api_on_http() (
     rm -rf "$TEST_DIR"
 )
 
+# An option without its value is named, and --from finds the 32-bit ARM file.
+test_options_without_a_value() (
+    load
+    local option out
+    for option in --relay-servers --relay --pg-uri; do
+        out=$(bash -c 'installer="$1"; set -- "$2"; source "$installer"' _ "$SCRIPT_ROOT/install/neodesk.sh" "$option" 2>&1) && fail "$option without a value is taken"
+        case "$out" in *"ERROR: $option needs"*) ;; *) fail "$option without a value says: $out" ;; esac
+    done
+    FROM_DIR="$TEST_DIR/files" ARCH=armv7l
+    mkdir "$FROM_DIR"
+    printf '#!/bin/sh\n# upgrade-env --from FILE\necho neodesk-server 4.3.4\n' > "$FROM_DIR/neodesk-server-linux-armv7"
+    (cd "$FROM_DIR" && sha256sum neodesk-server-linux-armv7 > neodesk-server-linux-armv7.sha256)
+    out=$(obtain_server_binary 2>&1) || fail "--from on 32-bit ARM: $out"
+    rm -rf "$TEST_DIR"
+)
+
 # A fresh .env gives the server the admin password the console shows
 # (INIT_ADMIN_PASS): the server makes the first admin before the console
 # starts, and the console keeps an admin it did not make.
@@ -3892,6 +3908,7 @@ test_failed_rebuild_goes_back
 test_menu_goes_on_after_a_failure
 test_checks_take_the_given_ports
 test_enterprise_tls_keeps_the_client_api_on_http
+test_options_without_a_value
 test_fresh_env_admin_password
 test_database_url_only
 test_update_channel_in_env
