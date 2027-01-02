@@ -454,8 +454,11 @@ func clusterAlert(t *testing.T, env map[string]string, mark string, wait time.Du
 	t.Helper()
 	deadline := time.Now().Add(wait)
 	for {
-		lines := manager(t, env, "grep -F '"+mark+"' /var/ossec/logs/alerts/alerts.json || true")
-		for _, line := range strings.Split(lines, "\n") {
+		lines, err := alertLines(t.Context(), env["WAZUH_MANAGER_CONTAINER"], mark)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range lines {
 			var alert struct {
 				Rule struct {
 					ID int `json:"id,string"`

@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -34,6 +35,36 @@ func liveDocker(ctx context.Context, input []byte, args ...string) ([]byte, erro
 	cmd := exec.CommandContext(ctx, "docker", args...)
 	cmd.Stdin = bytes.NewReader(input)
 	return cmd.CombinedOutput()
+}
+
+// alertLines are the manager's alerts with text in them, a line of JSON each,
+// from alerts.json and from the files of the days. At midnight (UTC) the
+// manager starts a new alerts.json, and ten seconds later it packs the file of
+// the day before: what it wrote a moment ago is only in there then.
+func alertLines(ctx context.Context, container, text string) ([]string, error) {
+	out, err := liveDocker(ctx, nil, "exec", container, "/var/ossec/framework/python/bin/python3", "-c", `
+import glob, gzip, os, sys
+text, seen, logs = sys.argv[1].encode(), set(), "/var/ossec/logs/alerts/"
+days = {path.removesuffix(".gz") for path in glob.glob(logs + "*/*/ossec-alerts-*.json*") if path.endswith((".json", ".json.gz"))}
+for path in [logs + "alerts.json"] + sorted(days):
+    try:
+        file = open(path, "rb")
+    except FileNotFoundError:
+        if not os.path.exists(path + ".gz"):
+            continue
+        file = gzip.open(path + ".gz")
+    with file:
+        if os.fstat(file.fileno()).st_ino in seen:
+            continue  # alerts.json is a link to the day's file
+        seen.add(os.fstat(file.fileno()).st_ino)
+        for line in file:
+            if text in line:
+                sys.stdout.buffer.write(line.rstrip(b"\n") + b"\n")
+`, text)
+	if err != nil {
+		return nil, fmt.Errorf("read the manager's alerts: %w: %.300s", err, out)
+	}
+	return slices.Collect(strings.Lines(string(out))), nil
 }
 
 func liveManager(t *testing.T, env map[string]string) string {

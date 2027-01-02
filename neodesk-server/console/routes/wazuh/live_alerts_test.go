@@ -106,20 +106,19 @@ func TestLiveAlerts(t *testing.T) {
 	go func() { defer close(auditDone); deps.Integrations.RunAuditFeed(ctx, nil) }()
 	t.Cleanup(func() { stop(); <-done; <-workDone; <-auditDone })
 	adm := newAdmin(t, env)
-	// What alerts.json names before this run, and when it began: a stack
-	// used before keeps its alerts
+	// What the manager's alerts name before this run, and when it began: a
+	// stack used before keeps its alerts
 	identities := []string{"Wazuh rule 5763, level 10", "Wazuh: sshd"}
-	inAlertsJSON := func(id string) string {
-		out, err := liveDocker(t.Context(), nil, "exec", prefix+"-manager", "grep", "-c", "-F", id, "/var/ossec/logs/alerts/alerts.json")
-		n := strings.TrimSpace(string(out))
-		if err != nil && n != "0" {
-			t.Fatalf("read alerts.json: %v %s", err, out)
+	inAlerts := func(id string) int {
+		lines, err := alertLines(t.Context(), prefix+"-manager", id)
+		if err != nil {
+			t.Fatal(err)
 		}
-		return n
+		return len(lines)
 	}
-	before := map[string]string{}
+	before := map[string]int{}
 	for _, id := range identities {
-		before[id] = inAlertsJSON(id)
+		before[id] = inAlerts(id)
 	}
 	runStart := time.Now().UTC().Add(-time.Minute)
 
@@ -274,25 +273,23 @@ func TestLiveAlerts(t *testing.T) {
 	for deadline := time.Now().Add(2 * time.Minute); len(tagged()) == 0 && time.Now().Before(deadline); time.Sleep(3 * time.Second) {
 		poll()
 	}
-	// What the manager wrote for this address, a line per alert (the
-	// day's files too, across midnight)
+	// What the manager wrote for this address, a line per alert
 	managerWrote := func() (string, error) {
-		out, err := liveDocker(t.Context(), nil, "exec", prefix+"-manager", "/var/ossec/framework/python/bin/python3", "-c", `
-import glob, json, os, sys
-tag, seen = sys.argv[1], set()
-for path in ["/var/ossec/logs/alerts/alerts.json"] + sorted(glob.glob("/var/ossec/logs/alerts/*/*/ossec-alerts-*.json")):
-    if os.stat(path).st_ino in seen:
-        continue  # alerts.json is a link to the day's file
-    seen.add(os.stat(path).st_ino)
-    for line in open(path, errors="replace"):
-        if tag in line:
-            try:
-                a = json.loads(line)
-            except ValueError:
-                continue
-            print("rule", a.get("rule", {}).get("id"), "level", a.get("rule", {}).get("level"), "at", a.get("timestamp"), "in", path)
-`, `"`+tag+`"`)
-		return string(out), err
+		lines, err := alertLines(t.Context(), prefix+"-manager", `"`+tag+`"`)
+		var wrote strings.Builder
+		for _, line := range lines {
+			var alert struct {
+				Timestamp string `json:"timestamp"`
+				Rule      struct {
+					ID    string `json:"id"`
+					Level int    `json:"level"`
+				} `json:"rule"`
+			}
+			if json.Unmarshal([]byte(line), &alert) == nil {
+				fmt.Fprintf(&wrote, "rule %s level %d at %s\n", alert.Rule.ID, alert.Rule.Level, alert.Timestamp)
+			}
+		}
+		return wrote.String(), err
 	}
 	got := tagged()
 	if len(got) != 1 {
@@ -432,13 +429,13 @@ for path in ["/var/ossec/logs/alerts/alerts.json"] + sorted(glob.glob("/var/osse
 	if skipped["alert.raised"] != 1 || skipped["ticket.created"] != 1 || skipped["ticket_created audit entry"] != 1 {
 		t.Errorf("skipped deliveries %v, want the alert, the ticket and the ticket's audit entry once each", skipped)
 	}
-	// and neither reached the manager's alerts.json nor the indexer: the
+	// and neither reached the manager's alerts nor the indexer: the
 	// alert's message names "Wazuh rule 5763, level 10", the ticket's
 	// title starts "Wazuh: "
 	time.Sleep(10 * time.Second)
 	for _, id := range identities {
-		if n := inAlertsJSON(id); n != before[id] {
-			t.Errorf("alerts.json names %q %s times, %s before this run", id, n, before[id])
+		if n := inAlerts(id); n != before[id] {
+			t.Errorf("the manager's alerts name %q %d times, %d before this run", id, n, before[id])
 		}
 	}
 	var should []any

@@ -316,7 +316,7 @@ func reset(t *testing.T, env map[string]string, adm *admin) {
 
 // alerted sends a NeoDesk event to the manager through its API, as
 // NeoDesk's API delivery does, and answers the rule of the alert
-// analysisd wrote for it to alerts.json (0 when none came within 45 s).
+// analysisd wrote for it (0 when none came within 45 s).
 // It proves what analysisd runs, not what is on disk.
 func alerted(t *testing.T, env map[string]string, adm *admin) int {
 	t.Helper()
@@ -336,8 +336,11 @@ func alerted(t *testing.T, env map[string]string, adm *admin) int {
 	}
 	deadline := time.Now().Add(45 * time.Second)
 	for {
-		out := manager(t, env, "grep -h '"+mark+"' /var/ossec/logs/alerts/alerts.json || true")
-		for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+		lines, err := alertLines(t.Context(), env["WAZUH_MANAGER_CONTAINER"], mark)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range lines {
 			var alert struct {
 				Rule struct {
 					ID string `json:"id"`
