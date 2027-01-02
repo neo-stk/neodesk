@@ -10,7 +10,6 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
@@ -19,9 +18,8 @@
 	import { confirmDiscard } from './discard.ts';
 	import { warnOnLeave } from '#lib/ui/form.svelte.ts';
 	import { anyDirty, mayLeave } from '#lib/settings/dirty.ts';
-	import { clearAllReveals, findTarget, highlight, onControlChange, whenPresent } from './reveal.ts';
-	import { REVEAL_EVENT } from './reveal-event.ts';
-	import { decodeHash } from './tabs.ts';
+	import { followHash } from './follow.svelte.ts';
+	import { clearAllReveals, onControlChange } from './reveal.ts';
 
 	interface Props {
 		title: string;
@@ -53,42 +51,8 @@
 
 	/* ── #<id>: scroll to the setting and mark it ── */
 
-	let following: AbortController | null = null;
-
-	async function followHash(hash: string): Promise<void> {
-		following?.abort();
-		following = null;
-		if (!hash || hash === '#') return;
-		const ctrl = new AbortController();
-		following = ctrl;
-		// The forms draw parts of themselves when their data arrives
-		const target = await whenPresent(decodeHash(hash), ctrl.signal);
-		if (!target || ctrl.signal.aborted) return;
-		await tick();
-		highlight(target);
-	}
-
-	$effect(() => {
-		const hash = page.url.hash;
-		if (!allowed) return;
-		untrack(() => void followHash(hash));
-	});
-
-	$effect(() => () => {
-		following?.abort();
-		clearAllReveals();
-	});
-
-	// The search in the top bar found a setting this address shows already
-	$effect(() => {
-		const again = (e: Event) => {
-			const target = (e as CustomEvent<unknown>).detail;
-			const el = typeof target === 'string' ? findTarget(target) : null;
-			if (el) highlight(el);
-		};
-		window.addEventListener(REVEAL_EVENT, again);
-		return () => window.removeEventListener(REVEAL_EVENT, again);
-	});
+	followHash(() => (allowed ? page.url.hash : null));
+	$effect(() => () => clearAllReveals());
 
 	// A switch that changes ends the "shown for the search" state of what it controls
 	$effect(() => {

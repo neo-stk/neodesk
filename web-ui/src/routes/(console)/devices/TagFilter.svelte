@@ -13,6 +13,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { openPopup } from '#lib/ui/popups.svelte.ts';
+	import { closeOnLeave } from '#lib/util/popup-close.ts';
 	import { ICONS } from '#lib/util/icons.ts';
 
 	interface Props {
@@ -60,31 +61,7 @@
 		onchange(on ? [...selected.filter((s) => s !== tag), tag] : selected.filter((s) => s !== tag));
 	}
 
-	$effect(() => {
-		if (!open) return;
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== 'Escape') return;
-			e.preventDefault();
-			close(true);
-		};
-		const onDown = (e: PointerEvent) => {
-			if (anchor && e.target instanceof Node && !anchor.contains(e.target)) close();
-		};
-		// A click on a checkbox's text focuses the nearest focusable ancestor (the
-		// page's main, tabindex -1), not the checkbox: that is not focus leaving
-		const onFocus = (e: FocusEvent) => {
-			const to = e.target;
-			if (anchor && to instanceof Node && !anchor.contains(to) && !to.contains(anchor)) close();
-		};
-		document.addEventListener('keydown', onKey);
-		document.addEventListener('pointerdown', onDown, true);
-		document.addEventListener('focusin', onFocus);
-		return () => {
-			document.removeEventListener('keydown', onKey);
-			document.removeEventListener('pointerdown', onDown, true);
-			document.removeEventListener('focusin', onFocus);
-		};
-	});
+	$effect(() => (open ? closeOnLeave(() => anchor, close) : undefined));
 
 	$effect(() => () => release?.());
 </script>
