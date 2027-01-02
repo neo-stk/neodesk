@@ -699,7 +699,7 @@ func (s *Service) buildTimeout() time.Duration {
 // setting's text: at least a minute, and an hour when the setting is
 // empty or no number.
 func buildTimeoutOf(raw string) time.Duration {
-	ms, ok := jsParseInt(raw)
+	ms, ok := httpx.ParseJSInt64(raw)
 	if !ok {
 		return time.Hour
 	}
@@ -707,29 +707,6 @@ func buildTimeoutOf(raw string) time.Duration {
 		ms = 60000
 	}
 	return time.Duration(ms) * time.Millisecond
-}
-
-// jsParseInt is parseInt(text, 10) for the cases a setting meets.
-func jsParseInt(text string) (int64, bool) {
-	t := strings.TrimLeftFunc(text, httpx.IsJSSpace)
-	sign := int64(1)
-	if strings.HasPrefix(t, "-") || strings.HasPrefix(t, "+") {
-		if t[0] == '-' {
-			sign = -1
-		}
-		t = t[1:]
-	}
-	n, digits := int64(0), 0
-	for digits < len(t) && t[digits] >= '0' && t[digits] <= '9' {
-		if n < 1<<53 {
-			n = n*10 + int64(t[digits]-'0')
-		}
-		digits++
-	}
-	if digits == 0 {
-		return 0, false
-	}
-	return sign * n, true
 }
 
 // BuildResult is where a provider left its output.

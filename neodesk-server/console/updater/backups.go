@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 )
@@ -260,38 +262,15 @@ func (s *Service) PruneBackups(keep int) Pruned {
 func (s *Service) retention(ctx context.Context) int {
 	if s.opts.Setting != nil {
 		if value, found, err := s.opts.Setting(ctx, "backup_retention_count"); err == nil && found && value != "" {
-			if n, ok := parseLeadingInt(value); ok && n > 0 {
-				return n
-			}
-			return 0
+			return keptBackups(value)
 		}
 	}
-	if n, ok := parseLeadingInt(s.getenv("BACKUP_RETENTION_COUNT")); ok && n > 0 {
-		return n
-	}
-	return 0
+	return keptBackups(s.getenv("BACKUP_RETENTION_COUNT"))
 }
 
-// parseLeadingInt is parseInt(text, 10) for the values it can give a
-// whole number for.
-func parseLeadingInt(text string) (int, bool) {
-	text = strings.TrimLeft(text, " \t\n\r\v\f")
-	end := 0
-	if end < len(text) && (text[end] == '-' || text[end] == '+') {
-		end++
-	}
-	digits := end
-	for end < len(text) && text[end] >= '0' && text[end] <= '9' {
-		end++
-	}
-	if end == digits {
-		return 0, false
-	}
-	n, err := strconv.Atoi(text[:end])
-	if err != nil {
-		return 0, false
-	}
-	return n, true
+func keptBackups(text string) int {
+	n, _ := httpx.ParseJSInt64(text)
+	return int(max(0, min(n, math.MaxInt)))
 }
 
 // createBackup writes the backup of an install: the running binary and,

@@ -4,9 +4,9 @@ import (
 	"errors"
 	"math"
 	"net/http"
-	"strconv"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 )
 
@@ -25,24 +25,8 @@ type profileID struct {
 // character. ok is false where JavaScript has no finite number and for an
 // id beyond 32 bits, which no profile has.
 func parseProfileID(r *http.Request) (profileID, bool) {
-	s := branding.Trim(r.PathValue("id"))
-	sign := ""
-	if s != "" && (s[0] == '+' || s[0] == '-') {
-		if s[0] == '-' {
-			sign = "-"
-		}
-		s = s[1:]
-	}
-	end := 0
-	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
-		end++
-	}
-	if end == 0 {
-		return profileID{}, false
-	}
-	// digits only: the one error is a number too large, which is +-Inf
-	n, _ := strconv.ParseFloat(sign+s[:end], 64)
-	if n > math.MaxInt32 || n < math.MinInt32 {
+	n, ok := httpx.ParseJSInt(r.PathValue("id"))
+	if !ok || n > math.MaxInt32 || n < math.MinInt32 {
 		return profileID{}, false
 	}
 	text, _ := branding.ToString(n)

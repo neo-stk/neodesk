@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -184,11 +185,12 @@ func (d Disk) short() bool { return d.Sufficient != nil && !*d.Sufficient }
 // there with roomReserve on top, and at least max(64 MB,
 // UPDATE_MIN_FREE_MB or 512 MB, decimal: 1 MB is 1,000,000 bytes).
 func (s *Service) disk(path string, files int64) Disk {
-	mb := 512
-	if n, ok := parseLeadingInt(s.getenv("UPDATE_MIN_FREE_MB")); ok && n != 0 {
+	const megabyte = 1_000_000
+	mb := int64(512)
+	if n, _ := httpx.ParseJSInt64(s.getenv("UPDATE_MIN_FREE_MB")); n != 0 {
 		mb = n
 	}
-	minimum := max(int64(64_000_000), int64(mb)*1_000_000, files+roomReserve)
+	minimum := max(64*megabyte, min(mb, math.MaxInt64/megabyte)*megabyte, files+roomReserve)
 	d := Disk{MinimumFreeBytes: minimum, Path: path}
 	free, err := s.opts.FreeSpace(path)
 	if err != nil {

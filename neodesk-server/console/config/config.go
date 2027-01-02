@@ -393,42 +393,17 @@ func load(getenv func(string) string, p probe) (*Config, error) {
 	cfg.GeneratorEmbedded = strings.ToLower(strings.TrimSpace(cmp.Or(getenv("NEODESK_CLIENT_GENERATOR_MODE"), "download"))) == "embedded"
 	cfg.CompanionBuildWorker = envvar.SwitchOr(getenv("AGENT_BUILD_WORKER"), true)
 	cfg.CompanionBuildPoll = timerDelay(cmp.Or(getenv("AGENT_BUILD_POLL_MS"), "5000"))
-	if ms, ok := parseInt(cmp.Or(getenv("AGENT_BUILD_COOLDOWN_MS"), "1000")); ok && ms > 0 {
+	if ms, ok := httpx.ParseJSInt64(cmp.Or(getenv("AGENT_BUILD_COOLDOWN_MS"), "1000")); ok && ms > 0 {
 		cfg.CompanionBuildCooldown = time.Duration(ms) * time.Millisecond
 	}
 	cfg.CompanionArtifactDir = cmp.Or(getenv("AGENT_ARTIFACT_DIR"), filepath.Join(cfg.DataDir, "agent-builds"))
 	return cfg, nil
 }
 
-// parseInt is parseInt(s, 10): ok is false where it gives NaN.
-func parseInt(s string) (int64, bool) {
-	s = strings.TrimLeft(s, " \t\n\v\f\r")
-	negative := false
-	if s != "" && (s[0] == '+' || s[0] == '-') {
-		negative = s[0] == '-'
-		s = s[1:]
-	}
-	var n int64
-	digits := 0
-	for digits < len(s) && s[digits] >= '0' && s[digits] <= '9' {
-		if n < 1<<53 {
-			n = n*10 + int64(s[digits]-'0')
-		}
-		digits++
-	}
-	if digits == 0 {
-		return 0, false
-	}
-	if negative {
-		n = -n
-	}
-	return n, true
-}
-
 // timerDelay is the delay setInterval made of parseInt(s, 10): one
 // millisecond for no number, zero, a negative one or one beyond 2^31-1.
 func timerDelay(s string) time.Duration {
-	ms, ok := parseInt(s)
+	ms, ok := httpx.ParseJSInt64(s)
 	if !ok || ms < 1 || ms > 1<<31-1 {
 		return time.Millisecond
 	}
@@ -556,31 +531,11 @@ func keysPath(getenv func(string) string, p probe, docker bool) string {
 // are read up to the first other character, and a value that is not a
 // number or is zero gives the fallback.
 func parseIntOr(s string, fallback int) int {
-	s = strings.TrimLeft(s, " \t\n\v\f\r")
-	negative := false
-	if s != "" && (s[0] == '+' || s[0] == '-') {
-		negative = s[0] == '-'
-		s = s[1:]
-	}
-	// Digits past 2^53 change nothing, as in a JavaScript number; the
-	// result is held to what an int holds on this platform
-	const ceiling = int64(1) << 53
-	var n int64
-	digits := 0
-	for digits < len(s) && s[digits] >= '0' && s[digits] <= '9' {
-		if n < ceiling {
-			n = n*10 + int64(s[digits]-'0')
-		}
-		digits++
-	}
-	if digits == 0 || n == 0 {
+	n, ok := httpx.ParseJSInt64(s)
+	if !ok || n == 0 {
 		return fallback
 	}
-	n = min(n, int64(math.MaxInt))
-	if negative {
-		return -int(n)
-	}
-	return int(n)
+	return int(max(math.MinInt, min(n, math.MaxInt)))
 }
 
 // apiURLPort is the port of an API address as the old console read it:

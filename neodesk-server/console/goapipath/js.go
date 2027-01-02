@@ -3,7 +3,6 @@ package goapipath
 import (
 	"math"
 	"math/big"
-	"strconv"
 	"strings"
 	"unicode/utf16"
 
@@ -16,49 +15,29 @@ import (
 // a digit there is NaN. A number with more digits than a float64 holds is
 // rounded like every JavaScript number, and one beyond its range is
 // infinite.
-func ParseInt(text string) float64 { return parseInt(text, true) }
-
-// parseInt is parseInt(text) when hex is true and parseInt(text, 10)
-// otherwise, which reads "0x10" as 0.
-func parseInt(text string, hex bool) float64 {
+func ParseInt(text string) float64 {
 	s := strings.TrimLeftFunc(text, httpx.IsJSSpace)
-	negative := false
-	if s != "" && (s[0] == '+' || s[0] == '-') {
-		negative = s[0] == '-'
+	negative := strings.HasPrefix(s, "-")
+	if negative || strings.HasPrefix(s, "+") {
 		s = s[1:]
 	}
-	base := 10
-	if hex && len(s) >= 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X') {
-		base, s = 16, s[2:]
+	if len(s) < 2 || s[0] != '0' || (s[1] != 'x' && s[1] != 'X') {
+		value, _ := httpx.ParseJSInt(text)
+		return value
 	}
-	end := 0
-	for end < len(s) && isDigit(s[end], base) {
+	end := 2
+	for end < len(s) && httpx.IsHex(s[end]) {
 		end++
 	}
-	if end == 0 {
+	whole, ok := new(big.Int).SetString(s[2:end], 16)
+	if !ok {
 		return math.NaN()
 	}
-	var value float64
-	if base == 10 {
-		value, _ = strconv.ParseFloat(s[:end], 64)
-	} else {
-		whole, _ := new(big.Int).SetString(s[:end], base)
-		value, _ = new(big.Float).SetInt(whole).Float64()
-	}
+	value, _ := new(big.Float).SetInt(whole).Float64()
 	if negative {
 		value = -value
 	}
 	return value
-}
-
-func isDigit(c byte, base int) bool {
-	switch {
-	case c >= '0' && c <= '9':
-		return true
-	case base == 16:
-		return c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
-	}
-	return false
 }
 
 // Slice is text.slice(0, n): the first n UTF-16 code units of text. A

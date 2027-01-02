@@ -18,8 +18,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
 // Env is what a command uses besides files: its streams, the environment,
@@ -145,29 +143,4 @@ func unescapeLikeJS(s string) string {
 		b.WriteByte(c)
 	}
 	return b.String()
-}
-
-// parseIntPrefix is parseInt(s, 10): ok is false where it gives NaN.
-func parseIntPrefix(s string) (int64, bool) {
-	s = strings.TrimLeftFunc(s, jsbind.IsSpace)
-	negative := false
-	if s != "" && (s[0] == '+' || s[0] == '-') {
-		negative = s[0] == '-'
-		s = s[1:]
-	}
-	var n int64
-	digits := 0
-	for digits < len(s) && s[digits] >= '0' && s[digits] <= '9' {
-		if n < 1<<53 {
-			n = n*10 + int64(s[digits]-'0')
-		}
-		digits++
-	}
-	if digits == 0 {
-		return 0, false
-	}
-	if negative {
-		n = -n
-	}
-	return n, true
 }

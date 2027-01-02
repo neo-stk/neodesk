@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"regexp"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/backup"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
@@ -313,43 +313,15 @@ func (h *handlers) deleteBackup(w http.ResponseWriter, r *http.Request) {
 // pruneBackups answers POST /api/settings/updates/backups/prune with the
 // body {keep}: the keep newest backups stay.
 func (h *handlers) pruneBackups(w http.ResponseWriter, r *http.Request) {
-	keep, ok := parseInt(jsbind.Of(kit.Body(r).Get("keep")))
-	if !ok || keep <= 0 {
+	n, _ := httpx.ParseJSInt64(jsbind.Of(kit.Body(r).Get("keep")).ToString())
+	if n <= 0 {
 		send(w, r, http.StatusBadRequest, failure{Error: "keep must be a positive integer"})
 		return
 	}
+	keep := int(min(n, math.MaxInt))
 	result := h.d.Updater.PruneBackups(keep)
 	if len(result.Deleted) > 0 {
 		_ = h.d.LogAction(r, "backup_pruned", fmt.Sprintf("Manual prune: kept %d, deleted %d backup(s)", keep, len(result.Deleted)))
 	}
 	send(w, r, http.StatusOK, answer{Success: true, Data: result})
-}
-
-// parseInt is parseInt(value, 10): the whole number at the start of
-// String(value) after white space, false when there is none. Numbers too
-// large for an int are refused.
-func parseInt(value jsbind.Value) (int, bool) {
-	if value.IsUndefined() {
-		return 0, false
-	}
-	text := strings.TrimLeftFunc(value.ToString(), jsbind.IsSpace)
-	end := 0
-	if end < len(text) && (text[end] == '+' || text[end] == '-') {
-		end++
-	}
-	start := end
-	for end < len(text) && text[end] >= '0' && text[end] <= '9' {
-		end++
-	}
-	if end == start {
-		return 0, false
-	}
-	n, err := strconv.Atoi(text[:end])
-	if err != nil {
-		if text[0] == '-' {
-			return 0, true
-		}
-		return int(^uint(0) >> 1), true
-	}
-	return n, true
 }
