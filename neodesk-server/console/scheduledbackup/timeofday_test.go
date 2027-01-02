@@ -16,7 +16,7 @@ import (
 func newClockedService(t *testing.T, loc *time.Location) (*Service, *fakeBackups, *clock) {
 	t.Helper()
 	s, fb, clk, _ := newTestService(t)
-	s.o.Location = loc
+	t.Cleanup(serverzone.Swap(loc))
 	return s, fb, clk
 }
 
