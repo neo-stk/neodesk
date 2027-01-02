@@ -195,25 +195,11 @@ func Ensure(ctx context.Context, db *store.DB) error {
 		{"ticketsync_connections", "poll_cursor", "TEXT NOT NULL DEFAULT ''"},
 		{"ticketsync_links", "remote_gone", "INTEGER NOT NULL DEFAULT 0"},
 	} {
-		if err := addColumn(ctx, db, c[0], c[1], c[2]); err != nil {
+		if err := store.AddColumn(ctx, db, c[0], c[1], c[2]); err != nil {
 			return fmt.Errorf("ticket sync: %w", err)
 		}
 	}
 	return nil
-}
-
-// addColumn adds a column to a table that a development version made.
-func addColumn(ctx context.Context, db *store.DB, table, column, def string) error {
-	if db.IsPostgres() {
-		_, err := db.Exec(ctx, `ALTER TABLE `+table+` ADD COLUMN IF NOT EXISTS `+column+` `+def)
-		return err
-	}
-	var n int
-	if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM pragma_table_info('`+table+`') WHERE name = ?`, column).Scan(&n); err != nil || n > 0 {
-		return err
-	}
-	_, err := db.Exec(ctx, `ALTER TABLE `+table+` ADD COLUMN `+column+` `+def)
-	return err
 }
 
 // ErrNotFound reports a connection or link that does not exist.

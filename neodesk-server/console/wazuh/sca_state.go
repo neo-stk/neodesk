@@ -348,7 +348,7 @@ func ensureStateSchedule(ctx context.Context, db *store.DB) error {
 		{"wazuh_syncs", "last_error", "TEXT NOT NULL DEFAULT ''"},
 		{"wazuh_syncs", "last_error_ms", "BIGINT NOT NULL DEFAULT 0"},
 	} {
-		if err := ensureColumn(ctx, db, col.table, col.name, col.def); err != nil {
+		if err := store.AddColumn(ctx, db, col.table, col.name, col.def); err != nil {
 			return err
 		}
 	}

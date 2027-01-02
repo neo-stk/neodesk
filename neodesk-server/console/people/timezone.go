@@ -51,20 +51,8 @@ func Ensure(ctx context.Context, db *store.DB) error {
 		}
 	}
 	for _, c := range profileColumns {
-		if db.IsPostgres() {
-			if _, err := db.Exec(ctx, `ALTER TABLE account_profile ADD COLUMN IF NOT EXISTS `+c.name+` `+c.def); err != nil {
-				return fmt.Errorf("account profile: add %s: %w", c.name, err)
-			}
-			continue
-		}
-		var n int
-		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM pragma_table_info('account_profile') WHERE name = ?`, c.name).Scan(&n); err != nil {
-			return fmt.Errorf("account profile: read columns: %w", err)
-		}
-		if n == 0 {
-			if _, err := db.Exec(ctx, `ALTER TABLE account_profile ADD COLUMN `+c.name+` `+c.def); err != nil {
-				return fmt.Errorf("account profile: add %s: %w", c.name, err)
-			}
+		if err := store.AddColumn(ctx, db, "account_profile", c.name, c.def); err != nil {
+			return fmt.Errorf("account profile: %w", err)
 		}
 	}
 	return nil

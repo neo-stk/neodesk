@@ -11,10 +11,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/jackc/pgx/v5/pgconn"
-	"modernc.org/sqlite"
-	sqlite3 "modernc.org/sqlite/lib"
-
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -241,18 +237,9 @@ func deleteBrandingProfile(ctx context.Context, q store.Querier, id int64) error
 }
 
 // uniqueNameError is ErrProfileNameTaken for a write of a profile that
-// another profile's name refused (the unique constraint: PostgreSQL's code
-// 23505, SQLite's constraint code), and err otherwise.
+// another profile's name refused, and err otherwise.
 func uniqueNameError(err error) error {
-	if err == nil {
-		return nil
-	}
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-		return ErrProfileNameTaken
-	}
-	var sqliteErr *sqlite.Error
-	if errors.As(err, &sqliteErr) && sqliteErr.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE {
+	if store.IsUniqueViolation(err) {
 		return ErrProfileNameTaken
 	}
 	return err
