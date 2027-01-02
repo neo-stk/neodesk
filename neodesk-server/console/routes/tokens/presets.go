@@ -47,11 +47,11 @@ func (h *handlers) presetsOf(r *http.Request) (map[string]any, bool, error) {
 }
 
 // plain is a value of goapi.Parse as encoding/json gives it, which
-// Field.Parse reads.
+// Field.Parse reads. An object fits no field, so its members don't matter.
 func plain(v any) any {
 	switch t := v.(type) {
 	case *goapi.Object:
-		return nil
+		return map[string]any{}
 	case []any:
 		out := make([]any, len(t))
 		for i, el := range t {

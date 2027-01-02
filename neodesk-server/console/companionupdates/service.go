@@ -229,7 +229,7 @@ func (s *Service) note(ctx context.Context, q Query) {
 	if q.DeviceID == "" {
 		return
 	}
-	seen := Seen{Kind: q.Kind, Version: truncate(q.Version, 64), Bundle: truncate(q.Bundle, 128), At: httpx.TimeOf(s.opts.Now().UTC())}
+	seen := Seen{Kind: q.Kind, Version: httpx.CutBytes(q.Version, 64), Bundle: httpx.CutBytes(q.Bundle, 128), At: httpx.TimeOf(s.opts.Now().UTC())}
 	s.mu.Lock()
 	if prev, ok := s.seen[q.DeviceID]; !ok || !prev.At.After(seen.At.Time) {
 		s.seen[q.DeviceID] = seen
@@ -270,15 +270,8 @@ func (s *Service) upsertSeen(ctx context.Context, deviceID string, seen Seen) er
 			bundle = excluded.bundle,
 			seen_at = excluded.seen_at
 		WHERE excluded.seen_at >= companion_seen.seen_at`,
-		deviceID, seen.Kind, truncate(seen.Version, 64), truncate(seen.Bundle, 128), seen.At.UTC().UnixMilli())
+		deviceID, seen.Kind, httpx.CutBytes(seen.Version, 64), httpx.CutBytes(seen.Bundle, 128), seen.At.UTC().UnixMilli())
 	return err
-}
-
-func truncate(text string, n int) string {
-	if len(text) > n {
-		return text[:n]
-	}
-	return text
 }
 
 // RecentBundle reports whether a Companion of the profile sent a heartbeat

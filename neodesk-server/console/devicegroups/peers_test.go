@@ -285,3 +285,15 @@ func TestADeviceThatNeverConnectsGoesOffline(t *testing.T) {
 		}
 	})
 }
+
+// A device whose info is the JSON text null is listed like one without.
+func TestADeviceWithNullInfoIsListed(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		null := db.Pick(`'null'`, `'"null"'`)
+		exec(t, db, `INSERT INTO peer (id, info) VALUES ('dev-null', `+null+`), ('dev-ok', '{"hostname":"ok"}')`)
+		peers, err := newService(t, db).AllPeers(context.Background())
+		if err != nil || len(peers) != 2 || peers[1].Get("hostname") != "ok" {
+			t.Errorf("%d devices, %v", len(peers), err)
+		}
+	})
+}

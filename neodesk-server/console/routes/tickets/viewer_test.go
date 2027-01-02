@@ -3,6 +3,7 @@ package tickets
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"strconv"
 	"strings"
 	"testing"
@@ -224,4 +225,47 @@ func contains(s string, parts ...string) bool {
 		}
 	}
 	return true
+}
+
+// The bell shows an account the newest tickets and replies it may read,
+// also below many newer ones of others.
+func TestTheBellLooksPastTicketsOfOthers(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		g := newGroup(t, db)
+		withUsers(t, db)
+		ctx := context.Background()
+		exec := func(q string, args ...any) {
+			t.Helper()
+			if _, err := db.Exec(ctx, q, args...); err != nil {
+				t.Fatalf("%s: %v", q, err)
+			}
+		}
+		exec(`INSERT INTO settings (key, value) VALUES ('device_scope_default', 'restricted')`)
+		exec(`INSERT INTO user_peer_grants (user_id, peer_id) VALUES (5, 'A'), (6, 'A')`)
+		for id := 1; id <= maxNotices+2; id++ {
+			device, assignee, day := "C", any(nil), "2026-12-02"
+			if id == 1 {
+				device, assignee, day = "A", "e2e_viewer", "2026-12-01"
+			}
+			exec(`INSERT INTO tickets (id, title, device_id, created_by, assigned_to, source, status, priority, created_at)
+				VALUES (?, 'T', ?, 'device', ?, 'device', 'open', 'medium', ?)`, id, device, assignee, day+" 10:00:00")
+			exec(`INSERT INTO ticket_comments (id, ticket_id, author, body, from_kind, created_at) VALUES (?, ?, 'x', 'b', 'device', ?)`, id, id, day+" 11:00:00")
+		}
+		g.router.Get("/bell/now", func(w http.ResponseWriter, r *http.Request) {
+			list, err := Notices(r, g.h.d)
+			if err != nil {
+				t.Error(err)
+			}
+			var ids []string
+			for _, n := range list {
+				ids = append(ids, n.ID)
+			}
+			_, _ = w.Write([]byte(strings.Join(ids, " ")))
+		})
+		g.want(g.do("viewer", "GET", "/api/tickets/bell/now", ""), 200, "ticket:1 ticket_reply:1")
+		g.want(g.do("operator", "GET", "/api/tickets/bell/now", ""), 200, "ticket:1 ticket_reply:1")
+		if got := strings.Fields(g.do("admin", "GET", "/api/tickets/bell/now", "").Body.String()); len(got) != 2*maxNotices {
+			t.Errorf("an admin gets %d notices, want %d", len(got), 2*maxNotices)
+		}
+	})
 }

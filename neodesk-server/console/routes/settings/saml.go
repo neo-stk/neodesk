@@ -331,6 +331,7 @@ func (f metadataFetcher) get(ctx context.Context, href, address string) (*http.R
 				return dial(ctx, network, net.JoinHostPort(address, port))
 			},
 			TLSHandshakeTimeout: 5 * time.Second,
+			DisableKeepAlives:   true,
 		},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}

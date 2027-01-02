@@ -712,3 +712,32 @@ func TestADevicesFilesAreCappedInBytes(t *testing.T) {
 		t.Errorf("after the files were removed: %v", err)
 	}
 }
+
+// What a chunk that failed part way left in the file is gone once the
+// chunk comes again, and a file that starts over counts from its start.
+func TestAChunkThatComesAgain(t *testing.T) {
+	s, _ := newService(t)
+	record, err := s.CreateTransfer(Params{Filename: "note.txt", Size: float64(8), DeviceID: "d"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	send := func(index float64, data string) *ChunkProgress {
+		t.Helper()
+		p, err := s.ReceiveChunk(record.ID, index, base64.StdEncoding.EncodeToString([]byte(data)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	send(0, "wrong")
+	send(0, "hello")
+	path := s.GetTransfer(record.ID).TempPath
+	if err := os.WriteFile(path, []byte("helloab"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	last := send(1, "abc")
+	got, err := os.ReadFile(path)
+	if err != nil || string(got) != "helloabc" || last.Status != StatusCompleted || last.ChunksReceived != 2 {
+		t.Errorf("the file holds %q, %+v, %v", got, last, err)
+	}
+}

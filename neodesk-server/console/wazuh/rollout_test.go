@@ -1088,3 +1088,28 @@ func mustDevice(t *testing.T, b *rolloutBench, id string) device {
 	}
 	return d
 }
+
+// A rollout whose device group or organization was deleted is switched off
+// with enabled alone; any other change still names what is missing.
+func TestRolloutOfADeletedGroupIsSwitchedOff(t *testing.T) {
+	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		b := newRolloutBench(t, db, 1)
+		ctx := t.Context()
+		gid, err := db.Insert(ctx, `INSERT INTO device_groups (guid, name) VALUES ('g1', 'Servers')`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.on(RolloutInput{Scope: new(RolloutScopeGroup), ScopeGroupID: new(gid)})
+		b.exec(`DELETE FROM device_groups WHERE id = ?`, gid)
+		if _, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{RemoveOnDelete: new(true)}, "admin"); err == nil {
+			t.Error("a running rollout of a deleted group took a change")
+		}
+		r, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{Enabled: new(false)}, "admin")
+		if err != nil || r.State != RolloutOff {
+			t.Fatalf("switched off: %+v, %v", r, err)
+		}
+		if _, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{Enabled: new(true)}, "admin"); err == nil {
+			t.Error("switched on for a deleted group")
+		}
+	})
+}

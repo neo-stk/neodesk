@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -355,6 +356,8 @@ func TestConversationsWhileDevicesCanNotBeLookedUp(t *testing.T) {
 			}
 			return devices(ctx)
 		}
+		var logged []string
+		scope.Failed = logFailed(func(args ...any) { logged = append(logged, fmt.Sprint(args...)) })
 		hub := NewHub(HubOptions{Scope: scope})
 		anna, admin := scopeAccounts["anna"], scopeAccounts["admin"]
 		m := &member{user: &anna}
@@ -363,6 +366,9 @@ func TestConversationsWhileDevicesCanNotBeLookedUp(t *testing.T) {
 		}
 		if !hub.sees(ctx, &member{user: &admin}, "dev2") {
 			t.Error("an account without a limit doesn't see the device")
+		}
+		if len(logged) != 1 || !strings.Contains(logged[0], "unavailable") {
+			t.Errorf("the failed checks logged %q, want one line", logged)
 		}
 		down = false
 		if !hub.sees(ctx, m, "dev1") || hub.sees(ctx, m, "dev2") {

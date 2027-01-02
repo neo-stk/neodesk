@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"time"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/access"
 	"github.com/neo-stk/neodesk/neodesk-server/console/chatstore"
@@ -10,6 +11,7 @@ import (
 	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 	"github.com/neo-stk/neodesk/neodesk-server/console/session"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/failures"
 )
 
 // Scope is the device scope of the device routes as the chat applies it.
@@ -29,6 +31,29 @@ type Scope struct {
 	// Of is the account's scope over a list of devices, nil without a
 	// limit (devicegroups.Service.DeviceScopeForUser).
 	Of func(ctx context.Context, user *session.User, devices []*goapi.Object) (*access.DeviceScope, error)
+	// Failed is told of each check that could not be made, whose answer is
+	// no; nil: nobody is.
+	Failed func(err error)
+}
+
+// failed tells Failed of a check that could not be made. One that broke
+// off because its request or socket ended is none.
+func (s Scope) failed(ctx context.Context, err error) {
+	if err != nil && s.Failed != nil && ctx.Err() == nil {
+		s.Failed(err)
+	}
+}
+
+// logFailed is Scope.Failed: it logs an error the first time and then once
+// an hour. Checks that work in between say nothing, as the next account's
+// or device's may fail again.
+func logFailed(warn func(args ...any)) func(err error) {
+	var failed failures.Log
+	return func(err error) {
+		if line := failed.Note(err, time.Now()); line != "" {
+			warn("[Chat] Whether an account sees a device could not be checked, its conversation stays hidden:", line)
+		}
+	}
 }
 
 // ScopeOf is the scope of the device routes, from the console's device
@@ -39,7 +64,8 @@ func ScopeOf(d *kit.Deps) Scope {
 		Devices: func(ctx context.Context) ([]*goapi.Object, error) {
 			return d.Backend.ListDevices(ctx, goapi.DeviceFilters{IncludeDeleted: true})
 		},
-		Of: d.DeviceGroups.DeviceScopeForUser,
+		Of:     d.DeviceGroups.DeviceScopeForUser,
+		Failed: logFailed(d.Log.Warn),
 	}
 }
 
@@ -80,10 +106,13 @@ func (s Scope) reaches(ctx context.Context, user *session.User, device *goapi.Ob
 }
 
 // sees reports whether the account sees the device of the id. The error is
-// that of a check that could not be made; the answer is no then.
+// that of a check that could not be made, which Failed was told of; the
+// answer is no then.
 func (s Scope) sees(ctx context.Context, user *session.User, id string) (bool, error) {
 	device, err := s.device(ctx, id)
-	return s.reaches(ctx, user, device, err)
+	seen, err := s.reaches(ctx, user, device, err)
+	s.failed(ctx, err)
+	return seen, err
 }
 
 // room reports whether the account may open the room of id: it is a
@@ -94,9 +123,11 @@ func (s Scope) room(ctx context.Context, user *session.User, id string) bool {
 	}
 	device, err := s.Device(ctx, id)
 	if err != nil || device == nil {
+		s.failed(ctx, err)
 		return false
 	}
-	seen, _ := s.reaches(ctx, user, device, nil)
+	seen, err := s.reaches(ctx, user, device, nil)
+	s.failed(ctx, err)
 	return seen
 }
 
@@ -110,6 +141,7 @@ func (s Scope) unlimited(ctx context.Context, user *session.User) bool {
 		return false
 	}
 	scope, err := s.Of(ctx, user, nil)
+	s.failed(ctx, err)
 	return err == nil && scope == nil
 }
 
@@ -138,10 +170,12 @@ func (s Scope) viewOf(ctx context.Context, user *session.User) *view {
 	}
 	devices, err := s.Devices(ctx)
 	if err != nil {
+		s.failed(ctx, err)
 		return &view{blind: true}
 	}
 	scope, err := s.Of(ctx, user, devices)
 	if err != nil {
+		s.failed(ctx, err)
 		return &view{blind: true}
 	}
 	known := make(map[string]bool, len(devices))

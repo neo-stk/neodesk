@@ -512,16 +512,9 @@ func (s *Service) checkGroups(ctx context.Context, c *Connection, known, groups 
 	return nil
 }
 
-func (s *Service) applyRolloutInput(ctx context.Context, q store.Querier, c *Connection, r *Rollout, in RolloutInput) error {
-	if in.Scope != nil {
-		r.Scope = *in.Scope
-	}
-	if in.ScopeOrgID != nil {
-		r.ScopeOrgID = strings.TrimSpace(*in.ScopeOrgID)
-	}
-	if in.ScopeGroupID != nil {
-		r.ScopeGroupID = *in.ScopeGroupID
-	}
+// checkRolloutScope checks that what the rollout's scope names is there and
+// empties what the scope doesn't use.
+func checkRolloutScope(ctx context.Context, q store.Querier, c *Connection, r *Rollout) error {
 	switch r.Scope {
 	case RolloutScopeAll:
 		r.ScopeOrgID, r.ScopeGroupID = "", 0
@@ -534,17 +527,45 @@ func (s *Service) applyRolloutInput(ctx context.Context, q store.Querier, c *Con
 			}
 		}
 		var n int
-		if r.ScopeOrgID == "" || q.QueryRow(ctx, `SELECT COUNT(*) FROM organizations WHERE id = ?`, r.ScopeOrgID).Scan(&n) != nil || n == 0 {
+		if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM organizations WHERE id = ?`, r.ScopeOrgID).Scan(&n); err != nil {
+			return fmt.Errorf("read the rollout's organization: %w", err)
+		}
+		if n == 0 {
 			return invalid("scope_org_id", "The organization doesn't exist.")
 		}
 	case RolloutScopeGroup:
 		r.ScopeOrgID = ""
 		var n int
-		if r.ScopeGroupID <= 0 || q.QueryRow(ctx, `SELECT COUNT(*) FROM device_groups WHERE id = ?`, r.ScopeGroupID).Scan(&n) != nil || n == 0 {
+		if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM device_groups WHERE id = ?`, r.ScopeGroupID).Scan(&n); err != nil {
+			return fmt.Errorf("read the rollout's device group: %w", err)
+		}
+		if n == 0 {
 			return invalid("scope_group_id", "The device group doesn't exist.")
 		}
 	default:
 		return invalid("scope", "The scope is all, organization or group.")
+	}
+	return nil
+}
+
+func (s *Service) applyRolloutInput(ctx context.Context, q store.Querier, c *Connection, r *Rollout, in RolloutInput) error {
+	if in.Scope != nil {
+		r.Scope = *in.Scope
+	}
+	if in.ScopeOrgID != nil {
+		r.ScopeOrgID = strings.TrimSpace(*in.ScopeOrgID)
+	}
+	if in.ScopeGroupID != nil {
+		r.ScopeGroupID = *in.ScopeGroupID
+	}
+	// A rollout whose organization or device group was deleted can still be
+	// switched off
+	named := in.Scope != nil || in.ScopeOrgID != nil || in.ScopeGroupID != nil
+	off := in.Enabled != nil && !*in.Enabled
+	if named || !off {
+		if err := checkRolloutScope(ctx, q, c, r); err != nil {
+			return err
+		}
 	}
 	if in.Version != nil {
 		v := strings.TrimSpace(*in.Version)

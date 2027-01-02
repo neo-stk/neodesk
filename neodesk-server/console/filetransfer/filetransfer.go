@@ -533,19 +533,25 @@ func (s *Service) receive(id string, t *Transfer, chunkIndex any, data any) (*Ch
 	if len(chunk) > MaxChunkSize {
 		return nil, errChunkTooLarge
 	}
-	if size := number(t.Size); float64(t.BytesTransferred+int64(len(chunk))) > size {
+	// at is where the chunk goes: behind what has arrived, or at the start of
+	// a file that starts over
+	at, chunks := t.BytesTransferred, t.ChunksReceived
+	if startsOver {
+		at, chunks = 0, 0
+	}
+	if size := number(t.Size); float64(at+int64(len(chunk))) > size {
 		text, _ := jsText(t.Size)
 		return nil, fmt.Errorf("Chunk goes beyond the size of the transfer (%s bytes)", text)
 	}
-	flags := os.O_WRONLY | os.O_CREATE | os.O_APPEND
-	if startsOver {
-		flags = os.O_WRONLY | os.O_CREATE | os.O_TRUNC
-	}
-	file, err := os.OpenFile(t.TempPath, flags, 0o666)
+	t.BytesTransferred, t.ChunksReceived = at, chunks
+	file, err := os.OpenFile(t.TempPath, os.O_WRONLY|os.O_CREATE, 0o666)
 	if err != nil {
 		return nil, s.notSaved(id, err)
 	}
-	_, err = file.Write(chunk)
+	// A chunk that failed part way may have left bytes there: they go first
+	if err = file.Truncate(at); err == nil {
+		_, err = file.WriteAt(chunk, at)
+	}
 	if closeErr := file.Close(); err == nil {
 		err = closeErr
 	}

@@ -130,3 +130,12 @@ func FuzzNames(f *testing.F) {
 		}
 	})
 }
+
+// The name of an upload is shown as it was sent.
+func TestOriginalNameIsKept(t *testing.T) {
+	for name, want := range map[string]string{"Ã©.png": "Ã©.png", "é.png": "é.png", `C:\x\a.txt`: "a.txt", " ": "file"} {
+		if got := originalName(name); got != want {
+			t.Errorf("originalName(%q) = %q, want %q", name, got, want)
+		}
+	}
+}

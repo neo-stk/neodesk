@@ -934,3 +934,26 @@ func TestAUnitThatCannotBeWrittenSavesThroughTheServer(t *testing.T) {
 		}
 	}
 }
+
+// A "server:" below another service's depends_on is not the service.
+func TestPatchComposeWithDependsOnServer(t *testing.T) {
+	compose := `services:
+  console:
+    depends_on:
+      server:
+        condition: service_healthy
+    environment:
+      - NODE_ENV=production
+  server:
+    environment:
+      - P2P_FIRST=Y
+`
+	got, err := PatchDockerComposeEnvironment(compose, relayOnlyVars())
+	if err != nil {
+		t.Fatal(err)
+	}
+	console, server, _ := strings.Cut(got, "\n  server:\n")
+	if !strings.HasSuffix(console, "- NODE_ENV=production") || !strings.Contains(server, "P2P_FIRST=N") {
+		t.Errorf("patched:\n%s", got)
+	}
+}

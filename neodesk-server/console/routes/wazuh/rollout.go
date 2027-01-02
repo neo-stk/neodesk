@@ -155,10 +155,8 @@ func (h *handlers) rolloutDevices(w http.ResponseWriter, r *http.Request) {
 		h.badQuery(w, r, "state")
 		return
 	}
-	offset, okOffset := queryInt(r, "offset", 0, 0, 1<<30)
-	limit, okLimit := queryInt(r, "limit", 50, 1, core.MaxRolloutDevices)
-	if !okOffset || !okLimit {
-		h.badQuery(w, r, "limit")
+	offset, limit, ok := h.pageOf(w, r, core.MaxRolloutDevices)
+	if !ok {
 		return
 	}
 	scope, err := h.deviceScope(r)

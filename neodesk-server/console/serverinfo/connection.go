@@ -459,6 +459,10 @@ func composeScan(lines []string, stopAfterBlock bool, entry func(line string, ma
 	block := composeBlock{start: -1, end: -1}
 	inServices, inServer, inEnvironment := false, false, false
 	serverIndent, envIndent := 0, 0
+	// serviceIndent is how far the names of the services are indented, -1
+	// before the first: a "server:" further in is no service, such as the
+	// one of a depends_on
+	serviceIndent := -1
 	for i, line := range lines {
 		if composeServices.MatchString(line) {
 			inServices = true
@@ -467,7 +471,10 @@ func composeScan(lines []string, stopAfterBlock bool, entry func(line string, ma
 		if !inServices {
 			continue
 		}
-		if m := composeServer.FindStringSubmatch(line); m != nil {
+		if text := httpx.TrimJS(line); serviceIndent < 0 && text != "" && !strings.HasPrefix(text, "#") {
+			serviceIndent = leadingJSSpace(line)
+		}
+		if m := composeServer.FindStringSubmatch(line); m != nil && leadingJSSpace(m[1]) <= serviceIndent {
 			inServer, inEnvironment = true, false
 			serverIndent = leadingJSSpace(m[1])
 			continue

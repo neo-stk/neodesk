@@ -10,6 +10,7 @@ import (
 	"github.com/neo-stk/neodesk/neodesk-server/console/access"
 	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
 	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/session"
 	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
@@ -26,7 +27,7 @@ const (
 	NoticeTicketReply = "ticket_reply"
 )
 
-// maxNotices is how many of each kind the bell looks at.
+// maxNotices is how many of each kind the bell shows at most.
 const maxNotices = 50
 
 // Notice is one entry of the bell: a ticket a computer opened, or a reply
@@ -65,16 +66,18 @@ func Notices(r *http.Request, d *kit.Deps) ([]Notice, error) {
 		return nil, err
 	}
 	db := d.Store
+	// The newest are taken from what the account reads
+	readable, args := readableTickets(kit.User(r), reach)
 	created, err := notices(ctx, db, NoticeTicket,
 		`SELECT t.id, t.id, t.title, t.device_id, t.reporter, t.description, t.created_at, t.assigned_to, t.source, t.source, COALESCE(t.created_by, '') FROM tickets t
-		WHERE t.source IN ('device', 'mail') ORDER BY t.created_at DESC, t.id DESC LIMIT `+strconv.Itoa(maxNotices))
+		WHERE t.source IN ('device', 'mail')`+readable+` ORDER BY t.created_at DESC, t.id DESC LIMIT `+strconv.Itoa(maxNotices), args...)
 	if err != nil {
 		return nil, err
 	}
 	replies, err := notices(ctx, db, NoticeTicketReply,
 		`SELECT c.id, t.id, t.title, t.device_id, CASE WHEN c.from_kind = 'mail' THEN c.author ELSE t.reporter END, c.body, c.created_at, t.assigned_to, c.from_kind, t.source, COALESCE(t.created_by, '') FROM ticket_comments c
 		JOIN tickets t ON t.id = c.ticket_id
-		WHERE (c.from_kind = 'device' AND t.source = 'device') OR c.from_kind = 'mail' ORDER BY c.created_at DESC, c.id DESC LIMIT `+strconv.Itoa(maxNotices))
+		WHERE ((c.from_kind = 'device' AND t.source = 'device') OR c.from_kind = 'mail')`+readable+` ORDER BY c.created_at DESC, c.id DESC LIMIT `+strconv.Itoa(maxNotices), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -103,8 +106,25 @@ func mayReadNotice(r *http.Request, reach access.TicketReach, n notice) bool {
 	return reach.Reads(n.DeviceID, n.assignee.String, n.ticketSource, n.createdBy)
 }
 
-func notices(ctx context.Context, db *store.DB, kind, query string) ([]notice, error) {
-	rows, err := store.Select(ctx, db, query)
+// readableTickets is mayReadNotice as an SQL condition on the ticket t of a
+// query, with its arguments; "" for an account that reads every ticket.
+func readableTickets(user *session.User, reach access.TicketReach) (string, []any) {
+	condition, args := reachCondition(reach)
+	var parts []string
+	if condition != "" {
+		parts = append(parts, condition)
+	}
+	if user.Role == "viewer" {
+		parts, args = append(parts, "assigned_to = ?"), append(args, user.Username)
+	}
+	if len(parts) == 0 {
+		return "", nil
+	}
+	return " AND t.id IN (SELECT id FROM tickets WHERE " + strings.Join(parts, " AND ") + ")", args
+}
+
+func notices(ctx context.Context, db *store.DB, kind, query string, args ...any) ([]notice, error) {
+	rows, err := store.Select(ctx, db, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("ticket notices: %w", err)
 	}

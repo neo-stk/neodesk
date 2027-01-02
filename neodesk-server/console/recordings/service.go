@@ -745,7 +745,7 @@ func (s *Service) Finish(ctx context.Context, r *Recording, state, reason string
 	}
 	ended := s.now().UnixMilli()
 	_, err = s.db.Exec(ctx, `UPDATE recording_recordings SET state = ?, ended_ms = ?, duration_ms = ?, end_reason = ? WHERE id = ? AND state = ?`,
-		state, ended, durationMS, truncate(reason, 200), r.ID, StateRecording)
+		state, ended, durationMS, httpx.CutBytes(reason, 200), r.ID, StateRecording)
 	if err != nil {
 		return nil, fmt.Errorf("recordings: finish: %w", err)
 	}
@@ -850,13 +850,6 @@ func (r *Recording) TakesFrom(token string, userID int64) bool {
 		return TokenMatches(r, token)
 	}
 	return r.Source == "browser" && r.UserID != nil && *r.UserID == userID
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
 }
 
 const recordingColumns = `id, org_id, device_id, device_name, session_id, kind, source, format, mime, user_id, username,
