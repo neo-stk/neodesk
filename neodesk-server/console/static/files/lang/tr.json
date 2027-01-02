@@ -1433,7 +1433,9 @@
     "value_command_line": "komut satırı",
     "value_installer": "yükleyici",
     "action_database_repaired": "Veritabanı onarımı",
-    "action_damaged_database_deleted": "Hasarlı veritabanı dosyası silindi"
+    "action_damaged_database_deleted": "Hasarlı veritabanı dosyası silindi",
+    "action_device_former_id_released": "Önceki ID serbest bırakıldı",
+    "action_peer_former_id_released": "Önceki ID serbest bırakıldı"
   },
   "auditforward": {
     "action_failed": "Bu işlem yapılamadı: {reason}",

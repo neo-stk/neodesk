@@ -1427,7 +1427,9 @@
     "value_command_line": "a linha de comandos",
     "value_installer": "o instalador",
     "action_database_repaired": "Reparação da base de dados",
-    "action_damaged_database_deleted": "Ficheiro de base de dados danificado eliminado"
+    "action_damaged_database_deleted": "Ficheiro de base de dados danificado eliminado",
+    "action_device_former_id_released": "ID anterior liberado",
+    "action_peer_former_id_released": "ID anterior liberado"
   },
   "auditforward": {
     "action_failed": "Não funcionou: {reason}",

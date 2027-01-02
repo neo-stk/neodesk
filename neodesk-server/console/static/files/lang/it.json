@@ -1427,7 +1427,9 @@
     "value_command_line": "la riga di comando",
     "value_installer": "il programma di installazione",
     "action_database_repaired": "Riparazione del database",
-    "action_damaged_database_deleted": "File di database danneggiato eliminato"
+    "action_damaged_database_deleted": "File di database danneggiato eliminato",
+    "action_device_former_id_released": "ID precedente rilasciato",
+    "action_peer_former_id_released": "ID precedente rilasciato"
   },
   "auditforward": {
     "action_failed": "Non ha funzionato: {reason}",

@@ -1427,7 +1427,9 @@
     "value_command_line": "명령줄",
     "value_installer": "설치 프로그램",
     "action_database_repaired": "데이터베이스 복구",
-    "action_damaged_database_deleted": "손상된 데이터베이스 파일 삭제됨"
+    "action_damaged_database_deleted": "손상된 데이터베이스 파일 삭제됨",
+    "action_device_former_id_released": "이전 ID 해제됨",
+    "action_peer_former_id_released": "이전 ID 해제됨"
   },
   "auditforward": {
     "action_failed": "작업을 완료하지 못했습니다: {reason}",

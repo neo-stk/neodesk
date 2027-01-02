@@ -1433,7 +1433,9 @@
     "value_command_line": "baris perintah",
     "value_installer": "penginstal",
     "action_database_repaired": "Perbaikan database",
-    "action_damaged_database_deleted": "File database rusak dihapus"
+    "action_damaged_database_deleted": "File database rusak dihapus",
+    "action_device_former_id_released": "ID sebelumnya dilepaskan",
+    "action_peer_former_id_released": "ID sebelumnya dilepaskan"
   },
   "auditforward": {
     "action_failed": "Tidak berhasil: {reason}",

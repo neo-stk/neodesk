@@ -1433,7 +1433,9 @@
     "value_command_line": "dòng lệnh",
     "value_installer": "trình cài đặt",
     "action_database_repaired": "Sửa cơ sở dữ liệu",
-    "action_damaged_database_deleted": "Đã xóa tệp cơ sở dữ liệu bị hỏng"
+    "action_damaged_database_deleted": "Đã xóa tệp cơ sở dữ liệu bị hỏng",
+    "action_device_former_id_released": "Đã giải phóng ID trước đó",
+    "action_peer_former_id_released": "Đã giải phóng ID trước đó"
   },
   "auditforward": {
     "action_failed": "Không thực hiện được: {reason}",

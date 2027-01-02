@@ -1433,7 +1433,9 @@
     "value_command_line": "कमांड लाइन",
     "value_installer": "इंस्टॉलर",
     "action_database_repaired": "डेटाबेस की मरम्मत",
-    "action_damaged_database_deleted": "क्षतिग्रस्त डेटाबेस फ़ाइल हटाई गई"
+    "action_damaged_database_deleted": "क्षतिग्रस्त डेटाबेस फ़ाइल हटाई गई",
+    "action_device_former_id_released": "पूर्व ID जारी की गई",
+    "action_peer_former_id_released": "पूर्व ID जारी की गई"
   },
   "auditforward": {
     "action_failed": "यह नहीं हो सका: {reason}",

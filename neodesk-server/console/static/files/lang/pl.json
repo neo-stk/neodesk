@@ -1441,7 +1441,9 @@
     "value_command_line": "wiersz poleceń",
     "value_installer": "instalator",
     "action_database_repaired": "Naprawa bazy danych",
-    "action_damaged_database_deleted": "Usunięto uszkodzony plik bazy danych"
+    "action_damaged_database_deleted": "Usunięto uszkodzony plik bazy danych",
+    "action_device_former_id_released": "Zwolniono poprzednie ID",
+    "action_peer_former_id_released": "Zwolniono poprzednie ID"
   },
   "auditforward": {
     "action_failed": "Nie udało się: {reason}",

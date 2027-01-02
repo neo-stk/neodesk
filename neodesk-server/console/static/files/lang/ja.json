@@ -1427,7 +1427,9 @@
     "value_command_line": "コマンドライン",
     "value_installer": "インストーラー",
     "action_database_repaired": "データベースの修復",
-    "action_damaged_database_deleted": "破損したデータベースファイルを削除"
+    "action_damaged_database_deleted": "破損したデータベースファイルを削除",
+    "action_device_former_id_released": "以前の ID を解放",
+    "action_peer_former_id_released": "以前の ID を解放"
   },
   "auditforward": {
     "action_failed": "操作できませんでした: {reason}",

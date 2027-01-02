@@ -670,3 +670,5 @@
 771	audit_action	server_withdrawn
 772	audit_action	database_repaired
 773	audit_action	damaged_database_deleted
+774	audit_action	device_former_id_released
+775	audit_action	peer_former_id_released

@@ -1433,7 +1433,9 @@
     "value_command_line": "komentorivi",
     "value_installer": "asennusohjelma",
     "action_database_repaired": "Tietokannan korjaus",
-    "action_damaged_database_deleted": "Vioittunut tietokantatiedosto poistettu"
+    "action_damaged_database_deleted": "Vioittunut tietokantatiedosto poistettu",
+    "action_device_former_id_released": "Aiempi ID vapautettu",
+    "action_peer_former_id_released": "Aiempi ID vapautettu"
   },
   "auditforward": {
     "action_failed": "Toiminto epäonnistui: {reason}",

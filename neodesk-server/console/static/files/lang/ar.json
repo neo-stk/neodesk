@@ -1455,7 +1455,9 @@
     "value_command_line": "سطر الأوامر",
     "value_installer": "برنامج التثبيت",
     "action_database_repaired": "إصلاح قاعدة البيانات",
-    "action_damaged_database_deleted": "حذف ملف قاعدة البيانات التالف"
+    "action_damaged_database_deleted": "حذف ملف قاعدة البيانات التالف",
+    "action_device_former_id_released": "تم تحرير ID السابق",
+    "action_peer_former_id_released": "تم تحرير ID السابق"
   },
   "auditforward": {
     "action_failed": "لم تنجح العملية: {reason}",

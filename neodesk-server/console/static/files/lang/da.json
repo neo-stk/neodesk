@@ -1433,7 +1433,9 @@
     "value_command_line": "kommandolinjen",
     "value_installer": "installationsprogrammet",
     "action_database_repaired": "Reparation af databasen",
-    "action_damaged_database_deleted": "Beskadiget databasefil slettet"
+    "action_damaged_database_deleted": "Beskadiget databasefil slettet",
+    "action_device_former_id_released": "Tidligere ID frigivet",
+    "action_peer_former_id_released": "Tidligere ID frigivet"
   },
   "auditforward": {
     "action_failed": "Det lykkedes ikke: {reason}",

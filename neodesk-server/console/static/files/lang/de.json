@@ -1427,7 +1427,9 @@
     "value_command_line": "die Befehlszeile",
     "value_installer": "das Installationsprogramm",
     "action_database_repaired": "Reparatur der Datenbank",
-    "action_damaged_database_deleted": "Beschädigte Datenbankdatei gelöscht"
+    "action_damaged_database_deleted": "Beschädigte Datenbankdatei gelöscht",
+    "action_device_former_id_released": "Frühere ID freigegeben",
+    "action_peer_former_id_released": "Frühere ID freigegeben"
   },
   "auditforward": {
     "action_failed": "Das hat nicht geklappt: {reason}",

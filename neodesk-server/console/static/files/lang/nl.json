@@ -1427,7 +1427,9 @@
     "value_command_line": "de opdrachtregel",
     "value_installer": "het installatieprogramma",
     "action_database_repaired": "Reparatie van de database",
-    "action_damaged_database_deleted": "Beschadigd databasebestand verwijderd"
+    "action_damaged_database_deleted": "Beschadigd databasebestand verwijderd",
+    "action_device_former_id_released": "Vorige ID vrijgegeven",
+    "action_peer_former_id_released": "Vorige ID vrijgegeven"
   },
   "auditforward": {
     "action_failed": "Dat is niet gelukt: {reason}",

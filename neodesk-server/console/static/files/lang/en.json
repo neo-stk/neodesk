@@ -1427,7 +1427,9 @@
         "value_command_line": "the command line",
         "value_installer": "the installer",
         "action_database_repaired": "Database repair",
-        "action_damaged_database_deleted": "Damaged database file deleted"
+        "action_damaged_database_deleted": "Damaged database file deleted",
+        "action_device_former_id_released": "Former ID released",
+        "action_peer_former_id_released": "Former ID released"
     },
     "auditforward": {
         "action_failed": "That didn't work: {reason}",

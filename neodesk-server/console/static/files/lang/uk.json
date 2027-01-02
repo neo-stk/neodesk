@@ -1447,7 +1447,9 @@
     "value_command_line": "командний рядок",
     "value_installer": "інсталятор",
     "action_database_repaired": "Лагодження бази даних",
-    "action_damaged_database_deleted": "Пошкоджений файл бази даних видалено"
+    "action_damaged_database_deleted": "Пошкоджений файл бази даних видалено",
+    "action_device_former_id_released": "Попередній ID звільнено",
+    "action_peer_former_id_released": "Попередній ID звільнено"
   },
   "auditforward": {
     "action_failed": "Не вдалося: {reason}",

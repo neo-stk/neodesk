@@ -1440,7 +1440,9 @@
     "value_command_line": "linia de comandă",
     "value_installer": "programul de instalare",
     "action_database_repaired": "Repararea bazei de date",
-    "action_damaged_database_deleted": "Fișier deteriorat al bazei de date șters"
+    "action_damaged_database_deleted": "Fișier deteriorat al bazei de date șters",
+    "action_device_former_id_released": "ID anterior eliberat",
+    "action_peer_former_id_released": "ID anterior eliberat"
   },
   "auditforward": {
     "action_failed": "Nu a funcționat: {reason}",

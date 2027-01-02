@@ -1427,7 +1427,9 @@
     "value_command_line": "la ligne de commande",
     "value_installer": "le programme d'installation",
     "action_database_repaired": "Réparation de la base de données",
-    "action_damaged_database_deleted": "Fichier de base de données endommagé supprimé"
+    "action_damaged_database_deleted": "Fichier de base de données endommagé supprimé",
+    "action_device_former_id_released": "Ancien ID libéré",
+    "action_peer_former_id_released": "Ancien ID libéré"
   },
   "auditforward": {
     "action_failed": "Cela n'a pas fonctionné : {reason}",

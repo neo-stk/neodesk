@@ -1433,7 +1433,9 @@
     "value_command_line": "บรรทัดคำสั่ง",
     "value_installer": "โปรแกรมติดตั้ง",
     "action_database_repaired": "การซ่อมแซมฐานข้อมูล",
-    "action_damaged_database_deleted": "ลบไฟล์ฐานข้อมูลที่เสียหายแล้ว"
+    "action_damaged_database_deleted": "ลบไฟล์ฐานข้อมูลที่เสียหายแล้ว",
+    "action_device_former_id_released": "ปล่อย ID เดิมแล้ว",
+    "action_peer_former_id_released": "ปล่อย ID เดิมแล้ว"
   },
   "auditforward": {
     "action_failed": "ดำเนินการไม่สำเร็จ: {reason}",

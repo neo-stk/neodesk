@@ -1433,7 +1433,9 @@
     "value_command_line": "kommandoraden",
     "value_installer": "installationsprogrammet",
     "action_database_repaired": "Reparation av databasen",
-    "action_damaged_database_deleted": "Skadad databasfil borttagen"
+    "action_damaged_database_deleted": "Skadad databasfil borttagen",
+    "action_device_former_id_released": "Tidigare ID frigjort",
+    "action_peer_former_id_released": "Tidigare ID frigjort"
   },
   "auditforward": {
     "action_failed": "Det gick inte: {reason}",

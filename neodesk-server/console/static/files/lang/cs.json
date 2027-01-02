@@ -1434,7 +1434,9 @@
     "value_command_line": "příkazový řádek",
     "value_installer": "instalační program",
     "action_database_repaired": "Oprava databáze",
-    "action_damaged_database_deleted": "Poškozený soubor databáze smazán"
+    "action_damaged_database_deleted": "Poškozený soubor databáze smazán",
+    "action_device_former_id_released": "Dřívější ID uvolněno",
+    "action_peer_former_id_released": "Dřívější ID uvolněno"
   },
   "auditforward": {
     "action_failed": "Nepodařilo se: {reason}",

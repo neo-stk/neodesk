@@ -1433,7 +1433,9 @@
     "value_command_line": "a parancssor",
     "value_installer": "a telepítő",
     "action_database_repaired": "Adatbázis javítása",
-    "action_damaged_database_deleted": "Sérült adatbázisfájl törölve"
+    "action_damaged_database_deleted": "Sérült adatbázisfájl törölve",
+    "action_device_former_id_released": "Korábbi ID felszabadítva",
+    "action_peer_former_id_released": "Korábbi ID felszabadítva"
   },
   "auditforward": {
     "action_failed": "Nem sikerült: {reason}",
