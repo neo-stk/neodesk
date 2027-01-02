@@ -2338,6 +2338,15 @@ function Get-NewestPrereleaseTag {
     return ""
 }
 
+# The HTTP status of a failed request: the answer's, else 404 when the text
+# of the error names it, else 0.
+function Get-HttpStatus($Record) {
+    $status = 0
+    if ($Record.Exception.Response) { try { $status = [int]$Record.Exception.Response.StatusCode } catch { } }
+    if (-not $status -and "$($Record.Exception.Message)" -match '\b404\b') { $status = 404 }
+    return $status
+}
+
 # The stable channel's release as GitHub's API names it: @{ Tag } of the
 # newest stable release, @{ Missing } when the repository has none (the
 # API answers 404), or @{} when the API gives no answer, and the download
@@ -2347,9 +2356,7 @@ function Get-StableRelease {
         $r = Invoke-RestMethod -Uri "https://api.github.com/repos/$($script:UPDATE_GITHUB_OWNER)/$($script:UPDATE_GITHUB_REPO)/releases/latest" -Headers @{ Accept = "application/vnd.github+json" } -UseBasicParsing -ErrorAction Stop
         if ("$($r.tag_name)" -match '^[A-Za-z0-9][A-Za-z0-9._-]*$') { return @{ Tag = [string]$r.tag_name } }
     } catch {
-        $code = 0
-        if ($_.Exception.Response) { try { $code = [int]$_.Exception.Response.StatusCode } catch { $code = 0 } }
-        if ($code -eq 404 -or (-not $code -and "$($_.Exception.Message)" -match '\b404\b')) { return @{ Missing = $true } }
+        if ((Get-HttpStatus $_) -eq 404) { return @{ Missing = $true } }
     }
     return @{}
 }
@@ -2377,9 +2384,7 @@ function Get-ReleaseBinary {
             return $null
         }
     }
-    # The repository given to the installer, else the one .env names
-    if (-not $script:UPDATE_GITHUB_OWNER_GIVEN -and (Get-ConsoleEnvValue -Key "UPDATE_GITHUB_OWNER")) { $script:UPDATE_GITHUB_OWNER = Get-ConsoleEnvValue -Key "UPDATE_GITHUB_OWNER" }
-    if (-not $script:UPDATE_GITHUB_REPO_GIVEN -and (Get-ConsoleEnvValue -Key "UPDATE_GITHUB_REPO")) { $script:UPDATE_GITHUB_REPO = Get-ConsoleEnvValue -Key "UPDATE_GITHUB_REPO" }
+    Read-UpdateRepositoryFromEnv
     $sums = Join-Path $Dir "SHA256SUMS"
     $file = Join-Path $Dir $asset
     $status = 0
@@ -2424,8 +2429,7 @@ function Get-ReleaseBinary {
             Invoke-WebRequest -Uri "$base/$asset" -OutFile $file -UseBasicParsing -ErrorAction Stop
         } catch {
             $failure = $_
-            if ($_.Exception.Response) { try { $status = [int]$_.Exception.Response.StatusCode } catch { $status = 0 } }
-            if (-not $status -and "$($_.Exception.Message)" -match '\b404\b') { $status = 404 }
+            $status = Get-HttpStatus $_
         }
         # No stable release yet: the newest pre-release (a release candidate
         # of the stable channel), else, with no channel given or saved, the
@@ -2635,9 +2639,7 @@ function Test-BinaryReleaseLists {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         Invoke-WebRequest -Uri "$Base/SHA256SUMS" -OutFile $sums -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
     } catch {
-        $status = 0
-        if ($_.Exception.Response) { try { $status = [int]$_.Exception.Response.StatusCode } catch { $status = 0 } }
-        if (-not $status -and "$($_.Exception.Message)" -match '\b404\b') { $status = 404 }
+        $status = Get-HttpStatus $_
         if ($status -eq 404) { return "missing" }
         $script:BINARY_LOOKUP_FAILURE = if ($status) { "HTTP $status" } else { "$($_.Exception.Message)" }
         $script:BINARY_LOOKUP_OFFLINE = -not $status
@@ -2672,8 +2674,7 @@ function Find-BinaryRelease {
     $script:BINARY_RELEASE_NAME = ""
     $script:BINARY_LOOKUP_NOTE = ""
     $script:BINARY_LOOKUP_OFFLINE = $false
-    if (-not $script:UPDATE_GITHUB_OWNER_GIVEN -and (Get-ConsoleEnvValue -Key "UPDATE_GITHUB_OWNER")) { $script:UPDATE_GITHUB_OWNER = Get-ConsoleEnvValue -Key "UPDATE_GITHUB_OWNER" }
-    if (-not $script:UPDATE_GITHUB_REPO_GIVEN -and (Get-ConsoleEnvValue -Key "UPDATE_GITHUB_REPO")) { $script:UPDATE_GITHUB_REPO = Get-ConsoleEnvValue -Key "UPDATE_GITHUB_REPO" }
+    Read-UpdateRepositoryFromEnv
     Read-UpdateGitHubBranchFromEnv
     $repo = "$($script:UPDATE_GITHUB_OWNER)/$($script:UPDATE_GITHUB_REPO)"
     $releases = "https://github.com/$repo/releases/download"
@@ -2802,8 +2803,7 @@ function Test-BinaryFileOfRelease {
         Write-BinaryNotChecked "its version ($Version) names no release"
         return $true
     }
-    if (-not $script:UPDATE_GITHUB_OWNER_GIVEN -and (Get-ConsoleEnvValue -Key "UPDATE_GITHUB_OWNER")) { $script:UPDATE_GITHUB_OWNER = Get-ConsoleEnvValue -Key "UPDATE_GITHUB_OWNER" }
-    if (-not $script:UPDATE_GITHUB_REPO_GIVEN -and (Get-ConsoleEnvValue -Key "UPDATE_GITHUB_REPO")) { $script:UPDATE_GITHUB_REPO = Get-ConsoleEnvValue -Key "UPDATE_GITHUB_REPO" }
+    Read-UpdateRepositoryFromEnv
     $repo = "$($script:UPDATE_GITHUB_OWNER)/$($script:UPDATE_GITHUB_REPO)"
     $base = "https://github.com/$repo/releases/download/v$Version"
     $dir = Join-Path ([IO.Path]::GetTempPath()) ("neodesk-check-" + [Guid]::NewGuid().ToString("N"))
@@ -2814,9 +2814,7 @@ function Test-BinaryFileOfRelease {
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
             Invoke-WebRequest -Uri "$base/SHA256SUMS" -OutFile $sums -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
         } catch {
-            $status = 0
-            if ($_.Exception.Response) { try { $status = [int]$_.Exception.Response.StatusCode } catch { $status = 0 } }
-            if (-not $status -and "$($_.Exception.Message)" -match '\b404\b') { $status = 404 }
+            $status = Get-HttpStatus $_
             if ($status -eq 404) { Write-BinaryNotChecked "$Version is not a release of $repo" }
             else { Write-BinaryNotChecked "$base/SHA256SUMS could not be read ($($_.Exception.Message))" }
             return $true
@@ -4149,8 +4147,7 @@ function Invoke-UpdateHandOver {
                 default { return $null }
             }
         } else {
-            if (-not $script:UPDATE_GITHUB_OWNER_GIVEN -and (Get-ConsoleEnvValue -Key "UPDATE_GITHUB_OWNER")) { $script:UPDATE_GITHUB_OWNER = Get-ConsoleEnvValue -Key "UPDATE_GITHUB_OWNER" }
-            if (-not $script:UPDATE_GITHUB_REPO_GIVEN -and (Get-ConsoleEnvValue -Key "UPDATE_GITHUB_REPO")) { $script:UPDATE_GITHUB_REPO = Get-ConsoleEnvValue -Key "UPDATE_GITHUB_REPO" }
+            Read-UpdateRepositoryFromEnv
             Read-UpdateGitHubBranchFromEnv
             $releases = "https://github.com/$($script:UPDATE_GITHUB_OWNER)/$($script:UPDATE_GITHUB_REPO)/releases/download"
             if ($env:RELEASE_BASE_URL) {
@@ -4174,9 +4171,7 @@ function Invoke-UpdateHandOver {
         try {
             Invoke-WebRequest -Uri "$base/SHA256SUMS" -OutFile $sums -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
         } catch {
-            $status = 0
-            if ($_.Exception.Response) { try { $status = [int]$_.Exception.Response.StatusCode } catch { $status = 0 } }
-            if (-not $status -and "$($_.Exception.Message)" -match '\b404\b') { $status = 404 }
+            $status = Get-HttpStatus $_
             if ($status -ne 404) { Print-Warning "Could not read $base/SHA256SUMS ($($_.Exception.Message)): this installer goes on with the update itself" }
             return $null
         }
@@ -5228,6 +5223,14 @@ $script:UPDATE_GITHUB_REPO = if ($env:UPDATE_GITHUB_REPO) { $env:UPDATE_GITHUB_R
 # id, main for stable and dev for development, not a git branch.
 $script:UPDATE_GITHUB_BRANCH_GIVEN = if ($Channel -eq "dev") { "dev" } elseif ($Channel -eq "stable") { "main" } elseif ($env:UPDATE_GITHUB_BRANCH) { $env:UPDATE_GITHUB_BRANCH } else { "" }
 $script:UPDATE_GITHUB_BRANCH = if ($script:UPDATE_GITHUB_BRANCH_GIVEN) { $script:UPDATE_GITHUB_BRANCH_GIVEN } else { "main" }
+
+# The repository given to the installer, else the one .env names.
+function Read-UpdateRepositoryFromEnv {
+    $owner = Get-ConsoleEnvValue -Key "UPDATE_GITHUB_OWNER"
+    $repo = Get-ConsoleEnvValue -Key "UPDATE_GITHUB_REPO"
+    if ($owner -and -not $script:UPDATE_GITHUB_OWNER_GIVEN) { $script:UPDATE_GITHUB_OWNER = $owner }
+    if ($repo -and -not $script:UPDATE_GITHUB_REPO_GIVEN) { $script:UPDATE_GITHUB_REPO = $repo }
+}
 
 function Read-UpdateGitHubBranchFromEnv {
     if ($script:UPDATE_GITHUB_BRANCH_GIVEN) { return }
