@@ -73,7 +73,7 @@ func (f *fakeDir) LookupAddr(addr string) (*Entry, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, e := range f.remote {
-		if (e.UDPAddr != nil && normalizePeerAddr(e.UDPAddr.String()) == addr) || normalizePeerAddr(e.IP) == addr {
+		if (e.UDPAddr != nil && NormalizeAddr(e.UDPAddr.String()) == addr) || NormalizeAddr(e.IP) == addr {
 			return cp(e), true
 		}
 	}

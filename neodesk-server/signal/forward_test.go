@@ -531,7 +531,7 @@ func TestARequestFindsThePeerThatCameItsWay(t *testing.T) {
 	if id, ok := srv.requireAuthorizedInitiator(request, "TARGETPC1", "", 0); !ok || id != "DIRECTPC1" {
 		t.Errorf("the computer's own request: %q %v", id, ok)
 	}
-	defer srv.trackTCPForward(normalizeAddrKey(request.String()), "node-x")()
+	defer srv.trackTCPForward(peer.NormalizeAddr(request.String()), "node-x")()
 	if id, ok := srv.requireAuthorizedInitiator(request, "TARGETPC1", "", 40000); ok {
 		t.Errorf("a request through another node: %q, want no computer", id)
 	}

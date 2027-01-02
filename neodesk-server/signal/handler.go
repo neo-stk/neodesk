@@ -100,7 +100,7 @@ const legacyOutboundInitiatorPrefix = "legacy-controller-"
 func legacyOutboundInitiatorID(raddr *net.UDPAddr) string {
 	// This identity only binds relay authorization to the exact connection.
 	// It is intentionally not a durable peer identity.
-	sum := sha256.Sum256([]byte(normalizeAddrKey(raddr.String())))
+	sum := sha256.Sum256([]byte(peer.NormalizeAddr(raddr.String())))
 	return legacyOutboundInitiatorPrefix + hex.EncodeToString(sum[:8])
 }
 
@@ -655,14 +655,14 @@ func (s *Server) keyedPeerMoves(id string, existing *peer.Entry, remote string, 
 		return true
 	}
 	if !knownIP.Equal(net.ParseIP(clientaddr.Host(remote))) ||
-		s.forwardNodeKey(normalizeAddrKey(existing.IP)) != s.forwardNodeKey(normalizeAddrKey(remote)) {
+		s.forwardNodeKey(peer.NormalizeAddr(existing.IP)) != s.forwardNodeKey(peer.NormalizeAddr(remote)) {
 		return true
 	}
 	known := existing.IP
 	if existing.ConnType != peer.ConnWS && existing.UDPAddr != nil {
 		known = existing.UDPAddr.String()
 	}
-	return normalizeAddrKey(known) != normalizeAddrKey(remote) && !existing.IsExpired(config.RegTimeout)
+	return peer.NormalizeAddr(known) != peer.NormalizeAddr(remote) && !existing.IsExpired(config.RegTimeout)
 }
 
 // storedPeerMoves is keyedPeerMoves for a peer that is not live: its stored
@@ -674,7 +674,7 @@ func (s *Server) storedPeerMoves(stored *db.Peer, remote string) bool {
 	}
 	knownIP := net.ParseIP(clientaddr.Host(strings.TrimSpace(stored.IP)))
 	return knownIP != nil && !knownIP.Equal(net.ParseIP(clientaddr.Host(remote))) ||
-		s.forwardNodeKey(normalizeAddrKey(remote)) != ""
+		s.forwardNodeKey(peer.NormalizeAddr(remote)) != ""
 }
 
 // movesFromAnotherPod is keyedPeerMoves for a peer that is live on another pod.
@@ -1598,7 +1598,7 @@ func (s *Server) handlePunchHoleRequest(msg *pb.PunchHoleRequest, raddr *net.UDP
 	// response is forwarded.
 	if connection.P2PFirst && !sameNetwork && len(phr.SocketAddr) > 0 {
 		raddrCopy := *raddr
-		s.schedulePunchFallback(normalizeAddrKey(raddr.String()), func() {
+		s.schedulePunchFallback(peer.NormalizeAddr(raddr.String()), func() {
 			log.Printf("[signal] P2P-first: target %s did not complete hole punch in time, sending relay fallback to %s",
 				targetID, raddrCopy.String())
 			s.sendUDP(resp, &raddrCopy)
@@ -1847,7 +1847,7 @@ func (s *Server) punchHoleRequestTCP(msg *pb.PunchHoleRequest, raddr *net.UDPAdd
 	// fallback forwards this relay-capable response so the client can fall back
 	// to relay instead of hanging (preserving the Phase 7 timeout fix).
 	if connection.P2PFirst && !sameNetwork && len(phr.SocketAddr) > 0 {
-		initiatorKey := normalizeAddrKey(raddr.String())
+		initiatorKey := peer.NormalizeAddr(raddr.String())
 		s.schedulePunchFallback(initiatorKey, func() {
 			log.Printf("[signal] P2P-first (TCP): target %s did not complete hole punch in time, forwarding relay fallback to %s",
 				targetID, initiatorKey)
@@ -1994,7 +1994,7 @@ func (s *Server) handlePunchHoleSent(phs *pb.PunchHoleSent, senderAddr *net.UDPA
 		},
 	}
 
-	addrStr := normalizeAddrKey(initiatorAddr.String())
+	addrStr := peer.NormalizeAddr(initiatorAddr.String())
 
 	// P2P-first: the target completed hole punching, so cancel any
 	// scheduled relay fallback for this initiator before delivering the genuine
@@ -2420,14 +2420,14 @@ func (s *Server) handleRelayResponseForward(msg *pb.RendezvousMessage, senderAdd
 		pending = s.getPendingRelayByAdvertised(targetID, initiatorAddr)
 	}
 	if pending == nil && targetID == "" && initiatorAddr != nil {
-		suffix := "\x00" + normalizeAddrKey(initiatorAddr.String())
+		suffix := "\x00" + peer.NormalizeAddr(initiatorAddr.String())
 		s.pendingRelayUUIDs.Range(func(key, value any) bool {
 			pu, ok := value.(*pendingUUID)
 			if !ok || pu == nil {
 				return true
 			}
 			keyStr, _ := key.(string)
-			if strings.HasSuffix(keyStr, suffix) || pu.advertisedAddr == normalizeAddrKey(initiatorAddr.String()) {
+			if strings.HasSuffix(keyStr, suffix) || pu.advertisedAddr == peer.NormalizeAddr(initiatorAddr.String()) {
 				pending = pu
 				return false
 			}
@@ -2605,7 +2605,7 @@ func (s *Server) handleRelayResponseForward(msg *pb.RendezvousMessage, senderAdd
 	// on, when a secret may travel there (the pending entry recorded it),
 	// never to whatever connection holds the address now. Without that
 	// connection the answer goes on without the secret.
-	forwardAddrStr := normalizeAddrKey(forwardAddr.String())
+	forwardAddrStr := peer.NormalizeAddr(forwardAddr.String())
 	if callerSecret != "" && pending.secretConn != nil {
 		setCallerSecret(rr, callerSecret)
 		if err := pending.secretConn.writeProto(initiatorResp); err == nil {
@@ -3398,7 +3398,7 @@ func (s *Server) bindTCPSessionPeer(addrStr, peerID string) {
 	if addrStr == "" || peerID == "" {
 		return
 	}
-	key := normalizeAddrKey(addrStr)
+	key := peer.NormalizeAddr(addrStr)
 	if val, ok := s.tcpPunchConns.Load(key); ok {
 		pc := val.(*tcpPunchConn)
 		pc.peerID = peerID
@@ -3419,7 +3419,7 @@ func (s *Server) peerIDBySessionAddr(addrStr string) string {
 	if addrStr == "" {
 		return ""
 	}
-	key := normalizeAddrKey(addrStr)
+	key := peer.NormalizeAddr(addrStr)
 	val, ok := s.tcpPunchConns.Load(key)
 	if !ok {
 		return ""

@@ -218,7 +218,7 @@ func TestRegisterPkWithoutIdentityIsRefusedForKnownPeer(t *testing.T) {
 	victimAddr := udpAddr("203.0.113.84", 40000)
 	putKeyedVictim(t, srv, database, "VICTIM04", victimAddr)
 	attacker := "198.51.100.8:47777"
-	srv.tcpPunchConns.Store(normalizeAddrKey(attacker), &tcpPunchConn{createdAt: time.Now()})
+	srv.tcpPunchConns.Store(peer.NormalizeAddr(attacker), &tcpPunchConn{createdAt: time.Now()})
 
 	for _, msg := range []*pb.RegisterPk{
 		{Id: "VICTIM04"},

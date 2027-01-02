@@ -991,9 +991,10 @@ func (m *Map) ForEach(fn func(e *Entry)) {
 	}
 }
 
-// normalizePeerAddr produces a canonical "ip:port" for exact endpoint matching.
-// IPv4-mapped IPv6 addresses are reduced to IPv4 form (same as signal normalizeAddrKey).
-func normalizePeerAddr(addr string) string {
+// NormalizeAddr produces a canonical "ip:port" for exact endpoint matching and
+// for map keys. IPv4-mapped IPv6 addresses like [::ffff:1.2.3.4] are reduced to
+// their IPv4 form, so the TCP and the UDP form of the same endpoint match.
+func NormalizeAddr(addr string) string {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
 		return addr
@@ -1016,15 +1017,15 @@ func (m *Map) FindByAddr(addr *net.UDPAddr) *Entry {
 	if addr == nil || addr.IP == nil {
 		return nil
 	}
-	want := normalizePeerAddr(addr.String())
+	want := NormalizeAddr(addr.String())
 	m.mu.RLock()
 	for _, e := range m.entries {
-		if e.UDPAddr != nil && normalizePeerAddr(e.UDPAddr.String()) == want {
+		if e.UDPAddr != nil && NormalizeAddr(e.UDPAddr.String()) == want {
 			c := e.clone()
 			m.mu.RUnlock()
 			return c
 		}
-		if e.IP != "" && normalizePeerAddr(e.IP) == want {
+		if e.IP != "" && NormalizeAddr(e.IP) == want {
 			c := e.clone()
 			m.mu.RUnlock()
 			return c
@@ -1039,8 +1040,8 @@ func (m *Map) FindByAddr(addr *net.UDPAddr) *Entry {
 	if !ok || r == nil || m.hasLocal(r.ID) {
 		return nil
 	}
-	if (r.UDPAddr == nil || normalizePeerAddr(r.UDPAddr.String()) != want) &&
-		(r.IP == "" || normalizePeerAddr(r.IP) != want) {
+	if (r.UDPAddr == nil || NormalizeAddr(r.UDPAddr.String()) != want) &&
+		(r.IP == "" || NormalizeAddr(r.IP) != want) {
 		return nil // the directory's address index is behind the entry
 	}
 	return r

@@ -58,8 +58,8 @@ func TestRefusalsOfTheWebClientNameTheBrowser(t *testing.T) {
 	srv, _ := newTestSignalServer(t, config.EnrollmentModeOpen)
 	got := collectEvents(t, srv, events.EventSessionRefused)
 	first, second := udpAddr("127.0.0.1", 51861), udpAddr("127.0.0.1", 51862)
-	srv.panelConns.Store(normalizeAddrKey(first.String()), &panelConn{userID: 7, clientIP: "198.51.100.8"})
-	srv.panelConns.Store(normalizeAddrKey(second.String()), &panelConn{userID: 8, clientIP: "198.51.100.9"})
+	srv.panelConns.Store(peer.NormalizeAddr(first.String()), &panelConn{userID: 7, clientIP: "198.51.100.8"})
+	srv.panelConns.Store(peer.NormalizeAddr(second.String()), &panelConn{userID: 8, clientIP: "198.51.100.9"})
 
 	srv.noteRouteRefusal(first, panelWebRemoteInitiatorID, "WEBTGT01", refuseBillingSuspended)
 	srv.noteRouteRefusal(second, panelWebRemoteInitiatorID, "WEBTGT01", refuseBillingSuspended)

@@ -30,8 +30,8 @@ func TestSessionsRecordTheOperatorsAddress(t *testing.T) {
 	}
 	console := udpAddr("127.0.0.1", 51857)
 	bare := udpAddr("127.0.0.1", 51858)
-	srv.panelConns.Store(normalizeAddrKey(console.String()), &panelConn{userID: olga.ID, clientIP: "198.51.100.7"})
-	srv.panelConns.Store(normalizeAddrKey(bare.String()), &panelConn{userID: 4242})
+	srv.panelConns.Store(peer.NormalizeAddr(console.String()), &panelConn{userID: olga.ID, clientIP: "198.51.100.7"})
+	srv.panelConns.Store(peer.NormalizeAddr(bare.String()), &panelConn{userID: 4242})
 
 	attempts := map[string]sessionAttempt{
 		"TGTADDR01": srv.recordConnectionSession(console, panelWebRemoteInitiatorID, "TGTADDR01", "", "punch_hole", "", 0),

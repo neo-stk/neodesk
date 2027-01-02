@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/neo-stk/neodesk/neodesk-server/cluster"
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
 	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 	"google.golang.org/protobuf/proto"
 )
@@ -160,7 +161,7 @@ func (s *Server) noteUDPSource(addr *net.UDPAddr) {
 	if !s.clustered() || addr == nil {
 		return
 	}
-	key := normalizeAddrKey(addr.String())
+	key := peer.NormalizeAddr(addr.String())
 	now := time.Now()
 	if v, ok := s.cl.udpSeen.Load(key); ok && now.Sub(v.(time.Time)) < udpIndexRefresh {
 		return
@@ -219,7 +220,7 @@ func (s *Server) remoteUDPOwner(addr *net.UDPAddr) string {
 	if !s.clustered() {
 		return ""
 	}
-	key := normalizeAddrKey(addr.String())
+	key := peer.NormalizeAddr(addr.String())
 	if v, ok := s.cl.udpSeen.Load(key); ok && time.Since(v.(time.Time)) < udpIndexTTL {
 		return ""
 	}
@@ -392,7 +393,7 @@ func (s *Server) servePeerMoved(_ context.Context, from string, body []byte) ([]
 	dropped := s.peers.DropIfMoved(req.ID)
 	if dropped && old != nil && old.UDPAddr != nil {
 		// Its address sends to the new pod now
-		s.cl.udpSeen.Delete(normalizeAddrKey(old.UDPAddr.String()))
+		s.cl.udpSeen.Delete(peer.NormalizeAddr(old.UDPAddr.String()))
 	}
 	if dropped {
 		log.Printf("[signal] cluster: peer %s moved to %s; dropped here", req.ID, from)

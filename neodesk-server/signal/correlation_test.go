@@ -42,7 +42,7 @@ func TestPendingRelayAdvertisedAddressResolvesCorrelationEndpoint(t *testing.T) 
 	if pending == nil {
 		t.Fatal("advertised address should resolve pending relay")
 	}
-	if pending.correlationAddr != normalizeAddrKey(correlation.String()) {
+	if pending.correlationAddr != peer.NormalizeAddr(correlation.String()) {
 		t.Fatalf("correlation address = %q, want %q", pending.correlationAddr, correlation)
 	}
 	if pending.initiatorID != "CORRWSINIT" {
@@ -156,7 +156,7 @@ func TestRelayResponseForwardUsesPendingInitiatorOnSharedNAT(t *testing.T) {
 			}
 		}
 	}()
-	srv.tcpPunchConns.Store(normalizeAddrKey(initiatorAddr.String()), &tcpPunchConn{
+	srv.tcpPunchConns.Store(peer.NormalizeAddr(initiatorAddr.String()), &tcpPunchConn{
 		conn:      server,
 		createdAt: time.Now(),
 		peerID:    "OFFICE_INIT",
@@ -263,12 +263,12 @@ func TestRelayResponseForwardHonorsPanelWebClient(t *testing.T) {
 				}
 			}
 		}()
-		srv.tcpPunchConns.Store(normalizeAddrKey(addr.String()), &tcpPunchConn{
+		srv.tcpPunchConns.Store(peer.NormalizeAddr(addr.String()), &tcpPunchConn{
 			conn:      server,
 			createdAt: time.Now(),
 		})
 		if addr == initiatorAddr {
-			srv.panelConns.Store(normalizeAddrKey(addr.String()), &panelConn{conn: server})
+			srv.panelConns.Store(peer.NormalizeAddr(addr.String()), &panelConn{conn: server})
 		}
 	}
 
@@ -321,7 +321,7 @@ func TestRelayResponseForwardSharedNATFlag(t *testing.T) {
 			}
 		}
 	}()
-	srv.tcpPunchConns.Store(normalizeAddrKey(initiatorAddr.String()), &tcpPunchConn{
+	srv.tcpPunchConns.Store(peer.NormalizeAddr(initiatorAddr.String()), &tcpPunchConn{
 		conn:      server,
 		createdAt: time.Now(),
 	})
