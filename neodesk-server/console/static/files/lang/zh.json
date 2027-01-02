@@ -8574,7 +8574,14 @@
     "zip_too_many": "文件夹中的文件太多，无法放入一个 ZIP 压缩包（最多 {count} 个）。",
     "block_input_failed": "无法阻止 {name} 上的输入。",
     "unblock_input_failed": "无法解除对 {name} 上输入的阻止。",
-    "file_blocked_by_data_protection": "此文件已被您所在组织的数据保护策略阻止。"
+    "file_blocked_by_data_protection": "此文件已被您所在组织的数据保护策略阻止。",
+    "file_create_failed": "无法创建 {name}：{error}",
+    "file_delete_failed": "无法删除 {name}：{error}",
+    "file_rename_failed": "无法重命名 {name}：{error}",
+    "file_deleting": "正在删除 {name}…",
+    "file_reason_exists": "该名称已被占用",
+    "file_reason_access": "访问被拒绝，或有程序正在使用",
+    "file_reason_gone": "它已不存在"
   },
   "remote_dashboard": {
     "all_devices": "所有设备",

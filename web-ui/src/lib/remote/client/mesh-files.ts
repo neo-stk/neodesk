@@ -3,7 +3,7 @@
  */
 import { asRecord } from './cdap-filetransfer.ts';
 import { fieldOf } from './fields.ts';
-import { RDFileTransfer } from './filetransfer.ts';
+import { RDFileTransfer, type RDFileActionErrorEvent, type RDFileActionEvent } from './filetransfer.ts';
 import { foldersFirst } from './local-files.ts';
 import { askState, asksPerson, askText, cannotAsk } from './mesh-ask.ts';
 import { page } from './page.ts';
@@ -54,6 +54,7 @@ export interface MeshFileEvents {
 	/** text: what it waits for */
 	file_connecting: { text: string };
 	file_browse_timeout: { path: string };
+	file_browse_error: { path: string; error: string };
 	file_connect_error: { error: unknown };
 	file_dir: { path: string; entries: MeshFileEntry[] };
 	file_transfer_start: { id: number; type: 'download' | 'upload'; fileName: string; fileSize: number };
@@ -64,6 +65,7 @@ export interface MeshFileEvents {
 	file_transfer_cancelled: { id: number };
 	/** Something on the device changed: the file sheet lists the folder again */
 	file_action: undefined;
+	file_action_error: RDFileActionErrorEvent;
 }
 
 export type MeshFileEmit = <E extends keyof MeshFileEvents>(event: E, data: MeshFileEvents[E]) => void;
@@ -81,6 +83,8 @@ interface MeshFileMessage {
 	dir?: unknown;
 	path?: unknown;
 	reqid?: unknown;
+	/** Why an ls, mkdir or rm failed: exists, access, gone, or the agent's words */
+	error?: unknown;
 }
 
 /** An entry of an ls answer: name, size, modified time in seconds */
@@ -101,13 +105,24 @@ interface MeshLs {
 interface MeshMkdir {
 	action: 'mkdir';
 	path: string;
+	reqid: number;
 }
 
 interface MeshRm {
 	action: 'rm';
 	path: string;
-	delfiles: (string | undefined)[];
+	delfiles: string[];
 	rec?: number;
+	reqid: number;
+}
+
+/** How long the agent may take for a change: a large folder takes a while to delete */
+const CHANGE_LIMIT_MS = 120_000;
+
+/** A change the agent was asked for and hasn't answered yet */
+interface MeshPendingChange {
+	event: RDFileActionEvent;
+	timer: ReturnType<typeof setTimeout>;
 }
 
 interface MeshDownloadRequest {
@@ -145,6 +160,8 @@ export class MeshFileTransfer {
 	_nextId: number;
 	_nextReqId: number;
 	_transfers: Map<number, MeshTransfer>;
+	/** By the request's id */
+	_changes: Map<number, MeshPendingChange>;
 	/** The agent serves one transfer at a time: the one that runs, and those that wait */
 	_active: number | null = null;
 	_waiting: number[] = [];
@@ -168,6 +185,7 @@ export class MeshFileTransfer {
 		this._nextId = 1;
 		this._nextReqId = 1;
 		this._transfers = new Map();
+		this._changes = new Map();
 		this._browseTimeout = null;
 		this._browseTimedOut = false;
 		this._connecting = null;
@@ -182,6 +200,8 @@ export class MeshFileTransfer {
 	disable(): void {
 		this._enabled = false;
 		this.cancelAll();
+		for (const change of this._changes.values()) clearTimeout(change.timer);
+		this._changes.clear();
 		if (this._ws) {
 			try {
 				this._ws.close();
@@ -259,6 +279,7 @@ export class MeshFileTransfer {
 					this._ws = null;
 					// The rest of the running transfer never comes
 					if (this._active != null) this._failTransfer(this._active);
+					for (const reqid of [...this._changes.keys()]) this._changeEnded(reqid, 'silent');
 				};
 				let started = false;
 				const ready = () => {
@@ -394,7 +415,13 @@ export class MeshFileTransfer {
 		if (msg.action === 'ls' && msg.dir) {
 			this._browseTimedOut = true;
 			if (this._browseTimeout) clearTimeout(this._browseTimeout);
-			this._currentPath = typeof msg.path === 'string' ? msg.path : '';
+			const path = typeof msg.path === 'string' ? msg.path : '';
+			// The folder can't be read: an empty list would say that it is empty
+			if (msg.error) {
+				this._emit('file_browse_error', { path: path, error: String(msg.error) });
+				return;
+			}
+			this._currentPath = path;
 			const dir: unknown[] = Array.isArray(msg.dir) ? msg.dir : [];
 			const entries = dir.map((item): MeshFileEntry => {
 				const e = asRecord<MeshDirItem>(item);
@@ -408,6 +435,11 @@ export class MeshFileTransfer {
 			});
 			entries.sort(foldersFirst);
 			this._emit('file_dir', { path: this._currentPath, entries: entries });
+			return;
+		}
+
+		if (msg.action === 'mkdir' || msg.action === 'rm') {
+			this._changeEnded(Number(msg.reqid), msg.error ? String(msg.error) : undefined);
 			return;
 		}
 
@@ -467,36 +499,51 @@ export class MeshFileTransfer {
 	}
 
 	createDir(path: string): void {
-		this._ensureConnected()
-			.then(() => {
-				this._sendJson({ action: 'mkdir', path: path });
-				this._emit('file_action', undefined);
-			})
-			.catch((err: unknown) => this._connectFailed(err));
+		const reqid = this._nextReqId++;
+		this._change({ action: 'mkdir', path: path, reqid: reqid }, { action: 'create_dir', path: path });
 	}
 
 	removeFile(path: string): void {
-		const parts = path.replace(/\\/g, '/').split('/');
-		const name = parts.pop();
-		const dir = parts.join('/') || '/';
+		this._remove(path, { action: 'remove_file', path: path });
+	}
+
+	removeDir(path: string, recursive?: boolean): void {
+		this._remove(path, { action: 'remove_dir', path: path }, recursive);
+	}
+
+	_remove(path: string, event: RDFileActionEvent, recursive?: boolean): void {
+		const name = RDFileTransfer.remoteName(path);
+		this._change(
+			{
+				action: 'rm',
+				path: RDFileTransfer.parentRemotePath(path) || '/',
+				delfiles: [name],
+				rec: recursive ? 1 : 0,
+				reqid: this._nextReqId++
+			},
+			event
+		);
+	}
+
+	/** Ask the agent for a change; its answer tells the sheet */
+	_change(ask: MeshMkdir | MeshRm, event: RDFileActionEvent): void {
 		this._ensureConnected()
 			.then(() => {
-				this._sendJson({ action: 'rm', path: dir, delfiles: [name] });
-				this._emit('file_action', undefined);
+				const timer = setTimeout(() => this._changeEnded(ask.reqid, 'silent'), CHANGE_LIMIT_MS);
+				this._changes.set(ask.reqid, { event: event, timer: timer });
+				this._sendJson(ask);
 			})
 			.catch((err: unknown) => this._connectFailed(err));
 	}
 
-	removeDir(path: string, recursive?: boolean): void {
-		const parts = path.replace(/\\/g, '/').split('/');
-		const name = parts.pop();
-		const dir = parts.join('/') || '/';
-		this._ensureConnected()
-			.then(() => {
-				this._sendJson({ action: 'rm', path: dir, delfiles: [name], rec: recursive ? 1 : 0 });
-				this._emit('file_action', undefined);
-			})
-			.catch((err: unknown) => this._connectFailed(err));
+	/** A change is done, or wasn't made because of error */
+	_changeEnded(reqid: number, error?: string): void {
+		const change = this._changes.get(reqid);
+		if (!change) return;
+		clearTimeout(change.timer);
+		this._changes.delete(reqid);
+		this._emit('file_action', undefined);
+		if (error) this._emit('file_action_error', { ...change.event, error: error });
 	}
 
 	downloadFile(remotePath: string, fileEntry: MeshRemoteFile): number {

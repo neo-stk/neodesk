@@ -8574,7 +8574,14 @@
     "zip_too_many": "フォルダーのファイルが多すぎて 1 つの ZIP アーカイブにまとめられません (最大 {count} 個)。",
     "block_input_failed": "{name} の入力をブロックできませんでした。",
     "unblock_input_failed": "{name} の入力のブロックを解除できませんでした。",
-    "file_blocked_by_data_protection": "このファイルは組織のデータ保護ポリシーによってブロックされています。"
+    "file_blocked_by_data_protection": "このファイルは組織のデータ保護ポリシーによってブロックされています。",
+    "file_create_failed": "{name} を作成できませんでした: {error}",
+    "file_delete_failed": "{name} を削除できませんでした: {error}",
+    "file_rename_failed": "{name} の名前を変更できませんでした: {error}",
+    "file_deleting": "{name} を削除しています…",
+    "file_reason_exists": "その名前はすでに使われています",
+    "file_reason_access": "アクセスが拒否されたか、プログラムが開いています",
+    "file_reason_gone": "すでに存在しません"
   },
   "remote_dashboard": {
     "all_devices": "すべてのデバイス",

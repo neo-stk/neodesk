@@ -3,7 +3,7 @@
  */
 import { formatBytes, formatPercent } from '#lib/i18n/format.ts';
 import { fieldOf } from './fields.ts';
-import { RDFileTransfer } from './filetransfer.ts';
+import { RDFileTransfer, type RDFileActionErrorEvent } from './filetransfer.ts';
 import { LocalFiles, type LocalEntry, type LocalWalk } from './local-files.ts';
 import { page } from './page.ts';
 
@@ -228,6 +228,7 @@ export class FileTransferModal {
 			'<span class="ft-path ft-remote-path"></span>' +
 			'<button type="button" class="btn btn-sm ft-btn ft-btn-action ft-remote-download"></button>' +
 			'</div>' +
+			'<div class="ft-note" role="status"></div>' +
 			'<div class="ft-list ft-remote-list"></div>' +
 			'<div class="ft-drop-overlay" hidden>' +
 			'<span class="ft-drop-overlay-text"></span>' +
@@ -653,14 +654,20 @@ export class FileTransferModal {
 		on('file_dir', (data: FileSheetDirEvent) => {
 			this._remoteEntries = data.entries || [];
 			this._selectedRemote = null;
-			part(this._el, '.ft-remote-path').textContent = data.path || '/';
+			const path = part(this._el, '.ft-remote-path');
+			// The line is about the folder it was shown for
+			if (path.textContent !== (data.path || '/')) this._renderNote('');
+			path.textContent = data.path || '/';
 			this._renderRemoteList();
 			this._setDropzoneEnabled(true);
 			this._updateDropzoneTarget();
 			this._updateRemoteHiddenButton();
 		});
 		on('file_browse_error', (data: { error?: string }) => {
-			const why = String(data?.error || '').trim();
+			const why =
+				data?.error === 'gone'
+					? t('remote.file_reason_gone', "it isn't there any more")
+					: String(data?.error || '').trim();
 			const words = t('remote.file_folder_refused', "The remote computer didn't open this folder: {error}");
 			this._renderRemoteError(
 				why ? words.replace('{error}', why) : t('remote.file_timeout', 'Remote device did not respond.')
@@ -688,7 +695,9 @@ export class FileTransferModal {
 		on('file_transfer_overwrite_prompt', (data: FileSheetTransferEvent) => {
 			this._showOverwriteDialog(data);
 		});
+		on('file_action_error', (data: RDFileActionErrorEvent) => this._renderChangeError(data));
 		on('file_action', () => {
+			this._renderNote('');
 			setTimeout(() => {
 				const ft = this._session && this._session.client && this._session.client.fileTransfer;
 				if (ft) ft.browseDir(ft.currentPath || '');
@@ -811,6 +820,41 @@ export class FileTransferModal {
 			const ft = this._session?.client?.fileTransfer;
 			if (ft) ft.browseDir(ft.currentPath || '');
 		});
+	}
+
+	/** A line above the remote list: what is being done, or why it wasn't */
+	_renderNote(text: string, failed = false): void {
+		const note = part(this._el, '.ft-note');
+		note.textContent = text;
+		note.classList.toggle('ft-error', failed);
+	}
+
+	_renderChangeError(data: RDFileActionErrorEvent): void {
+		const reasons: Record<string, string> = {
+			exists: t('remote.file_reason_exists', 'the name is taken'),
+			access: t('remote.file_reason_access', 'access is denied or a program has it open'),
+			gone: t('remote.file_reason_gone', "it isn't there any more"),
+			silent: t('remote.file_timeout', 'Remote device did not respond.')
+		};
+		const words = {
+			create_dir: t('remote.file_create_failed', "{name} couldn't be created: {error}"),
+			remove_file: t('remote.file_delete_failed', "{name} couldn't be deleted: {error}"),
+			remove_dir: t('remote.file_delete_failed', "{name} couldn't be deleted: {error}"),
+			rename: t('remote.file_rename_failed', "{name} couldn't be renamed: {error}")
+		}[data.action];
+		// What is further down keeps its folders: the file that stopped a deletion
+		const here = (this._session?.client?.fileTransfer?.currentPath || '').replace(/[\\/]+$/, '') + '/';
+		const path = data.path.replaceAll('\\', '/');
+		const fill: Record<string, string> = {
+			name: path.startsWith(here.replaceAll('\\', '/'))
+				? data.path.slice(here.length)
+				: RDFileTransfer.remoteName(data.path),
+			error: reasons[data.error] ?? data.error
+		};
+		this._renderNote(
+			words.replace(/\{(name|error)\}/g, (_, key: string) => fill[key] ?? ''),
+			true
+		);
 	}
 
 	/** The code form for the file transfer session's second factor, in the remote pane */
@@ -1007,8 +1051,10 @@ export class FileTransferModal {
 		if (!window.confirm(t('remote.file_delete_confirm', 'Are you sure you want to delete this item?')))
 			return;
 		const path = this._buildRemoteFullPath(entry);
-		if (entry.isDir) ft.removeDir?.(path, true);
-		else ft.removeFile?.(path);
+		if (entry.isDir) {
+			this._renderNote(t('remote.file_deleting', 'Deleting {name}…').replace('{name}', () => entry.name));
+			ft.removeDir?.(path, true);
+		} else ft.removeFile?.(path);
 	}
 
 	_showOverwriteDialog(data: FileSheetTransferEvent): void {

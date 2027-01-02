@@ -8580,7 +8580,14 @@
     "zip_too_many": "Thư mục có quá nhiều tệp cho một tệp ZIP (tối đa {count}).",
     "block_input_failed": "Không thể chặn nhập liệu trên {name}.",
     "unblock_input_failed": "Không thể bỏ chặn nhập liệu trên {name}.",
-    "file_blocked_by_data_protection": "Tệp này bị chặn bởi chính sách bảo vệ dữ liệu của tổ chức bạn."
+    "file_blocked_by_data_protection": "Tệp này bị chặn bởi chính sách bảo vệ dữ liệu của tổ chức bạn.",
+    "file_create_failed": "Không thể tạo {name}: {error}",
+    "file_delete_failed": "Không thể xóa {name}: {error}",
+    "file_rename_failed": "Không thể đổi tên {name}: {error}",
+    "file_deleting": "Đang xóa {name}…",
+    "file_reason_exists": "tên này đã được dùng",
+    "file_reason_access": "truy cập bị từ chối hoặc một chương trình đang mở",
+    "file_reason_gone": "không còn tồn tại"
   },
   "remote_dashboard": {
     "all_devices": "Tất cả thiết bị",

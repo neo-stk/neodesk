@@ -1242,8 +1242,14 @@
 	.rd-sheet-host :global(.ft-context-item .material-icons) {
 		display: none;
 	}
-	.rd-sheet-host :global(.ft-empty.ft-error) {
+	.rd-sheet-host :global(.ft-empty.ft-error),
+	.rd-sheet-host :global(.ft-note.ft-error) {
 		color: var(--danger);
+	}
+	.rd-sheet-host :global(.ft-note:not(:empty)) {
+		padding: var(--space-2) var(--space-3);
+		border-bottom: 1px solid var(--rule);
+		overflow-wrap: anywhere;
 	}
 	.rd-sheet-host :global(.ft-local-dropzone) {
 		display: flex;

@@ -8580,7 +8580,14 @@
     "zip_too_many": "Kansiossa on liian monta tiedostoa yhteen ZIP-arkistoon (enintään {count}).",
     "block_input_failed": "Laitteen {name} syötettä ei voitu estää.",
     "unblock_input_failed": "Laitteen {name} syötteen estoa ei voitu poistaa.",
-    "file_blocked_by_data_protection": "Organisaatiosi tietosuojakäytäntö estää tämän tiedoston."
+    "file_blocked_by_data_protection": "Organisaatiosi tietosuojakäytäntö estää tämän tiedoston.",
+    "file_create_failed": "Kohdetta {name} ei voitu luoda: {error}",
+    "file_delete_failed": "Kohdetta {name} ei voitu poistaa: {error}",
+    "file_rename_failed": "Kohdetta {name} ei voitu nimetä uudelleen: {error}",
+    "file_deleting": "Poistetaan {name}…",
+    "file_reason_exists": "nimi on jo käytössä",
+    "file_reason_access": "pääsy on estetty tai se on auki jossakin ohjelmassa",
+    "file_reason_gone": "sitä ei enää ole"
   },
   "remote_dashboard": {
     "all_devices": "Kaikki laitteet",

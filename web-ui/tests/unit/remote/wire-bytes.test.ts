@@ -443,10 +443,12 @@ describe('a whole session on the wire', () => {
 		frelay.message(fd.sealed({ loginResponse: { peerInfo: { platform: 'Windows' } } }));
 		await browsing;
 		await sentCount(frelay, 4);
+		n = frelay.sent.length;
 		c.fileTransfer.createDir('C:\\Users\\new');
 		c.fileTransfer.removeFile('C:\\Users\\a.txt');
-		c.fileTransfer.removeDir('C:\\Users\\old', true);
+		c.fileTransfer.removeDir('C:\\Users\\old', false);
 		c.fileTransfer.rename('C:\\Users\\a.txt', 'b.txt');
+		await sentCount(frelay, n + 4);
 		// Transfer ids count up from 1: the download is 5, the upload 6
 		n = frelay.sent.length;
 		c.fileTransfer.downloadFile('C:\\Users', { name: 'report.txt', size: 3, modifiedTime: 1_699_999_999 });
@@ -482,7 +484,7 @@ describe('a whole session on the wire', () => {
 			    "001ab3be4429c9905c69c1996af139023a155fd0cb86c351e247a502d76864321f",
 			    "5c07cf4eea98a6d1dbad913518bb22fdcd842579c7fc11be6687dd0a426d4f84ed6acc9b24",
 			    "da98818b111ebeb4c6af9a8659cafc6362e3bdce029ea0d201b5980e47ffc1b4a4dbe1547e942975de",
-			    "ee55ad8b8d091d8d2facda79cbfd5bc7431f124769a7797ba23a9f248022e783fd5e50259e2fdd",
+			    "8555e50eb706c4ba7aa4ee2edaf327f3431f124769a7797ba23a9f248022e783fd5e50259e2fdc",
 			    "c033f9594159e12b136225371b2c419fdc3da2a19efd8c2e8d8772ed1869c642bf01dc1313d4f5a6a3d5fd567241",
 			    "a3ba654721fc5c0bf003a08df6ee2554ce06e7fe1f6d52ab68c5a2495480b38c5db5ac30a6251eb58ecf5bd06e4c6062",
 			    "83d38133d1e715749e6453d257cde2f9eabb29205c12cbf5c3f92a",

@@ -8580,7 +8580,14 @@
     "zip_too_many": "A mappában túl sok fájl van egy ZIP-archívumhoz (legfeljebb {count}).",
     "block_input_failed": "A(z) {name} bevitelét nem sikerült letiltani.",
     "unblock_input_failed": "A(z) {name} bevitelének tiltását nem sikerült feloldani.",
-    "file_blocked_by_data_protection": "Ezt a fájlt a szervezeted adatvédelmi szabálya blokkolja."
+    "file_blocked_by_data_protection": "Ezt a fájlt a szervezeted adatvédelmi szabálya blokkolja.",
+    "file_create_failed": "Nem sikerült létrehozni: {name}. Ok: {error}",
+    "file_delete_failed": "Nem sikerült törölni: {name}. Ok: {error}",
+    "file_rename_failed": "Nem sikerült átnevezni: {name}. Ok: {error}",
+    "file_deleting": "Törlés: {name}…",
+    "file_reason_exists": "a név már foglalt",
+    "file_reason_access": "nincs hozzáférés, vagy egy program megnyitotta",
+    "file_reason_gone": "már nem létezik"
   },
   "remote_dashboard": {
     "all_devices": "Összes eszköz",

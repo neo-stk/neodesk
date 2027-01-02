@@ -8578,7 +8578,14 @@
     "zip_too_many": "資料夾內的檔案太多，無法放入一個 ZIP 壓縮檔（最多 {count} 個）。",
     "block_input_failed": "無法阻止 {name} 上的輸入。",
     "unblock_input_failed": "無法解除對 {name} 上輸入的阻止。",
-    "file_blocked_by_data_protection": "此檔案已被貴組織的資料保護原則封鎖。"
+    "file_blocked_by_data_protection": "此檔案已被貴組織的資料保護原則封鎖。",
+    "file_create_failed": "無法建立 {name}：{error}",
+    "file_delete_failed": "無法刪除 {name}：{error}",
+    "file_rename_failed": "無法重新命名 {name}：{error}",
+    "file_deleting": "正在刪除 {name}…",
+    "file_reason_exists": "這個名稱已被使用",
+    "file_reason_access": "存取被拒，或有程式正在使用",
+    "file_reason_gone": "它已不存在"
   },
   "remote_dashboard": {
     "all_devices": "所有裝置",

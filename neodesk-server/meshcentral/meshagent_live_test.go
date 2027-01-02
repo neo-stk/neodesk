@@ -210,6 +210,8 @@ func TestMeshAgentLiveConnect(t *testing.T) {
 	files := open(fctx, relayProtocolFiles, false)
 	type message struct {
 		Action string
+		Name   string
+		Error  string
 		Dir    []struct {
 			N string
 			T int
@@ -283,6 +285,51 @@ func TestMeshAgentLiveConnect(t *testing.T) {
 	}
 	if sent, err := os.ReadFile(filepath.Join(share, "sent")); err != nil || !bytes.Equal(sent, content) {
 		t.Errorf("%d of %d bytes arrived, or others: %v", len(sent), len(content), err)
+	}
+
+	// Changes: each is answered, with the reason when it wasn't made. A
+	// folder goes with what is in it, and never what a link in it points to
+	old := filepath.Join(share, "old $(touch ran)")
+	kept := filepath.Join(share, "kept")
+	for _, dir := range []string{filepath.Join(old, "deep", ".er"), kept} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "file"), nil, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, link := range []string{filepath.Join(old, "link"), filepath.Join(share, "link")} {
+		if err := os.Symlink(kept, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, c := range []struct {
+		ask  map[string]any
+		want string
+	}{
+		{map[string]any{"action": "mkdir", "path": filepath.Join(share, "new")}, ""},
+		{map[string]any{"action": "mkdir", "path": filepath.Join(share, "new")}, "exists"},
+		{map[string]any{"action": "mkdir", "path": filepath.Join(share, "none", "new")}, "access"},
+		{map[string]any{"action": "rm", "path": share, "delfiles": []string{filepath.Base(old)}, "rec": 1}, ""},
+		{map[string]any{"action": "rm", "path": share, "delfiles": []string{"link"}, "rec": 1}, ""},
+		{map[string]any{"action": "rm", "path": share, "delfiles": []string{"file"}}, ""},
+		{map[string]any{"action": "rm", "path": share, "delfiles": []string{""}, "rec": 1}, "access"},
+		{map[string]any{"action": "rm", "path": share, "delfiles": []string{".."}, "rec": 1}, "access"},
+		{map[string]any{"action": "ls", "path": filepath.Join(share, "none")}, "gone"},
+		{map[string]any{"action": "ls", "path": filepath.Join(share, "new")}, ""},
+	} {
+		c.ask["reqid"] = 10 + i
+		send(c.ask)
+		if m, _ := next(); m.Action != c.ask["action"] || m.Error != c.want {
+			t.Errorf("%v: %+v, want the error %q", c.ask, m, c.want)
+		}
+	}
+	for path, want := range map[string]bool{old: false, filepath.Join(share, "file"): false, filepath.Join(share, "link"): false,
+		filepath.Join(share, "new"): true, filepath.Join(kept, "file"): true} {
+		if _, err := os.Lstat(path); (err == nil) != want {
+			t.Errorf("%s is there: %v, want %v", path, err == nil, want)
+		}
 	}
 
 	// A tunnel to a server with another certificate than the control channel's
