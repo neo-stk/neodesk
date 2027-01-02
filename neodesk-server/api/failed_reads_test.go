@@ -2,7 +2,9 @@ package api
 
 import (
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
@@ -52,5 +54,26 @@ func TestWhatIsNotThereIsNotFound(t *testing.T) {
 		if status, body := asConsole(t, srv, c.method, c.path, c.body); status != http.StatusNotFound {
 			t.Errorf("%s %s: %d %s, want 404", c.method, c.path, status, body)
 		}
+	}
+}
+
+// The fleet's round comes every 30 seconds: while the due tasks can't be
+// read it says so once, and once more when they can.
+func TestUnreadFleetTasksAreLoggedOnce(t *testing.T) {
+	srv, raw := auditRetryServer(t)
+	said := captureLog(t, func() {
+		if _, err := raw.Exec(`ALTER TABLE fleet_tasks RENAME TO away`); err != nil {
+			t.Error(err)
+		}
+		for range 3 {
+			srv.runDueFleetTasks(time.Now())
+		}
+		if _, err := raw.Exec(`ALTER TABLE away RENAME TO fleet_tasks`); err != nil {
+			t.Error(err)
+		}
+		srv.runDueFleetTasks(time.Now())
+	})
+	if strings.Count(said, "[fleet] read the due tasks: ") != 2 || !strings.Contains(said, "works again after 3 failed tries") {
+		t.Errorf("three failed rounds and a good one: %s", said)
 	}
 }

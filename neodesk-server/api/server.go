@@ -308,6 +308,8 @@ type Server struct {
 	kxBook *kxseen.Book
 	// eventViews is what the accounts with an events socket may see
 	eventViews eventViews
+	// failedReads is the log of the reads the server repeats by itself
+	failedReads failedReads
 	// helpRequests counts the help requests of each device, here and on the
 	// CDAP port
 	helpRequests *ratelimit.WindowCounter
