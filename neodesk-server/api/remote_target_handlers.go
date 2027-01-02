@@ -24,7 +24,7 @@ const (
 	remoteTargetProtocolVNC = "vnc"
 )
 
-var remoteTargetFingerprintPattern = regexp.MustCompile(`^[a-f0-9]{32,128}([: -][a-f0-9]{2,})*$`)
+var remoteTargetFingerprintPattern = regexp.MustCompile(`^[a-f0-9]{32,128}$`)
 
 type remoteTargetRequest struct {
 	OrgID           string `json:"org_id"`
@@ -373,7 +373,7 @@ func (s *Server) handleAcceptRemoteTargetCertificate(w http.ResponseWriter, r *h
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
 		return
 	}
-	body.Fingerprint = strings.ToLower(strings.Join(strings.Fields(body.Fingerprint), ""))
+	body.Fingerprint = plainFingerprint(strings.Join(strings.Fields(body.Fingerprint), ""))
 	if !remoteTargetFingerprintPattern.MatchString(body.Fingerprint) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid certificate fingerprint"})
 		return

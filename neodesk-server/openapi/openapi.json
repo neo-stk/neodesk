@@ -53437,7 +53437,7 @@
         "properties": {
          "fingerprint": {
           "type": "string",
-          "description": "hexadecimal; spaces are taken out and letters made small. The first group must have at least 32 characters."
+          "description": "hexadecimal, 32 to 128 digits; spaces, colons and dashes are taken out and letters made small"
          }
         },
         "required": [
@@ -109873,7 +109873,7 @@
         "properties": {
          "fingerprint": {
           "type": "string",
-          "description": "hexadecimal; spaces are taken out and letters made small. The first group must have at least 32 characters."
+          "description": "hexadecimal, 32 to 128 digits; spaces, colons and dashes are taken out and letters made small"
          }
         },
         "required": [

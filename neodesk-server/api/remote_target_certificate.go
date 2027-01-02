@@ -84,7 +84,7 @@ func checkRemoteTargetSecurity(ctx context.Context, target *db.RemoteTarget, hos
 	sum := sha256.Sum256(leaf.Raw)
 	fingerprint := hex.EncodeToString(sum[:])
 	if target.CertFingerprint != "" {
-		want := strings.NewReplacer(":", "", " ", "", "-", "").Replace(strings.ToLower(target.CertFingerprint))
+		want := plainFingerprint(target.CertFingerprint)
 		if fingerprint != want {
 			return remoteTargetSecurity{}, &remoteTargetCertificateError{code: "rdp_other_certificate", reason: "The computer's certificate is not the trusted one."}
 		}
@@ -98,6 +98,12 @@ func checkRemoteTargetSecurity(ctx context.Context, target *db.RemoteTarget, hos
 		return remoteTargetSecurity{}, &remoteTargetCertificateError{code: "rdp_untrusted_certificate", reason: "The computer's certificate is not trusted.", fingerprint: fingerprint}
 	}
 	return checked, nil
+}
+
+// plainFingerprint is a fingerprint in small letters without the colons,
+// spaces and dashes it may be written with.
+func plainFingerprint(s string) string {
+	return strings.NewReplacer(":", "", " ", "", "-", "").Replace(strings.ToLower(s))
 }
 
 var errRDPWithoutTLS = errors.New("the RDP server offers no TLS")

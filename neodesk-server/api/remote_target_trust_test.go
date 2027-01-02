@@ -27,6 +27,7 @@ func TestRemoteTargetCertificateIsReplacedByAnEditor(t *testing.T) {
 		trusted           string
 	}{
 		{"the first one", first, false, http.StatusOK, first},
+		{"the first one with colons", strings.TrimSuffix(strings.Repeat("AB:", 32), ":"), false, http.StatusOK, first},
 		{"the same one again", strings.ToUpper(first), false, http.StatusOK, first},
 		{"another one with connect alone", second, false, http.StatusForbidden, first},
 		{"another one with edit", second, true, http.StatusOK, second},
