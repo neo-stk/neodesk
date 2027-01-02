@@ -101,37 +101,13 @@ func (q *query) run(ctx context.Context, db *store.DB, doing string) ([]record, 
 		return nil, fmt.Errorf("%s: %w", doing, err)
 	}
 	defer rows.Close()
-	columns, err := rows.Columns()
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", doing, err)
-	}
-	types, err := rows.ColumnTypes()
+	columns, read, err := jsbind.ScanRows(rows, nil)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", doing, err)
 	}
 	out := []record{}
-	for rows.Next() {
-		values := make([]any, len(columns))
-		for i := range values {
-			values[i] = new(jsbind.Cell)
-			if store.IsTimeColumnOf(columns[i], types[i].DatabaseTypeName()) {
-				values[i] = new(store.Time)
-			}
-			if !db.IsPostgres() {
-				continue
-			}
-			switch strings.ToUpper(types[i].DatabaseTypeName()) {
-			case "TIMESTAMPTZ", "TIMESTAMP", "DATE":
-				values[i] = new(store.Time)
-			}
-		}
-		if err := rows.Scan(values...); err != nil {
-			return nil, fmt.Errorf("%s: %w", doing, err)
-		}
+	for _, values := range read {
 		out = append(out, record{columns: columns, values: values})
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("%s: %w", doing, err)
 	}
 	return out, nil
 }
