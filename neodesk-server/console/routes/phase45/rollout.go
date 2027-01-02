@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/companionupdates"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/companionupdates"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 )
 
 func (h *handlers) rollout(w http.ResponseWriter, r *http.Request) {

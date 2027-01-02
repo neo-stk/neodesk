@@ -8,12 +8,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/neodeskapp/neodesk/neodesk-server/codec"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	cryptopkg "github.com/neodeskapp/neodesk/neodesk-server/crypto"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
-	"github.com/neodeskapp/neodesk/neodesk-server/relay"
+	"github.com/neo-stk/neodesk/neodesk-server/codec"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	cryptopkg "github.com/neo-stk/neodesk/neodesk-server/crypto"
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/relay"
 	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
 )

@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/events"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/events"
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
 )
 
 func signedEnrollmentHeaders(t *testing.T, privateKey ed25519.PrivateKey, method, path, deviceID string, publicKey ed25519.PublicKey) http.Header {

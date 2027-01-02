@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/routetest"
 )
 
 // Through the console's own routes, with a limited account (an operator granted

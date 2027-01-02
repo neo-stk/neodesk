@@ -3,8 +3,8 @@ package settings
 import (
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/mail"
 )
 
 // The three SMTP routes under /api/settings/email hand the request to the

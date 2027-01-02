@@ -6,13 +6,13 @@ package placement
 import (
 	"context"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/access"
+	"github.com/neo-stk/neodesk/neodesk-server/console/devicefields"
+	"github.com/neo-stk/neodesk/neodesk-server/console/devicegroups"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/session"
 )
 
 // Folder reads whether the folder is there and whether it is open to the

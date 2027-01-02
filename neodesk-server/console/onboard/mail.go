@@ -3,7 +3,7 @@ package onboard
 import (
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/brandmail"
 )
 
 // Translate gives the text of a language key with its placeholders

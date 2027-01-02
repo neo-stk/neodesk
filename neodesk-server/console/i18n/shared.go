@@ -8,7 +8,7 @@ import (
 	"sync"
 	"weak"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // parsedFile is the content of one language file after parsing. Bundles

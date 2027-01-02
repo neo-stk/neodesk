@@ -9,11 +9,11 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/api"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // The console and the API server share the users row. The API server's

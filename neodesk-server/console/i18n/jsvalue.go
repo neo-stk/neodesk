@@ -3,12 +3,11 @@ package i18n
 import (
 	"math"
 	"math/big"
-	"sort"
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 )
 
 // The language files are JSON that the web console reads back as JSON, so
@@ -57,7 +56,7 @@ func (o *Object) Get(key string) (any, bool) {
 func (o *Object) Set(key string, value any) {
 	if _, ok := o.m[key]; !ok {
 		o.order = append(o.order, key)
-		if isArrayIndex(key) {
+		if _, index := jsjson.ArrayIndex(key); index {
 			o.indexes++
 		}
 		o.sorted = nil
@@ -76,39 +75,15 @@ func (o *Object) Keys() []string {
 	if o.sorted != nil {
 		return o.sorted
 	}
-	return o.jsOrder()
+	return jsjson.PropertyOrder(o.order)
 }
 
 // sortKeys works out the order Keys gives once, for an object that gets no
 // more keys.
 func (o *Object) sortKeys() {
 	if o.indexes > 0 && o.sorted == nil {
-		o.sorted = o.jsOrder()
+		o.sorted = jsjson.PropertyOrder(o.order)
 	}
-}
-
-// jsOrder is the keys with the array indexes first, ascending.
-func (o *Object) jsOrder() []string {
-	type indexed struct {
-		n   uint64
-		key string
-	}
-	idx := make([]indexed, 0, o.indexes)
-	rest := make([]string, 0, len(o.order)-o.indexes)
-	for _, k := range o.order {
-		if isArrayIndex(k) {
-			n, _ := strconv.ParseUint(k, 10, 64)
-			idx = append(idx, indexed{n, k})
-		} else {
-			rest = append(rest, k)
-		}
-	}
-	sort.Slice(idx, func(i, j int) bool { return idx[i].n < idx[j].n })
-	out := make([]string, 0, len(o.order))
-	for _, e := range idx {
-		out = append(out, e.key)
-	}
-	return append(out, rest...)
 }
 
 // MarshalJSON writes the object as JSON.stringify would.
@@ -123,23 +98,6 @@ func (o *Object) clone() *Object {
 	}
 	c.sortKeys()
 	return c
-}
-
-// isArrayIndex reports whether key is a canonical array index: an integer
-// from 0 to 2^32-2 written without leading zeros.
-func isArrayIndex(key string) bool {
-	if key == "" || len(key) > 10 || (len(key) > 1 && key[0] == '0') {
-		return false
-	}
-	var n uint64
-	for i := 0; i < len(key); i++ {
-		c := key[i]
-		if c < '0' || c > '9' {
-			return false
-		}
-		n = n*10 + uint64(c-'0')
-	}
-	return n <= 4294967294
 }
 
 // --- strings as UTF-16 ---
@@ -273,18 +231,15 @@ func property(v any, key string) any {
 		if key == "length" {
 			return float64(len(x))
 		}
-		if isArrayIndex(key) {
-			if n, _ := strconv.Atoi(key); n < len(x) {
-				return x[n]
-			}
+		if n, index := jsjson.ArrayIndex(key); index && n < uint64(len(x)) {
+			return x[n]
 		}
 	case string:
 		if key == "length" {
 			return float64(jsjson.Length(x))
 		}
-		if isArrayIndex(key) {
-			u := jsjson.Units(x)
-			if n, _ := strconv.Atoi(key); n < len(u) {
+		if n, index := jsjson.ArrayIndex(key); index {
+			if u := jsjson.Units(x); n < uint64(len(u)) {
 				return jsjson.FromUnits(u[n : n+1])
 			}
 		}
@@ -318,7 +273,7 @@ func writeJSON(b *strings.Builder, v any, indent, current string) {
 			b.WriteString(httpx.JSNumberString(x))
 		}
 	case string:
-		quoteJSON(b, x)
+		jsjson.WriteQuoted(b, x)
 	case []any:
 		if len(x) == 0 {
 			b.WriteString("[]")
@@ -357,7 +312,7 @@ func writeJSON(b *strings.Builder, v any, indent, current string) {
 				b.WriteByte('\n')
 				b.WriteString(inner)
 			}
-			quoteJSON(b, k)
+			jsjson.WriteQuoted(b, k)
 			b.WriteByte(':')
 			if indent != "" {
 				b.WriteByte(' ')
@@ -375,45 +330,3 @@ func writeJSON(b *strings.Builder, v any, indent, current string) {
 }
 
 const hexDigits = "0123456789abcdef"
-
-func quoteJSON(b *strings.Builder, s string) {
-	b.WriteByte('"')
-	start := 0
-	for i := 0; i < len(s); {
-		c := s[i]
-		var esc string
-		size := 1
-		switch {
-		case c == '"':
-			esc = `\"`
-		case c == '\\':
-			esc = `\\`
-		case c == '\b':
-			esc = `\b`
-		case c == '\f':
-			esc = `\f`
-		case c == '\n':
-			esc = `\n`
-		case c == '\r':
-			esc = `\r`
-		case c == '\t':
-			esc = `\t`
-		case c < 0x20:
-			esc = `\u00` + string(hexDigits[c>>4]) + string(hexDigits[c&0xF])
-		case c == 0xED && i+2 < len(s) && s[i+1] >= 0xA0 && s[i+1] <= 0xBF && s[i+2] >= 0x80 && s[i+2] <= 0xBF:
-			u := 0xD000 | uint16(s[i+1]&0x3F)<<6 | uint16(s[i+2]&0x3F)
-			esc = `\u` + string(hexDigits[u>>12]) + string(hexDigits[u>>8&0xF]) + string(hexDigits[u>>4&0xF]) + string(hexDigits[u&0xF])
-			size = 3
-		}
-		if esc == "" {
-			i++
-			continue
-		}
-		b.WriteString(s[start:i])
-		b.WriteString(esc)
-		i += size
-		start = i
-	}
-	b.WriteString(s[start:])
-	b.WriteByte('"')
-}

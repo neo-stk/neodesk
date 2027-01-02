@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
+	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
 )
 
 // The live tests send to real servers and read the message back. They run

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/textlist"
 )
 
 // SQLite implementation of PanelGroupStore (see panel_groups.go).

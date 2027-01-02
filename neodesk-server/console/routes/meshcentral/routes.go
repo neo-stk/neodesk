@@ -10,8 +10,8 @@ package meshcentral
 import (
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 )
 
 type handlers struct {

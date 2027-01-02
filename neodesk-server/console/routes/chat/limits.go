@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ws"
 )
 
 // MaxOperatorSockets is how many operator sockets an account may have

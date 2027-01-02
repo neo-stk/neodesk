@@ -8,8 +8,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
+	"github.com/neo-stk/neodesk/neodesk-server/console/access"
+	"github.com/neo-stk/neodesk/neodesk-server/console/session"
 )
 
 // Handler takes an upgrade to a registered path. It runs the checks of

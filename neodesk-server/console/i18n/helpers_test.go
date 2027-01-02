@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // realLangDir is the console's language folder: ND_LANG_DIR when set,

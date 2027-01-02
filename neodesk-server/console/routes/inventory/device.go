@@ -9,13 +9,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/alerts"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/middleware"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // The routes of the desktop agent are behind the device guards of package

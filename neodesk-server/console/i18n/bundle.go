@@ -12,8 +12,10 @@ package i18n
 import (
 	"errors"
 	"fmt"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/anylist"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sets"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/uverror"
 	"io/fs"
 	"log"
 	"math"
@@ -330,7 +332,7 @@ func deepMerge(base, overlay any) any {
 		// keep the list dense are taken over.
 		merged := append([]any(nil), list...)
 		entries(overlay, func(key string, value any) {
-			if !isArrayIndex(key) {
+			if _, index := jsjson.ArrayIndex(key); !index {
 				return
 			}
 			n, err := strconv.Atoi(key)
@@ -810,34 +812,15 @@ func comparablePath(p string) string {
 // nodeFSMessage words a file error the way Node does, because the text
 // goes into answers and log lines: "EACCES: permission denied, open '/x'".
 func nodeFSMessage(err error, call, path string) string {
-	code, text := "", ""
-	switch {
-	case errors.Is(err, syscall.EISDIR):
-		code, text = "EISDIR", "illegal operation on a directory"
-	case errors.Is(err, fs.ErrNotExist):
-		code, text = "ENOENT", "no such file or directory"
-	case errors.Is(err, syscall.EROFS):
-		code, text = "EROFS", "read-only file system"
-	case errors.Is(err, syscall.ENOSPC):
-		code, text = "ENOSPC", "no space left on device"
-	case errors.Is(err, syscall.ENOTDIR):
-		code, text = "ENOTDIR", "not a directory"
-	case errors.Is(err, syscall.EPERM):
-		code, text = "EPERM", "operation not permitted"
-	case errors.Is(err, fs.ErrPermission):
-		code, text = "EACCES", "permission denied"
-	default:
-		return err.Error()
-	}
 	if call == "read" {
 		// Reading a whole file fails in open, except for a directory,
 		// which opens and then cannot be read.
-		if code == "EISDIR" {
-			return code + ": " + text + ", read"
+		if errors.Is(err, syscall.EISDIR) {
+			return "EISDIR: illegal operation on a directory, read"
 		}
 		call = "open"
 	}
-	return code + ": " + text + ", " + call + " '" + path + "'"
+	return uverror.Message(err, call, path)
 }
 
 // byteOrderMark is U+FEFF, which some editors put at the start of a file.

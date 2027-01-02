@@ -3,22 +3,22 @@ package chat
 import (
 	"context"
 	"database/sql"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
+	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/wait"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/chatstore"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/i18n"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
-	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
+	"github.com/neo-stk/neodesk/neodesk-server/console/brandmail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/chatstore"
+	"github.com/neo-stk/neodesk/neodesk-server/console/i18n"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/mail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/people"
+	"github.com/neo-stk/neodesk/neodesk-server/console/session"
+	"github.com/neo-stk/neodesk/neodesk-server/logging"
+	"github.com/neo-stk/neodesk/neodesk-server/serverzone"
 )
 
 // The mail when nobody answers (A242 c): a person at a computer who has

@@ -6,9 +6,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
-	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/clientaudit"
+	"github.com/neo-stk/neodesk/neodesk-server/cluster"
 )
 
 // kvHolder is the KV of one short-lived store: the one SetSharedKV gave

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // Deleting a connection (or an organization with its connections)

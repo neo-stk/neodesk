@@ -2,7 +2,7 @@ package users_test
 
 import (
 	"context"
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
+	"github.com/neo-stk/neodesk/neodesk-server/humanize"
 	"net/http"
 	"strconv"
 	"strings"
@@ -10,15 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/smtpwire"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/users"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
+	"github.com/neo-stk/neodesk/neodesk-server/console/brandmail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/lifecycle"
+	"github.com/neo-stk/neodesk/neodesk-server/console/mail/smtpwire"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/routetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/users"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/serverzone"
 )
 
 func disabled(t *testing.T, w *routetest.World, id int64) bool {

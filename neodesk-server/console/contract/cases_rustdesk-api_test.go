@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/contract"
+	"github.com/neo-stk/neodesk/neodesk-server/console/contract"
 )
 
 // The RustDesk client API on the console port (routes/rustdesk-api.routes.js).

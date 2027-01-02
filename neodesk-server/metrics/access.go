@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/clientaddr"
 )
 
 // Access is the part of the metrics endpoints' rules that needs no

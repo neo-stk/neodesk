@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/renamed"
 )
 
 // loadLDAPConfig reads the LDAP settings from the server_config table.

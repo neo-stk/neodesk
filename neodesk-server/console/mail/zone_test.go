@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
+	"github.com/neo-stk/neodesk/neodesk-server/console/people"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/serverzone"
 )
 
 // An alert and a quiet-hours summary to an address without an account

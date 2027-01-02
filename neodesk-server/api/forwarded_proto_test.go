@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
 )
 
 // TestForceHTTPSHonoursForwardedProtoOnlyFromATrustedProxy: with

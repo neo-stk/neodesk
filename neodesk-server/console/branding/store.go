@@ -11,8 +11,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // The queries on branding_config (one row per setting) and
@@ -94,7 +95,7 @@ type Profile struct {
 func (p Profile) MarshalJSON() ([]byte, error) {
 	var b strings.Builder
 	b.WriteString(`{"id":` + strconv.FormatInt(p.ID, 10) + `,"name":`)
-	quoteJSON(&b, p.Name)
+	jsjson.WriteQuoted(&b, p.Name)
 	for _, field := range []struct {
 		name  string
 		value jsonMarshaler

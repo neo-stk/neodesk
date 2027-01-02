@@ -12,14 +12,14 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/admintoken"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/access"
+	"github.com/neo-stk/neodesk/neodesk-server/console/admintoken"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/lifecycle"
+	"github.com/neo-stk/neodesk/neodesk-server/console/session"
+	"github.com/neo-stk/neodesk/neodesk-server/logging"
 )
 
 // The API tokens in the pipeline (package admintoken has the rules in

@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/files"
 )
 
 // Files are the certificate files as read from disk, not yet parsed.

@@ -13,8 +13,8 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ws/wstest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ws"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ws/wstest"
 )
 
 // TestDialHandlerRefused: an answer other than 101 is an error, and

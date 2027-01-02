@@ -3,8 +3,10 @@ package jsjson
 import (
 	"encoding/json"
 	"math"
+	"strings"
+	"unicode/utf8"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
 )
 
 // MarshalJSON is JSON.stringify(v): no white space, numbers as
@@ -117,6 +119,19 @@ func AppendQuoted(buf []byte, s string) []byte {
 		i += size
 	}
 	return append(buf, '"')
+}
+
+// WriteQuoted writes what AppendQuoted appends.
+func WriteQuoted(b *strings.Builder, s string) {
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c < 0x20 || c == '"' || c == '\\' || c >= utf8.RuneSelf {
+			b.Write(AppendQuoted(nil, s))
+			return
+		}
+	}
+	b.WriteByte('"')
+	b.WriteString(s)
+	b.WriteByte('"')
 }
 
 // Quoted is a text that goes into JSON as JSON.stringify writes it, for

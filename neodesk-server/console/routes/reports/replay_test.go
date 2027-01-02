@@ -3,7 +3,7 @@ package reports_test
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/noderoles"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/noderoles"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,13 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/reports"
-	engine "github.com/neodeskapp/neodesk/neodesk-server/console/reports"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/replay"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/reports"
+	engine "github.com/neo-stk/neodesk/neodesk-server/console/reports"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/replay"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // Times a run makes itself, wherever they stand: generated_at, the

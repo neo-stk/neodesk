@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/audit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
+	"github.com/neo-stk/neodesk/neodesk-server/audit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/auditlog"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
 
 // retentionAnswer is the retention of the audit log and the server events.

@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/passkeys"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/securitymail"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/stepup"
+	"github.com/neo-stk/neodesk/neodesk-server/console/auditlog"
+	"github.com/neo-stk/neodesk/neodesk-server/console/authn"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/passkeys"
+	"github.com/neo-stk/neodesk/neodesk-server/console/securitymail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/session"
+	"github.com/neo-stk/neodesk/neodesk-server/console/stepup"
 )
 
 // Passkeys and security keys (console/passkeys). The browser runs each

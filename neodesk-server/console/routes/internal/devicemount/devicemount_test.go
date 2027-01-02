@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 )
 
 // A group mounted at its own prefix and at /api/nd, with a later route

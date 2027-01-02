@@ -6,7 +6,7 @@ import (
 	"encoding/base64"
 	"net/url"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/contract"
+	"github.com/neo-stk/neodesk/neodesk-server/console/contract"
 )
 
 // File transfers as people start and watch them, under /api/files; /api/nd

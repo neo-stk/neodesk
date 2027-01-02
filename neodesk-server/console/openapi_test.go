@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/ndcli"
-	"github.com/neodeskapp/neodesk/neodesk-server/openapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/ndcli"
+	"github.com/neo-stk/neodesk/neodesk-server/openapi"
 )
 
 // specGaps compares the OpenAPI description's console operations with

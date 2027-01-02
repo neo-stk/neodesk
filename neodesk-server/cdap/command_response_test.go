@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
 )
 
 // A command is answered by the device it was sent to. Another device's

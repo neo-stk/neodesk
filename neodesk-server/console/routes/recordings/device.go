@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/limits"
+	"github.com/neo-stk/neodesk/neodesk-server/console/recordings"
 )
 
 // deviceRule answers GET /api/nd/recording-rule for the device of the

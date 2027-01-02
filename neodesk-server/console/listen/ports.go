@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"strconv"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/envvar"
 )
 
 // ResolvePort is the port a console listener uses: the configured one,

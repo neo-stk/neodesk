@@ -4,8 +4,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
-	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
+	"github.com/neo-stk/neodesk/neodesk-server/humanize"
+	"github.com/neo-stk/neodesk/neodesk-server/serverzone"
 )
 
 // Zone is where a reader's times are said: the account's time zone (an

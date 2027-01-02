@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
+	"github.com/neo-stk/neodesk/neodesk-server/console/qs"
 )
 
 func TestOnlyTakesTheNamedParameters(t *testing.T) {

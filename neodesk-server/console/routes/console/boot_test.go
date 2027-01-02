@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
+	"github.com/neo-stk/neodesk/neodesk-server/console/branding"
 )
 
 // nodeA11y is the part of the Node boot script that applied the old

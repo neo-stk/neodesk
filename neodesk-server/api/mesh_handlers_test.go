@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"testing"
 
-	eventsModule "github.com/neodeskapp/neodesk/neodesk-server/events"
-	"github.com/neodeskapp/neodesk/neodesk-server/meshcentral"
+	eventsModule "github.com/neo-stk/neodesk/neodesk-server/events"
+	"github.com/neo-stk/neodesk/neodesk-server/meshcentral"
 )
 
 // TestMSHRefusesAnInvalidMeshID: a mesh_id that is no mesh id is refused

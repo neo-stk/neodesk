@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // splitInstall writes the old console's split layout, a main file and an

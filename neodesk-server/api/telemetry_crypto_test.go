@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
-	"github.com/neodeskapp/neodesk/neodesk-server/telemetrykeys"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
+	"github.com/neo-stk/neodesk/neodesk-server/telemetrykeys"
 )
 
 // An app holds the published key for up to an hour and refuses an answer

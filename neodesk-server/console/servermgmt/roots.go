@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
 )
 
 // ReadRoots are the folders the file browser may list and read

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // The unattended check follows what the server decides for the device,

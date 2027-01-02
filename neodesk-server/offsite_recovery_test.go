@@ -18,12 +18,12 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/contract"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto/devicevault"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/contract"
+	"github.com/neo-stk/neodesk/neodesk-server/console/recordings"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto/devicevault"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // TestOffsiteRecovery is a recovery drill with disposable repositories and

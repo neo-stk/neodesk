@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/routetest"
 )
 
 // auditAbout returns the acting account (0 for the system) and the

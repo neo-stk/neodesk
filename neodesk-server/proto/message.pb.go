@@ -9889,7 +9889,7 @@ const file_message_proto_rawDesc = "" +
 	"\x06NotSet\x10\x00\x12\a\n" +
 	"\x03Low\x10\x02\x12\f\n" +
 	"\bBalanced\x10\x03\x12\b\n" +
-	"\x04Best\x10\x04B4Z2github.com/neodeskapp/neodesk/neodesk-server/protob\x06proto3"
+	"\x04Best\x10\x04B1Z/github.com/neo-stk/neodesk/neodesk-server/protob\x06proto3"
 
 var (
 	file_message_proto_rawDescOnce sync.Once

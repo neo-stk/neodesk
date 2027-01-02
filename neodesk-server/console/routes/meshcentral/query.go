@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/qs"
 )
 
 // only writes the parameters of the names, in the order of the query, as

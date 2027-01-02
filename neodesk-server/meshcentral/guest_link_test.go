@@ -10,11 +10,11 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/meshcentral"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
+	"github.com/neo-stk/neodesk/neodesk-server/api"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/meshcentral"
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
 )
 
 const meshPeer = "Mpeer0001"

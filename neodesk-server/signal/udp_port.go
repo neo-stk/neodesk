@@ -10,9 +10,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
-	"github.com/neodeskapp/neodesk/neodesk-server/ratelimit"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/ratelimit"
 	"google.golang.org/protobuf/proto"
 )
 

@@ -34,9 +34,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/addressbooks"
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/addressbooks"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // sharedABBodyLimit is the largest request body of an entry or tag change:

@@ -4,7 +4,7 @@ import (
 	"context"
 	"net"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ssrfguard"
 )
 
 // guardedDial connects the font download to a host the outbound guard

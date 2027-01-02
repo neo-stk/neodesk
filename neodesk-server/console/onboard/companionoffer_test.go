@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/onboard"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/onboard"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // Saving the offer is one change: when dropping the old row fails, the new

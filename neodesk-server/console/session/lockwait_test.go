@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // The session clean-up with nothing past a limit and nothing old leaves

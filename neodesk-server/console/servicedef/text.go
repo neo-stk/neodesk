@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // The text changes below work on the parameters and the environment block

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/recordings"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // A restore leaves the recordings under a legal hold as they are, with

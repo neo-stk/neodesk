@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
-	"github.com/neodeskapp/neodesk/neodesk-server/wake"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ssrfguard"
+	"github.com/neo-stk/neodesk/neodesk-server/wake"
 )
 
 var macPattern = regexp.MustCompile(`^[0-9A-F]{12}$`)

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/catalogue"
 )
 
 // Every event of the app's device audit file has a row of its category,

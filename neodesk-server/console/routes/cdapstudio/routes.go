@@ -15,8 +15,8 @@ import (
 	"io"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // templates is the answer to GET /api/cdap-studio/templates: the five

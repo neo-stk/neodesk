@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
+	"github.com/neo-stk/neodesk/neodesk-server/console/alerts"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh"
 )
 
 // A correlation alert of many failed sign-ins from one address bans it

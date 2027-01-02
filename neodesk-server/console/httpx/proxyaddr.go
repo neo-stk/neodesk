@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/clientaddr"
 )
 
 // TrustProxy decides which hops in front of the console may speak for the

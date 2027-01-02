@@ -24,10 +24,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/session/cookie"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/qs"
+	"github.com/neo-stk/neodesk/neodesk-server/console/session/cookie"
 )
 
 // maxCookieAge is the longest the guest cookie lasts.

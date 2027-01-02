@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/routetest"
 )
 
 const stored = `{"connection":{"mode":"attended"},"features":{},"security":{},"network":{"ip_allowlist":["10.0.0.0/8"]},"update":{}}`

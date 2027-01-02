@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
-	"github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neo-stk/neodesk/neodesk-server/cluster"
+	"github.com/neo-stk/neodesk/neodesk-server/console/brandmail"
+	"github.com/neo-stk/neodesk/neodesk-server/events"
 )
 
 // sentMail is a mail the fake mailer was asked to send.

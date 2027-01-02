@@ -5,10 +5,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ssrfguard"
+	"github.com/neo-stk/neodesk/neodesk-server/console/weburl"
 )
 
 // The redirect to HTTPS names one host, chosen when its listener is made

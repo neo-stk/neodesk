@@ -4,12 +4,12 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/placement"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapipath"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/placement"
+	"github.com/neo-stk/neodesk/neodesk-server/console/session"
 )
 
 // The API server holds the resource routes to the caller's organizations

@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/backup"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console"
+	"github.com/neo-stk/neodesk/neodesk-server/console/backup"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // neodesk-server backup writes the archive the console's full backup

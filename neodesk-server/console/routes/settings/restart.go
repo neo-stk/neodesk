@@ -2,14 +2,14 @@ package settings
 
 import (
 	"errors"
-	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
+	"github.com/neo-stk/neodesk/neodesk-server/renamed"
 	"net/http"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/restart"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/restart"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
 
 // The restart transaction: the changes an operator saved that need a

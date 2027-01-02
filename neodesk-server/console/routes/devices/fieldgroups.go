@@ -4,10 +4,10 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	fieldroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/devicefields"
+	"github.com/neo-stk/neodesk/neodesk-server/console/devicefields"
+	"github.com/neo-stk/neodesk/neodesk-server/console/devicegroups"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	fieldroutes "github.com/neo-stk/neodesk/neodesk-server/console/routes/devicefields"
 )
 
 // Field groups (source_type "field", devicefields.GroupSource): their

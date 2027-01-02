@@ -3,7 +3,7 @@ package wazuh
 import (
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // The lists of a connection cut to some devices hold the rows of those

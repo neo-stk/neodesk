@@ -18,7 +18,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // enrollmentGroupMax is the longest group a registration may name, in bytes.

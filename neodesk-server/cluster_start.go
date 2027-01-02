@@ -8,16 +8,16 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
-	"github.com/neodeskapp/neodesk/neodesk-server/cdap"
-	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/events"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
-	"github.com/neodeskapp/neodesk/neodesk-server/meshcentral"
-	"github.com/neodeskapp/neodesk/neodesk-server/relay"
-	"github.com/neodeskapp/neodesk/neodesk-server/security"
-	sigServer "github.com/neodeskapp/neodesk/neodesk-server/signal"
+	"github.com/neo-stk/neodesk/neodesk-server/api"
+	"github.com/neo-stk/neodesk/neodesk-server/cdap"
+	"github.com/neo-stk/neodesk/neodesk-server/cluster"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/events"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/envvar"
+	"github.com/neo-stk/neodesk/neodesk-server/meshcentral"
+	"github.com/neo-stk/neodesk/neodesk-server/relay"
+	"github.com/neo-stk/neodesk/neodesk-server/security"
+	sigServer "github.com/neo-stk/neodesk/neodesk-server/signal"
 )
 
 // clusterRuntime is what the server shares with the other instances of its

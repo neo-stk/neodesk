@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/heartbeatsize"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/heartbeatsize"
 )
 
 func sealedHeartbeat(size int) string {

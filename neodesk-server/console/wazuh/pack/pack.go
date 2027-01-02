@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/catalogue"
 )
 
 // The file names of the pack. Wazuh's API takes rule, decoder and list

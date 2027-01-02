@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/pack"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/catalogue"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/pack"
 )
 
 var olga = RunActor{UserID: 7, ActorID: 7, IP: "198.51.100.7", Name: "olga"}

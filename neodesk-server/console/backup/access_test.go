@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/schema"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	gosrvdb "github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/console/schema"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	gosrvdb "github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // longHash is a password hash of the length a real one has.

@@ -21,12 +21,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
-	core "github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/encode"
+	"github.com/neo-stk/neodesk/neodesk-server/console/auditlog"
+	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/routetest"
+	core "github.com/neo-stk/neodesk/neodesk-server/console/wazuh"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/catalogue"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/encode"
 )
 
 const liveEventFile = "/var/lib/neodesk/neodesk.json"

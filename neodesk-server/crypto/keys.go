@@ -10,8 +10,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/private"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/private"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 	"google.golang.org/protobuf/proto"
 )
 

@@ -29,10 +29,10 @@ import (
 	"sort"
 	"strings"
 
-	abook "github.com/neodeskapp/neodesk/neodesk-server/addressbooks"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	abook "github.com/neo-stk/neodesk/neodesk-server/addressbooks"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // maxMembers is the most members of one book.

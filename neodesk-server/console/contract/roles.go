@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sets"
 )
 
 // Role is who sends a request: one of the console's roles, or nobody.

@@ -15,11 +15,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/tickets"
-	core "github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync"
+	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/middleware"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/tickets"
+	core "github.com/neo-stk/neodesk/neodesk-server/console/ticketsync"
 )
 
 // Permission is required for all admin routes.

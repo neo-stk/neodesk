@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/discovery"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/listen"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/binderr"
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
+	"github.com/neo-stk/neodesk/neodesk-server/api"
+	"github.com/neo-stk/neodesk/neodesk-server/console/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console/discovery"
+	"github.com/neo-stk/neodesk/neodesk-server/console/listen"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/binderr"
+	"github.com/neo-stk/neodesk/neodesk-server/logging"
 )
 
 // listeners are what the console listens on, as the old console's

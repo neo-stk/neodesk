@@ -9,8 +9,8 @@ import (
 
 	xbcrypt "golang.org/x/crypto/bcrypt"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // newHashMark stands for a password hash a scenario wrote: Node's bcrypt

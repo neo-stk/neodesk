@@ -16,10 +16,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ssrfguard"
+	"github.com/neo-stk/neodesk/neodesk-server/console/weburl"
 )
 
 // Requests to GitHub. The client builder asks api.github.com and follows

@@ -3,9 +3,9 @@ package servermgmt
 import (
 	"bytes"
 	"errors"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/humanize"
 	"io"
 	"math"
 	"os"
@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
+	"github.com/neo-stk/neodesk/neodesk-server/console/safepath"
 )
 
 // The file browser's limits.

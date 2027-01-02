@@ -9,7 +9,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // CopyForRecovery copies every head and piece referenced by the database

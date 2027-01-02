@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
+	"github.com/neo-stk/neodesk/neodesk-server/console/branding"
 )
 
 // Hand-made deflate streams for the rules of zlib that random input

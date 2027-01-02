@@ -4,7 +4,7 @@ import (
 	"crypto/ed25519"
 	"encoding/binary"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto/hybrid"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto/hybrid"
 )
 
 // Key exchange version 2 (docs/hybrid-encryption.md): ML-KEM-768 with X25519,

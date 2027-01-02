@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
+	"github.com/neo-stk/neodesk/neodesk-server/logging"
 )
 
 // GetAllRemoteTargets calls GET /api/remote-targets with org_id (also when

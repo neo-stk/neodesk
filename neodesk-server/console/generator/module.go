@@ -8,10 +8,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
+	"github.com/neo-stk/neodesk/neodesk-server/console/companionreleases"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/files"
 )
 
 // The module folder, DataDir/modules/neodesk-companion-generator, holds

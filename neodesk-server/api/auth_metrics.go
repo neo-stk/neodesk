@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/metrics"
+	"github.com/neo-stk/neodesk/neodesk-server/metrics"
 )
 
 // loginNoteKey carries a loginNote through a sign-in handler.

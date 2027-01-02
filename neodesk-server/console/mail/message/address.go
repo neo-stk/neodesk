@@ -3,8 +3,8 @@ package message
 import (
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/addressparser"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/mail/addressparser"
 )
 
 // normalizeAddress brings an address into the form that goes into the

@@ -6,11 +6,11 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
-	"github.com/neodeskapp/neodesk/neodesk-server/signal"
+	"github.com/neo-stk/neodesk/neodesk-server/api"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console"
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
+	"github.com/neo-stk/neodesk/neodesk-server/signal"
 )
 
 // TestAServerWithoutConsoleHasNoChat: while the console is expected, a

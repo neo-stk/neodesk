@@ -5,11 +5,11 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/restartnotices"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/securitymail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/mail"
+	"github.com/neo-stk/neodesk/neodesk-server/console/people"
+	"github.com/neo-stk/neodesk/neodesk-server/console/restartnotices"
+	"github.com/neo-stk/neodesk/neodesk-server/console/securitymail"
 )
 
 // newRestartNotices makes the service that tells who restarted a device

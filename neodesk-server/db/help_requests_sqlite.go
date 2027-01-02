@@ -3,7 +3,7 @@ package db
 import (
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // CreateHelpRequest inserts a new help request and returns its ID.

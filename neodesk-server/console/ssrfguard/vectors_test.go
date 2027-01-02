@@ -13,8 +13,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard/guardtest"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ssrfguard/guardtest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/weburl"
 )
 
 // testdata/vectors.jsonl.gz was recorded from web-nodejs/lib/ssrfGuard.js

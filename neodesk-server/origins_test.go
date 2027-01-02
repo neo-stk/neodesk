@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
 )
 
 // TestOriginNoticesSayWhatTheSocketsAccept: without an allow list the

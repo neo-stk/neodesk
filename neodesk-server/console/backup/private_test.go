@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto/devicevault"
-	gosrvdb "github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/telemetrykeys"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto/devicevault"
+	gosrvdb "github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/telemetrykeys"
 )
 
 // No backup holds the keys of sealed heartbeats, and a server restored from

@@ -8,8 +8,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/listen"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/heartbeatsize"
+	"github.com/neo-stk/neodesk/neodesk-server/console/listen"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/heartbeatsize"
 )
 
 // The NeoDesk apps' calls to the server's API that arrive at the console's

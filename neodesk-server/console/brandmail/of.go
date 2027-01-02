@@ -3,7 +3,7 @@ package brandmail
 import (
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
+	"github.com/neo-stk/neodesk/neodesk-server/console/branding"
 )
 
 // Of is the branding of the console's mails: its name, the accent colour

@@ -15,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/passkeys"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/passkeys"
+	"github.com/neo-stk/neodesk/neodesk-server/console/people"
 )
 
 // Two-factor sign-in with time-based codes: HMAC-SHA1, 6 digits, a step

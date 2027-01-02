@@ -14,7 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
 )
 
 // CustomRole is a role an administrator made (table custom_roles). Its

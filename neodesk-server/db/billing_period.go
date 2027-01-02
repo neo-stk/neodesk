@@ -1,6 +1,6 @@
 package db
 
-import "github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+import "github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 
 // BillingPeriodTotal is an immutable monthly usage snapshot for a contract.
 // Limit edits later must not rewrite historical rows — only current remaining_minutes.

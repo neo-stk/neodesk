@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/clientaudit"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 func strategyPayload(st *db.Strategy, summary *db.StrategyAssignmentSummary) map[string]any {

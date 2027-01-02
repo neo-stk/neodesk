@@ -14,7 +14,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // Wazuh 4.x uses the manager's hostname when clustering is off and the

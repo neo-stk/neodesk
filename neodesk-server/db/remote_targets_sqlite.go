@@ -3,7 +3,7 @@ package db
 import (
 	"database/sql"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 func scanRemoteTarget(row interface{ Scan(...any) error }) (*RemoteTarget, error) {

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
+	"github.com/neo-stk/neodesk/neodesk-server/console/limits"
 )
 
 // A registration with every field at its cap passes the client API port, also

@@ -19,7 +19,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
+	"github.com/neo-stk/neodesk/neodesk-server/console/updater"
 )
 
 // fakeGitHub serves one release of the client fork.

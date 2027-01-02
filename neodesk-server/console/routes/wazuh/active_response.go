@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	core "github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/auditlog"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	core "github.com/neo-stk/neodesk/neodesk-server/console/wazuh"
 )
 
 // ActiveResponsePermission is what running Wazuh's active response on a

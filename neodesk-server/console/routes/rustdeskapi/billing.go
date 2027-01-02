@@ -3,7 +3,7 @@ package rustdeskapi
 import (
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapipath"
 )
 
 // billingActivity passes a controlled device's report of a stretch

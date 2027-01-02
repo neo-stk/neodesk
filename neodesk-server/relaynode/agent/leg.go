@@ -12,13 +12,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/codec"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
-	"github.com/neodeskapp/neodesk/neodesk-server/relay"
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
+	"github.com/neo-stk/neodesk/neodesk-server/codec"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/clientaddr"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/relay"
+	"github.com/neo-stk/neodesk/neodesk-server/relaynode/wire"
 )
 
 // Legs: a session between two sites runs client A -> node A -> TLS ->

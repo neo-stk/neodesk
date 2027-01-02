@@ -14,10 +14,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	ctxwait "github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	ctxwait "github.com/neo-stk/neodesk/neodesk-server/internal/wait"
+	"github.com/neo-stk/neodesk/neodesk-server/logging"
 )
 
 // Installing the Wazuh agent on a device (plan part C1, W70; the wire

@@ -20,17 +20,17 @@ import (
 	// The SQLite driver ("sqlite")
 	_ "modernc.org/sqlite"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
-	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/authn"
+	consoleconfig "github.com/neo-stk/neodesk/neodesk-server/console/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/serverinfo"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/envvar"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/files"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/fixedpath"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sqliteuri"
 )
 
 // resetUsage: neodesk.ps1 finds out by "reset-password [--reset-two-factor]"

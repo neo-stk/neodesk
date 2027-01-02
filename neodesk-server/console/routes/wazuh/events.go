@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	core "github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
+	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	core "github.com/neo-stk/neodesk/neodesk-server/console/wazuh"
 )
 
 func (h *handlers) eventTarget(w http.ResponseWriter, r *http.Request) {

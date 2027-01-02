@@ -9,9 +9,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
+	"github.com/neo-stk/neodesk/neodesk-server/humanize"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/exportfile"
+	"github.com/neo-stk/neodesk/neodesk-server/exportfile"
 )
 
 // Reading the CSV file of an import. The first line names the columns;

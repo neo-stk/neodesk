@@ -3,7 +3,7 @@ package console
 import (
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console/config"
 )
 
 // The answer to a request with an API token names the server's version

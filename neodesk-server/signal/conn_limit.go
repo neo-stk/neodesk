@@ -3,7 +3,7 @@ package signal
 import (
 	"sync"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/ratelimit"
+	"github.com/neo-stk/neodesk/neodesk-server/ratelimit"
 )
 
 // Limits on open connections of the WebSocket signal port and the NAT test

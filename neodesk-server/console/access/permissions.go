@@ -1,7 +1,7 @@
 package access
 
 import (
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
 )
 
 const rolePro = auth.RolePro

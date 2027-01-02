@@ -11,9 +11,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsbind"
 )
 
 // The connection mode says whether clients try a direct connection first
@@ -194,7 +194,7 @@ func FallbackGiven(v any) bool {
 		if text == "" {
 			return false
 		}
-		n = stringToNumber(text)
+		n = jsbind.ParseNumber(text)
 	default:
 		return false
 	}

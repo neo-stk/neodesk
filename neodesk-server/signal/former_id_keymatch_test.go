@@ -3,9 +3,9 @@ package signal
 import (
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 )
 
 // A former ID is held whatever key the device brings. Even the key the last

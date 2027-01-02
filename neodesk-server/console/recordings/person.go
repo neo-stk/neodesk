@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // The recordings of one console account, for the export and the erasure

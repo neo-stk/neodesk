@@ -6,7 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/textlist"
 )
 
 // PostgreSQL implementation of PanelGroupStore (see panel_groups.go).

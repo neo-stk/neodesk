@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
 )
 
 // The device's policy says whether people may remove the app: allowed

@@ -3,7 +3,7 @@ package inventory_test
 import (
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/replay"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/replay"
 )
 
 // deviceFixes are the steps of the device routes' recordings whose

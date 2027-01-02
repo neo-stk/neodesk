@@ -7,7 +7,7 @@ import (
 	"errors"
 	"regexp"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // The two kinds of policy subject.

@@ -11,7 +11,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
 )
 
 // Removed are, by role, the default permissions Node's role had and the

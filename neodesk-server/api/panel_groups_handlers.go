@@ -29,15 +29,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
+	"github.com/neo-stk/neodesk/neodesk-server/clientaudit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/devicefields"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // panelGroupStore returns the write store for the active database.

@@ -2,7 +2,7 @@
 package db
 
 import (
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/envvar"
 )
 
 // Open opens a database at the given DSN.

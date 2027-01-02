@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 func (p ownershipBackfillPlan) writeOrganizations(tx *ownershipTx) error {

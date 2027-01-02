@@ -8,7 +8,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/anylist"
 )
 
 func runDemo(ctx context.Context, args []string, getenv func(string) string, out, errOut io.Writer) error {

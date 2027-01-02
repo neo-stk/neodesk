@@ -6,9 +6,9 @@ import (
 	"regexp"
 	"strings"
 
-	serverauth "github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	serverauth "github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/console/authn"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 )
 
 var reSetupUsername = regexp.MustCompile(`^[A-Za-z0-9._@-]{1,128}$`)

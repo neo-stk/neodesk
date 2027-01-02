@@ -7,7 +7,7 @@ package pages
 import (
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 )
 
 // Register adds the group's route.

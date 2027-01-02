@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/codec"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/codec"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 )
 
 // A client whose API server setting is empty sends its API calls through

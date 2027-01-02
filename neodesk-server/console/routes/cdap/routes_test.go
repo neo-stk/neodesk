@@ -3,7 +3,7 @@ package cdap_test
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/noderoles"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/noderoles"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -15,13 +15,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath/proxytest"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/restart"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/cdap"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapipath"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapipath/proxytest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/restart"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/cdap"
 )
 
 // vector is a proxytest vector with what the vectors of this group add:

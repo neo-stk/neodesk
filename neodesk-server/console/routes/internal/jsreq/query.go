@@ -3,8 +3,8 @@ package jsreq
 import (
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/qs"
 )
 
 // Query is a parameter of the query string as package qs reads it, in the

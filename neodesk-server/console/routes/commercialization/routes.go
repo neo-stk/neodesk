@@ -14,10 +14,10 @@ import (
 	"os"
 	"runtime"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/billingclock"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/servicedef"
+	"github.com/neo-stk/neodesk/neodesk-server/console/billingclock"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/servicedef"
 )
 
 type handlers struct {

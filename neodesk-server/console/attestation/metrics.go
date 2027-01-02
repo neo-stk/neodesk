@@ -5,8 +5,8 @@ import (
 	"math"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/branding"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // Snapshot is what the run reads of the host (the part of

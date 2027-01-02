@@ -19,7 +19,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/ndcli"
+	"github.com/neo-stk/neodesk/neodesk-server/ndcli"
 )
 
 func main() {

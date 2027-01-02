@@ -3,7 +3,7 @@ package avatars
 import (
 	"net/netip"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ssrfguard"
 )
 
 // refusedV4 are the IPv4 ranges the console never fetches a picture from.

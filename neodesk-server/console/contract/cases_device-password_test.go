@@ -2,7 +2,7 @@
 
 package contract_test
 
-import "github.com/neodeskapp/neodesk/neodesk-server/console/contract"
+import "github.com/neo-stk/neodesk/neodesk-server/console/contract"
 
 // Device passwords set from the console (console/routes/devices/
 // devicepassword.go, api/device_passwords.go) and the desktop app's login

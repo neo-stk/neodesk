@@ -17,15 +17,15 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
-	"github.com/neodeskapp/neodesk/neodesk-server/audit"
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/testports"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
-	sigServer "github.com/neodeskapp/neodesk/neodesk-server/signal"
+	"github.com/neo-stk/neodesk/neodesk-server/api"
+	"github.com/neo-stk/neodesk/neodesk-server/audit"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/testports"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
+	sigServer "github.com/neo-stk/neodesk/neodesk-server/signal"
 )
 
 // freeSignalPort is a signal port whose NAT port (one below) and WebSocket

@@ -17,9 +17,9 @@ import (
 	"golang.org/x/crypto/nacl/box"
 	"golang.org/x/crypto/nacl/secretbox"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto/hybrid"
-	"github.com/neodeskapp/neodesk/neodesk-server/telemetrykeys"
+	"github.com/neo-stk/neodesk/neodesk-server/console/limits"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto/hybrid"
+	"github.com/neo-stk/neodesk/neodesk-server/telemetrykeys"
 )
 
 var telemetrySequenceMu sync.Mutex

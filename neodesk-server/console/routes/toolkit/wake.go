@@ -8,10 +8,10 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/meshcentral"
-	"github.com/neodeskapp/neodesk/neodesk-server/wake"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/meshcentral"
+	"github.com/neo-stk/neodesk/neodesk-server/wake"
 )
 
 // Wake is how wake-on-LAN gets from a hardware address to the relay node

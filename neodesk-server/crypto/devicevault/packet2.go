@@ -6,7 +6,7 @@ import (
 
 	"golang.org/x/crypto/nacl/secretbox"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto/hybrid"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto/hybrid"
 )
 
 // Format 2 of the sealed sign-in and of the device password: sealed to the

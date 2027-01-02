@@ -7,7 +7,7 @@ import (
 	"encoding/csv"
 	"encoding/hex"
 	"errors"
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
+	"github.com/neo-stk/neodesk/neodesk-server/humanize"
 	"io"
 	"net/http"
 	"strconv"
@@ -15,7 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/exportfile"
+	"github.com/neo-stk/neodesk/neodesk-server/exportfile"
 )
 
 // CSV files of values. The first line names the columns: id (the device

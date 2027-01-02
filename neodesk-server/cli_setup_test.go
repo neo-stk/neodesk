@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/ndcli"
+	"github.com/neo-stk/neodesk/neodesk-server/ndcli"
 )
 
 // TestStartedAsNeodeskHelper is the binary started as neodesk, in a child

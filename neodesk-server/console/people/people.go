@@ -13,7 +13,7 @@ import (
 	"database/sql"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // Name is the display name of an account with the names and the username:

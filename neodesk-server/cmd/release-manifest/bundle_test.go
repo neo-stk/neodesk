@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
+	"github.com/neo-stk/neodesk/neodesk-server/console/updater"
 )
 
 func TestKeygenBundleAndVerify(t *testing.T) {

@@ -3,7 +3,7 @@ package db
 import (
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // The text a time is written as into a TEXT column, so the rows a statement

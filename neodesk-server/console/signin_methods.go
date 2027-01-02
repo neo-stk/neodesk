@@ -3,8 +3,8 @@ package console
 import (
 	"context"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/passkeys"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/saml"
+	"github.com/neo-stk/neodesk/neodesk-server/console/passkeys"
+	"github.com/neo-stk/neodesk/neodesk-server/console/saml"
 )
 
 // SignInWithoutPassword reports whether the sign-in page has a way in while

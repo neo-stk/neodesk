@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto/hybrid"
-	"github.com/neodeskapp/neodesk/neodesk-server/policy"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto/hybrid"
+	"github.com/neo-stk/neodesk/neodesk-server/policy"
 )
 
 // Terminal and file sessions on a managed Mac while nobody is signed in

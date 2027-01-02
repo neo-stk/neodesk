@@ -1,9 +1,7 @@
 package advancedconfig
 
 import (
-	"errors"
-	"io/fs"
-	"syscall"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/uverror"
 )
 
 // FileError is a failed file operation with the message Node gives it,
@@ -17,49 +15,15 @@ type FileError struct {
 func (e *FileError) Error() string { return e.msg }
 func (e *FileError) Unwrap() error { return e.err }
 
-// nodeCode is Node's name and text for the cause of a file error.
-func nodeCode(err error) (code, text string) {
-	var errno syscall.Errno
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return "ENOENT", "no such file or directory"
-	case errors.As(err, &errno) && errno == syscall.EPERM:
-		return "EPERM", "operation not permitted"
-	case errors.Is(err, fs.ErrPermission):
-		return "EACCES", "permission denied"
-	case errors.Is(err, syscall.EISDIR):
-		return "EISDIR", "illegal operation on a directory"
-	case errors.Is(err, syscall.ENOTDIR):
-		return "ENOTDIR", "not a directory"
-	case errors.Is(err, syscall.EROFS):
-		return "EROFS", "read-only file system"
-	case errors.Is(err, syscall.ENOSPC):
-		return "ENOSPC", "no space left on device"
-	case errors.Is(err, syscall.ENAMETOOLONG):
-		return "ENAMETOOLONG", "name too long"
-	case errors.Is(err, syscall.ELOOP):
-		return "ELOOP", "too many symbolic links encountered"
-	}
-	return "", ""
-}
-
 // nodeError words the error of a file operation: call is the system call
 // Node names, path what it puts after it.
 func nodeError(err error, call, path string) error {
-	code, text := nodeCode(err)
-	if code == "" {
-		return &FileError{msg: err.Error(), err: err}
-	}
-	return &FileError{msg: code + ": " + text + ", " + call + " '" + path + "'", err: err}
+	return &FileError{msg: uverror.Message(err, call, path), err: err}
 }
 
 // nodeCopyError words the error of fs.copyFile, which names both files.
 func nodeCopyError(err error, from, to string) error {
-	code, text := nodeCode(err)
-	if code == "" {
-		return &FileError{msg: err.Error(), err: err}
-	}
-	return &FileError{msg: code + ": " + text + ", copyfile '" + from + "' -> '" + to + "'", err: err}
+	return nodeError(err, "copyfile", from+"' -> '"+to)
 }
 
 // Text is the content of a file in a JSON answer, written the way

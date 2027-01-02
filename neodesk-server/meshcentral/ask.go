@@ -16,8 +16,8 @@ import (
 	"unicode"
 
 	"github.com/coder/websocket"
-	"github.com/neodeskapp/neodesk/neodesk-server/audit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/static"
+	"github.com/neo-stk/neodesk/neodesk-server/audit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/static"
 )
 
 // Asking the person at the computer before a session. A mesh group says whether

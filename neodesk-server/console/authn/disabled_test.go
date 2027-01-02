@@ -6,9 +6,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
-	serverdb "github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
+	serverdb "github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // disable marks an account disabled, as the Users page does.

@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/pgpool"
-	_ "github.com/neodeskapp/neodesk/neodesk-server/internal/pgpool/pgpooltest" // one connection on request
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/pgpool"
+	_ "github.com/neo-stk/neodesk/neodesk-server/internal/pgpool/pgpooltest" // one connection on request
 )
 
 // smallPool is a fresh PostgreSQL whose pool has two connections, fewer

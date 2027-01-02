@@ -6,7 +6,7 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // The seed reads the console's JSON answers the way a script does: a

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/relay"
+	"github.com/neo-stk/neodesk/neodesk-server/relay"
 )
 
 // TestSupportCallerNamesTheAccountOfAFreshBrowserSession: the server

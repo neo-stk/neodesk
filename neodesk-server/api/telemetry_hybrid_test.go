@@ -17,8 +17,8 @@ import (
 
 	"golang.org/x/crypto/nacl/secretbox"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto/hybrid"
-	"github.com/neodeskapp/neodesk/neodesk-server/telemetrykeys"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto/hybrid"
+	"github.com/neo-stk/neodesk/neodesk-server/telemetrykeys"
 )
 
 func b64(b []byte) string { return base64.StdEncoding.EncodeToString(b) }
@@ -375,7 +375,7 @@ func TestHybridMessageVectors(t *testing.T) {
 // The background service seals a rule read with the device's key but a count
 // of its own, so it never shares the heartbeat's number, and a request of one
 // channel can't be replayed as the other. The server announces that it takes
-// the channel (neodeskapp/neodesk#1297).
+// the channel (neo-stk/neodesk#1297).
 func TestServiceChannelSealsRuleReads(t *testing.T) {
 	srv, id, _, device, _, _ := newConnectionModeFixture(t)
 	app := newHybridApp(t, srv, id, device)

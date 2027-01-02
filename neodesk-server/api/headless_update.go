@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // The update of a device without a desktop (#1340). NeoDesk Headless says in

@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // The root channel (docs/root-channel.md): on a Mac the app that seals the

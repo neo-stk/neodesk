@@ -6,8 +6,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // "Update now" for NeoDesk Headless (#1340). The console queues update_now,

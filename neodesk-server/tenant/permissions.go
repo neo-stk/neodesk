@@ -1,6 +1,6 @@
 package tenant
 
-import "github.com/neodeskapp/neodesk/neodesk-server/auth"
+import "github.com/neo-stk/neodesk/neodesk-server/auth"
 
 // PermOrgView lets a member see the organization it belongs to. Every
 // membership holds it.

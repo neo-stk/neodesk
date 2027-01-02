@@ -7,8 +7,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/envvar"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 	"google.golang.org/protobuf/proto"
 )
 

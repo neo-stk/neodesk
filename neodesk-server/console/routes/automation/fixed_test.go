@@ -3,7 +3,7 @@ package automation_test
 import (
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/replay"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/replay"
 )
 
 // panelFixes are the steps of testdata/node_*.json that the bug fixes

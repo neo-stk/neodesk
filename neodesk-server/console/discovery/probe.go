@@ -1,6 +1,6 @@
 package discovery
 
-import "github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+import "github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 
 // probeType is the "type" of a probe the responder answers.
 const probeType = "neodesk-discover"

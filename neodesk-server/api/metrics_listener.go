@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/metrics"
+	"github.com/neo-stk/neodesk/neodesk-server/metrics"
 )
 
 // metricsAccess is the metrics endpoints' rules that need no account.

@@ -10,9 +10,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/backup"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
+	"github.com/neo-stk/neodesk/neodesk-server/console/backup"
+	"github.com/neo-stk/neodesk/neodesk-server/console/updater"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/envvar"
 )
 
 const repairDatabaseUsage = "Usage: neodesk-server repair-database [--check | --yes]"

@@ -3,7 +3,7 @@ package addressparser
 import (
 	"slices"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // none stands for "no character" where a character is remembered.

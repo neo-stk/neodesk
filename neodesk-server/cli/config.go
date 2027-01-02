@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/managedconfig"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
+	consoleconfig "github.com/neo-stk/neodesk/neodesk-server/console/config"
+	"github.com/neo-stk/neodesk/neodesk-server/console/managedconfig"
+	"github.com/neo-stk/neodesk/neodesk-server/console/updater"
 )
 
 const configUsage = `Usage:

@@ -15,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // The places a release can be imported from. GitHub keeps using the repo
@@ -100,7 +100,7 @@ type source interface {
 	open(ctx context.Context, tag string) (releaseFiles, error)
 	// requiresVersion is true when the manifest must carry a version equal to
 	// the tag's, so a folder name or a mirror index cannot offer the signed
-	// files of one release under the tag of another (neodeskapp/neodesk#1239).
+	// files of one release under the tag of another (neo-stk/neodesk#1239).
 	// GitHub, whose older manifests name no version, is false.
 	requiresVersion() bool
 }

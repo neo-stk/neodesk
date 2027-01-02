@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/migrate"
-	"github.com/neodeskapp/neodesk/neodesk-server/tenant"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/migrate"
+	"github.com/neo-stk/neodesk/neodesk-server/tenant"
 )
 
 // The authorizer reads what the ownership backfill wrote: a held device or

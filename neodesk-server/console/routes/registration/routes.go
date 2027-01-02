@@ -20,9 +20,9 @@ package registration
 import (
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/registrations"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/ndapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/registrations"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/ndapi"
 )
 
 // Routes is the group with what its mounts share.

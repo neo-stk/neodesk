@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neo-stk/neodesk/neodesk-server/auth"
 )
 
 // injectOrgPeerCredentialsIntoAB decrypts org vault passwords and injects the

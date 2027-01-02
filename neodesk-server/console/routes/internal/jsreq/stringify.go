@@ -6,8 +6,9 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 )
 
 // Stringify is JSON.stringify(v) for a value from Body or goapi.Parse: no
@@ -37,7 +38,7 @@ func stringify(b *strings.Builder, v any) {
 		}
 		b.WriteString(httpx.JSNumberString(t))
 	case string:
-		quote(b, t)
+		jsjson.WriteQuoted(b, t)
 	case []any:
 		b.WriteByte('[')
 		for i, el := range t {
@@ -57,7 +58,7 @@ func stringify(b *strings.Builder, v any) {
 			if i > 0 {
 				b.WriteByte(',')
 			}
-			quote(b, key)
+			jsjson.WriteQuoted(b, key)
 			b.WriteByte(':')
 			stringify(b, t.Get(key))
 		}
@@ -65,39 +66,6 @@ func stringify(b *strings.Builder, v any) {
 	default:
 		b.WriteString("null")
 	}
-}
-
-// quote writes s as a JSON string the way JavaScript does: quotes,
-// backslashes and control characters are escaped, nothing else.
-func quote(b *strings.Builder, s string) {
-	const hex = "0123456789abcdef"
-	b.WriteByte('"')
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		switch {
-		case c == '"':
-			b.WriteString(`\"`)
-		case c == '\\':
-			b.WriteString(`\\`)
-		case c == '\b':
-			b.WriteString(`\b`)
-		case c == '\f':
-			b.WriteString(`\f`)
-		case c == '\n':
-			b.WriteString(`\n`)
-		case c == '\r':
-			b.WriteString(`\r`)
-		case c == '\t':
-			b.WriteString(`\t`)
-		case c < 0x20:
-			b.WriteString(`\u00`)
-			b.WriteByte(hex[c>>4])
-			b.WriteByte(hex[c&15])
-		default:
-			b.WriteByte(c)
-		}
-	}
-	b.WriteByte('"')
 }
 
 // Length is s.length in JavaScript: the number of UTF-16 code units.

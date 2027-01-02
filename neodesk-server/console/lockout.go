@@ -4,8 +4,8 @@ import (
 	"context"
 	"strconv"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
+	"github.com/neo-stk/neodesk/neodesk-server/console/auditlog"
+	"github.com/neo-stk/neodesk/neodesk-server/console/authn"
 )
 
 // lockedOutEntry writes the audit entry login_locked_out at the failed

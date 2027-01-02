@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/ratelimit"
+	"github.com/neo-stk/neodesk/neodesk-server/ratelimit"
 )
 
 // The TCP connections of an address are limited per minute, which stops a

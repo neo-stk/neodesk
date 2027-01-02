@@ -16,7 +16,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/files"
 )
 
 // The errors of this package. Their texts are the messages the old

@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/devicefields"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 func orgs(t *testing.T, db *store.DB) {

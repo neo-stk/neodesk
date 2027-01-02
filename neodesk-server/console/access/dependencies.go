@@ -1,6 +1,6 @@
 package access
 
-import "github.com/neodeskapp/neodesk/neodesk-server/auth"
+import "github.com/neo-stk/neodesk/neodesk-server/auth"
 
 // PermissionNeed is a permission another one needs to be of any use, with
 // a key that says why. The permissions page shows "Needs View devices"

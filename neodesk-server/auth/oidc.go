@@ -32,7 +32,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
+	"github.com/neo-stk/neodesk/neodesk-server/cluster"
 )
 
 // OIDCConfig holds all OIDC provider settings.

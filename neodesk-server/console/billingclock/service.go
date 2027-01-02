@@ -4,14 +4,14 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"io/fs"
 	"os"
 	"strings"
 	"syscall"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/serverinfo"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/uverror"
 )
 
 // The keys of the settings in the console's .env file.
@@ -388,27 +388,10 @@ func readError(err error, path string) error {
 }
 
 func openError(err error, path string) error {
-	code, text := "", ""
-	var errno syscall.Errno
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		code, text = "ENOENT", "no such file or directory"
-	case errors.As(err, &errno) && errno == syscall.EPERM:
-		code, text = "EPERM", "operation not permitted"
-	case errors.Is(err, fs.ErrPermission):
-		code, text = "EACCES", "permission denied"
-	case errors.Is(err, syscall.EISDIR):
-		code, text = "EISDIR", "illegal operation on a directory"
-	case errors.Is(err, syscall.ENOTDIR):
-		code, text = "ENOTDIR", "not a directory"
-	case errors.Is(err, syscall.EROFS):
-		code, text = "EROFS", "read-only file system"
-	case errors.Is(err, syscall.ENOSPC):
-		code, text = "ENOSPC", "no space left on device"
-	default:
+	if code, _ := uverror.Of(err); code == "" {
 		return err
 	}
-	return &fileError{msg: code + ": " + text + ", open '" + path + "'", err: err}
+	return &fileError{msg: uverror.Message(err, "open", path), err: err}
 }
 
 // fileError is a failed file operation with Node's message.

@@ -4,7 +4,7 @@ import (
 	"io/fs"
 	"os"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // FS is the file access the services use. OSFS is the real one; tests wrap

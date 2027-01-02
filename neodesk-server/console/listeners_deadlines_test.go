@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/listen"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/testlog"
+	"github.com/neo-stk/neodesk/neodesk-server/console/listen"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/testlog"
 )
 
 // exchangeRaw writes text on a new connection to addr and reads until the

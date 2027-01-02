@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/neodeskapp/neodesk/neodesk-server/money"
+	"github.com/neo-stk/neodesk/neodesk-server/money"
 )
 
 // The billing tables on SQLite. Amounts and rates are integer minor units

@@ -32,8 +32,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/go-webauthn/webauthn/webauthn"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // MaxPerAccount is how many passkeys one account may have.

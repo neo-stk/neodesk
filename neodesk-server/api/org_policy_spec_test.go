@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/openapi"
+	"github.com/neo-stk/neodesk/neodesk-server/openapi"
 )
 
 // The OpenAPI description names every setting each organization policy

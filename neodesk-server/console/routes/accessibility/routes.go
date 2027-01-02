@@ -16,9 +16,9 @@ import (
 	"errors"
 	"net/http"
 
-	settings "github.com/neodeskapp/neodesk/neodesk-server/console/accessibility"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
+	settings "github.com/neo-stk/neodesk/neodesk-server/console/accessibility"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/renamed"
 )
 
 type handlers struct {

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
+	"github.com/neo-stk/neodesk/neodesk-server/api"
 )
 
 // TestCompanionAppliesNamesRealSettings: every setting the console says the

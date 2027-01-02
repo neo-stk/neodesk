@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 )
 
 // The nudge (docs/device-response.md, "The nudge"): the API server asks a

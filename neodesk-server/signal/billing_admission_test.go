@@ -5,13 +5,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/billing"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	cryptopkg "github.com/neodeskapp/neodesk/neodesk-server/crypto"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
-	"github.com/neodeskapp/neodesk/neodesk-server/timesync"
+	"github.com/neo-stk/neodesk/neodesk-server/billing"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	cryptopkg "github.com/neo-stk/neodesk/neodesk-server/crypto"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/timesync"
 )
 
 // addDeviceContract gives deviceID an active billing contract.

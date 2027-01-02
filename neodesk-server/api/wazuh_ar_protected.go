@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/clientaddr"
 )
 
 // ProtectedAddresses are the hosts and addresses Wazuh's active response

@@ -9,12 +9,12 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/testports"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
-	sigServer "github.com/neodeskapp/neodesk/neodesk-server/signal"
+	"github.com/neo-stk/neodesk/neodesk-server/config"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/testports"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
+	sigServer "github.com/neo-stk/neodesk/neodesk-server/signal"
 )
 
 // The target of docs/device-response.md 7.5: from the click to the

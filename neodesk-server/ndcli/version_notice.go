@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/versions"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/versions"
 )
 
 // The server names its version on the answers to API token requests

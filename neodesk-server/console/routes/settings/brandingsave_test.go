@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	gen "github.com/neodeskapp/neodesk/neodesk-server/console/generator"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	gen "github.com/neo-stk/neodesk/neodesk-server/console/generator"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // writes are the routes that change the branding, with a body that would

@@ -3,7 +3,7 @@ package db
 import (
 	"errors"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // SharedAddressBook is an address book that several accounts use: its

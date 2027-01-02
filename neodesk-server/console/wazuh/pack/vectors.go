@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
+	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/catalogue"
 )
 
 // NoRule is the offset of a vector that must reach none of the pack's

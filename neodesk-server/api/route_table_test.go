@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/ownershipinventory"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/ownershipinventory"
 )
 
 // guard is what the route table puts in front of one route's handler.

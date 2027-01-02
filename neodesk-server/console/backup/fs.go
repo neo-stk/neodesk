@@ -8,7 +8,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
+	"github.com/neo-stk/neodesk/neodesk-server/console/safepath"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/uverror"
 )
 
 // uploadNameAllowed checks a name below a folder of an archive
@@ -27,24 +28,6 @@ func uploadNameAllowed(dir, rel string) bool {
 	}
 	_, err := safepath.ResolveWithinRoot(filepath.Join(dir, rel), dir)
 	return err == nil
-}
-
-// nodeErrno names the errno codes the way libuv did in Node's messages.
-var nodeErrno = map[syscall.Errno][2]string{
-	syscall.EACCES:       {"EACCES", "permission denied"},
-	syscall.EPERM:        {"EPERM", "operation not permitted"},
-	syscall.ENOENT:       {"ENOENT", "no such file or directory"},
-	syscall.ENOTDIR:      {"ENOTDIR", "not a directory"},
-	syscall.EISDIR:       {"EISDIR", "illegal operation on a directory"},
-	syscall.EEXIST:       {"EEXIST", "file already exists"},
-	syscall.ENOSPC:       {"ENOSPC", "no space left on device"},
-	syscall.EROFS:        {"EROFS", "read-only file system"},
-	syscall.ENAMETOOLONG: {"ENAMETOOLONG", "name too long"},
-	syscall.ELOOP:        {"ELOOP", "too many symbolic links encountered"},
-	syscall.EMFILE:       {"EMFILE", "too many open files"},
-	syscall.EBUSY:        {"EBUSY", "resource busy or locked"},
-	syscall.EIO:          {"EIO", "i/o error"},
-	syscall.EINVAL:       {"EINVAL", "invalid argument"},
 }
 
 // NodeFSError gives a file system error the text Node gave it:
@@ -68,11 +51,11 @@ func NodeFSError(err error, syscallName, path string) error {
 			errno = syscall.EEXIST
 		}
 	}
-	name, ok := nodeErrno[errno]
-	if !ok {
+	code, text := uverror.Of(errno)
+	if code == "" {
 		return err
 	}
-	msg := name[0] + ": " + name[1] + ", " + op
+	msg := code + ": " + text + ", " + op
 	if path != "" {
 		msg += " '" + path + "'"
 	}

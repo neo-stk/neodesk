@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard/guardtest"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ssrfguard/guardtest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/weburl"
 )
 
 // plainlyDangerous is the rule the guard exists for, written without the

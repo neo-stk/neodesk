@@ -5,12 +5,11 @@ import (
 	"encoding/json"
 	"math"
 	"math/big"
-	"sort"
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 )
 
 // Branding settings arrive as JSON from the browser, from theme files and
@@ -75,7 +74,7 @@ func (o *Object) Set(key string, value any) {
 	}
 	if _, ok := o.m[key]; !ok {
 		o.order = append(o.order, key)
-		if isArrayIndex(key) {
+		if _, index := jsjson.ArrayIndex(key); index {
 			o.indexes++
 		}
 	}
@@ -98,26 +97,7 @@ func (o *Object) Keys() []string {
 	if o.indexes == 0 {
 		return o.order
 	}
-	type indexed struct {
-		n   uint64
-		key string
-	}
-	idx := make([]indexed, 0, o.indexes)
-	rest := make([]string, 0, len(o.order)-o.indexes)
-	for _, k := range o.order {
-		if isArrayIndex(k) {
-			n, _ := strconv.ParseUint(k, 10, 64)
-			idx = append(idx, indexed{n, k})
-		} else {
-			rest = append(rest, k)
-		}
-	}
-	sort.Slice(idx, func(i, j int) bool { return idx[i].n < idx[j].n })
-	out := make([]string, 0, len(o.order))
-	for _, e := range idx {
-		out = append(out, e.key)
-	}
-	return append(out, rest...)
+	return jsjson.PropertyOrder(o.order)
 }
 
 // MarshalJSON writes the object as JSON.stringify would.
@@ -132,23 +112,6 @@ func object(pairs ...any) *Object {
 		o.Set(pairs[i].(string), pairs[i+1])
 	}
 	return o
-}
-
-// isArrayIndex reports whether key is a canonical array index: an integer
-// from 0 to 2^32-2 written without leading zeros.
-func isArrayIndex(key string) bool {
-	if key == "" || len(key) > 10 || (len(key) > 1 && key[0] == '0') {
-		return false
-	}
-	var n uint64
-	for i := 0; i < len(key); i++ {
-		c := key[i]
-		if c < '0' || c > '9' {
-			return false
-		}
-		n = n*10 + uint64(c-'0')
-	}
-	return n <= 4294967294
 }
 
 // --- strings as UTF-16 ---
@@ -342,18 +305,15 @@ func property(v any, key string) any {
 		if key == "length" {
 			return float64(len(x))
 		}
-		if isArrayIndex(key) {
-			if n, _ := strconv.Atoi(key); n < len(x) {
-				return x[n]
-			}
+		if n, index := jsjson.ArrayIndex(key); index && n < uint64(len(x)) {
+			return x[n]
 		}
 	case string:
 		if key == "length" {
 			return float64(jsjson.Length(x))
 		}
-		if isArrayIndex(key) {
-			u := jsjson.Units(x)
-			if n, _ := strconv.Atoi(key); n < len(u) {
+		if n, index := jsjson.ArrayIndex(key); index {
+			if u := jsjson.Units(x); n < uint64(len(u)) {
 				return jsjson.FromUnits(u[n : n+1])
 			}
 		}
@@ -400,7 +360,7 @@ func writeJSON(b *strings.Builder, v any) {
 			b.WriteString(httpx.JSNumberString(x))
 		}
 	case string:
-		quoteJSON(b, x)
+		jsjson.WriteQuoted(b, x)
 	case []any:
 		b.WriteByte('[')
 		for i, e := range x {
@@ -425,7 +385,7 @@ func writeJSON(b *strings.Builder, v any) {
 				b.WriteByte(',')
 			}
 			first = false
-			quoteJSON(b, k)
+			jsjson.WriteQuoted(b, k)
 			b.WriteByte(':')
 			writeJSON(b, x.m[k])
 		}
@@ -456,48 +416,6 @@ type jsonMarshaler interface {
 }
 
 const hexDigits = "0123456789abcdef"
-
-func quoteJSON(b *strings.Builder, s string) {
-	b.WriteByte('"')
-	start := 0
-	for i := 0; i < len(s); {
-		c := s[i]
-		var esc string
-		size := 1
-		switch {
-		case c == '"':
-			esc = `\"`
-		case c == '\\':
-			esc = `\\`
-		case c == '\b':
-			esc = `\b`
-		case c == '\f':
-			esc = `\f`
-		case c == '\n':
-			esc = `\n`
-		case c == '\r':
-			esc = `\r`
-		case c == '\t':
-			esc = `\t`
-		case c < 0x20:
-			esc = `\u00` + string(hexDigits[c>>4]) + string(hexDigits[c&0xF])
-		case c == 0xED && isSurrogateAt(s, i):
-			u := 0xD000 | uint16(s[i+1]&0x3F)<<6 | uint16(s[i+2]&0x3F)
-			esc = `\u` + string(hexDigits[u>>12]) + string(hexDigits[u>>8&0xF]) + string(hexDigits[u>>4&0xF]) + string(hexDigits[u&0xF])
-			size = 3
-		}
-		if esc == "" {
-			i++
-			continue
-		}
-		b.WriteString(s[start:i])
-		b.WriteString(esc)
-		i += size
-		start = i
-	}
-	b.WriteString(s[start:])
-	b.WriteByte('"')
-}
 
 // ToString is String(v): text as it is, numbers and booleans as
 // JavaScript writes them, null and undefined by name, a list as its items

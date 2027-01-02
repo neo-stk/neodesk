@@ -2,7 +2,7 @@
 
 package contract_test
 
-import "github.com/neodeskapp/neodesk/neodesk-server/console/contract"
+import "github.com/neo-stk/neodesk/neodesk-server/console/contract"
 
 // Saved sign-in of a device (console/routes/devices/signin.go, BUGS L469)
 // and the answer to a device's password question from the organization's

@@ -8,10 +8,10 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/message"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/smtpwire"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
+	"github.com/neo-stk/neodesk/neodesk-server/console/mail/message"
+	"github.com/neo-stk/neodesk/neodesk-server/console/mail/smtpwire"
+	"github.com/neo-stk/neodesk/neodesk-server/console/ssrfguard"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/clientaddr"
 )
 
 // SMTP is the Transport of a running console: it builds the message

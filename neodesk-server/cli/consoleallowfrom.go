@@ -8,8 +8,8 @@ import (
 	"os/user"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/allowfrom"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
+	"github.com/neo-stk/neodesk/neodesk-server/console/allowfrom"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/files"
 )
 
 const consoleAllowFromUsage = "Usage: neodesk-server console-allow-from clear | status"

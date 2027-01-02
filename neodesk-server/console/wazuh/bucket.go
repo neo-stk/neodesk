@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/wait"
 )
 
 // DefaultBudget is how many requests a connection sends a minute when it

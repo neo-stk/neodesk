@@ -1,6 +1,6 @@
 package api
 
-import "github.com/neodeskapp/neodesk/neodesk-server/db"
+import "github.com/neo-stk/neodesk/neodesk-server/db"
 
 // clientUUID is the uuid a client's audit record names its device by:
 // host_uuid, else uuid.

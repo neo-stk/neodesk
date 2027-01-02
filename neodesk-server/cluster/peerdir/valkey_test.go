@@ -11,7 +11,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
+	"github.com/neo-stk/neodesk/neodesk-server/peer"
 )
 
 // testClient connects to NEODESK_TEST_VALKEY_URL and returns it with a

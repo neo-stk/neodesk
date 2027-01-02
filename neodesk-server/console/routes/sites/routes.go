@@ -21,10 +21,10 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/sitedata"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	sitesvc "github.com/neodeskapp/neodesk/neodesk-server/sites"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/sitedata"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
+	sitesvc "github.com/neo-stk/neodesk/neodesk-server/sites"
 )
 
 type handlers struct {

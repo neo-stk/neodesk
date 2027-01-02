@@ -5,7 +5,7 @@ import (
 	"log"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
 
 // tokenAdmissionPrefix is where the server notes a computer that was let

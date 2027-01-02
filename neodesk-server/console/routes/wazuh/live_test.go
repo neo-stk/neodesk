@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
-	core "github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
+	"github.com/neo-stk/neodesk/neodesk-server/console/routes/internal/routetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
+	core "github.com/neo-stk/neodesk/neodesk-server/console/wazuh"
 )
 
 // liveWazuh reads the settings .github/test-wazuh/up.sh wrote for the

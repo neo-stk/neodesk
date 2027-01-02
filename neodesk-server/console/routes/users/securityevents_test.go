@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/openapi"
+	"github.com/neo-stk/neodesk/neodesk-server/openapi"
 )
 
 // The API document allows exactly the actions the security events show.

@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/textlist"
 )
 
 // localGate is "local-gate": the complete local check of a developer

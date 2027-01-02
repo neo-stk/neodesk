@@ -9,9 +9,10 @@ import (
 	"io/fs"
 	"os/exec"
 	"strings"
-	"syscall"
 	"time"
 	"unicode/utf8"
+
+	"github.com/neo-stk/neodesk/neodesk-server/internal/uverror"
 )
 
 // Command is one run of a tool: what child_process.spawn was given.
@@ -91,9 +92,8 @@ func spawnError(c Command, err error) error {
 	case errors.Is(err, fs.ErrPermission):
 		code = "EACCES"
 	default:
-		var errno syscall.Errno
-		if errors.As(err, &errno) {
-			code = errnoCode(errno)
+		if name, _ := uverror.Of(err); name != "" {
+			code = name
 		}
 	}
 	return &CodedError{Code: code, Message: "spawn " + c.Name + " " + code}
@@ -112,52 +112,11 @@ func codeText(code int) string {
 // "ENOENT: no such file or directory, open '/x'", with the errno name as
 // err.code.
 func nodeFSError(err error, syscallName, path string) error {
-	var errno syscall.Errno
-	var pathErr *fs.PathError
-	if errors.As(err, &pathErr) {
-		err = pathErr.Err
-	}
-	if !errors.As(err, &errno) {
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
-			return &CodedError{Code: "ENOENT", Message: fmt.Sprintf("ENOENT: no such file or directory, %s '%s'", syscallName, path)}
-		case errors.Is(err, fs.ErrPermission):
-			return &CodedError{Code: "EACCES", Message: fmt.Sprintf("EACCES: permission denied, %s '%s'", syscallName, path)}
-		case errors.Is(err, fs.ErrExist):
-			return &CodedError{Code: "EEXIST", Message: fmt.Sprintf("EEXIST: file already exists, %s '%s'", syscallName, path)}
-		}
+	code, _ := uverror.Of(err)
+	if code == "" {
 		return err
 	}
-	code := errnoCode(errno)
-	return &CodedError{Code: code, Message: fmt.Sprintf("%s: %s, %s '%s'", code, errnoText(code, errno), syscallName, path)}
-}
-
-func errnoCode(errno syscall.Errno) string {
-	if name, ok := errnoNames[errno]; ok {
-		return name
-	}
-	return strings.ToUpper(strings.ReplaceAll(errno.Error(), " ", "_"))
-}
-
-func errnoText(code string, errno syscall.Errno) string {
-	if text, ok := errnoTexts[code]; ok {
-		return text
-	}
-	return errno.Error()
-}
-
-var errnoTexts = map[string]string{
-	"ENOENT":    "no such file or directory",
-	"EACCES":    "permission denied",
-	"EEXIST":    "file already exists",
-	"ENOTDIR":   "not a directory",
-	"EISDIR":    "illegal operation on a directory",
-	"ENOTEMPTY": "directory not empty",
-	"EPERM":     "operation not permitted",
-	"EXDEV":     "cross-device link not permitted",
-	"ENOSPC":    "no space left on device",
-	"EBUSY":     "resource busy or locked",
-	"ELOOP":     "too many symbolic links encountered",
+	return &CodedError{Code: code, Message: uverror.Message(err, syscallName, path)}
 }
 
 // decodeUTF8 is Buffer.toString('utf8'): every broken sequence becomes

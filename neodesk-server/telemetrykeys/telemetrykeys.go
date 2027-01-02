@@ -39,7 +39,7 @@ import (
 
 	"golang.org/x/crypto/curve25519"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto/hybrid"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto/hybrid"
 )
 
 const (

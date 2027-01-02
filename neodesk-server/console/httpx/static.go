@@ -17,7 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/poweredby"
+	"github.com/neo-stk/neodesk/neodesk-server/console/poweredby"
 )
 
 // StaticFS is how the file server reaches the disk. Names are absolute

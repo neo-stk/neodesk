@@ -1,14 +1,12 @@
 package branding
 
 import (
-	"errors"
-	"io/fs"
 	"path/filepath"
 	"runtime"
 	"strings"
-	"syscall"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/files"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/uverror"
 )
 
 // resolveChildPath returns the path of one entry of a folder. The name
@@ -60,28 +58,5 @@ func fsError(err error, call, path string) error {
 	if err == nil {
 		return nil
 	}
-	code, text := "", ""
-	switch {
-	case errors.Is(err, syscall.EISDIR):
-		code, text = "EISDIR", "illegal operation on a directory"
-	case errors.Is(err, syscall.ENOTDIR):
-		code, text = "ENOTDIR", "not a directory"
-	case errors.Is(err, fs.ErrNotExist):
-		code, text = "ENOENT", "no such file or directory"
-	case errors.Is(err, syscall.EROFS):
-		code, text = "EROFS", "read-only file system"
-	case errors.Is(err, syscall.ENOSPC):
-		code, text = "ENOSPC", "no space left on device"
-	case errors.Is(err, syscall.ENOTEMPTY):
-		code, text = "ENOTEMPTY", "directory not empty"
-	case errors.Is(err, syscall.EPERM):
-		code, text = "EPERM", "operation not permitted"
-	case errors.Is(err, fs.ErrPermission):
-		code, text = "EACCES", "permission denied"
-	case errors.Is(err, fs.ErrExist):
-		code, text = "EEXIST", "file already exists"
-	default:
-		return &Error{Name: "Error", Message: err.Error(), Err: err}
-	}
-	return &Error{Name: "Error", Message: code + ": " + text + ", " + call + " '" + path + "'", Err: err}
+	return &Error{Name: "Error", Message: uverror.Message(err, call, path), Err: err}
 }

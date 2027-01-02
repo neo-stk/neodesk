@@ -5,10 +5,10 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/setupguide"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/branding"
+	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/setupguide"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // The settings snapshot: the older backup format, one JSON file with the

@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	gen "github.com/neodeskapp/neodesk/neodesk-server/console/generator"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	gen "github.com/neo-stk/neodesk/neodesk-server/console/generator"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 )
 
 // contextProbe answers every request to GitHub with 404 and records

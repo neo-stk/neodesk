@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
-	"github.com/neodeskapp/neodesk/neodesk-server/sites"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/sites"
 )
 
 // legGate stands in for the path to a node's leg listener: it forwards

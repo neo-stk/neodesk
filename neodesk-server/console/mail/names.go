@@ -4,8 +4,8 @@ import (
 	"context"
 	"slices"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // tlsVerifyMember is the member of the SMTP settings that turns the check

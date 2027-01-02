@@ -3,8 +3,8 @@ package devices
 import (
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/registrations"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/registrations"
 )
 
 // issueDeviceToken answers POST /api/devices/{id}/device-token ("Issue a

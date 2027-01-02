@@ -4,8 +4,8 @@ import (
 	"errors"
 	"log"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto/devicevault"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto/devicevault"
+	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
 // Organizations' device passwords (the address book's stored passwords)

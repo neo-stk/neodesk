@@ -3,14 +3,14 @@ package branding
 import (
 	"context"
 	"fmt"
-	"github.com/neodeskapp/neodesk/neodesk-server/brandmode"
+	"github.com/neo-stk/neodesk/neodesk-server/brandmode"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store/storetest"
 )
 
 // brandedTheme is a theme file of a brand, as an admin may add one to the

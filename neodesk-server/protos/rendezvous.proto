@@ -8,7 +8,7 @@
 syntax = "proto3";
 package hbb;
 
-option go_package = "github.com/neodeskapp/neodesk/neodesk-server/proto";
+option go_package = "github.com/neo-stk/neodesk/neodesk-server/proto";
 
 message RegisterPeer {
   string id = 1;

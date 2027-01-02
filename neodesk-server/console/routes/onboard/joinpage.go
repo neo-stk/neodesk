@@ -7,9 +7,9 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/clientrelease"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/onboard"
+	"github.com/neo-stk/neodesk/neodesk-server/console/clientrelease"
+	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
+	"github.com/neo-stk/neodesk/neodesk-server/console/onboard"
 )
 
 // joinPage answers GET /join/{code}, the invite page: the web app's page

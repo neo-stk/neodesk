@@ -3,7 +3,7 @@ package db
 import (
 	"fmt"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/storedjson"
+	"github.com/neo-stk/neodesk/neodesk-server/storedjson"
 )
 
 // storedUnits are stored JSON values whose members the formats standard

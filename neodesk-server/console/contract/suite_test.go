@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/contract"
+	"github.com/neo-stk/neodesk/neodesk-server/console/contract"
 )
 
 func TestMain(m *testing.M) { os.Exit(contract.Main(m)) }

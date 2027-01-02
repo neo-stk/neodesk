@@ -4,9 +4,9 @@ import (
 	"log"
 	"net"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
-	"github.com/neodeskapp/neodesk/neodesk-server/kxseen"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neo-stk/neodesk/neodesk-server/crypto"
+	"github.com/neo-stk/neodesk/neodesk-server/kxseen"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 )
 
 // refuseAppTooOld answers every request on a secure channel whose key

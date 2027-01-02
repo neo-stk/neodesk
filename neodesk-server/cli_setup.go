@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/ndcli"
+	"github.com/neo-stk/neodesk/neodesk-server/ndcli"
 )
 
 // On Linux hosts the installer neodesk.sh installs itself as

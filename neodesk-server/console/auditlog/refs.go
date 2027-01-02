@@ -6,7 +6,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/store"
 )
 
 // An audit entry can name the device and the organization it is about.

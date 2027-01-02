@@ -5,7 +5,7 @@ import (
 	"net"
 	"strings"
 
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	pb "github.com/neo-stk/neodesk/neodesk-server/proto"
 )
 
 // The device learns which connection session an attempt belongs to from
