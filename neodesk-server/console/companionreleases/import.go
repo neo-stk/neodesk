@@ -28,6 +28,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/uverror"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/versions"
 )
 
@@ -723,22 +724,14 @@ func base64Value(c byte) (byte, bool) {
 // fsError words a file error as Node does: "EACCES: permission denied,
 // mkdir '/x'".
 func fsError(err error, call, path, dest string) error {
-	code, text := "", ""
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-		code, text = "ENOENT", "no such file or directory"
-	case errors.Is(err, syscall.ENOTEMPTY), errors.Is(err, syscall.EEXIST):
-		code, text = "ENOTEMPTY", "directory not empty"
-	case errors.Is(err, os.ErrPermission):
-		code, text = "EACCES", "permission denied"
-	case errors.Is(err, syscall.ENOSPC):
-		code, text = "ENOSPC", "no space left on device"
-	default:
+	if code, _ := uverror.Of(err); code == "" {
 		return err
 	}
-	message := code + ": " + text + ", " + call + " '" + path + "'"
-	if dest != "" {
-		message += " -> '" + dest + "'"
+	if errors.Is(err, syscall.EEXIST) {
+		err = syscall.ENOTEMPTY // the other name for a folder that is there
 	}
-	return errors.New(message)
+	if dest != "" {
+		path += "' -> '" + dest
+	}
+	return errors.New(uverror.Message(err, call, path))
 }
