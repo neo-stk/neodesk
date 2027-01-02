@@ -211,10 +211,10 @@ func (h *handlers) hostname(r *http.Request, id string) jsjson.Quoted {
 	switch {
 	case err != nil || p == nil:
 		return fallback
-	case p.note != "":
-		return jsjson.Quoted(p.note)
+	case p.Note != "":
+		return jsjson.Quoted(p.Note)
 	}
-	info, err := p.parsedInfo()
+	info, err := p.ParsedInfo()
 	if err != nil {
 		return fallback
 	}
