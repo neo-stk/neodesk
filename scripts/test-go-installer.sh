@@ -478,6 +478,40 @@ test_given_folders_are_used() (
     rm -rf "$TEST_DIR"
 )
 
+# The installer hands the files in its folders to the service account and the
+# uninstall removes the folders, so one that holds other files is refused, as
+# is a path that isn't whole; an empty folder and one with an install are taken.
+test_a_folder_with_other_files_is_refused() (
+    load
+    COMMON_RUSTDESK_PATHS=("$TEST_DIR/usual")
+    COMMON_CONSOLE_PATHS=("$TEST_DIR/usual-console")
+    local other="$TEST_DIR/srv" bad
+    mkdir "$other" "$TEST_DIR/empty"
+    : > "$other/photos"
+    : > "$TEST_DIR/a-file"
+    for bad in "$other" "$TEST_DIR/a-file" / /etc/.. srv/neodesk; do
+        if (RUSTDESK_PATH="$bad" CONSOLE_PATH="" auto_detect_paths) > "$TEST_DIR/out" 2>&1; then
+            fail "a first install goes into $bad: $(cat "$TEST_DIR/out")"
+        fi
+        grep -q "RUSTDESK_PATH ($bad) can't be used" "$TEST_DIR/out" || fail "$bad is refused without a word: $(cat "$TEST_DIR/out")"
+        if (RUSTDESK_PATH="" CONSOLE_PATH="$bad" auto_detect_paths) > "$TEST_DIR/out" 2>&1; then
+            fail "a first install puts the console into $bad: $(cat "$TEST_DIR/out")"
+        fi
+    done
+    own_folder "$TEST_DIR/empty" || fail "an empty folder is refused"
+    : > "$other/neodesk-server"
+    own_folder "$other" || fail "a folder with the server is refused"
+    rm "$other/neodesk-server"
+    # The menu asks for a folder too
+    local asked=0
+    menu_choose() { asked=$((asked + 1)); [ "$asked" = 1 ] && MENU_CHOICE=2 || MENU_CHOICE=0; }
+    press_enter() { :; }
+    RUSTDESK_PATH=/opt/neodesk
+    configure_paths <<< "$other" > "$TEST_DIR/out" 2>&1 || true
+    [ "$RUSTDESK_PATH" = /opt/neodesk ] || fail "the menu takes $RUSTDESK_PATH: $(cat "$TEST_DIR/out")"
+    rm -rf "$TEST_DIR"
+)
+
 # q or Esc in a menu goes back, and a menu without Back says so to its caller.
 # The SSL menu changes nothing then, and not after Enter alone either.
 test_cancel_in_a_menu_goes_back() (
@@ -3900,6 +3934,7 @@ test_failed_update_puts_the_previous_binary_back
 test_update_on_a_small_disk
 test_kill_stale_processes
 test_given_folders_are_used
+test_a_folder_with_other_files_is_refused
 test_cancel_in_a_menu_goes_back
 test_refused_iptables_rules_do_not_end_the_install
 test_module_check_asks_the_given_proxy

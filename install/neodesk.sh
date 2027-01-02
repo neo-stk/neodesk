@@ -3250,6 +3250,32 @@ detect_os() {
     fi
 }
 
+# own_folder DIR: a folder NeoDesk can have for itself, one that isn't there
+# yet, is empty, or holds the server or the console already. An install hands
+# the files in its folders to the service account, and an uninstall removes
+# the folders with everything in them.
+own_folder() {
+    local f
+    [[ "$1" == /* ]] && [ "$(readlink -m -- "$1")" != / ] || return 1
+    [ -e "$1" ] || [ -L "$1" ] || return 0
+    [ -d "$1" ] || return 1
+    [ -n "$(ls -A -- "$1")" ] || return 0
+    for f in neodesk-server hbbs hbbs-v8-api db_v2.sqlite3 .env server.js; do
+        [ ! -f "$1/$f" ] || return 0
+    done
+    return 1
+}
+
+# say_no_own_folder WHAT DIR: why DIR is refused, and what to give
+say_no_own_folder() {
+    if [[ "$2" != /* ]]; then
+        print_error "$1 ($2) can't be used: give the whole path, starting with /"
+        return
+    fi
+    print_error "$1 ($2) can't be used: NeoDesk needs a folder of its own, and this one holds other files or is no folder."
+    print_info "An install changes who owns the files in it, and an uninstall removes it. Give a new or empty folder, such as ${2%/}/neodesk"
+}
+
 # Auto-detect RustDesk installation path
 auto_detect_paths() {
     # Folders given (RUSTDESK_PATH, CONSOLE_PATH) that hold no install yet are
@@ -3261,7 +3287,7 @@ auto_detect_paths() {
         if [ -d "$RUSTDESK_PATH" ] && { [ -f "$RUSTDESK_PATH/neodesk-server" ] || [ -f "$RUSTDESK_PATH/hbbs" ] || [ -f "$RUSTDESK_PATH/hbbs-v8-api" ]; }; then
             print_info "Using the configured server folder: $RUSTDESK_PATH"
         else
-            [[ "$RUSTDESK_PATH" != /* ]] || given_server="$RUSTDESK_PATH"
+            given_server="$RUSTDESK_PATH"
             RUSTDESK_PATH=""
         fi
     fi
@@ -3288,6 +3314,10 @@ auto_detect_paths() {
     
     # If still not found, use the folder given or the default for new installations
     if [ -z "$RUSTDESK_PATH" ]; then
+        if [ -n "$given_server" ] && ! own_folder "$given_server"; then
+            say_no_own_folder RUSTDESK_PATH "$given_server"
+            exit 1
+        fi
         RUSTDESK_PATH="${given_server:-/opt/neodesk}"
         print_info "No installation detected. Server folder: $RUSTDESK_PATH"
     elif [ -n "$given_server" ]; then
@@ -3301,7 +3331,7 @@ auto_detect_paths() {
         if [ -d "$CONSOLE_PATH" ] && { [ -f "$CONSOLE_PATH/.env" ] || [ -f "$CONSOLE_PATH/server.js" ]; }; then
             print_info "Using configured console path: $CONSOLE_PATH"
         else
-            [[ "$CONSOLE_PATH" != /* ]] || given_console="$CONSOLE_PATH"
+            given_console="$CONSOLE_PATH"
             CONSOLE_PATH=""
         fi
     fi
@@ -3344,6 +3374,10 @@ auto_detect_paths() {
     
     # The folder given or the default if not found
     if [ -z "$CONSOLE_PATH" ]; then
+        if [ -n "$given_console" ] && ! own_folder "$given_console"; then
+            say_no_own_folder CONSOLE_PATH "$given_console"
+            exit 1
+        fi
         CONSOLE_PATH="${given_console:-/opt/NeoDeskConsole}"
     elif [ -n "$given_console" ]; then
         print_warning "CONSOLE_PATH ($given_console) holds no console; the one in $CONSOLE_PATH is used"
@@ -3382,7 +3416,9 @@ configure_paths() {
             echo -n "Enter the server folder (e.g., /opt/neodesk): "
             read -r new_path
             if [ -n "$new_path" ]; then
-                if [ -d "$new_path" ]; then
+                if ! own_folder "$new_path"; then
+                    say_no_own_folder "The server folder" "$new_path"
+                elif [ -d "$new_path" ]; then
                     RUSTDESK_PATH="$new_path"
                     DB_PATH="$RUSTDESK_PATH/db_v2.sqlite3"
                     print_success "Server folder set to: $RUSTDESK_PATH"
@@ -3404,7 +3440,9 @@ configure_paths() {
             echo -n "Enter Console path (e.g., /opt/NeoDeskConsole): "
             read -r new_path
             if [ -n "$new_path" ]; then
-                if [ -d "$new_path" ]; then
+                if ! own_folder "$new_path"; then
+                    say_no_own_folder "The console's folder" "$new_path"
+                elif [ -d "$new_path" ]; then
                     CONSOLE_PATH="$new_path"
                     print_success "Console path set to: $CONSOLE_PATH"
                 else
