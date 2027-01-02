@@ -216,6 +216,7 @@ func (h *handlers) brandingCSS(w http.ResponseWriter, r *http.Request) {
 	css, err := generate()
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
 	if err != nil {
+		h.log.Error("Branding stylesheet not made:", err)
 		httpx.WriteBody(w, r, http.StatusOK, "", []byte("/* branding error */"))
 		return
 	}
@@ -230,6 +231,7 @@ func (h *handlers) themeCSS(w http.ResponseWriter, r *http.Request) {
 	css, err := h.d.Branding.GenerateThemeCSS()
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
 	if err != nil {
+		h.log.Error("Theme stylesheet not made:", err)
 		httpx.WriteBody(w, r, http.StatusOK, "", []byte("/* theme error */"))
 		return
 	}

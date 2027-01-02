@@ -103,6 +103,13 @@ func TestStrategyListReadsTheSwitch(t *testing.T) {
 		if !enabled[on] || enabled[off] || len(enabled) != 2 {
 			t.Errorf("the switches in the list: %s", got.Body)
 		}
+		// A list that can't be read is no empty list
+		if _, err := db.Exec(t.Context(), "ALTER TABLE strategies RENAME TO strategies_away"); err != nil {
+			t.Fatal(err)
+		}
+		if got := w.Do(replay.Request{Path: "/api/strategies", Headers: bearer(adminToken)}); got.Status != http.StatusInternalServerError {
+			t.Errorf("with the table gone: %d %s, want 500", got.Status, got.Body)
+		}
 	})
 }
 

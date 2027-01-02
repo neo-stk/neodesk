@@ -29,7 +29,11 @@ func (h *handlers) emitCtx(ctx context.Context, ty integrations.Type, id jsbind.
 	if h.d.Integrations == nil {
 		return
 	}
-	if ev, ok, err := h.ticketEvent(ctx, ty, id, origin, extra); err == nil && ok {
+	ev, ok, err := h.ticketEvent(ctx, ty, id, origin, extra)
+	if err != nil {
+		h.log.Error("Ticket "+id.ToString()+" not read, "+string(ty)+" not sent:", err)
+	}
+	if ok {
 		h.d.Integrations.Emit(ctx, ev)
 	}
 }

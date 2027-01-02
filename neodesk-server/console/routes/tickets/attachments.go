@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/neo-stk/neodesk/neodesk-server/humanize"
+	"io/fs"
 	"mime"
 	"net/http"
 	"os"
@@ -58,8 +59,12 @@ func (h *handlers) hiddenBelow(path string) bool {
 // removeFile deletes the file of an attachment. A file that is gone, or a
 // path that is not in the attachment folder, is left alone.
 func (h *handlers) removeFile(storagePath string) {
-	if path, err := h.confined(storagePath); err == nil {
-		_ = os.Remove(path)
+	path, err := h.confined(storagePath)
+	if err != nil {
+		return
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		h.log.Error("File of a deleted attachment left behind:", err)
 	}
 }
 
