@@ -4,8 +4,6 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
-
-	"github.com/google/uuid"
 )
 
 func (s *SQLiteDB) AssignStrategy(strategyGUID string, peerKeys, userKeys, groupKeys []string) error {
@@ -89,17 +87,7 @@ func (s *SQLiteDB) GetStrategyAssignmentSummary(strategyGUID string) (*StrategyA
 		if err := rows.Scan(&targetType, &key); err != nil {
 			return nil, err
 		}
-		switch targetType {
-		case StrategyTargetPeer:
-			out.PeerCount++
-			out.Peers = append(out.Peers, key)
-		case StrategyTargetUser:
-			out.UserCount++
-			out.Users = append(out.Users, key)
-		case StrategyTargetDeviceGroup:
-			out.DeviceGroupCount++
-			out.Groups = append(out.Groups, key)
-		}
+		out.add(targetType, key)
 	}
 	return out, rows.Err()
 }
@@ -110,12 +98,13 @@ func (s *SQLiteDB) ResolvePeerAssignmentKey(ref string) (string, error) {
 		return "", fmt.Errorf("empty peer reference")
 	}
 	s.mu.RLock()
-	rows, err := s.db.Query(peerOfReferenceQuery, ref, ref, ref, ref, ref)
+	rows, err := s.db.Query(sqlitePlaceholders(peerOfReferenceQuery), ref)
 	if err != nil {
 		s.mu.RUnlock()
 		return "", err
 	}
 	id, err := peerOfReference(rows)
+	rows.Close()
 	s.mu.RUnlock()
 	if err != nil {
 		return "", err
@@ -185,53 +174,26 @@ func (s *SQLiteDB) EnsurePeerGUID(id string) (string, error) {
 	if id == "" {
 		return "", fmt.Errorf("empty peer id")
 	}
-
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
-	var peerUUID, peerGUID string
-	err := s.db.QueryRow(`SELECT COALESCE(uuid, ''), COALESCE(guid, '') FROM peers WHERE id = ?`, id).
-		Scan(&peerUUID, &peerGUID)
-	if err == sql.ErrNoRows {
-		return "", fmt.Errorf("peer not found")
-	}
-	if err != nil {
-		return "", err
-	}
-	if peerGUID != "" {
-		return peerGUID, nil
-	}
-	free := false
-	if isUUIDLike(peerUUID) {
-		var others int
-		if err := s.db.QueryRow(guidTakenQuery, id, strings.ToLower(peerUUID), strings.ToLower(peerUUID)).Scan(&others); err != nil {
-			return "", err
-		}
-		free = others == 0
-	}
-	if free {
-		peerGUID = strings.ToLower(peerUUID)
-	} else {
-		peerGUID = uuid.NewString()
-	}
-	_, err = s.db.Exec(`UPDATE peers SET guid = ? WHERE id = ?`, peerGUID, id)
-	return peerGUID, err
+	return ensurePeerGUID(id, s.queryOne, s.execOne)
 }
 
 func (s *SQLiteDB) EnsureUserGUID(userID int64) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var userGUID string
-	err := s.db.QueryRow(`SELECT COALESCE(guid, '') FROM users WHERE id = ?`, userID).Scan(&userGUID)
-	if err != nil {
-		return "", err
-	}
-	if userGUID != "" {
-		return userGUID, nil
-	}
-	userGUID = uuid.NewString()
-	_, err = s.db.Exec(`UPDATE users SET guid = ? WHERE id = ?`, userGUID, userID)
-	return userGUID, err
+	return ensureUserGUID(userID, s.queryOne, s.execOne)
+}
+
+// queryOne and execOne are row and exec of the shared statements. The
+// caller holds the lock.
+func (s *SQLiteDB) queryOne(query string, args ...any) scanner {
+	return s.db.QueryRow(sqlitePlaceholders(query), args...)
+}
+
+func (s *SQLiteDB) execOne(query string, args ...any) error {
+	_, err := s.db.Exec(sqlitePlaceholders(query), args...)
+	return err
 }
 
 func (s *SQLiteDB) SetStrategyEnabled(guid string, enabled bool) error {
@@ -306,45 +268,4 @@ func (s *SQLiteDB) ListProDeviceRefs(idFilter string, limit, offset int) ([]ProD
 		out = append(out, ProDeviceRef{ID: id, GUID: guid})
 	}
 	return out, total, nil
-}
-
-// peerOfReferenceQuery finds the devices whose id, guid or uuid is the
-// reference (five times), the best match first: id, then guid, then uuid.
-const peerOfReferenceQuery = `
-	SELECT id, CASE WHEN id = ? THEN 0 WHEN guid = ? THEN 1 ELSE 2 END AS hit
-	FROM peers
-	WHERE id = ? OR guid = ? OR uuid = ?
-	ORDER BY hit
-	LIMIT 2`
-
-// guidTakenQuery counts the other devices (id) that have the guid as their
-// guid or their uuid (both lower case).
-const guidTakenQuery = `
-	SELECT COUNT(*) FROM peers
-	WHERE id <> ? AND (LOWER(guid) = ? OR LOWER(uuid) = ?)`
-
-// peerOfReference is the device of peerOfReferenceQuery's rows: the best
-// match, or "" when there is none or only the uuid matches and two devices
-// have it. The uuid is the computer's, and NeoDesk Desktop and the
-// Companion on one computer are two devices with the same one
-// (neo-stk/neodesk#616).
-func peerOfReference(rows *sql.Rows) (string, error) {
-	defer rows.Close()
-	var ids []string
-	var hits []int
-	for rows.Next() {
-		var id string
-		var hit int
-		if err := rows.Scan(&id, &hit); err != nil {
-			return "", err
-		}
-		ids, hits = append(ids, id), append(hits, hit)
-	}
-	if err := rows.Err(); err != nil {
-		return "", err
-	}
-	if len(ids) == 0 || (hits[0] == 2 && len(ids) > 1) {
-		return "", nil
-	}
-	return ids[0], nil
 }
