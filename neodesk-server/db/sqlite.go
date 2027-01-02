@@ -74,9 +74,6 @@ func (s *SQLiteDB) Migrate() error {
 	if err := s.nameStoredUnits(); err != nil {
 		return err
 	}
-	if err := migrateResourcePolicyUnits(s); err != nil {
-		return err
-	}
 	if err := EnsureTenantSchema(func(stmt string) error {
 		_, err := s.db.Exec(stmt)
 		return err
@@ -2433,16 +2430,7 @@ func (s *SQLiteDB) configLocked(key string) (string, error) {
 
 // SetConfig sets a configuration key-value pair.
 func (s *SQLiteDB) SetConfig(key, value string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	_, err := s.db.Exec(
-		`INSERT INTO server_config (key, value) VALUES (?, ?)
-		 ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value)
-	if err == nil && (key == ConfigAvailabilityHistoryEnabled || key == ConfigAvailabilityHistoryRetentionDays) {
-		s.gate.invalidate()
-	}
-	return err
+	return s.SetConfigContext(context.Background(), key, value)
 }
 
 // CompareAndSwapConfig updates a configuration value only when it still

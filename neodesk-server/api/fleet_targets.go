@@ -177,10 +177,7 @@ func (g *fleetGroups) members(group *db.DeviceGroup) ([]string, error) {
 		}
 		return ids, nil
 	}
-	if store, ok := g.s.db.(db.PanelGroupStore); ok {
-		return store.ListDeviceGroupPeerIDs(group.GUID)
-	}
-	return nil, nil
+	return g.s.db.ListDeviceGroupPeerIDs(group.GUID)
 }
 
 // fleetTargetOptions change what resolveFleetTargets keeps. The zero value

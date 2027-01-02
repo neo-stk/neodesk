@@ -1027,13 +1027,13 @@ func (s *Server) routes() *http.ServeMux {
 	// MeshCentral compatibility REST
 	mux.HandleFunc("GET /api/mesh/server-id", s.requirePermission(auth.PermServerConfig, s.handleMeshServerID))
 	mux.HandleFunc("GET /api/mesh/status", s.requirePermission(auth.PermDeviceView, s.handleMeshStatus))
-	mux.HandleFunc("GET /api/mesh/groups", s.requirePermission(auth.PermServerConfig, s.handleMeshGroupsList))
-	mux.HandleFunc("POST /api/mesh/groups", s.requirePermission(auth.PermServerConfig, s.handleMeshGroupsSave))
-	mux.HandleFunc("GET /api/mesh/download.msh", s.requirePermission(auth.PermServerConfig, s.handleMeshDownloadMSH))
-	mux.HandleFunc("POST /api/mesh/devices/{id}/desktop", s.requirePermission(auth.PermDeviceConnect, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshDesktopTunnel, "mesh")))))
-	mux.HandleFunc("POST /api/mesh/devices/{id}/terminal", s.requirePermission(auth.PermMeshTerminal, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshTerminalTunnel, "mesh")))))
-	mux.HandleFunc("POST /api/mesh/devices/{id}/files", s.requirePermission(auth.PermMeshFiles, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshFilesTunnel, "mesh")))))
-	mux.HandleFunc("POST /api/mesh/devices/{id}/share", s.requirePermission(auth.PermDeviceConnect, s.requirePermission(auth.PermGuestCreate, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshShareCreate, "mesh"))))))
+	mux.HandleFunc("GET /api/mesh/groups", s.requirePermission(auth.PermServerConfig, s.meshOn(s.handleMeshGroupsList)))
+	mux.HandleFunc("POST /api/mesh/groups", s.requirePermission(auth.PermServerConfig, s.meshOn(s.handleMeshGroupsSave)))
+	mux.HandleFunc("GET /api/mesh/download.msh", s.requirePermission(auth.PermServerConfig, s.meshOn(s.handleMeshDownloadMSH)))
+	mux.HandleFunc("POST /api/mesh/devices/{id}/desktop", s.requirePermission(auth.PermDeviceConnect, s.scopedDevice(s.unblocked("id", s.atDevice(s.meshOn(s.handleMeshDesktopTunnel), "mesh")))))
+	mux.HandleFunc("POST /api/mesh/devices/{id}/terminal", s.requirePermission(auth.PermMeshTerminal, s.scopedDevice(s.unblocked("id", s.atDevice(s.meshOn(s.handleMeshTerminalTunnel), "mesh")))))
+	mux.HandleFunc("POST /api/mesh/devices/{id}/files", s.requirePermission(auth.PermMeshFiles, s.scopedDevice(s.unblocked("id", s.atDevice(s.meshOn(s.handleMeshFilesTunnel), "mesh")))))
+	mux.HandleFunc("POST /api/mesh/devices/{id}/share", s.requirePermission(auth.PermDeviceConnect, s.requirePermission(auth.PermGuestCreate, s.scopedDevice(s.unblocked("id", s.atDevice(s.meshOn(s.handleMeshShareCreate), "mesh"))))))
 
 	// Guest Access Links (temporary NeoDesk Viewer allowlist links)
 	mux.HandleFunc("POST /api/guest/access-links", s.requirePermission(auth.PermGuestCreate, s.handleGuestAccessCreate))
@@ -1043,18 +1043,18 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /api/guest/access-links/consume", s.requirePermission(auth.PermGuestCreate, s.handleGuestAccessConsume))
 	mux.HandleFunc("POST /api/guest/access-links/events", s.inProcessOnly(s.handleGuestAccessEvent))
 	mux.HandleFunc("GET /api/guest/access-links/peers", s.handleGuestAccessPeers)
-	mux.HandleFunc("POST /api/mesh/devices/{id}/tcp", s.requirePermission(auth.PermDeviceConnect, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshTcpRelay, "mesh")))))
-	mux.HandleFunc("POST /api/mesh/devices/{id}/udp", s.requirePermission(auth.PermDeviceConnect, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshUdpRelay, "mesh")))))
-	mux.HandleFunc("POST /api/mesh/devices/{id}/power", s.requirePermission(auth.PermMeshPower, s.scopedDevice(s.atDevice(s.handleMeshPower, "mesh"))))
-	mux.HandleFunc("POST /api/mesh/devices/{id}/group", s.requirePermission(auth.PermServerConfig, s.scopedDevice(s.atDevice(s.handleMeshDeviceGroup, "mesh"))))
-	mux.HandleFunc("GET /api/mesh/recordings", s.requirePermission(auth.PermDeviceView, s.handleMeshRecordingsList))
-	mux.HandleFunc("GET /api/mesh/recordings/{id}", s.requirePermission(auth.PermDeviceConnect, s.handleMeshRecordingDownload))
+	mux.HandleFunc("POST /api/mesh/devices/{id}/tcp", s.requirePermission(auth.PermDeviceConnect, s.scopedDevice(s.unblocked("id", s.atDevice(s.meshOn(s.handleMeshTcpRelay), "mesh")))))
+	mux.HandleFunc("POST /api/mesh/devices/{id}/udp", s.requirePermission(auth.PermDeviceConnect, s.scopedDevice(s.unblocked("id", s.atDevice(s.meshOn(s.handleMeshUdpRelay), "mesh")))))
+	mux.HandleFunc("POST /api/mesh/devices/{id}/power", s.requirePermission(auth.PermMeshPower, s.scopedDevice(s.atDevice(s.meshOn(s.handleMeshPower), "mesh"))))
+	mux.HandleFunc("POST /api/mesh/devices/{id}/group", s.requirePermission(auth.PermServerConfig, s.scopedDevice(s.atDevice(s.meshOn(s.handleMeshDeviceGroup), "mesh"))))
+	mux.HandleFunc("GET /api/mesh/recordings", s.requirePermission(auth.PermDeviceView, s.meshOn(s.handleMeshRecordingsList)))
+	mux.HandleFunc("GET /api/mesh/recordings/{id}", s.requirePermission(auth.PermDeviceConnect, s.meshOn(s.handleMeshRecordingDownload)))
 	mux.HandleFunc("GET /api/session/recordings", s.requirePermission(auth.PermDeviceView, s.handleSessionRecordingsList))
 	// A command runs on the device like one typed into its terminal, so the
 	// exec routes ask the terminal permission of the transport: the mesh
 	// route mesh.terminal, the unified route the one of the transport the
 	// device is connected over (handleUnifiedPeerExec).
-	mux.HandleFunc("POST /api/mesh/devices/{id}/exec", s.requirePermission(auth.PermMeshTerminal, s.scopedDevice(s.atDevice(s.handleMeshExec, "mesh"))))
+	mux.HandleFunc("POST /api/mesh/devices/{id}/exec", s.requirePermission(auth.PermMeshTerminal, s.scopedDevice(s.atDevice(s.meshOn(s.handleMeshExec), "mesh"))))
 	mux.HandleFunc("POST /api/peers/{id}/exec", s.requireAnyPermission([]string{auth.PermMeshTerminal, auth.PermCDAPTerminal}, s.scopedDevice(s.atDevice(s.handleUnifiedPeerExec, "mesh", "cdap"))))
 
 	if s.meshGw != nil {
@@ -1494,34 +1494,8 @@ func (s *Server) handleListPeers(w http.ResponseWriter, r *http.Request) {
 	// so any RustDesk client that reaches this handler without the
 	// ?accessible / ?pageSize detection still receives a valid int.
 	type peerResponse struct {
-		*db.Peer
-		Status        int         `json:"status"`      // 1=active, 0=disabled (overrides db.Peer.Status string)
-		StatusText    string      `json:"status_text"` // Original string status for admin panel
-		LiveOnline    bool        `json:"live_online"`
-		SignalReady   bool        `json:"signal_ready"` // Live signal transport is registered
-		LiveStatus    peer.Status `json:"live_status"`
-		Platform      string      `json:"platform"`
-		CDAPConnected bool        `json:"cdap_connected"`
-		MeshConnected bool        `json:"mesh_connected"`
-		MeshNodeID    string      `json:"mesh_node_id,omitempty"`
-		// KeyRefused: the device came back with another key, which the
-		// signal server refuses; it takes no session and is not online.
-		KeyRefused bool `json:"key_refused,omitempty"`
-		// Blocked: the ID is on the blocklist (device_revoked or
-		// device_blocked); the signal server refuses it, so it is not
-		// online.
-		Blocked string `json:"blocked,omitempty"`
-		// Paused: the person stopped accepting connections on the
-		// computer, which still sends its paused heartbeats (peer_paused.go)
-		Paused bool `json:"paused,omitempty"`
-		// ResponseBlocked: an administrator blocked new sessions to the
-		// device; ResponseIsolation: pending, isolated or
-		// may_have_rolled_back while it is isolated (api/response.go)
-		ResponseBlocked   bool   `json:"response_blocked,omitempty"`
-		ResponseIsolation string `json:"response_isolation,omitempty"`
-		// ResponseUnreadable: the states couldn't be read, so no device
-		// shows as not blocked or not isolated by mistake
-		ResponseUnreadable bool `json:"response_state_unreadable,omitempty"`
+		deviceState
+		responseState
 	}
 
 	inForce, statesErr := s.db.Response().ListResponseStates(nil)
@@ -1531,73 +1505,9 @@ func (s *Server) handleListPeers(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	result := make([]peerResponse, len(peers))
 	for i, p := range peers {
-		liveOnline := s.peers.IsOnline(p.ID, config.RegTimeout)
-		signalReady := liveOnline
-		liveStatus := peer.StatusOffline
-		keyRefused := s.peers.KeyRefused(p.ID)
-		if snap, ok := s.peers.GetSnapshot(p.ID); ok && !keyRefused {
-			liveStatus = snap.Status
-		}
-		// NeoDesk clients may be reachable through the HTTP heartbeat API
-		// without a UDP/WebSocket signal entry. Use the recent DB heartbeat as
-		// the liveness source in that case.
-		if !liveOnline && !keyRefused && heartbeatSaysOnline(p) {
-			liveOnline = true
-			liveStatus = peer.StatusOnline
-		}
-
-		// CDAP overlay: device connected via CDAP gateway is online
-		cdapConnected := s.deviceConnectedAnywhere(r.Context(), "cdap", p.ID)
-		if cdapConnected && !liveOnline {
-			liveOnline = true
-			liveStatus = peer.StatusOnline
-		}
-		meshConnected := s.deviceConnectedAnywhere(r.Context(), "mesh", p.ID)
-		if meshConnected && !liveOnline {
-			liveOnline = true
-			liveStatus = peer.StatusOnline
-		}
-		// Online by a recent heartbeat or an agent without a live signal
-		// entry: the signal server may still refuse its key (L452)
-		if liveOnline && !signalReady && s.keyRefused(p.ID) {
-			keyRefused, liveOnline, liveStatus = true, false, peer.StatusOffline
-		}
-		blocked := s.blockedReason(p.ID)
-		if blocked != "" {
-			liveOnline, signalReady, liveStatus = false, false, peer.StatusOffline
-		}
-		meshNodeID := ""
-		if s.meshGw != nil {
-			meshNodeID = s.meshGw.MeshNodeID(p.ID)
-		}
-
-		statusInt := 1
-		if p.Disabled {
-			statusInt = 0
-		}
-
-		result[i] = peerResponse{
-			Peer:          p,
-			Status:        statusInt,
-			StatusText:    p.Status,
-			LiveOnline:    liveOnline,
-			SignalReady:   signalReady,
-			LiveStatus:    liveStatus,
-			Platform:      p.OS,
-			CDAPConnected: cdapConnected,
-			MeshConnected: meshConnected,
-			MeshNodeID:    meshNodeID,
-			KeyRefused:    keyRefused,
-			Blocked:       blocked,
-			Paused:        !liveOnline && !keyRefused && blocked == "" && peerPaused(p),
-		}
+		result[i].deviceState = s.deviceStateOf(r.Context(), p)
+		result[i].responseState = responseStateOf(inForce[p.ID], now)
 		result[i].ResponseUnreadable = statesErr != nil
-		if st := inForce[p.ID]; st != nil {
-			result[i].ResponseBlocked = st.Blocked
-			if v := isolationView(st, now); v != "none" {
-				result[i].ResponseIsolation = v
-			}
-		}
 	}
 
 	if paginated {
@@ -1668,57 +1578,9 @@ func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Enrich with live status from memory map (same as handleListPeers)
-	liveOnline := s.peers.IsOnline(p.ID, config.RegTimeout)
-	liveStatus := peer.StatusOffline
-	keyRefused := s.peers.KeyRefused(p.ID)
-	if snap, ok := s.peers.GetSnapshot(p.ID); ok && !keyRefused {
-		liveStatus = snap.Status
-	}
-	if !liveOnline && !keyRefused && heartbeatSaysOnline(p) {
-		liveOnline = true
-		liveStatus = peer.StatusOnline
-	}
-
-	// CDAP overlay
-	cdapConnected := s.deviceConnectedAnywhere(r.Context(), "cdap", p.ID)
-	if cdapConnected && !liveOnline {
-		liveOnline = true
-		liveStatus = peer.StatusOnline
-	}
-	meshConnected := s.deviceConnectedAnywhere(r.Context(), "mesh", p.ID)
-	if meshConnected && !liveOnline {
-		liveOnline = true
-		liveStatus = peer.StatusOnline
-	}
-	// Online without a live signal entry: the signal server may still
-	// refuse its key (L452)
-	if liveOnline && !s.peers.IsOnline(p.ID, config.RegTimeout) && s.keyRefused(p.ID) {
-		keyRefused, liveOnline, liveStatus = true, false, peer.StatusOffline
-	}
-	blocked := s.blockedReason(p.ID)
-	if blocked != "" {
-		liveOnline, liveStatus = false, peer.StatusOffline
-	}
-	meshNodeID := ""
-	if s.meshGw != nil {
-		meshNodeID = s.meshGw.MeshNodeID(p.ID)
-	}
-
+	live := s.deviceStateOf(r.Context(), p)
 	type singlePeerResponse struct {
-		*db.Peer
-		Status        int         `json:"status"`      // 1=active, 0=disabled (overrides db.Peer.Status string)
-		StatusText    string      `json:"status_text"` // Original string status for admin panel
-		LiveOnline    bool        `json:"live_online"`
-		SignalReady   bool        `json:"signal_ready"` // Live signal transport is registered
-		LiveStatus    peer.Status `json:"live_status"`
-		Platform      string      `json:"platform"`
-		CDAPConnected bool        `json:"cdap_connected"`
-		MeshConnected bool        `json:"mesh_connected"`
-		MeshNodeID    string      `json:"mesh_node_id,omitempty"`
-		KeyRefused    bool        `json:"key_refused,omitempty"`
-		Blocked       string      `json:"blocked,omitempty"`
-		Paused        bool        `json:"paused,omitempty"`
+		deviceState
 		// KeyRequest is a new key the device brought to an invite,
 		// which an administrator approves (device_key.go)
 		KeyRequest map[string]any `json:"key_request,omitempty"`
@@ -1728,12 +1590,7 @@ func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 		// OrgID is the device's organization, as the list has it; the
 		// console's recording rules read it here
 		OrgID string `json:"org_id,omitempty"`
-		// ResponseBlocked and ResponseIsolation as in the list;
-		// ResponseUnreadable when the state couldn't be read, so the
-		// console's tool check refuses instead of letting a tool through
-		ResponseBlocked    bool   `json:"response_blocked,omitempty"`
-		ResponseIsolation  string `json:"response_isolation,omitempty"`
-		ResponseUnreadable bool   `json:"response_state_unreadable,omitempty"`
+		responseState
 		// UnverifiedRefused: its organization refuses sessions until the
 		// device proved its security chip (attestation_policy.go)
 		UnverifiedRefused bool `json:"unverified_refused,omitempty"`
@@ -1748,25 +1605,17 @@ func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	orgID, _ := s.db.GetDeviceOrgID(p.ID)
-	respBlocked, respIsolation, respUnreadable := false, "", false
+	var response responseState
 	if st, err := s.db.Response().GetResponseState(p.ID); err != nil {
-		respUnreadable = true
-	} else if st != nil {
-		respBlocked = st.Blocked
-		if v := isolationView(st, time.Now()); v != "none" {
-			respIsolation = v
-		}
+		response.ResponseUnreadable = true
+	} else {
+		response = responseStateOf(st, time.Now())
 	}
 	unverifiedRefused, err := NewDeviceProofs(s.db).RefusesSession(p.ID)
 	if err != nil {
 		log.Printf("[attest] %v", err)
-		respUnreadable = true
+		response.ResponseUnreadable = true
 	}
-	statusInt := 1
-	if p.Disabled {
-		statusInt = 0
-	}
-	signalReady := s.peers.IsOnline(p.ID, config.RegTimeout) && blocked == ""
 	appMissing, appMissingSince := s.appMissing(p.ID)
 	var resourcesLeft []db.FleetResourceLeft
 	if state, err := s.db.Fleet().GetFleetDeviceResources(p.ID); err != nil {
@@ -1776,30 +1625,16 @@ func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, singlePeerResponse{
-		Peer:          p,
-		Status:        statusInt,
-		StatusText:    p.Status,
-		LiveOnline:    liveOnline,
-		SignalReady:   signalReady,
-		LiveStatus:    liveStatus,
-		Platform:      p.OS,
-		CDAPConnected: cdapConnected,
-		MeshConnected: meshConnected,
-		MeshNodeID:    meshNodeID,
-		KeyRefused:    keyRefused,
-		Blocked:       blocked,
-		Paused:        !liveOnline && !keyRefused && blocked == "" && peerPaused(p),
-		KeyRequest:    s.keyRequestOf(p.ID),
-		ServiceKey:    s.serviceKeyView(p.ID),
-		OrgID:         orgID,
+		deviceState: live,
+		KeyRequest:  s.keyRequestOf(p.ID),
+		ServiceKey:  s.serviceKeyView(p.ID),
+		OrgID:       orgID,
 
-		ResponseBlocked:    respBlocked,
-		ResponseIsolation:  respIsolation,
-		ResponseUnreadable: respUnreadable,
-		UnverifiedRefused:  unverifiedRefused,
-		AppMissing:         appMissing,
-		AppMissingSince:    appMissingSince,
-		ResourcesLeft:      resourcesLeft,
+		responseState:     response,
+		UnverifiedRefused: unverifiedRefused,
+		AppMissing:        appMissing,
+		AppMissingSince:   appMissingSince,
+		ResourcesLeft:     resourcesLeft,
 	})
 }
 

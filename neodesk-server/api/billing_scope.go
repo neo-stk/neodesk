@@ -116,10 +116,6 @@ func (s *Server) visibleContracts(r *http.Request, contracts []*db.BillingContra
 // billingGroupOpen reports whether the access list of the device group guid
 // lets the caller in. A folder without a device group has no list.
 func (s *Server) billingGroupOpen(r *http.Request, guid string, folder bool) (bool, error) {
-	store, err := s.panelGroupStore()
-	if err != nil {
-		return false, err
-	}
 	group, err := s.db.GetDeviceGroup(guid)
 	if err != nil {
 		return false, err
@@ -127,7 +123,7 @@ func (s *Server) billingGroupOpen(r *http.Request, guid string, folder bool) (bo
 	if group == nil {
 		return folder, nil
 	}
-	acl, err := store.GetDeviceGroupACL(guid)
+	acl, err := s.db.GetDeviceGroupACL(guid)
 	if err != nil {
 		return false, err
 	}

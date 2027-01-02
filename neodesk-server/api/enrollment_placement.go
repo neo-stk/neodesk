@@ -25,18 +25,14 @@ import (
 const enrollmentGroupMax = 128
 
 // folderNamed is the id of the folder group names: a folder id, or a
-// folder's name in any case; 0 when no folder fits or the database keeps
-// no folders. The error is folders that can't be read.
+// folder's name in any case; 0 when no folder fits. The error is folders
+// that can't be read.
 func (s *Server) folderNamed(group string) (int64, error) {
 	group = strings.TrimSpace(group)
 	if group == "" {
 		return 0, nil
 	}
-	store, err := s.panelGroupStore()
-	if err != nil {
-		return 0, nil
-	}
-	folders, err := store.ListPanelFolders()
+	folders, err := s.db.ListPanelFolders()
 	if err != nil {
 		return 0, err
 	}
@@ -178,10 +174,8 @@ func (s *Server) placeEnrolledDevice(tok *db.DeviceToken, deviceID string, folde
 		return
 	}
 	if folder > 0 {
-		if store, err := s.panelGroupStore(); err == nil {
-			if err := store.SetDevicePanelFolder(deviceID, folder); err != nil {
-				log.Printf("[API] Put %s into folder %d of its enrollment token: %v", deviceID, folder, err)
-			}
+		if err := s.db.SetDevicePanelFolder(deviceID, folder); err != nil {
+			log.Printf("[API] Put %s into folder %d of its enrollment token: %v", deviceID, folder, err)
 		}
 	}
 	if tok.OrgID != "" {
@@ -225,12 +219,7 @@ func (s *Server) tokenPlacementOK(w http.ResponseWriter, r *http.Request, folder
 		return false
 	}
 	if folderID > 0 {
-		store, err := s.panelGroupStore()
-		if err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": err.Error()})
-			return false
-		}
-		folders, err := store.ListPanelFolders()
+		folders, err := s.db.ListPanelFolders()
 		if err != nil {
 			writeInternalError(w, err, "ListPanelFolders")
 			return false
