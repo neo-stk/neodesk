@@ -35,7 +35,26 @@ type localBuilder struct {
 }
 
 func (s *Service) newLocalBuilder(env map[string]string) *localBuilder {
-	return &localBuilder{s: s, env: env, windows: s.opts.GOOS == "windows"}
+	b := &localBuilder{s: s, env: env, windows: s.opts.GOOS == "windows"}
+	if b.windows {
+		b.env = withOnePath(env)
+	}
+	return b
+}
+
+// withOnePath is a Windows environment with its search path under the name
+// PATH only: Windows itself spells it Path, and the build environment file
+// adds its own PATH, which goes first.
+func withOnePath(env map[string]string) map[string]string {
+	out := make(map[string]string, len(env))
+	for name, value := range env {
+		if !strings.EqualFold(name, "PATH") {
+			out[name] = value
+		} else if _, has := env["PATH"]; name == "PATH" || !has {
+			out["PATH"] = value
+		}
+	}
+	return out
 }
 
 // processEnv is the console's environment with the build environment
@@ -419,7 +438,7 @@ func (b *localBuilder) capabilities() *goapi.Object {
 // name without .exe, .bat or .cmd.
 var allowedBuilderTools = map[string]bool{
 	"cargo": true, "rustc": true, "flutter": true, "dart": true, "python": true, "python3": true, "py": true,
-	"dpkg-deb": true, "rpmbuild": true, "tar": true, "zip": true, "unzip": true, "strip": true, "objcopy": true,
+	"flutter_rust_bridge_codegen": true, "dpkg-deb": true, "rpmbuild": true, "tar": true, "zip": true, "unzip": true, "strip": true, "objcopy": true,
 }
 
 func toolBase(command string) string {
