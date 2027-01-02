@@ -5927,14 +5927,14 @@ conn = sqlite3.connect(db_path)
 cursor = conn.cursor()
 
 try:
-    cursor.execute("SELECT COUNT(*) FROM peer WHERE is_deleted = 0")
+    cursor.execute("SELECT COUNT(*) FROM peers WHERE soft_deleted = 0")
     devices = cursor.fetchone()[0]
     print(f"  Devices: {devices}")
 except:
     print("  Devices: Unable to query")
 
 try:
-    cursor.execute("SELECT COUNT(*) FROM peer WHERE status = 1 AND is_deleted = 0")
+    cursor.execute("SELECT COUNT(*) FROM peers WHERE status = 'ONLINE' AND soft_deleted = 0")
     online = cursor.fetchone()[0]
     print(f"  Online:  {online}")
 except:
@@ -5949,7 +5949,8 @@ except:
 
 conn.close()
 "@
-        $pythonScript | python
+        if (Get-Command python -ErrorAction SilentlyContinue) { $pythonScript | python }
+        else { Write-Host "  Devices: not counted here (needs Python); the console shows them" }
     } else {
         Write-Host "  Database does not exist"
     }
