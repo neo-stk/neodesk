@@ -38,13 +38,21 @@ func (d Database) Warn(w io.Writer) {
 // database (such an install ran on SQLite), and DB_TYPE=postgres keeps
 // DATABASE_URL a PostgreSQL address, which then fails to open instead of
 // making a SQLite file of that name.
+//
+// In the container (DOCKER) a PostgreSQL address wins over DB_TYPE=sqlite:
+// the image's start script has always started the server on it, so a command
+// run with docker exec has to read the same database.
 func DatabaseFrom(getenv func(string) string) Database {
 	url := strings.TrimSpace(getenv("DATABASE_URL"))
 	legacy := strings.TrimSpace(getenv("DB_URL"))
 	dbType := strings.ToLower(strings.TrimSpace(getenv("DB_TYPE")))
+	container := SwitchOr(getenv("DOCKER"), false)
 	var db Database
+	if container && IsPostgresURL(url) && dbType == "sqlite" {
+		db.Warnings = append(db.Warnings, "DB_TYPE=sqlite is not used: DATABASE_URL names a PostgreSQL database. Remove DB_TYPE")
+	}
 	switch {
-	case url != "" && IsPostgresURL(url) && dbType == "sqlite":
+	case !container && IsPostgresURL(url) && dbType == "sqlite":
 		db.Warnings = append(db.Warnings, "DATABASE_URL names a PostgreSQL database but DB_TYPE=sqlite: the server stays on SQLite. Remove DB_TYPE to use DATABASE_URL")
 		if legacy != "" && !IsPostgresURL(legacy) {
 			db.DSN = sqlitePath(legacy)

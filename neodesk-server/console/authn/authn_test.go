@@ -158,6 +158,7 @@ func TestSettingsFromEnv(t *testing.T) {
 		{map[string]string{"DATABASE_URL": "sqlite:///data/db_v2.sqlite3"}, "sqlite"},
 		{map[string]string{"DB_URL": "postgres://u@h/db"}, "postgres"},
 		{map[string]string{"DB_URL": "/opt/rustdesk/db_v2.sqlite3", "DB_TYPE": "postgres"}, "sqlite"},
+		{map[string]string{"DATABASE_URL": "postgres://u@h/db", "DB_TYPE": "sqlite", "DOCKER": "true"}, "postgres"},
 	} {
 		env = c.env
 		if got := SettingsFromEnv(get, "", "").DBType; got != c.want {
