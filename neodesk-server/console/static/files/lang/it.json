@@ -2901,7 +2901,8 @@
       "unit": "Unità",
       "unit_hours": "Ore",
       "unit_minutes": "Minuti",
-      "updated": "Pacchetto aggiornato"
+      "updated": "Pacchetto aggiornato",
+      "gone": "Questo pacchetto non esiste più."
     },
     "pdf": {
       "amount": "Importo",

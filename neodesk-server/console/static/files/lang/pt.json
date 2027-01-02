@@ -2901,7 +2901,8 @@
       "unit": "Unidade",
       "unit_hours": "Horas",
       "unit_minutes": "Minutos",
-      "updated": "Pacote atualizado"
+      "updated": "Pacote atualizado",
+      "gone": "Este pacote já não existe."
     },
     "pdf": {
       "amount": "Valor",

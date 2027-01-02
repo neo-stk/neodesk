@@ -81,6 +81,20 @@ func (s *Server) handleCreateBillingPackage(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, http.StatusCreated, body)
 }
 
+// billingPackage reads a package and answers 404 when there is none
+func (s *Server) billingPackage(w http.ResponseWriter, id string) (*db.BillingPackage, bool) {
+	pkg, err := s.db.GetBillingPackage(id)
+	if err != nil && strings.Contains(err.Error(), "no rows in result set") {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "package not found"})
+		return nil, false
+	}
+	if err != nil {
+		writeInternalError(w, err, "GetBillingPackage")
+		return nil, false
+	}
+	return pkg, true
+}
+
 // PUT /api/billing/packages/{id}
 func (s *Server) handleUpdateBillingPackage(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
@@ -97,16 +111,24 @@ func (s *Server) handleUpdateBillingPackage(w http.ResponseWriter, r *http.Reque
 	if !moneyFieldsValid(w, raw) {
 		return
 	}
-	old, _ := s.db.GetBillingPackage(id)
+	body.Name = strings.TrimSpace(body.Name)
+	if body.Name == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "name required"})
+		return
+	}
+	old, found := s.billingPackage(w, id)
+	if !found {
+		return
+	}
 	// A body without "rules" keeps the package's rules
 	var keys map[string]json.RawMessage
-	if json.Unmarshal(raw, &keys) == nil && old != nil {
+	if json.Unmarshal(raw, &keys) == nil {
 		if _, named := keys["rules"]; !named {
 			body.Rules = old.Rules
 		}
 	}
 	// A body without a currency keeps the package's
-	if body.Currency == "" && old != nil {
+	if body.Currency == "" {
 		body.Currency = old.Currency
 	}
 	if body.Currency == "" {
@@ -117,8 +139,13 @@ func (s *Server) handleUpdateBillingPackage(w http.ResponseWriter, r *http.Reque
 	}
 	// The rates of the package's contracts and the amounts of their
 	// sessions are in its currency
-	if old != nil && body.Currency != old.Currency {
-		if n, err := s.db.CountBillingContractsByPackage(id); err == nil && n > 0 {
+	if body.Currency != old.Currency {
+		n, err := s.db.CountBillingContractsByPackage(id)
+		if err != nil {
+			writeInternalError(w, err, "CountBillingContractsByPackage")
+			return
+		}
+		if n > 0 {
 			writeJSON(w, http.StatusConflict, map[string]string{"error": "package has assignments: its currency cannot change"})
 			return
 		}
@@ -136,7 +163,12 @@ func (s *Server) handleUpdateBillingPackage(w http.ResponseWriter, r *http.Reque
 // DELETE /api/billing/packages/{id}
 func (s *Server) handleDeleteBillingPackage(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if n, err := s.db.CountBillingContractsByPackage(id); err == nil && n > 0 {
+	n, err := s.db.CountBillingContractsByPackage(id)
+	if err != nil {
+		writeInternalError(w, err, "CountBillingContractsByPackage")
+		return
+	}
+	if n > 0 {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "package has active assignments"})
 		return
 	}
@@ -632,9 +664,8 @@ func (s *Server) handleExportBillingSessions(w http.ResponseWriter, r *http.Requ
 // over the contracts the caller sees and, with contract_ids, only the ones it names.
 func (s *Server) handleBillingPackagePreview(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	pkg, err := s.db.GetBillingPackage(id)
-	if err != nil || pkg == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "package not found"})
+	pkg, found := s.billingPackage(w, id)
+	if !found {
 		return
 	}
 

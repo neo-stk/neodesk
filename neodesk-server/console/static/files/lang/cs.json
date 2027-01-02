@@ -2913,7 +2913,8 @@
       "unit": "Jednotka",
       "unit_hours": "Hodiny",
       "unit_minutes": "Minuty",
-      "updated": "Balíček aktualizován"
+      "updated": "Balíček aktualizován",
+      "gone": "Tento balíček už neexistuje."
     },
     "pdf": {
       "amount": "Částka",

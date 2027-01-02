@@ -2901,7 +2901,8 @@
       "unit": "Eenheid",
       "unit_hours": "Uren",
       "unit_minutes": "Minuten",
-      "updated": "Pakket bijgewerkt"
+      "updated": "Pakket bijgewerkt",
+      "gone": "Dit pakket bestaat niet meer."
     },
     "pdf": {
       "amount": "Bedrag",

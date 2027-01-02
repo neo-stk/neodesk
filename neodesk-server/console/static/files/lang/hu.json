@@ -2907,7 +2907,8 @@
       "unit": "Mértékegység",
       "unit_hours": "Óra",
       "unit_minutes": "Perc",
-      "updated": "Csomag frissítve"
+      "updated": "Csomag frissítve",
+      "gone": "Ez a csomag már nem létezik."
     },
     "pdf": {
       "amount": "Összeg",

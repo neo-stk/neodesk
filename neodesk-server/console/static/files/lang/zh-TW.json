@@ -2901,7 +2901,8 @@
       "unit": "單位",
       "unit_hours": "小時",
       "unit_minutes": "分鐘",
-      "updated": "已更新套件"
+      "updated": "已更新套件",
+      "gone": "此套件已不存在。"
     },
     "pdf": {
       "amount": "金額",

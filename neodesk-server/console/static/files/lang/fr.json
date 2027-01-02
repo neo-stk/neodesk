@@ -2901,7 +2901,8 @@
       "unit": "Unité",
       "unit_hours": "Heures",
       "unit_minutes": "Minutes",
-      "updated": "Forfait mis à jour"
+      "updated": "Forfait mis à jour",
+      "gone": "Ce forfait n'existe plus."
     },
     "pdf": {
       "amount": "Montant",

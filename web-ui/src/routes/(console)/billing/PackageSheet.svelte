@@ -8,6 +8,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { getBillingRules, savePackage, type BillingPackage, type BillingRules } from '#lib/api/billing.ts';
+	import { ApiError } from '#lib/api/client.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import { currencyOptions, moneyExample, moneyInput, parseMoney } from '#lib/i18n/format.ts';
 	import {
@@ -101,6 +102,8 @@
 			try {
 				await savePackage(pkg?.id ?? null, body);
 			} catch (err) {
+				if (err instanceof ApiError && err.status === 404)
+					throw new FormError(t('commercialization.packages.gone'));
 				throw new FormError(
 					err instanceof Error && err.message ? err.message : t('commercialization.ui.save_failed')
 				);

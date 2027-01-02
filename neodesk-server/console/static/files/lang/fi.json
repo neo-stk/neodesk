@@ -2907,7 +2907,8 @@
       "unit": "Yksikkö",
       "unit_hours": "Tunnit",
       "unit_minutes": "Minuutit",
-      "updated": "Paketti päivitetty"
+      "updated": "Paketti päivitetty",
+      "gone": "Tätä pakettia ei ole enää olemassa."
     },
     "pdf": {
       "amount": "Summa",

@@ -2901,7 +2901,8 @@
       "unit": "单位",
       "unit_hours": "小时",
       "unit_minutes": "分钟",
-      "updated": "套餐已更新"
+      "updated": "套餐已更新",
+      "gone": "此套餐已不存在。"
     },
     "pdf": {
       "amount": "金额",

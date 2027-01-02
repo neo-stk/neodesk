@@ -2925,7 +2925,8 @@
       "unit": "Jednostka",
       "unit_hours": "Godziny",
       "unit_minutes": "Minuty",
-      "updated": "Pakiet zaktualizowany"
+      "updated": "Pakiet zaktualizowany",
+      "gone": "Ten pakiet już nie istnieje."
     },
     "pdf": {
       "amount": "Kwota",
