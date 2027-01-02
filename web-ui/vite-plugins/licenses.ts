@@ -59,21 +59,24 @@ function leadingComment(dir: string, pkg: Pkg): string {
 }
 
 export function licenseText(ids: Iterable<string>): { text: string; problems: string[] } {
-	const dirs = new Map<string, string>();
+	/** By folder: a package can be there twice, in two versions */
+	const names = new Map<string, string>();
 	for (const id of ids) {
 		const p = packageOf(id);
-		if (p) dirs.set(p.name, p.dir);
+		if (p) names.set(p.dir, p.name);
 	}
-	const parts: string[] = [];
+	const parts = new Set<string>();
 	const problems: string[] = [];
-	for (const [name, dir] of [...dirs].sort(([a], [b]) => a.localeCompare(b))) {
+	for (const [dir, name] of [...names].sort(
+		([dirA, a], [dirB, b]) => a.localeCompare(b) || dirA.localeCompare(dirB)
+	)) {
 		const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')) as Pkg;
 		const license = typeof pkg.license === 'string' ? pkg.license : (UNNAMED.get(name) ?? '');
 		if (!ALLOWED.has(license)) problems.push(`${name}: license "${license}" is not one the console ships`);
 		const file = fs.readdirSync(dir).find((f) => /^licen[cs]e/i.test(f));
 		const text = file ? fs.readFileSync(path.join(dir, file), 'utf8').trim() : leadingComment(dir, pkg);
 		if (!text) problems.push(`${name}: no license text in the package`);
-		parts.push(`${name} ${pkg.version} (${license})\n\n${text}`);
+		parts.add(`${name} ${pkg.version} (${license})\n\n${text}`);
 	}
 	const head = 'Third-party code in the NeoDesk console (see THIRD_PARTY_NOTICES.md)';
 	return { text: [head, ...parts].join('\n\n' + '-'.repeat(72) + '\n\n') + '\n', problems };
