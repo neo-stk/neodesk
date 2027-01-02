@@ -5137,6 +5137,7 @@ obtain_server_binary() {
         case "$arch_name" in
             x86_64|amd64) arch_name="amd64" ;;
             aarch64|arm64) arch_name="arm64" ;;
+            armv7l|armhf) arch_name="armv7" ;;
         esac
         for f in "$FROM_DIR"/neodesk-server-*-linux-"$arch_name" "$FROM_DIR"/neodesk-server-linux-"$arch_name"; do
             if [ -f "$f" ]; then
