@@ -242,8 +242,7 @@ func Ensure(ctx context.Context, db *store.DB) error {
 	if err := db.QueryRow(ctx, `SELECT COALESCE(MAX(id), 0) FROM chat_messages`).Scan(&newest); err != nil {
 		return fmt.Errorf("chat: newest message: %w", err)
 	}
-	insert := db.Pick(`INSERT OR IGNORE INTO chat_settings (key, value) VALUES (?, ?)`,
-		`INSERT INTO chat_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING`)
+	const insert = `INSERT INTO chat_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING`
 	if _, err := db.Exec(ctx, insert, keyReadBaseline, strconv.FormatInt(newest, 10)); err != nil {
 		return fmt.Errorf("chat: read baseline: %w", err)
 	}

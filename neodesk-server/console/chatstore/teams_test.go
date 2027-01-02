@@ -79,8 +79,13 @@ func TestTeams(t *testing.T) {
 		if c.Title != "Desk" || !slices.Equal(must(s.Members(ctx, team.ID)), []int64{5, 6}) {
 			t.Errorf("after the change: %+v, %v", c, must(s.Members(ctx, team.ID)))
 		}
-		if _, err := s.SetTeam(ctx, "group:nope", "x", nil, nil); !errors.Is(err, ErrNotFound) {
+		// Each changes only its own kind
+		group := must(s.NewGroup(ctx, "Night", 5, []int64{6}))
+		if _, err := s.SetTeam(ctx, group.ID, "x", []int64{9}, nil); !errors.Is(err, ErrNotFound) {
 			t.Errorf("SetTeam on a group: %v", err)
+		}
+		if _, err := s.SetGroup(ctx, team.ID, "x", []int64{9}); !errors.Is(err, ErrNotFound) {
+			t.Errorf("SetGroup on a team: %v", err)
 		}
 
 		if err := s.DeleteTeam(ctx, team.ID); err != nil {

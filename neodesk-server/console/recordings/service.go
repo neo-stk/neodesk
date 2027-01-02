@@ -863,10 +863,10 @@ const recordingColumns = `id, org_id, device_id, device_name, session_id, kind, 
 	mode, state, started_ms, ended_ms, last_ms, duration_ms, size, stored, head_len, head_replaces, storage, location,
 	key_id, client_file, end_reason, guest_link, upload_token_hash, hold_ms, hold_reason, hold_by, hold_by_id`
 
-func scanRecording(scan func(dest ...any) error) (*Recording, error) {
+func scanRecording(row store.Scanner) (*Recording, error) {
 	r := &Recording{}
 	var session, user, ended, holdMS, holdBy sql.NullInt64
-	if err := scan(&r.ID, &r.OrgID, &r.DeviceID, &r.DeviceName, &session, &r.Kind, &r.Source, &r.Format, &r.Mime,
+	if err := row.Scan(&r.ID, &r.OrgID, &r.DeviceID, &r.DeviceName, &session, &r.Kind, &r.Source, &r.Format, &r.Mime,
 		&user, &r.Username, &r.Mode, &r.State, &r.StartedMS, &ended, &r.LastMS, &r.DurationMS, &r.plain, &r.Stored,
 		&r.headLen, &r.headReplaces, &r.Storage, &r.Location, &r.KeyID, &r.ClientFile, &r.EndReason,
 		&r.GuestLink, &r.tokenHash, &holdMS, &r.HoldReason, &r.HoldBy, &holdBy); err != nil {
@@ -916,7 +916,7 @@ func (s *Service) ByClientFile(ctx context.Context, deviceID, file string) (*Rec
 
 // one reads the recording the condition finds; what names it in an error.
 func (s *Service) one(ctx context.Context, what, where string, args ...any) (*Recording, error) {
-	r, err := scanRecording(s.db.QueryRow(ctx, `SELECT `+recordingColumns+` FROM recording_recordings WHERE `+where, args...).Scan)
+	r, err := scanRecording(s.db.QueryRow(ctx, `SELECT `+recordingColumns+` FROM recording_recordings WHERE `+where, args...))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -1000,21 +1000,8 @@ func (s *Service) List(ctx context.Context, f Filter) ([]*Recording, int, error)
 	if offset < 0 {
 		offset = 0
 	}
-	rows, err := s.db.Query(ctx, `SELECT `+recordingColumns+` FROM recording_recordings`+clause+
-		` ORDER BY started_ms DESC, id LIMIT ? OFFSET ?`, append(args, limit, offset)...)
-	if err != nil {
-		return nil, 0, fmt.Errorf("recordings: list: %w", err)
-	}
-	defer rows.Close()
-	out := []*Recording{}
-	for rows.Next() {
-		r, err := scanRecording(rows.Scan)
-		if err != nil {
-			return nil, 0, err
-		}
-		out = append(out, r)
-	}
-	return out, total, rows.Err()
+	out, err := s.query(ctx, clause+` ORDER BY started_ms DESC, id LIMIT ? OFFSET ?`, append(args, limit, offset)...)
+	return out, total, err
 }
 
 // Delete removes a recording and its pieces. The recording is marked as

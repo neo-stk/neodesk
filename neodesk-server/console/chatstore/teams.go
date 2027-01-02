@@ -69,11 +69,17 @@ func (s *Store) NewTeam(ctx context.Context, title string, creator int64, people
 // SetTeam changes a team's title (kept when empty), people and user
 // groups. A nil list leaves that list as it is.
 func (s *Store) SetTeam(ctx context.Context, id, title string, people []int64, groups []string) (Conversation, error) {
+	return s.setPeople(ctx, id, ConvTeam, title, people, groups)
+}
+
+// setPeople is SetTeam for a conversation of the kind: a team, or a group,
+// which has no user groups.
+func (s *Store) setPeople(ctx context.Context, id, kind, title string, people []int64, groups []string) (Conversation, error) {
 	c, err := s.Conversation(ctx, id)
 	if err != nil {
 		return c, err
 	}
-	if c.Kind != ConvTeam {
+	if c.Kind != kind {
 		return c, ErrNotFound
 	}
 	if title = cutRunes(strings.TrimSpace(title), 120); title != "" {
@@ -96,7 +102,7 @@ func (s *Store) SetTeam(ctx context.Context, id, title string, people []int64, g
 		return setTeamMembers(ctx, tx, id, people, groups)
 	})
 	if err != nil {
-		return c, fmt.Errorf("chat: change team %s: %w", id, err)
+		return c, fmt.Errorf("chat: change %s: %w", id, err)
 	}
 	return c, nil
 }
@@ -105,8 +111,7 @@ func setTeamMembers(ctx context.Context, tx *store.Tx, id string, people []int64
 	if err := addMembers(ctx, tx, id, people); err != nil {
 		return err
 	}
-	group := tx.Pick(`INSERT OR IGNORE INTO chat_team_groups (conversation_id, group_guid) VALUES (?, ?)`,
-		`INSERT INTO chat_team_groups (conversation_id, group_guid) VALUES (?, ?) ON CONFLICT DO NOTHING`)
+	const group = `INSERT INTO chat_team_groups (conversation_id, group_guid) VALUES (?, ?) ON CONFLICT DO NOTHING`
 	for _, g := range groups {
 		if g = strings.TrimSpace(g); g == "" {
 			continue
@@ -157,16 +162,7 @@ func (s *Store) TeamPeople(ctx context.Context, id string) ([]int64, error) {
 	if err != nil {
 		return nil, fmt.Errorf("chat: people of %s: %w", id, err)
 	}
-	defer rows.Close()
-	out := []int64{}
-	for rows.Next() {
-		var n int64
-		if err := rows.Scan(&n); err != nil {
-			return nil, err
-		}
-		out = append(out, n)
-	}
-	return out, rows.Err()
+	return store.All(rows, scanAccount)
 }
 
 // TeamGroups are the user groups of a team that still exist, by name.
@@ -177,16 +173,10 @@ func (s *Store) TeamGroups(ctx context.Context, id string) ([]TeamGroup, error) 
 	if err != nil {
 		return nil, fmt.Errorf("chat: user groups of %s: %w", id, err)
 	}
-	defer rows.Close()
-	out := []TeamGroup{}
-	for rows.Next() {
-		var g TeamGroup
-		if err := rows.Scan(&g.GUID, &g.Name); err != nil {
-			return nil, err
-		}
-		out = append(out, g)
-	}
-	return out, rows.Err()
+	return store.All(rows, func(row store.Scanner) (g TeamGroup, err error) {
+		err = row.Scan(&g.GUID, &g.Name)
+		return g, err
+	})
 }
 
 // UserGroups are every user group, by name, with the accounts in each:

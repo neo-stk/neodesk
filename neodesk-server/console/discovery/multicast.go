@@ -169,22 +169,15 @@ func defaultInterface(ifaces []Interface, goos string) string {
 // mDNS answers only such sources (RFC 6762 section 11): a datagram from
 // elsewhere was sent from outside the network the service lives in.
 func onLink(ip net.IP, ifaces []Interface) bool {
-	ip4 := ip.To4()
-	if ip4 == nil {
+	if ip.To4() == nil {
 		return false
 	}
 	for _, iface := range ifaces {
-		for _, e := range iface.Entries {
-			addr := net.ParseIP(e.Address).To4()
-			if e.Family != "IPv4" || addr == nil {
+		for _, a := range iface.Entries {
+			if a.Family != "IPv4" {
 				continue
 			}
-			prefix := e.Prefix
-			if prefix <= 0 || prefix > 32 {
-				prefix = 32
-			}
-			mask := net.CIDRMask(prefix, 32)
-			if addr.Mask(mask).Equal(ip4.Mask(mask)) {
+			if on := a.network(); on != nil && on.Contains(ip) || ip.Equal(net.ParseIP(a.Address)) {
 				return true
 			}
 		}

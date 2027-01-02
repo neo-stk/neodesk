@@ -34,30 +34,6 @@ type srvData struct {
 	Target string
 }
 
-// dataEqual is fast-deep-equal on two records' data.
-func dataEqual(a, b any) bool {
-	switch x := a.(type) {
-	case string:
-		y, ok := b.(string)
-		return ok && x == y
-	case srvData:
-		y, ok := b.(srvData)
-		return ok && x == y
-	case [][]byte:
-		y, ok := b.([][]byte)
-		if !ok || len(x) != len(y) {
-			return false
-		}
-		for i := range x {
-			if string(x[i]) != string(y[i]) {
-				return false
-			}
-		}
-		return true
-	}
-	return false
-}
-
 var typeCodes = map[string]uint16{
 	"A": 1, "NULL": 10, "AAAA": 28, "AFSDB": 18, "APL": 42, "CAA": 257, "CDNSKEY": 60, "CDS": 59, "CERT": 37,
 	"CNAME": 5, "DHCID": 49, "DLV": 32769, "DNAME": 39, "DNSKEY": 48, "DS": 43, "HIP": 55, "HINFO": 13,
@@ -88,31 +64,12 @@ const (
 	classIN           = 1
 )
 
-// isLineTerminator is what a JavaScript regular expression with the m
-// flag takes as the end of a line.
-func isLineTerminator(r rune) bool { return r == '\n' || r == '\r' || r == 0x2028 || r == 0x2029 }
-
-// stripDots removes a dot at the start or end of the name, or next to a
-// line terminator (dns-packet's str.replace(/^\.|\.$/gm, ”)).
-func stripDots(name string) string {
-	runes := []rune(name)
-	var out strings.Builder
-	for i, r := range runes {
-		if r == '.' && (i == 0 || isLineTerminator(runes[i-1]) || i == len(runes)-1 || isLineTerminator(runes[i+1])) {
-			continue
-		}
-		out.WriteRune(r)
-	}
-	return out.String()
-}
-
 // appendName writes a name as labels, without compression. A label's
 // length byte keeps the low 8 bits of its length, as a JavaScript byte
 // array does.
 func appendName(dst []byte, name string) []byte {
-	n := stripDots(name)
-	if n != "" {
-		for _, label := range strings.Split(n, ".") {
+	if name = strings.Trim(name, "."); name != "" {
+		for _, label := range strings.Split(name, ".") {
 			dst = append(dst, byte(len(label)))
 			dst = append(dst, label...)
 		}

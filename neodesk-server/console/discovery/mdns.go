@@ -4,6 +4,7 @@ import (
 	"context"
 	"math/rand/v2"
 	"net"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -136,7 +137,7 @@ func (r *registry) register(records []dnsRecord) {
 // data.
 func hasRecord(list []dnsRecord, rec dnsRecord) bool {
 	return slices.ContainsFunc(list, func(have dnsRecord) bool {
-		return have.Type == rec.Type && have.Name == rec.Name && dataEqual(have.Data, rec.Data)
+		return have.Type == rec.Type && have.Name == rec.Name && reflect.DeepEqual(have.Data, rec.Data)
 	})
 }
 

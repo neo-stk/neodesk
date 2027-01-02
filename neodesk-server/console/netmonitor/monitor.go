@@ -427,7 +427,7 @@ func (m *Monitor) save(ctx context.Context, id Param, status string, rtt, status
 // interval from being skipped because the poll before finished a moment
 // late. A target that was never checked is due.
 func (m *Monitor) IsDue(target *Target, now time.Time) bool {
-	last, ok := jsDate(target.LastCheckAt.Text())
+	last, ok := target.LastCheckAt.Instant()
 	if !ok {
 		return true
 	}
@@ -435,36 +435,6 @@ func (m *Monitor) IsDue(target *Target, now time.Time) bool {
 	interval := Number(target.IntervalMs.V).Or(pollInterval)
 	allowance := Number(math.Min(5000, float64(pollInterval)/2))
 	return Number(now.UnixMilli()-last.UnixMilli()) >= interval-allowance
-}
-
-// The forms of a time JavaScript's Date reads from text: with a zone,
-// without one, and a date alone. Text without a zone is UTC, the zone
-// stored times are in.
-var (
-	zonedTimes = []string{"2006-01-02T15:04:05.999999999Z07:00", "2006-01-02T15:04Z07:00", "2006-01-02 15:04:05.999999999Z07:00"}
-	localTimes = []string{"2006-01-02T15:04:05.999999999", "2006-01-02T15:04", "2006-01-02 15:04:05.999999999", "2006-01-02 15:04"}
-	dates      = []string{"2006-01-02", "2006-01", "2006"}
-)
-
-// jsDate is new Date(text): the point in time text names, and false for
-// text that names none.
-func jsDate(text string) (time.Time, bool) {
-	for _, layout := range zonedTimes {
-		if t, err := time.Parse(layout, text); err == nil {
-			return t, true
-		}
-	}
-	for _, layout := range localTimes {
-		if t, err := time.ParseInLocation(layout, text, time.UTC); err == nil {
-			return t, true
-		}
-	}
-	for _, layout := range dates {
-		if t, err := time.Parse(layout, text); err == nil {
-			return t, true
-		}
-	}
-	return time.Time{}, false
 }
 
 // CheckAll checks every enabled target that is due, one after the other,
@@ -486,8 +456,8 @@ func (m *Monitor) CheckAll(ctx context.Context) []CheckResult {
 	}
 	if len(due) > maxTargetsPerPoll {
 		slices.SortStableFunc(due, func(a, b *Target) int {
-			lastA, _ := jsDate(a.LastCheckAt.Text())
-			lastB, _ := jsDate(b.LastCheckAt.Text())
+			lastA, _ := a.LastCheckAt.Instant()
+			lastB, _ := b.LastCheckAt.Instant()
 			return lastA.Compare(lastB)
 		})
 		m.log.Warn("[NetworkMonitor] " + strconv.Itoa(len(due)) + " targets are due, checking " + strconv.Itoa(maxTargetsPerPoll) + " now and the others at the next poll")
