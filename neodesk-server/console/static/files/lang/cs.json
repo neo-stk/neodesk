@@ -4636,7 +4636,7 @@
     "note": "Poznámka",
     "operators_hint": "Uživatelská jména oddělená čárkami. Nechte prázdné pro povolení všech operátorů.",
     "os_details": "Úplné údaje o systému",
-    "permanent_delete_confirm": "Trvale smazat zařízení {id}? Uvolní jeho ID a nelze to vrátit.",
+    "permanent_delete_confirm": "Trvale smazat zařízení {id}? Tuto akci nelze vrátit. Jeho ID může znovu přidělit jen správce.",
     "permanent_delete_success": "Zařízení trvale smazáno",
     "permanent_delete_title": "Trvale smazat zařízení",
     "platform": "Platforma",

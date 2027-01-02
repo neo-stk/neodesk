@@ -4621,7 +4621,7 @@
     "note": "Not",
     "operators_hint": "Virgülle ayrılmış kullanıcı adları. Tüm operatörlere izin vermek için boş bırakın.",
     "os_details": "Tüm işletim sistemi ayrıntıları",
-    "permanent_delete_confirm": "{id} cihazı kalıcı olarak silinsin mi? ID serbest bırakılır ve geri alınamaz.",
+    "permanent_delete_confirm": "{id} cihazı kalıcı olarak silinsin mi? Bu işlem geri alınamaz. Kimliğini yalnızca bir yönetici yeniden verebilir.",
     "permanent_delete_success": "Cihaz kalıcı olarak silindi",
     "permanent_delete_title": "Cihazı kalıcı olarak sil",
     "platform": "Platform",

@@ -4616,7 +4616,7 @@
         "note": "Note",
         "operators_hint": "Comma-separated usernames. Leave empty to allow all operators.",
         "os_details": "Full OS details",
-        "permanent_delete_confirm": "Permanently delete device {id}? This releases its ID for reuse and cannot be undone.",
+        "permanent_delete_confirm": "Permanently delete device {id}? This cannot be undone. Only an administrator can give its ID out again.",
         "permanent_delete_success": "Device permanently deleted",
         "permanent_delete_title": "Permanently delete device",
         "platform": "Platform",

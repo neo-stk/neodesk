@@ -4615,7 +4615,7 @@
     "note": "メモ",
     "operators_hint": "カンマ区切りのユーザー名。すべての演算子を許可するには、空のままにします。",
     "os_details": "OS の詳細をすべて表示",
-    "permanent_delete_confirm": "デバイス {id} を完全に削除しますか？ID が解放され、元に戻せません。",
+    "permanent_delete_confirm": "デバイス {id} を完全に削除しますか？元に戻せません。その ID を再び割り当てられるのは管理者だけです。",
     "permanent_delete_success": "デバイスを完全に削除しました",
     "permanent_delete_title": "デバイスを完全に削除",
     "platform": "プラットフォーム",

@@ -4621,7 +4621,7 @@
     "note": "Anteckning",
     "operators_hint": "Kommaseparerade användarnamn. Lämna tomt för att tillåta alla operatörer.",
     "os_details": "Fullständiga OS-uppgifter",
-    "permanent_delete_confirm": "Ta bort enhet {id} permanent? Det frigör ID:t och kan inte ångras.",
+    "permanent_delete_confirm": "Ta bort enhet {id} permanent? Det kan inte ångras. Bara en administratör kan tilldela dess ID igen.",
     "permanent_delete_success": "Enhet borttagen permanent",
     "permanent_delete_title": "Ta bort enhet permanent",
     "platform": "Plattform",

@@ -4615,7 +4615,7 @@
     "note": "Notiz",
     "operators_hint": "Leer lassen, um allen Operatoren Zugriff zu erlauben.",
     "os_details": "Vollständige Systemangaben",
-    "permanent_delete_confirm": "Gerät {id} dauerhaft löschen? Die ID wird freigegeben und dies kann nicht rückgängig gemacht werden.",
+    "permanent_delete_confirm": "Gerät {id} dauerhaft löschen? Das kann nicht rückgängig gemacht werden. Nur ein Administrator kann die ID wieder vergeben.",
     "permanent_delete_success": "Gerät dauerhaft gelöscht",
     "permanent_delete_title": "Gerät dauerhaft löschen",
     "platform": "Plattform",

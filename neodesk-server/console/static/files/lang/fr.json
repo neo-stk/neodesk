@@ -4615,7 +4615,7 @@
     "note": "Note",
     "operators_hint": "Noms d'utilisateur séparés par des virgules. Laissez vide pour autoriser tous les opérateurs.",
     "os_details": "Détails complets du système",
-    "permanent_delete_confirm": "Supprimer définitivement l'appareil {id} ? Cela libère son ID et est irréversible.",
+    "permanent_delete_confirm": "Supprimer définitivement l'appareil {id} ? Cette action est irréversible. Seul un administrateur peut réattribuer son ID.",
     "permanent_delete_success": "Appareil supprimé définitivement",
     "permanent_delete_title": "Supprimer définitivement l'appareil",
     "platform": "Plateforme",

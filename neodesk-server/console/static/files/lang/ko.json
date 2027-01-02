@@ -4615,7 +4615,7 @@
     "note": "메모",
     "operators_hint": "쉼표로 구분된 사용자 이름입니다. 모든 연산자를 허용하려면 비워 두세요.",
     "os_details": "전체 OS 정보",
-    "permanent_delete_confirm": "장치 {id}을(를) 영구 삭제하시겠습니까? ID가 해제되며 되돌릴 수 없습니다.",
+    "permanent_delete_confirm": "장치 {id}을(를) 영구 삭제하시겠습니까? 되돌릴 수 없습니다. 해당 ID는 관리자만 다시 부여할 수 있습니다.",
     "permanent_delete_success": "장치가 영구 삭제되었습니다",
     "permanent_delete_title": "장치 영구 삭제",
     "platform": "플랫폼",

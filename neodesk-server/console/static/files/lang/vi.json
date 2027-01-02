@@ -4621,7 +4621,7 @@
     "note": "Ghi chú",
     "operators_hint": "Tên người dùng được phân tách bằng dấu phẩy. Để trống để cho phép tất cả các toán tử.",
     "os_details": "Chi tiết hệ điều hành đầy đủ",
-    "permanent_delete_confirm": "Xóa vĩnh viễn thiết bị {id}? ID sẽ được giải phóng và không thể hoàn tác.",
+    "permanent_delete_confirm": "Xóa vĩnh viễn thiết bị {id}? Không thể hoàn tác. Chỉ quản trị viên mới có thể cấp lại ID của nó.",
     "permanent_delete_success": "Đã xóa vĩnh viễn thiết bị",
     "permanent_delete_title": "Xóa vĩnh viễn thiết bị",
     "platform": "Nền tảng",

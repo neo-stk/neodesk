@@ -4615,7 +4615,7 @@
     "note": "Nota",
     "operators_hint": "Deixe vazio para permitir acesso a todos os operadores.",
     "os_details": "Detalhes completos do sistema operativo",
-    "permanent_delete_confirm": "Eliminar permanentemente o dispositivo {id}? Liberta o ID e não pode ser anulado.",
+    "permanent_delete_confirm": "Eliminar permanentemente o dispositivo {id}? Não pode ser anulado. Só um administrador pode voltar a atribuir o seu ID.",
     "permanent_delete_success": "Dispositivo eliminado permanentemente",
     "permanent_delete_title": "Eliminar dispositivo permanentemente",
     "platform": "Plataforma",
