@@ -1,7 +1,6 @@
 package commercialization
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"net/http"
@@ -33,13 +32,13 @@ func (h *handlers) reportsExport(csv http.HandlerFunc) http.HandlerFunc {
 		query.Set("format", "csv")
 		inner := r.Clone(r.Context())
 		inner.URL.RawQuery = query.Encode()
-		got := &captured{header: http.Header{}}
+		got := &httpx.Buffered{Head: http.Header{}}
 		csv(got, inner)
-		if got.status != http.StatusOK {
-			got.send(w)
+		if got.Status != http.StatusOK {
+			send(w, got)
 			return
 		}
-		rows, more, err := billing.ReadReportsCSV(got.body.Bytes())
+		rows, more, err := billing.ReadReportsCSV(got.Body.Bytes())
 		if err == nil {
 			h.nameRows(r.Context(), rows)
 			var pdf []byte
@@ -111,34 +110,14 @@ func pdfLabels(lang string, t func(key string) string) billing.PDFLabels {
 	}
 }
 
-// captured is an answer kept to look at before it goes out.
-type captured struct {
-	header http.Header
-	status int
-	body   bytes.Buffer
-}
-
-func (c *captured) Header() http.Header { return c.header }
-
-func (c *captured) WriteHeader(status int) {
-	if c.status == 0 {
-		c.status = status
-	}
-}
-
-func (c *captured) Write(p []byte) (int, error) {
-	c.WriteHeader(http.StatusOK)
-	return c.body.Write(p)
-}
-
-// send writes the answer as it was.
-func (c *captured) send(w http.ResponseWriter) {
-	for name, values := range c.header {
+// send writes a kept answer as it was.
+func send(w http.ResponseWriter, c *httpx.Buffered) {
+	for name, values := range c.Head {
 		w.Header()[name] = values
 	}
-	if c.status == 0 {
-		c.status = http.StatusOK
+	if c.Status == 0 {
+		c.Status = http.StatusOK
 	}
-	w.WriteHeader(c.status)
-	_, _ = w.Write(c.body.Bytes())
+	w.WriteHeader(c.Status)
+	_, _ = w.Write(c.Body.Bytes())
 }

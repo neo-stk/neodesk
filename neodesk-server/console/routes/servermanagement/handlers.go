@@ -7,10 +7,10 @@ import (
 	"os"
 	"runtime"
 	"strconv"
-	"unicode/utf8"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/access"
 	"github.com/neo-stk/neodesk/neodesk-server/console/goapi"
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 	"github.com/neo-stk/neodesk/neodesk-server/console/kit"
 	"github.com/neo-stk/neodesk/neodesk-server/console/qs"
@@ -123,7 +123,7 @@ const auditedPathBytes = 512
 func (h *handlers) read(w http.ResponseWriter, r *http.Request) {
 	path := queryText(r, "path", "")
 	if !access.IsSuperAdminRole(kit.Access(r).Role) {
-		h.audit(r, "server_file_read_refused", "path="+clip(path, auditedPathBytes))
+		h.audit(r, "server_file_read_refused", "path="+httpx.CutBytes(path, auditedPathBytes))
 		kit.Fail(w, r, http.StatusForbidden, ReadRefusal)
 		return
 	}
@@ -136,17 +136,6 @@ func (h *handlers) read(w http.ResponseWriter, r *http.Request) {
 		Success bool `json:"success"`
 		*servermgmt.Preview
 	}{true, preview})
-}
-
-// clip is text cut to at most n bytes, at the start of a character.
-func clip(text string, n int) string {
-	if len(text) <= n {
-		return text
-	}
-	for n > 0 && !utf8.RuneStart(text[n]) {
-		n--
-	}
-	return text[:n]
 }
 
 // service is one entry of the service list, with the state and status
