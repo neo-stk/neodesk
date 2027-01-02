@@ -3717,11 +3717,12 @@ _go_ipv4_force_begin() {
     GO_IPV4_SAVED_ALL=$(_go_sysctl_get net.ipv6.conf.all.disable_ipv6)
     GO_IPV4_SAVED_DEFAULT=$(_go_sysctl_get net.ipv6.conf.default.disable_ipv6)
 
+    GO_IPV4_APPLIED=1
     if sysctl -w net.ipv6.conf.all.disable_ipv6=1 >/dev/null 2>&1 \
         && sysctl -w net.ipv6.conf.default.disable_ipv6=1 >/dev/null 2>&1; then
-        GO_IPV4_APPLIED=1
         print_info "Temporarily disabled IPv6 for Go module download (broken IPv6 path detected)"
     else
+        _go_ipv4_force_end
         print_warning "Could not disable IPv6 via sysctl; Go may still hang on AAAA dials"
     fi
 }
@@ -3986,6 +3987,9 @@ _run_go_mod_download_bounded() {
     local elapsed=0
     local heartbeat_pid=""
 
+    # Stopped with Ctrl+C, the download ends and IPv6 comes back
+    # shellcheck disable=SC2064,SC2086
+    trap 'trap - INT TERM HUP; kill $heartbeat_pid $download_pid 2>/dev/null; _go_ipv4_force_end; exit 130' INT TERM HUP
     _go_ipv4_force_begin
     _go_clear_stale_module_partials
 
@@ -4046,6 +4050,7 @@ _run_go_mod_download_bounded() {
     fi
 
     _go_ipv4_force_end
+    trap - INT TERM HUP
     return "$status"
 }
 

@@ -532,6 +532,34 @@ test_module_check_asks_the_given_proxy() (
     rm -rf "$TEST_DIR"
 )
 
+# A download that is stopped puts IPv6 back as it was.
+test_stopped_download_restores_ipv6() (
+    load
+    echo 0 > "$TEST_DIR/all"
+    echo 0 > "$TEST_DIR/default"
+    sysctl() {
+        local key="${2#net.ipv6.conf.}"
+        case "$1" in
+            -n) cat "$TEST_DIR/${key%%.*}" ;;
+            -w) echo "${2#*=}" > "$TEST_DIR/${key%%.*}" ;;
+        esac
+    }
+    _go_clear_stale_module_partials() { :; }
+    mkdir "$TEST_DIR/path"
+    printf '#!/bin/sh\nexec sleep 20\n' > "$TEST_DIR/path/go"
+    chmod +x "$TEST_DIR/path/go"
+    PATH="$TEST_DIR/path:$PATH"
+    GO_FORCE_IPV4=1
+    _run_go_mod_download_bounded > /dev/null 2>&1 &
+    local run=$! waited=0
+    until [ "$(cat "$TEST_DIR/default")" = 1 ] || [ "$waited" -ge 50 ]; do sleep 0.1; waited=$((waited + 1)); done
+    [ "$(cat "$TEST_DIR/all" "$TEST_DIR/default" | tr '\n' ' ')" = "1 1 " ] || fail "IPv6 was not switched off"
+    kill -TERM "$run"
+    wait "$run" 2>/dev/null || true
+    [ "$(cat "$TEST_DIR/all" "$TEST_DIR/default" | tr '\n' ' ')" = "0 0 " ] || fail "IPv6 stays off after a stopped download"
+    rm -rf "$TEST_DIR"
+)
+
 # A rebuilt server that does not come up gives way to the one before.
 test_failed_rebuild_goes_back() (
     load
@@ -3859,6 +3887,7 @@ test_given_folders_are_used
 test_cancel_in_a_menu_goes_back
 test_refused_iptables_rules_do_not_end_the_install
 test_module_check_asks_the_given_proxy
+test_stopped_download_restores_ipv6
 test_failed_rebuild_goes_back
 test_menu_goes_on_after_a_failure
 test_checks_take_the_given_ports
