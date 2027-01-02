@@ -125,7 +125,9 @@ func (h *handlers) ssl(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithTimeout(r.Context(), h.sslTimeout)
 	defer cancel()
-	state, err := h.net.Handshake(ctx, target, checked.Addresses, int(port))
+	// The name as it was looked up: a server knows its certificate for
+	// bücher.example under xn--bcher-kva.example
+	state, err := h.net.Handshake(ctx, checked.Name, checked.Addresses, int(port))
 	if err != nil {
 		message := err.Error()
 		if ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded) {
@@ -138,7 +140,7 @@ func (h *handlers) ssl(w http.ResponseWriter, r *http.Request) {
 		kit.JSON(w, r, http.StatusOK, failed{Error: "No certificate returned"})
 		return
 	}
-	kit.OK(w, r, h.describe(state, target))
+	kit.OK(w, r, h.describe(state, checked.Name))
 }
 
 // refusalText is the guard's message for a refusal and fallback for any

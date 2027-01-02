@@ -42,8 +42,9 @@ func TestSafeHostnameNormalizes(t *testing.T) {
 		{"localhost.localdomain", "", "Blocked hostname: localhost.localdomain"},
 		{"[::1]", "", "Blocked IP address: ::1"},
 		{"169.254.169.254", "", "Blocked IP address: 169.254.169.254"},
-		// A name with a dot at its end is another name to the list
-		{"localhost.", "localhost.", ""},
+		// A dot at the end only says that a name is complete
+		{"localhost.", "", "Blocked hostname: localhost"},
+		{"example.com.", "example.com.", ""},
 	}
 	for _, c := range cases {
 		got, err := SafeHostname(c.in, Options{})
@@ -352,6 +353,32 @@ func TestTakeTurns(t *testing.T) {
 	} {
 		if got := TakeTurns(tc.in); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("TakeTurns(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+// TestNamesOutsideASCII: a name with letters outside ASCII is checked and
+// looked up in the form the resolver gets, so an address or a refused name
+// in wide letters or other digits is seen as what it is.
+func TestNamesOutsideASCII(t *testing.T) {
+	for host, want := range map[string]string{
+		"B\u00dcCHER.de":                     "xn--bcher-kva.de",
+		" m\u00fcnchen.example ":             "xn--mnchen-3ya.example",
+		"\uff11\uff12\uff17.0.0.1":           "Blocked IP address: 127.0.0.1",
+		"127\u30020\u30020\u30021":           "Blocked IP address: 127.0.0.1",
+		"\u2460\u2461\u2466.0.0.1":           "Blocked IP address: 127.0.0.1",
+		"\uff4cocalhost":                     "Blocked hostname: localhost",
+		"metadata\uff0egoogle\uff0einternal": "Blocked hostname: metadata.google.internal",
+		"a\u200d.example":                    "a\u200d.example", // no host name: the resolver has the last word
+		"\uff11\uff16\uff19.254.169.254":     "Blocked IP address: 169.254.169.254",
+		"%ef%bc%91\uff12\uff17.0.0.1":        "%ef%bc%91\uff12\uff17.0.0.1", // an escape is no letter
+	} {
+		got, err := SafeHostname(host, Options{})
+		if err != nil {
+			got = refusalText(err)
+		}
+		if got != want {
+			t.Errorf("%q: %q, want %q", host, got, want)
 		}
 	}
 }
