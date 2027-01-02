@@ -561,3 +561,16 @@ func TestWazuhKeepsFieldsAtomically(t *testing.T) {
 		t.Errorf("the first field was kept after refusing the second: %+v", fields)
 	}
 }
+
+// A refused page names offset or limit, whichever is wrong.
+func TestAgentPagesNameWhatIsWrong(t *testing.T) {
+	w, id := agentWorld(t, nil)
+	for _, path := range []string{"/agents", "/suggestions", "/devices-without-agent", "/rollout/devices"} {
+		for query, code := range map[string]string{"offset=-1": "invalid_offset", "limit=0": "invalid_limit"} {
+			res := w.As("super_admin").Do("GET", base+"/"+id+path+"?"+query, "")
+			if res.Status != http.StatusBadRequest || !strings.Contains(res.Body, code) {
+				t.Errorf("%s?%s: %d %s", path, query, res.Status, res.Body)
+			}
+		}
+	}
+}

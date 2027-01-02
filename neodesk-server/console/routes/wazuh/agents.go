@@ -110,6 +110,21 @@ func (h *handlers) badQuery(w http.ResponseWriter, r *http.Request, name string)
 	kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.wazuh_bad_query", kit.Vars("name", name)), "invalid_"+name)
 }
 
+// pageOf reads offset and limit (50 when it is missing, most at most) of a
+// list. It answers a refusal that names the wrong one itself and reports
+// false.
+func (h *handlers) pageOf(w http.ResponseWriter, r *http.Request, most int) (offset, limit int, ok bool) {
+	if offset, ok = queryInt(r, "offset", 0, 0, 1<<30); !ok {
+		h.badQuery(w, r, "offset")
+		return 0, 0, false
+	}
+	if limit, ok = queryInt(r, "limit", 50, 1, most); !ok {
+		h.badQuery(w, r, "limit")
+		return 0, 0, false
+	}
+	return offset, limit, true
+}
+
 func (h *handlers) agents(w http.ResponseWriter, r *http.Request) {
 	s, c, ok := h.connection(w, r)
 	if !ok {
@@ -145,11 +160,7 @@ func (h *handlers) agents(w http.ResponseWriter, r *http.Request) {
 		h.badQuery(w, r, "search")
 		return
 	}
-	var okOffset, okLimit bool
-	f.Offset, okOffset = queryInt(r, "offset", 0, 0, 1<<30)
-	f.Limit, okLimit = queryInt(r, "limit", 50, 1, core.MaxAgentList)
-	if !okOffset || !okLimit {
-		h.badQuery(w, r, "limit")
+	if f.Offset, f.Limit, ok = h.pageOf(w, r, core.MaxAgentList); !ok {
 		return
 	}
 	scope, err := h.deviceScope(r)
@@ -267,10 +278,8 @@ func (h *handlers) suggestions(w http.ResponseWriter, r *http.Request) {
 		h.badQuery(w, r, "state")
 		return
 	}
-	offset, okOffset := queryInt(r, "offset", 0, 0, 1<<30)
-	limit, okLimit := queryInt(r, "limit", 50, 1, core.MaxAgentList)
-	if !okOffset || !okLimit {
-		h.badQuery(w, r, "limit")
+	offset, limit, ok := h.pageOf(w, r, core.MaxAgentList)
+	if !ok {
 		return
 	}
 	deviceID := r.URL.Query().Get("device_id")
@@ -492,10 +501,8 @@ func (h *handlers) devicesWithoutAgent(w http.ResponseWriter, r *http.Request) {
 		h.badQuery(w, r, "search")
 		return
 	}
-	offset, okOffset := queryInt(r, "offset", 0, 0, 1<<30)
-	limit, okLimit := queryInt(r, "limit", 50, 1, core.MaxAgentList)
-	if !okOffset || !okLimit {
-		h.badQuery(w, r, "limit")
+	offset, limit, ok := h.pageOf(w, r, core.MaxAgentList)
+	if !ok {
 		return
 	}
 	scope, err := h.deviceScope(r)
