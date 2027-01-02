@@ -354,7 +354,7 @@ func (s *Service) EmitSecurity(ctx context.Context, sec Security) (bool, error) 
 	if !ok {
 		return false, nil
 	}
-	if _, err := s.emit(ctx, ev); err != nil {
+	if err := s.emitOnce(ctx, ev); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -369,7 +369,11 @@ func (s *Service) EmitSecurityIn(ctx context.Context, tx *store.Tx, sec Security
 	if s == nil || !oneShot(sec.Type) {
 		return false, nil
 	}
-	queued, err := s.insertEvent(ctx, tx, s.prepare(ctx, tx, securityEventOf(sec, 0)))
+	ev, err := s.prepare(ctx, tx, securityEventOf(sec, 0))
+	if err != nil {
+		return false, err
+	}
+	queued, err := s.insertEvent(ctx, tx, ev)
 	if err == nil {
 		s.poke()
 	}

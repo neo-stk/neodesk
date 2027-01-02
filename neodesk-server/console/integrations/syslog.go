@@ -254,7 +254,14 @@ func (k *syslogSink) Targets(ctx context.Context, ev Event) ([]string, error) {
 	}
 	var out []string
 	for _, t := range ts {
-		if t.Enabled && t.Wants(ev.Type) && k.s.InScope(ctx, t.ScopeType, t.ScopeID, ev) {
+		if !t.Enabled || !t.Wants(ev.Type) {
+			continue
+		}
+		fits, err := k.s.InScope(ctx, t.ScopeType, t.ScopeID, ev)
+		if err != nil {
+			return nil, err // the event is handed out again
+		}
+		if fits {
 			out = append(out, t.ID)
 		}
 	}
@@ -310,7 +317,9 @@ func (k *syslogSink) DeliverBatch(ctx context.Context, targetID string, ds []*De
 		if auditOutOfScope(t, ev) {
 			return i, Attempt{Err: errAuditOutOfScope, Final: true}
 		}
-		if k.s.sourcedOutOfScope(ctx, t, ev) {
+		if out, err := k.s.sourcedOutOfScope(ctx, t, ev); err != nil {
+			return i, Attempt{Err: errScopeUnread}
+		} else if out {
 			return i, Attempt{Err: errSourcedOutOfScope, Final: true}
 		}
 		msg, err := syslogMessage(ctx, k.s, t, st, ds[i].ID, t.copyOf(ev))
