@@ -549,8 +549,8 @@ func freePort(t *testing.T) int {
 }
 
 // TestModbusBridge runs the Modbus bridge with its example config, and a
-// float32 register and a coil the device does not have added, against a
-// Modbus TCP server (pymodbus) on a free port.
+// float32 register, a uint32 register without a count and a coil the device
+// does not have added, against a Modbus TCP server (pymodbus) on a free port.
 func TestModbusBridge(t *testing.T) {
 	py := python(t, "websockets", "pymodbus")
 	port := freePort(t)
@@ -566,6 +566,8 @@ func TestModbusBridge(t *testing.T) {
 			"widget_id": "flow", "label": "Flow", "type": "holding", "address": 20, "count": 2,
 			"data_type": "float32", "scale": 1, "widget": "slider", "min": 0, "max": 10, "readonly": false,
 		}, map[string]any{
+			"widget_id": "total", "label": "Total", "type": "holding", "address": 5, "data_type": "uint32",
+		}, map[string]any{
 			"widget_id": "relay_9", "label": "Relay 9", "type": "coil", "address": 500, "widget": "toggle", "readonly": false,
 		})
 	})
@@ -573,13 +575,14 @@ func TestModbusBridge(t *testing.T) {
 	if m.Device.Type != "scada" || m.Device.Name != "Modbus Bridge" || m.Bridge.Name != "modbus" {
 		t.Fatalf("device %+v bridge %+v", m.Device, m.Bridge)
 	}
-	widgetsAre(t, m, "temperature", "humidity", "relay_1", "setpoint", "flow", "relay_9")
+	widgetsAre(t, m, "temperature", "humidity", "relay_1", "setpoint", "flow", "total", "relay_9")
 
 	r.hasValue(id, "temperature", 21.5)
 	r.hasValue(id, "humidity", 45.5)
 	r.hasValue(id, "relay_1", false)
 	r.hasValue(id, "setpoint", 20.0)
 	r.hasValue(id, "flow", 0.0)
+	r.hasValue(id, "total", 70000.0)
 	r.waitFor("a bulk update", func() bool { return r.proxy.sentType("bulk_update") })
 
 	r.answered(r.command(id, "relay_1", "set", true))
@@ -775,6 +778,23 @@ func TestRESTBridge(t *testing.T) {
 			t.Fatalf("the webhook of %s: %d%s", at, code, r.report())
 		}
 		r.hasValue(id, "doorbell", at)
+	}
+	// A webhook without the field the widget shows leaves the widget alone.
+	updates := r.proxy.count("state_update")
+	req, err := http.NewRequest(http.MethodPost, url, strings.NewReader(`{"event":"ring"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+webhookSecret)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	ring("2026-11-22T10:03:00Z", func(q *http.Request, _ string) { q.Header.Set("Authorization", "Bearer "+webhookSecret) })
+	r.hasValue(id, "doorbell", "2026-11-22T10:03:00Z")
+	if n := r.proxy.count("state_update") - updates; n != 1 {
+		t.Errorf("a webhook without the field and one with it sent %d updates, want 1", n)
 	}
 	r.waitFor("the doorbell alert under Active alerts", func() bool { return r.firing(id, "wh_doorbell") != nil })
 	if a := r.firing(id, "wh_doorbell"); a.Severity != "info" || a.Message != "Doorbell rang" {

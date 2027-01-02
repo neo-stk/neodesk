@@ -250,6 +250,9 @@ class RESTBridge:
 
                 value_field = wh.get("value_field", "")
                 val = extract_path(data, value_field) if value_field else json.dumps(data)
+                if val is None:
+                    logger.warning("Webhook for %s has no field %s; the widget stays as it is", wh["widget_id"], value_field)
+                    continue
                 await self.bridge.update_state(wh["widget_id"], str(val))
 
             return web.Response(status=200, text="ok")

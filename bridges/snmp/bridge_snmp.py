@@ -68,6 +68,7 @@ class SNMPBridge:
         self.cfg = cfg
         self.scfg = cfg["snmp"]
         self.oids: list[dict] = cfg.get("oids", [])
+        self._engine: Any = None  # one SnmpEngine for every GET: each has a UDP socket of its own
         self._prev_counters: dict[str, tuple[float, float]] = {}  # oid → (timestamp, value)
 
         cdap = cfg["cdap"]
@@ -135,9 +136,10 @@ class SNMPBridge:
         else:
             cred = CommunityData(self.scfg.get("community", "public"))
 
-        engine = SnmpEngine()
+        if self._engine is None:
+            self._engine = SnmpEngine()
         error_indication, error_status, error_index, var_binds = await get_cmd(
-            engine, cred, target, ContextData(), ObjectType(ObjectIdentity(oid))
+            self._engine, cred, target, ContextData(), ObjectType(ObjectIdentity(oid))
         )
 
         if error_indication or error_status:

@@ -1322,13 +1322,17 @@ def run_sequences(wazuh, data, base, modes, quiet, set_lists=False, threads=1):
         groups.setdefault(key, []).append(s)
     lists_fd = wazuh.folder("etc", "lists") if set_lists else None
     originals = {}
+    if set_lists:
+        # Read before anything is set: a list that can't be read ends the run
+        # with every list as it is
+        try:
+            originals = {name: read_at(lists_fd, name) for name in LISTS}
+        except Refused:
+            os.close(lists_fd)
+            raise
     failed, total, overridden = 0, 0, 0
     start = time.monotonic()
     try:
-        if set_lists:
-            for name in LISTS:
-                got = read_at(lists_fd, name)
-                originals[name] = got
         for key in sorted(groups):
             want_lists = json.loads(key)
             if set_lists:
@@ -1358,7 +1362,7 @@ def run_sequences(wazuh, data, base, modes, quiet, set_lists=False, threads=1):
     finally:
         if set_lists:
             for name in LISTS:
-                put_list(lists_fd, name, originals[name][0] if originals.get(name) else None)
+                put_list(lists_fd, name, originals[name][0] if originals[name] else None)
             os.close(lists_fd)
     if failed > MAX_FAILURES:
         print("FAIL and %d more sequences" % (failed - MAX_FAILURES))
