@@ -2576,6 +2576,45 @@ Environment=NEODESK_SUPERVISOR=systemd
     rm -rf "$TEST_DIR"
 )
 
+# The diagnostics look at the ports the settings name, with the server as
+# the program that should hold each of them, and at the firewall rules the
+# installer makes, TCP and UDP apart.
+test_diagnostics_take_the_ports_of_the_settings() (
+    load
+    printf '[Service]\nEnvironment=NEODESK_SUPERVISOR=systemd\n' > "$SERVER_UNIT"
+    printf 'CONSOLE_PORT=5000\nHTTPS_ENABLED=false\nCDAP_ENABLED=N\nNODE_CONTROL_PORT=0\nSIGNAL_PORT=31116\nRELAY_PORT=31117\n' > "$CONSOLE_PATH/.env"
+    print_header() { :; }
+    print_status() { :; }
+    journalctl() { :; }
+    systemctl() { return 3; }
+    netstat() { :; }
+    curl() { return 7; }
+    menu_choose() { MENU_CHOICE=0; }
+    DB_PATH="$TEST_DIR/missing.sqlite3"
+    # The relay's port is another program's, the signal port has no UDP
+    ss() {
+        [ "$1" = -tlnp ] || return 0
+        local port
+        for port in 31114 31115 31116 21121 5000; do
+            echo "LISTEN 0 4096 *:$port *:* users:((\"neodesk-server\",pid=7,fd=9))"
+        done
+        echo 'LISTEN 0 4096 *:31117 *:* users:(("nginx",pid=8,fd=9))'
+    }
+    ufw() { printf 'Status: active\n\nTo Action From\n31116/tcp                  ALLOW       Anywhere\n5000                       ALLOW       Anywhere\n'; }
+    do_diagnostics > "$TEST_DIR/out" 2>&1 || fail "the diagnostics failed: $(cat "$TEST_DIR/out")"
+    local line
+    for line in 'Port 31114/TCP (API .*OK - neodesk-server' 'Port 31115/TCP (NAT test .*OK' 'Port 31116/TCP (ID server (TCP) .*OK' \
+        'Port 31116/UDP (ID server (UDP) .*NOT LISTENING' 'Port 31117/TCP (Relay server .*CONFLICT - used by nginx' \
+        'Port 21121/TCP (API for the apps .*OK - neodesk-server' 'Port 5000/TCP (Web console .*OK' \
+        'Port 31116/tcp: .*ALLOWED' 'Port 31116/udp: .*NO RULE' 'Port 5000/tcp : .*ALLOWED' '1 port conflict(s)'; do
+        grep -q "$line" "$TEST_DIR/out" || fail "the diagnostics don't say \"$line\": $(grep -a 'Port\|conflict' "$TEST_DIR/out")"
+    done
+    if grep -q 'Port 2111[567]' "$TEST_DIR/out"; then
+        fail "the diagnostics look at ports the server doesn't use: $(grep 'Port 2111' "$TEST_DIR/out")"
+    fi
+    rm -rf "$TEST_DIR"
+)
+
 # L343: a ufw or firewalld that is installed but switched off is left
 # alone, also by the iptables fallback: no ACCEPT rules, nothing saved to
 # rules.v4. iptables gets the rules only on a machine without either tool,
@@ -3690,6 +3729,7 @@ test_firewall_ports
 test_reverse_proxy_closes_the_console_ports
 test_remote_proxy_address_is_asked
 test_inactive_ufw_is_left_alone
+test_diagnostics_take_the_ports_of_the_settings
 test_switched_off_firewall_gets_no_iptables_rules
 test_pg_uri_is_used_as_given
 test_self_signed_keeps_the_client_api_on_http

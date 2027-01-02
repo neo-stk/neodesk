@@ -8203,6 +8203,24 @@ firewall_ports() {
     return 0
 }
 
+# port_use PORT/PROTO: what the server uses an entry of firewall_ports for
+port_use() {
+    local signal
+    signal=$(signal_port)
+    case "$1" in
+        "$((signal - 2))/tcp") echo "API" ;;
+        "$((signal - 1))/tcp") echo "NAT test" ;;
+        "$signal/tcp") echo "ID server (TCP)" ;;
+        "$signal/udp") echo "ID server (UDP)" ;;
+        "$(relay_port)/tcp") echo "Relay server" ;;
+        "$(read_effective_console_setting API_PORT "${CLIENT_API_PORT:-21121}")/tcp") echo "API for the apps" ;;
+        "$(read_effective_console_setting NODE_CONTROL_PORT 21123)/tcp") echo "Relay nodes" ;;
+        "$(resolve_panel_http_port)/tcp") echo "Web console" ;;
+        "$(resolve_panel_https_port)/tcp") echo "Web console (HTTPS)" ;;
+        21122/tcp) echo "CDAP" ;;
+    esac
+}
+
 # ufw_active: ufw is installed and on. "ufw status" prints "Status:
 # active" or "Status: inactive" (in English with LC_ALL=C); rules added to
 # an inactive ufw go live with the next "ufw enable".
@@ -8384,20 +8402,20 @@ do_diagnostics() {
     echo -e "${WHITE}${BOLD}═══ Port diagnostics ═══${NC}"
     echo ""
     
-    local port_issues=0
-    local port_defs=(
-        "${GO_API_PORT:-21114}:TCP:neodesk-serv|neodesk-server|hbbs:Go HTTP API (handlers)"
-        "${CLIENT_API_PORT:-21121}:TCP:node|MainThread:Client API compat proxy → Go"
-        "21115:TCP:neodesk-serv|neodesk-server|hbbs:NAT Test"
-        "21116:TCP:neodesk-serv|neodesk-server|hbbs:ID Server (TCP)"
-        "21116:UDP:neodesk-serv|neodesk-server|hbbs:ID Server (UDP)"
-        "21117:TCP:neodesk-serv|neodesk-server|hbbr:Relay Server"
-        "$(resolve_panel_http_port):TCP:neodesk-serv|neodesk-server|node|MainThread:Web Console"
-    )
-    
-    for entry in "${port_defs[@]}"; do
-        IFS=':' read -r port proto expected desc <<< "$entry"
-        
+    # The ports of the settings, and the console's also when a reverse proxy
+    # in front of it is what the firewall lets in
+    local port_issues=0 entry port proto console
+    local -a port_entries=() firewall_entries=()
+    mapfile -t firewall_entries < <(firewall_ports)
+    port_entries=("${firewall_entries[@]}")
+    console="$(resolve_panel_http_port)/tcp"
+    case " ${port_entries[*]} 0/tcp " in *" $console "*) ;; *) port_entries+=("$console") ;; esac
+
+    for entry in "${port_entries[@]}"; do
+        port="${entry%/*}"
+        proto="${entry#*/}"
+        proto="${proto^^}"
+
         local listening=false
         local proc_info=""
         
@@ -8415,10 +8433,10 @@ do_diagnostics() {
                                 echo "$proc_info" | awk '{print $NF}')
         fi
         
-        printf "  Port %s/%s (%-18s): " "$port" "$proto" "$desc"
+        printf "  Port %s/%s (%-19s): " "$port" "$proto" "$(port_use "$entry")"
         
         if $listening; then
-            if [ -n "$process_name" ] && echo "$process_name" | grep -qiE "$expected"; then
+            if [ -n "$process_name" ] && echo "$process_name" | grep -qi neodesk-serv; then
                 echo -e "${GREEN}OK - $process_name${NC}"
             elif [ -n "$process_name" ]; then
                 echo -e "${RED}CONFLICT - used by $process_name${NC}"
@@ -8443,16 +8461,14 @@ do_diagnostics() {
     echo ""
     
     local missing_rules=0
-    local required_ports="${GO_API_PORT:-21114} ${CLIENT_API_PORT:-21121} 21115 21116 21117 $(resolve_panel_http_port)"
     
     if ufw_active; then
         echo -e "  Firewall: ${YELLOW}UFW (active)${NC}"
         echo ""
         
-        for port in $required_ports; do
-            local status_line=$(ufw status 2>/dev/null | grep -E "^${port}[/ ]")
-            printf "  Port %-5s: " "$port"
-            if [ -n "$status_line" ]; then
+        for entry in "${firewall_entries[@]}"; do
+            printf "  Port %-9s: " "$entry"
+            if LC_ALL=C ufw status 2>/dev/null | grep -qE "^${entry%/*}(/${entry#*/})? "; then
                 echo -e "${GREEN}ALLOWED${NC}"
             else
                 echo -e "${RED}NO RULE${NC}"
@@ -8465,9 +8481,9 @@ do_diagnostics() {
         echo ""
         
         local open_ports=$(firewall-cmd --list-ports 2>/dev/null)
-        for port in $required_ports; do
-            printf "  Port %-5s: " "$port"
-            if echo "$open_ports" | grep -qE "${port}/tcp|${port}/udp"; then
+        for entry in "${firewall_entries[@]}"; do
+            printf "  Port %-9s: " "$entry"
+            if [[ " $open_ports " == *" $entry "* ]]; then
                 echo -e "${GREEN}ALLOWED${NC}"
             else
                 echo -e "${RED}NO RULE${NC}"
@@ -8479,9 +8495,9 @@ do_diagnostics() {
         echo -e "  Firewall: ${YELLOW}iptables${NC}"
         echo ""
         
-        for port in $required_ports; do
-            printf "  Port %-5s: " "$port"
-            if iptables -L INPUT -n 2>/dev/null | grep -qE "dpt:${port}\b"; then
+        for entry in "${firewall_entries[@]}"; do
+            printf "  Port %-9s: " "$entry"
+            if iptables -L INPUT -n 2>/dev/null | grep -qE "${entry#*/} dpt:${entry%/*}\b"; then
                 echo -e "${GREEN}ALLOWED${NC}"
             else
                 echo -e "${RED}NO RULE / CHECK MANUALLY${NC}"

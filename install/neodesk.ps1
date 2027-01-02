@@ -5934,22 +5934,19 @@ conn.close()
     Write-Host "=== Port Diagnostics ===" -ForegroundColor White
     Write-Host ""
     
-    $consoleProcess = if (Test-GoOnlyInstall) { "neodesk-server" } else { "node" }
-    $portDefs = @(
-        @{Port=[int]$script:GO_API_PORT; Proto="TCP"; Expected="neodesk-server"; Desc="Go API (default)"},
-        @{Port=[int]$script:CLIENT_API_PORT; Proto="TCP"; Expected=$consoleProcess; Desc="Client API"},
-        @{Port=21115; Proto="TCP"; Expected="neodesk-server"; Desc="NAT Test"},
-        @{Port=21116; Proto="TCP"; Expected="neodesk-server"; Desc="ID Server (TCP)"},
-        @{Port=21116; Proto="UDP"; Expected="neodesk-server"; Desc="ID Server (UDP)"},
-        @{Port=21117; Proto="TCP"; Expected="neodesk-server"; Desc="Relay Server"},
-        @{Port=[int](Get-ConsoleHttpPort); Proto="TCP"; Expected=$consoleProcess; Desc="Web Console"}
-    )
-    
+    # The ports of the settings, and the console's also when a reverse proxy
+    # in front of it is what the firewall lets in
+    $portDefs = @(Get-FirewallPorts)
+    $consolePort = [int](Get-ConsoleHttpPort)
+    if ($consolePort -ne 0 -and -not ($portDefs | Where-Object { $_.Port -eq $consolePort })) {
+        $portDefs += @{Port = $consolePort; Proto = "TCP"; Name = "NeoDesk web console"}
+    }
+
     $portIssues = 0
     foreach ($pd in $portDefs) {
-        $status = Check-PortStatus -Port $pd.Port -Protocol $pd.Proto -ExpectedService $pd.Expected
+        $status = Check-PortStatus -Port $pd.Port -Protocol $pd.Proto -ExpectedService "neodesk-server"
         
-        $label = "  Port $($pd.Port)/$($pd.Proto) ($($pd.Desc)):"
+        $label = "  Port $($pd.Port)/$($pd.Proto) ($($pd.Name)):"
         
         if ($status.Listening) {
             if ($status.Conflict) {
@@ -5970,7 +5967,7 @@ conn.close()
         Write-Host ""
         Print-Warning "$portIssues port conflict(s) detected!"
         Write-Host "  Tip: Stop conflicting processes or change ports in configuration" -ForegroundColor Yellow
-        Write-Host "  Common fix: Ensure no other app uses ports 21115-21117, $(Get-ConsoleHttpPort), $($script:GO_API_PORT), $($script:CLIENT_API_PORT)" -ForegroundColor Yellow
+        Write-Host "  Common fix: Ensure no other app uses ports $(($portDefs | ForEach-Object { $_.Port } | Select-Object -Unique) -join ', ')" -ForegroundColor Yellow
     }
     
     # --- Firewall diagnostics ---
@@ -6033,7 +6030,7 @@ conn.close()
             Print-Info "Testing external port accessibility... (this may take a moment)"
             Write-Host ""
             
-            foreach ($port in @(21115, 21116, 21117)) {
+            foreach ($port in @(Get-FirewallPorts | Where-Object { $_.Proto -eq "TCP" } | ForEach-Object { $_.Port })) {
                 Write-Host "  Port ${port}: " -NoNewline
                 try {
                     $tcp = New-Object System.Net.Sockets.TcpClient
