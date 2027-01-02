@@ -15,6 +15,7 @@ import (
 	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 	"github.com/neo-stk/neodesk/neodesk-server/console/jsjson"
 	"github.com/neo-stk/neodesk/neodesk-server/console/store"
+	"github.com/neo-stk/neodesk/neodesk-server/console/updater"
 )
 
 // reSafeFileName is a public id, a generation or a file name that may go
@@ -107,15 +108,21 @@ func (s *Service) companionVersions() map[string]string {
 }
 
 // rememberCompanionVersion notes that commit is the tag of the release
-// version. It keeps the 50 newest notes at most.
+// version. It keeps the notes of the 50 newest versions at most.
 func (s *Service) rememberCompanionVersion(commit, version string) error {
 	versionsMu.Lock()
 	defer versionsMu.Unlock()
 	versions := s.companionVersions()
-	if len(versions) >= 50 {
-		versions = map[string]string{}
-	}
 	versions[commit] = version
+	for len(versions) > 50 {
+		oldest := ""
+		for c, v := range versions {
+			if c != commit && (oldest == "" || updater.CompareVersions(v, versions[oldest]) < 0) {
+				oldest = c
+			}
+		}
+		delete(versions, oldest)
+	}
 	raw, err := json.Marshal(versions)
 	if err != nil {
 		return err

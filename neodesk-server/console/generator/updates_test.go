@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -369,5 +370,18 @@ func TestGithubActionsBuildSendsTheSigningKey(t *testing.T) {
 		if !old && len(bodies) != 1 {
 			t.Errorf("a current workflow: %d dispatches", len(bodies))
 		}
+	}
+}
+
+// The oldest versions go when more than 50 are noted, and a commit noted
+// again costs none.
+func TestTheNewestVersionsStayNoted(t *testing.T) {
+	s := New(Options{DataDir: t.TempDir(), Env: func() []string { return nil }})
+	for i := range 51 {
+		must(t, s.rememberCompanionVersion(fmt.Sprintf("c%d", i), fmt.Sprintf("1.%d.0", i)))
+	}
+	must(t, s.rememberCompanionVersion("c50", "1.50.0"))
+	if s.CompanionVersionFor("c0") != "" || s.CompanionVersionFor("c1") != "1.1.0" || s.CompanionVersionFor("c50") != "1.50.0" {
+		t.Errorf("noted: %v", s.companionVersions())
 	}
 }
