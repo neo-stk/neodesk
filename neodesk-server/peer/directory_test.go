@@ -59,6 +59,16 @@ func (f *fakeDir) Lookup(id string) (*Entry, bool) {
 	return cp(e), true
 }
 
+func (f *fakeDir) LookupMany(ids []string) map[string]*Entry {
+	out := map[string]*Entry{}
+	for _, id := range ids {
+		if e, ok := f.Lookup(id); ok {
+			out[id] = e
+		}
+	}
+	return out
+}
+
 func (f *fakeDir) LookupAddr(addr string) (*Entry, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

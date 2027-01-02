@@ -310,10 +310,11 @@ func TestRegisterPkNeedsBothFieldsWhenOneIsStored(t *testing.T) {
 // another pod.
 type onePeerElsewhere struct{ entry peer.Entry }
 
-func (d *onePeerElsewhere) Publish([]*peer.Entry) peer.PublishResult { return peer.PublishResult{} }
-func (d *onePeerElsewhere) Withdraw([]string)                        {}
-func (d *onePeerElsewhere) ByIP(string) []*peer.Entry                { return nil }
-func (d *onePeerElsewhere) LookupAddr(string) (*peer.Entry, bool)    { return nil, false }
+func (d *onePeerElsewhere) Publish([]*peer.Entry) peer.PublishResult   { return peer.PublishResult{} }
+func (d *onePeerElsewhere) Withdraw([]string)                          {}
+func (d *onePeerElsewhere) ByIP(string) []*peer.Entry                  { return nil }
+func (d *onePeerElsewhere) LookupAddr(string) (*peer.Entry, bool)      { return nil, false }
+func (d *onePeerElsewhere) LookupMany([]string) map[string]*peer.Entry { return nil }
 func (d *onePeerElsewhere) Lookup(id string) (*peer.Entry, bool) {
 	e := d.entry
 	return &e, id == e.ID
