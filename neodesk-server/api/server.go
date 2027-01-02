@@ -3111,7 +3111,7 @@ func (s *Server) handleWakeOnLan(w http.ResponseWriter, r *http.Request) {
 
 	route, err := s.sendWake(r.Context(), peer, mac)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]any{
+		writeJSON(w, wakeStatus(err), map[string]any{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to send WOL packet: %v", err),
 		})
@@ -3125,7 +3125,7 @@ func (s *Server) handleWakeOnLan(w http.ResponseWriter, r *http.Request) {
 }
 
 // wolSendLocal sends a magic packet from this server; tests replace it.
-var wolSendLocal = sendWOLPacket
+var wolSendLocal = func(mac net.HardwareAddr) error { return wol.Send(mac, net.IPv4bcast) }
 
 // wakeRouter is the router wake-on-LAN packets go through: the server's
 // own when set (tests), else the running relay node hub's, nil for none.
@@ -3140,12 +3140,15 @@ func (s *Server) wakeRouter() *wake.Router {
 // the relay node of the device's site when one is online and can, else
 // from this server as before sites. A device without a site of its own
 // that is linked to another device (a mesh agent next to a NeoDesk client)
-// is at the linked device's site.
+// is at the linked device's site. An address no device can have is
+// refused (wol.ErrMAC).
 func (s *Server) sendWake(ctx context.Context, peer *db.Peer, mac string) (wake.Result, error) {
-	local := func() error { return wolSendLocal(mac) }
 	addr, err := wol.ParseMAC(mac)
-	if err != nil || peer == nil {
-		// The server's own send says what is wrong with the address
+	if err != nil {
+		return wake.Result{}, err
+	}
+	local := func() error { return wolSendLocal(addr) }
+	if peer == nil {
 		return wake.Result{Via: wake.ViaServer, Reason: wake.ReasonNoDevice}, local()
 	}
 	router := s.wakeRouter()
@@ -3160,35 +3163,12 @@ func (s *Server) sendWake(ctx context.Context, peer *db.Peer, mac string) (wake.
 	return router.Send(ctx, dev, addr, local)
 }
 
-// sendWOLPacket sends a Wake-on-LAN magic packet to the given MAC address.
-func sendWOLPacket(macStr string) error {
-	mac, err := net.ParseMAC(macStr)
-	if err != nil {
-		return fmt.Errorf("invalid MAC address %q: %w", macStr, err)
+// wakeStatus is the status of the answer to a wake that failed.
+func wakeStatus(err error) int {
+	if errors.Is(err, wol.ErrMAC) {
+		return http.StatusBadRequest
 	}
-
-	// Build magic packet: 6 bytes of 0xFF + 16 repetitions of MAC address
-	var packet [102]byte
-	for i := 0; i < 6; i++ {
-		packet[i] = 0xFF
-	}
-	for i := 0; i < 16; i++ {
-		copy(packet[6+i*6:], mac)
-	}
-
-	// Send via UDP broadcast
-	addr, err := net.ResolveUDPAddr("udp4", "255.255.255.255:9")
-	if err != nil {
-		return err
-	}
-	conn, err := net.DialUDP("udp4", nil, addr)
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
-
-	_, err = conn.Write(packet[:])
-	return err
+	return http.StatusInternalServerError
 }
 
 // ============================================================

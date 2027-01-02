@@ -389,7 +389,7 @@ func (s *Server) handleMeshPower(w http.ResponseWriter, r *http.Request) {
 		if mac != "" {
 			route, err := s.sendWake(r.Context(), peer, mac)
 			if err != nil {
-				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+				writeJSON(w, wakeStatus(err), map[string]string{"error": err.Error()})
 				return
 			}
 			if s.auditLog != nil {

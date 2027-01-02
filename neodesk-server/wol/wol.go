@@ -11,12 +11,15 @@ import (
 // Port is the UDP port magic packets go to.
 const Port = 9
 
+// ErrMAC is the error of a text that is no 6-byte hardware address.
+var ErrMAC = errors.New("invalid MAC address")
+
 // ParseMAC reads a 6-byte hardware address written with colons, dashes,
 // dots or nothing between the bytes.
 func ParseMAC(text string) (net.HardwareAddr, error) {
 	clean := strings.NewReplacer(":", "", "-", "", ".", "").Replace(strings.TrimSpace(text))
 	if len(clean) != 12 {
-		return nil, fmt.Errorf("invalid MAC address %q", text)
+		return nil, fmt.Errorf("%w %q", ErrMAC, text)
 	}
 	mac := make(net.HardwareAddr, 6)
 	for i := range mac {
@@ -30,7 +33,7 @@ func ParseMAC(text string) (net.HardwareAddr, error) {
 			case c >= 'A' && c <= 'F':
 				b = b<<4 | (c - 'A' + 10)
 			default:
-				return nil, fmt.Errorf("invalid MAC address %q", text)
+				return nil, fmt.Errorf("%w %q", ErrMAC, text)
 			}
 		}
 		mac[i] = b

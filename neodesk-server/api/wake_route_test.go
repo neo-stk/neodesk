@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -68,8 +69,8 @@ func wakeSetup(t *testing.T) (*Server, http.Handler, *audit.Logger, *wakeHub, *[
 	srv.wake = &wake.Router{Sites: sites.New(database), Nodes: database, Hub: h}
 	var local []string
 	prev := wolSendLocal
-	wolSendLocal = func(mac string) error {
-		local = append(local, mac)
+	wolSendLocal = func(mac net.HardwareAddr) error {
+		local = append(local, mac.String())
 		return nil
 	}
 	t.Cleanup(func() { wolSendLocal = prev })
@@ -180,5 +181,24 @@ func TestWakeOfALinkedDeviceUsesTheLinkedDevicesSite(t *testing.T) {
 	}
 	if want := "node-office site-office AA:BB:CC:DD:EE:0F PEERAAA1"; len(h.asked) != 1 || h.asked[0] != want {
 		t.Errorf("asked %q, want %q", h.asked, want)
+	}
+}
+
+// TestWakeRefusesAnAddressNoDeviceHas: a hardware address that isn't six
+// bytes is the caller's mistake, and no packet goes out for it.
+func TestWakeRefusesAnAddressNoDeviceHas(t *testing.T) {
+	_, handler, _, h, local := wakeSetup(t)
+	for _, mac := range []string{"02:00:5e:10:00:00:00:01", "aa:bb:cc:dd:ee", "nonsense"} {
+		req := httptest.NewRequest(http.MethodPost, "/api/peers/PEERCCC3/wol", strings.NewReader(`{"mac":"`+mac+`"}`))
+		req.RemoteAddr = "127.0.0.1:0"
+		req = req.WithContext(WithIdentity(req.Context(), Identity{Username: "apikey:console-bridge", Role: auth.RoleAdmin, Actor: "alice"}))
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "invalid MAC address") {
+			t.Errorf("%s: %d %s, want 400 that names the address", mac, rec.Code, rec.Body.String())
+		}
+	}
+	if len(*local) != 0 || len(h.asked) != 0 {
+		t.Errorf("packets went out: %v %v", *local, h.asked)
 	}
 }
