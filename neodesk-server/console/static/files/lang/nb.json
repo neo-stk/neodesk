@@ -11799,7 +11799,8 @@
       "upload": "Last opp en oppdateringsfil…",
       "upload_failed": "Oppdateringsfilen ble ikke tatt imot.",
       "upload_hint": "Uten internettilgang: ta filen neodesk-appliance-VERSION-linux-amd64.tar fra utgivelsen og last den opp her. Serveren sjekker først signaturen.",
-      "uploaded": "Filen er i orden. Oppdateringstjenesten installerer nå {version}."
+      "uploaded": "Filen er i orden. Oppdateringstjenesten installerer nå {version}.",
+      "requested_any": "Oppdateringstjenesten begynner innen ett minutt og starter serveren på nytt."
     },
     "applied": "Tatt i bruk",
     "auto": "Automatisk",

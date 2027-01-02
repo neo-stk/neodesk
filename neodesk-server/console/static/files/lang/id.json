@@ -11799,7 +11799,8 @@
       "upload": "Unggah berkas pembaruan…",
       "upload_failed": "Berkas pembaruan tidak diterima.",
       "upload_hint": "Tanpa akses internet: ambil berkas neodesk-appliance-VERSION-linux-amd64.tar dari rilis dan unggah di sini. Server memeriksa tanda tangannya dulu.",
-      "uploaded": "Berkas valid. Layanan pembaruan sekarang memasang {version}."
+      "uploaded": "Berkas valid. Layanan pembaruan sekarang memasang {version}.",
+      "requested_any": "Layanan pembaruan mulai dalam satu menit dan memulai ulang server."
     },
     "applied": "Diterapkan",
     "auto": "Otomatis",

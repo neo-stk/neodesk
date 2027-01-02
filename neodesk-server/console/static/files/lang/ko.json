@@ -11793,7 +11793,8 @@
       "upload": "업데이트 파일 올리기…",
       "upload_failed": "업데이트 파일을 받지 않았습니다.",
       "upload_hint": "인터넷에 연결할 수 없으면 릴리스에서 neodesk-appliance-VERSION-linux-amd64.tar 파일을 받아 여기에 올리세요. 서버가 먼저 서명을 확인합니다.",
-      "uploaded": "파일에 문제가 없습니다. 업데이트 서비스가 지금 {version}을(를) 설치합니다."
+      "uploaded": "파일에 문제가 없습니다. 업데이트 서비스가 지금 {version}을(를) 설치합니다.",
+      "requested_any": "업데이트 서비스가 1분 안에 시작하고 서버를 다시 시작합니다."
     },
     "applied": "적용됨",
     "auto": "자동",

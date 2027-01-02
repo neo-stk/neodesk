@@ -11799,7 +11799,8 @@
       "upload": "Frissítőfájl feltöltése…",
       "upload_failed": "A frissítőfájlt nem fogadta el.",
       "upload_hint": "Internet nélkül: töltsd le a kiadásból a neodesk-appliance-VERSION-linux-amd64.tar fájlt, és töltsd fel ide. A szerver először az aláírását ellenőrzi.",
-      "uploaded": "A fájl rendben van. A frissítőszolgáltatás most telepíti a(z) {version} verziót."
+      "uploaded": "A fájl rendben van. A frissítőszolgáltatás most telepíti a(z) {version} verziót.",
+      "requested_any": "A frissítési szolgáltatás egy percen belül elindul, és újraindítja a szervert."
     },
     "applied": "Alkalmazva",
     "auto": "Automatikus",

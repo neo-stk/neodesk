@@ -11799,7 +11799,8 @@
       "upload": "Tải lên tệp cập nhật…",
       "upload_failed": "Tệp cập nhật không được nhận.",
       "upload_hint": "Không có internet: lấy tệp neodesk-appliance-VERSION-linux-amd64.tar từ bản phát hành và tải lên đây. Máy chủ kiểm tra chữ ký trước.",
-      "uploaded": "Tệp hợp lệ. Dịch vụ cập nhật đang cài đặt {version}."
+      "uploaded": "Tệp hợp lệ. Dịch vụ cập nhật đang cài đặt {version}.",
+      "requested_any": "Dịch vụ cập nhật bắt đầu trong vòng một phút và khởi động lại máy chủ."
     },
     "applied": "Đã áp dụng",
     "auto": "Tự động",

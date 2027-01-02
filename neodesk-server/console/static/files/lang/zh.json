@@ -11793,7 +11793,8 @@
       "upload": "上传更新文件…",
       "upload_failed": "更新文件未被接受。",
       "upload_hint": "无法上网时：从发布中取得 neodesk-appliance-VERSION-linux-amd64.tar 文件并在此上传。服务器会先检查其签名。",
-      "uploaded": "文件检查通过。更新服务正在安装 {version}。"
+      "uploaded": "文件检查通过。更新服务正在安装 {version}。",
+      "requested_any": "更新服务会在一分钟内开始并重启服务器。"
     },
     "applied": "已应用",
     "auto": "自动",

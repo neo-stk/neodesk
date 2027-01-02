@@ -11793,7 +11793,8 @@
       "upload": "Updatebestand uploaden…",
       "upload_failed": "Het updatebestand is niet aangenomen.",
       "upload_hint": "Zonder internettoegang: neem het bestand neodesk-appliance-VERSION-linux-amd64.tar uit de release en upload het hier. De server controleert eerst de handtekening.",
-      "uploaded": "Het bestand is in orde. De updatedienst installeert nu {version}."
+      "uploaded": "Het bestand is in orde. De updatedienst installeert nu {version}.",
+      "requested_any": "De updatedienst begint binnen een minuut en start de server opnieuw."
     },
     "applied": "Toegepast",
     "auto": "Auto",

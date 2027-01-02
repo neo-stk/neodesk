@@ -11843,7 +11843,8 @@
       "upload": "Încarcă un fișier de actualizare…",
       "upload_failed": "Fișierul de actualizare nu a fost acceptat.",
       "upload_hint": "Fără acces la internet: ia fișierul neodesk-appliance-VERSION-linux-amd64.tar din versiune și încarcă-l aici. Serverul îi verifică mai întâi semnătura.",
-      "uploaded": "Fișierul este în regulă. Serviciul de actualizare instalează acum {version}."
+      "uploaded": "Fișierul este în regulă. Serviciul de actualizare instalează acum {version}.",
+      "requested_any": "Serviciul de actualizare începe într-un minut și repornește serverul."
     },
     "applied": "Aplicat",
     "auto": "Automat",

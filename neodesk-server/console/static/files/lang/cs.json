@@ -11836,7 +11836,8 @@
       "upload": "Nahrát soubor aktualizace…",
       "upload_failed": "Soubor aktualizace nebyl přijat.",
       "upload_hint": "Bez přístupu k internetu: vezměte soubor neodesk-appliance-VERSION-linux-amd64.tar z vydání a nahrajte ho sem. Server nejprve zkontroluje jeho podpis.",
-      "uploaded": "Soubor je v pořádku. Aktualizační služba teď instaluje {version}."
+      "uploaded": "Soubor je v pořádku. Aktualizační služba teď instaluje {version}.",
+      "requested_any": "Aktualizační služba do minuty začne a restartuje server."
     },
     "applied": "Použito",
     "auto": "Automaticky",

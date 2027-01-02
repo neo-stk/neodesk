@@ -11799,7 +11799,8 @@
       "upload": "Güncelleme dosyası yükle…",
       "upload_failed": "Güncelleme dosyası kabul edilmedi.",
       "upload_hint": "İnternet yoksa: sürümden neodesk-appliance-VERSION-linux-amd64.tar dosyasını al ve buraya yükle. Sunucu önce imzasını denetler.",
-      "uploaded": "Dosya sağlam. Güncelleme hizmeti şimdi {version} sürümünü kuruyor."
+      "uploaded": "Dosya sağlam. Güncelleme hizmeti şimdi {version} sürümünü kuruyor.",
+      "requested_any": "Güncelleme hizmeti bir dakika içinde başlar ve sunucuyu yeniden başlatır."
     },
     "applied": "Uygulandı",
     "auto": "Otomatik",

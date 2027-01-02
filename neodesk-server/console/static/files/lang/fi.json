@@ -11799,7 +11799,8 @@
       "upload": "Lataa päivitystiedosto…",
       "upload_failed": "Päivitystiedostoa ei otettu vastaan.",
       "upload_hint": "Ilman internetyhteyttä: ota julkaisusta tiedosto neodesk-appliance-VERSION-linux-amd64.tar ja lataa se tähän. Palvelin tarkistaa ensin sen allekirjoituksen.",
-      "uploaded": "Tiedosto on kunnossa. Päivityspalvelu asentaa nyt version {version}."
+      "uploaded": "Tiedosto on kunnossa. Päivityspalvelu asentaa nyt version {version}.",
+      "requested_any": "Päivityspalvelu aloittaa minuutin kuluessa ja käynnistää palvelimen uudelleen."
     },
     "applied": "Asennettu",
     "auto": "Automaattinen",

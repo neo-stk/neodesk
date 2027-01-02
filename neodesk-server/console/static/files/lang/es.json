@@ -11793,7 +11793,8 @@
       "upload": "Subir un archivo de actualización…",
       "upload_failed": "No se aceptó el archivo de actualización.",
       "upload_hint": "Sin acceso a internet: toma el archivo neodesk-appliance-VERSION-linux-amd64.tar de la versión y súbelo aquí. El servidor comprueba primero su firma.",
-      "uploaded": "El archivo es correcto. El servicio de actualización instala ahora {version}."
+      "uploaded": "El archivo es correcto. El servicio de actualización instala ahora {version}.",
+      "requested_any": "El servicio de actualización empieza en un minuto y reinicia el servidor."
     },
     "applied": "Aplicada",
     "auto": "Automático",
