@@ -44,6 +44,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 const (
@@ -813,16 +814,7 @@ func (s *Service) Sweep() {
 // Run calls Sweep every SweepInterval until ctx ends. The console adds
 // it to its background jobs.
 func (s *Service) Run(ctx context.Context) {
-	ticker := time.NewTicker(SweepInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			s.Sweep()
-		}
-	}
+	wait.Every(ctx.Done(), SweepInterval, s.Sweep)
 }
 
 func (t *Transfer) clone() *Transfer {

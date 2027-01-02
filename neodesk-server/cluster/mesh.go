@@ -22,6 +22,8 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // Mesh carries calls between the pods of an installation: one pod asks the
@@ -225,16 +227,7 @@ func (m *Mesh) writeRegistration(ctx context.Context) {
 }
 
 func (m *Mesh) register(ctx context.Context) {
-	t := time.NewTicker(m.refresh)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			m.writeRegistration(ctx)
-		}
-	}
+	wait.Every(ctx.Done(), m.refresh, func() { m.writeRegistration(ctx) })
 }
 
 func (m *Mesh) pod(ctx context.Context, pod string) (podEntry, error) {

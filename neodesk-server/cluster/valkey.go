@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // Valkey is the server's connection to Valkey or Redis. Both speak the
@@ -85,14 +87,7 @@ func NewForTest(client redis.UniversalClient, prefix string) *Valkey {
 
 func (v *Valkey) watch(ctx context.Context, rawURL string) {
 	defer v.wg.Done()
-	t := time.NewTicker(healthInterval)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
+	wait.Every(ctx.Done(), healthInterval, func() {
 		pingCtx, cancel := context.WithTimeout(ctx, healthInterval)
 		err := v.Client.Ping(pingCtx).Err()
 		cancel()
@@ -103,7 +98,7 @@ func (v *Valkey) watch(ctx context.Context, rawURL string) {
 		case err == nil && !was:
 			log.Printf("[cluster] Valkey at %s answers again, this pod is ready", RedactURL(rawURL))
 		}
-	}
+	})
 }
 
 // Healthy reports whether the last check of the connection succeeded.

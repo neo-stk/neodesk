@@ -25,6 +25,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/exportfile"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // The job: every minute it sends the reports whose schedule is due, as the
@@ -33,16 +34,9 @@ import (
 
 // runSchedules is the job, until ctx ends.
 func (h *handlers) runSchedules(ctx context.Context) {
-	tick := time.NewTicker(time.Minute)
-	defer tick.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-		}
+	wait.Every(ctx.Done(), time.Minute, func() {
 		if !h.d.Held(kit.LeaseReportSchedules) {
-			continue
+			return
 		}
 		ran, err := h.runDue(ctx)
 		if ctx.Err() != nil {
@@ -54,7 +48,7 @@ func (h *handlers) runSchedules(ctx context.Context) {
 		if err != nil {
 			h.log.Error("Scheduled report failed:", err.Error())
 		}
-	}
+	})
 }
 
 // RunDue sends the reports whose schedule is due at now on a clock in loc

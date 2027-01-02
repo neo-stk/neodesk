@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // How the agent sync runs (B2).
@@ -906,18 +907,11 @@ func (s *Service) SyncStateOf(ctx context.Context, connID, kind string) (SyncSta
 // minute, on the instance that holds the lease wazuh-sync, until ctx
 // ends.
 func (s *Service) RunAgentSync(ctx context.Context) {
-	t := time.NewTicker(time.Minute)
-	defer t.Stop()
-	for {
+	wait.NowAndEvery(ctx.Done(), time.Minute, func() {
 		if s.o.SyncLease == nil || s.o.SyncLease() {
 			s.SyncDue(ctx)
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-	}
+	})
 }
 
 // SyncDue runs the agent sync of each connection whose last run is

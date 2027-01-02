@@ -7,6 +7,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/netmonitor"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // monitorKey is the row of the settings table that keeps whether the
@@ -70,18 +71,11 @@ const followEvery = 30 * time.Second
 // start or stop reaches one of them, which saves it; the lease holder,
 // which does the polls, follows within followEvery.
 func (h *handlers) followMonitor(ctx context.Context, held func() bool) {
-	tick := time.NewTicker(followEvery)
-	defer tick.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-		}
+	wait.Every(ctx.Done(), followEvery, func() {
 		if held() {
 			h.syncMonitor(ctx)
 		}
-	}
+	})
 }
 
 // syncMonitor starts, stops or restarts the monitor as the saved state

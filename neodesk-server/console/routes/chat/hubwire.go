@@ -15,10 +15,11 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/chatstore"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
@@ -321,16 +322,7 @@ func (h *Hub) WatchDeviceCredentials(ctx context.Context, events func(ctx contex
 // for credentials that end without an event (an expiry, a token an
 // ended API token had made).
 func (h *Hub) RunDeviceRecheck(ctx context.Context) {
-	tick := time.NewTicker(time.Minute)
-	defer tick.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-		}
-		h.RecheckDevices(ctx, "")
-	}
+	wait.Every(ctx.Done(), time.Minute, func() { h.RecheckDevices(ctx, "") })
 }
 
 // RecheckDevices closes the chat sockets of computers whose credential no

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // A run saves one snapshot before its first write to the manager: each
@@ -149,16 +150,7 @@ func (r *packRun) restore() bool {
 
 // RunPackRecovery ends, every minute, the runs that stopped half way.
 func (s *Service) RunPackRecovery(ctx context.Context) {
-	t := time.NewTicker(time.Minute)
-	defer t.Stop()
-	for {
-		s.RecoverPackRuns(ctx)
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-	}
+	wait.NowAndEvery(ctx.Done(), time.Minute, func() { s.RecoverPackRuns(ctx) })
 }
 
 // RecoverPackRuns ends the runs that stopped half way: a run still in

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // IPLimiter tracks registration attempts per IP address using a sliding window.
@@ -218,17 +220,7 @@ func (l *IPLimiter) Stop() {
 
 // cleanupLoop periodically removes entries that have no recent activity.
 func (l *IPLimiter) cleanupLoop() {
-	ticker := time.NewTicker(l.cleanup)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-l.stopCh:
-			return
-		case <-ticker.C:
-			l.prune()
-		}
-	}
+	wait.Every(l.stopCh, l.cleanup, l.prune)
 }
 
 // prune removes IP entries with no timestamps in the current window.

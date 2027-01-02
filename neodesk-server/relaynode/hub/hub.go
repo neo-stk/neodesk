@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 	"github.com/neodeskapp/neodesk/neodesk-server/ratelimit"
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
 )
@@ -594,16 +595,7 @@ func (h *Hub) count(nodeID string, f func(*ticketCounts)) {
 
 func (h *Hub) auditLoop() {
 	defer h.wg.Done()
-	t := time.NewTicker(h.cfg.AuditInterval)
-	defer t.Stop()
-	for {
-		select {
-		case <-h.ctx.Done():
-			return
-		case <-t.C:
-			h.flushAudit()
-		}
-	}
+	wait.Every(h.ctx.Done(), h.cfg.AuditInterval, h.flushAudit)
 }
 
 // flushAudit records the ticket pushes per node since the last flush.

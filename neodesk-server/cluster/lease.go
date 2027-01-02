@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // Leases decides which instance runs the work that must run once per
@@ -87,16 +89,7 @@ func (l *PGLeases) Held(name string) bool {
 
 func (l *PGLeases) loop(ctx context.Context) {
 	defer l.wg.Done()
-	t := time.NewTicker(leaseRetry)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-		l.tryAll(ctx)
-	}
+	wait.Every(ctx.Done(), leaseRetry, func() { l.tryAll(ctx) })
 }
 
 // tryAll checks the lock connection and tries every lease not held yet.

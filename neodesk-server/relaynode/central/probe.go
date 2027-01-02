@@ -8,6 +8,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
 )
 
@@ -39,16 +40,7 @@ type probeAsk struct {
 
 // runProbes probes every interval until ctx ends.
 func (g *Glue) runProbes(ctx context.Context) {
-	t := time.NewTicker(g.probes.interval)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			g.ProbeRound()
-		}
-	}
+	wait.Every(ctx.Done(), g.probes.interval, g.ProbeRound)
 }
 
 // NodeConnected starts a probe round shortly after a node connects, so

@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 const (
@@ -281,18 +282,11 @@ func (s *Service) RunDeviceState(ctx context.Context) {
 		s.runSCA(ctx)
 	}()
 	defer func() { <-done }()
-	tick := time.NewTicker(time.Minute)
-	defer tick.Stop()
-	for {
+	wait.NowAndEvery(ctx.Done(), time.Minute, func() {
 		if s.o.SyncLease == nil || s.o.SyncLease() {
 			s.syncDeviceStateDue(ctx)
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-		}
-	}
+	})
 }
 
 func (s *Service) syncDeviceStateDue(ctx context.Context) {

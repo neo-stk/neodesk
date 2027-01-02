@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 	"github.com/neodeskapp/neodesk/neodesk-server/money"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 	"github.com/neodeskapp/neodesk/neodesk-server/timesync"
@@ -153,20 +154,14 @@ func (s *Service) Start(ctx context.Context) {
 }
 
 func (s *Service) ticker(ctx context.Context) {
-	tick := time.NewTicker(10 * time.Second)
-	defer tick.Stop()
-	for n := 1; ; n++ {
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-			s.tickActive()
-			s.sweepStalePending()
-			if n%6 == 0 {
-				s.closeLostSessions()
-			}
+	n := 0
+	wait.Every(ctx.Done(), 10*time.Second, func() {
+		s.tickActive()
+		s.sweepStalePending()
+		if n++; n%6 == 0 {
+			s.closeLostSessions()
 		}
-	}
+	})
 }
 
 func (s *Service) sweepStalePending() {

@@ -51,6 +51,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // The kinds of security alert, in the order the sweep sends them.
@@ -420,19 +421,12 @@ func (s *Service) FailedSignIns(ctx context.Context, l authn.FailureLimit) {
 // Run sweeps once every SweepInterval until ctx ends, the first after one
 // interval.
 func (s *Service) Run(ctx context.Context) {
-	ticker := time.NewTicker(SweepInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
+	wait.Every(ctx.Done(), SweepInterval, func() {
+		if s.opts.Lease != nil && !s.opts.Lease() {
 			return
-		case <-ticker.C:
-			if s.opts.Lease != nil && !s.opts.Lease() {
-				continue
-			}
-			s.Sweep(ctx)
 		}
-	}
+		s.Sweep(ctx)
+	})
 }
 
 // Sweep notes the new devices and join requests and sends the digests

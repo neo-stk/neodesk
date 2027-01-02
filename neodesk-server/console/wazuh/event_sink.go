@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/encode"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 type eventFile struct {
@@ -333,18 +334,11 @@ func (s *Service) closeEventFile() {
 // RunEventFile releases the file when another instance takes over.
 func (s *Service) RunEventFile(ctx context.Context) {
 	defer s.closeEventFile()
-	tick := time.NewTicker(time.Second)
-	defer tick.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-			if !s.holdsEventFile() {
-				s.closeEventFile()
-			}
+	wait.Every(ctx.Done(), time.Second, func() {
+		if !s.holdsEventFile() {
+			s.closeEventFile()
 		}
-	}
+	})
 }
 
 func (s *Service) writeEventAPI(ctx context.Context, c *Connection, st EventSettings, lines [][]byte) []integrations.Attempt {

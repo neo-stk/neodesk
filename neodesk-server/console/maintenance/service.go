@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
@@ -265,19 +266,12 @@ func (s *Service) Decide(ctx context.Context, due alerts.Due) alerts.Decision {
 // Run is the console's "maintenance" job: a Sweep every interval until
 // ctx ends, on the instance that holds the lease.
 func (s *Service) Run(ctx context.Context) {
-	ticker := time.NewTicker(time.Minute)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
+	wait.Every(ctx.Done(), time.Minute, func() {
+		if s.o.Lease != nil && !s.o.Lease() {
 			return
-		case <-ticker.C:
-			if s.o.Lease != nil && !s.o.Lease() {
-				continue
-			}
-			s.Sweep(ctx)
 		}
-	}
+		s.Sweep(ctx)
+	})
 }
 
 // Sweep turns paused rules back on whose time came, and announces the runs
