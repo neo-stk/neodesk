@@ -3395,7 +3395,7 @@ func (s *SQLiteDB) GetPeerMetrics(peerID string, limit int) ([]*PeerMetric, erro
 		m.CreatedAt = httpx.StoredTime(createdAt)
 		metrics = append(metrics, &m)
 	}
-	return metrics, nil
+	return metrics, rows.Err()
 }
 
 // GetLatestPeerMetric returns the most recent metric for a peer.
@@ -3670,7 +3670,7 @@ func (s *SQLiteDB) GetChatHistoryBefore(conversationID string, beforeID int64, l
 		msgs = append(msgs, &m)
 	}
 	slices.Reverse(msgs)
-	return msgs, nil
+	return msgs, rows.Err()
 }
 
 // MarkChatRead marks all messages in a conversation as read for a given reader.

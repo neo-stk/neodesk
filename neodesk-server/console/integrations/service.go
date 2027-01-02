@@ -595,6 +595,9 @@ func (s *Service) FanOut(ctx context.Context) (int, error) {
 		ids = append(ids, id)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	handled := 0
 	for _, id := range ids {
 		res, err := s.o.DB.Exec(ctx, `UPDATE integration_events SET state = 1, claimed_ms = ?

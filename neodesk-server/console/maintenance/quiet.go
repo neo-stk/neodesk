@@ -227,6 +227,9 @@ func (s *Service) sendSummaries(ctx context.Context, now time.Time) {
 		}
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		s.logError("Quiet alerts not read:", err)
+	}
 	for _, ruleID := range rules {
 		qh, err := GetQuietHours(ctx, db, ruleID)
 		if err != nil {
@@ -302,6 +305,9 @@ func (s *Service) sendCollected(ctx context.Context, now time.Time) {
 		}
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		s.logError("Collected alerts not read:", err)
+	}
 	for _, ruleID := range rules {
 		sum, claim, ok := s.claimMarks(ctx, MarkMail, ruleID, now)
 		if !ok {

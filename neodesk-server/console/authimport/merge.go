@@ -382,6 +382,9 @@ func (c *conn) copyTable(ctx context.Context, table string) error {
 	if err := rows.Close(); err != nil {
 		return err
 	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	placeholders := strings.TrimSuffix(strings.Repeat("?, ", len(others)), ", ")
 	for _, p := range moved {
 		res, err := c.tx.ExecContext(ctx, fmt.Sprintf(`INSERT INTO main.%s (%s) VALUES (%s)`, quote(table), strings.Join(others, ", "), placeholders), p.values...)

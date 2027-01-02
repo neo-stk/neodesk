@@ -3252,7 +3252,7 @@ func (pg *PostgresDB) GetChatHistoryBefore(conversationID string, beforeID int64
 	for i, j := 0, len(msgs)-1; i < j; i, j = i+1, j-1 {
 		msgs[i], msgs[j] = msgs[j], msgs[i]
 	}
-	return msgs, nil
+	return msgs, rows.Err()
 }
 
 func (pg *PostgresDB) MarkChatRead(conversationID, readerID string) error {

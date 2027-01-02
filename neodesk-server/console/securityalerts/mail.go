@@ -46,20 +46,18 @@ type recipient struct {
 }
 
 // recipients are the admins that can sign in and have an address, else
-// the alert address of the mail settings. An address is there once.
+// the alert address of the mail settings; that address too when the admins
+// couldn't all be read. An address is there once.
 func (s *Service) recipients(ctx context.Context) []recipient {
 	var out []recipient
 	seen := map[string]bool{}
 	rows, err := s.opts.DB.Query(ctx, `SELECT id, email FROM users WHERE role IN (`+adminRoles+`)
 		AND `+s.opts.DB.Pick(`COALESCE(disabled, 0) = 0`, `COALESCE(disabled, FALSE) = FALSE`)+` ORDER BY id`)
-	if err != nil {
-		s.log.Warn("Reading the admins for a security alert failed:", err.Error())
-	} else {
+	if err == nil {
 		for rows.Next() {
 			var id int64
 			var email sql.NullString
-			if err := rows.Scan(&id, &email); err != nil {
-				s.log.Warn("Reading the admins for a security alert failed:", err.Error())
+			if err = rows.Scan(&id, &email); err != nil {
 				break
 			}
 			address := strings.TrimSpace(email.String)
@@ -70,8 +68,14 @@ func (s *Service) recipients(ctx context.Context) []recipient {
 			out = append(out, recipient{userID: id, email: address})
 		}
 		rows.Close()
+		if err == nil {
+			err = rows.Err()
+		}
 	}
-	if len(out) == 0 {
+	if err != nil {
+		s.log.Warn("Reading the admins for a security alert failed:", err.Error())
+	}
+	if len(out) == 0 || err != nil {
 		for _, address := range strings.Split(s.opts.Mail.AlertEmail(ctx), ",") {
 			if address = strings.TrimSpace(address); address != "" && !seen[strings.ToLower(address)] {
 				seen[strings.ToLower(address)] = true

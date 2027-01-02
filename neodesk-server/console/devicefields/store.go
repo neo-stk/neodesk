@@ -611,6 +611,9 @@ func (s *Service) Reorder(ctx context.Context, orgID string, ids []int64) error 
 			have[id] = true
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
 		seen := map[int64]bool{}
 		for _, id := range ids {
 			if !have[id] || seen[id] {

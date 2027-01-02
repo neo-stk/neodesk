@@ -362,6 +362,9 @@ func (s *Service) tellBatch(ctx context.Context, kind string, now time.Time, onl
 		due = append(due, pending{it, time.UnixMilli(created)})
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		s.log.Warn("Reading the security alert items to tell failed:", err.Error())
+	}
 	for _, p := range due {
 		ok, waited := keep(p.it, p.created)
 		if !ok {
@@ -534,6 +537,10 @@ func (s *Service) noteNew(ctx context.Context, kind string, items []Item, since 
 		known[key] = true
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		s.log.Warn("Reading the security alert items failed:", err.Error())
+		return
+	}
 	for _, it := range items {
 		if known[it.Key] || !news(it) {
 			continue
