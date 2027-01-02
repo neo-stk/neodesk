@@ -4322,7 +4322,7 @@ setup_postgresql_database() {
     fi
 
     # Build connection URI
-    POSTGRESQL_URI="postgres://$POSTGRESQL_USER:$POSTGRESQL_PASS@$POSTGRESQL_HOST:$POSTGRESQL_PORT/$POSTGRESQL_DB?sslmode=disable"
+    POSTGRESQL_URI="postgres://$(url_encode "$POSTGRESQL_USER"):$(url_encode "$POSTGRESQL_PASS")@$POSTGRESQL_HOST:$POSTGRESQL_PORT/$POSTGRESQL_DB?sslmode=disable"
     
     # Test connection
     print_step "Testing PostgreSQL connection..."
