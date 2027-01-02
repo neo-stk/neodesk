@@ -4,10 +4,9 @@
   has ended. xterm and its CSS load when the first terminal mounts, so pages
   without one don't download it.
 
-  The connection is either `connect` (a TerminalConnect from terminal.ts) or
-  `url` plus `adapter` (socketConnect builds the TerminalConnect). See
-  terminal.ts for the adapters of the console's two terminals: an IoT
-  device's and a MeshAgent's shell.
+  The connection is `connect`, a TerminalConnect. terminal.ts builds one from
+  a URL and an adapter (socketConnect) and has the adapters of the console's
+  two terminals: an IoT device's and a MeshAgent's shell.
 
   Keyboard: the terminal is one Tab stop. Inside it every key goes to the
   shell, Tab and Escape too. Escape then Tab (or Shift+Tab) moves focus on;
@@ -30,8 +29,6 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Status from '#lib/ui/Status.svelte';
 	import {
-		socketConnect,
-		type SocketAdapter,
 		type TerminalConnect,
 		type TerminalConnection,
 		type TerminalSession,
@@ -41,10 +38,7 @@
 	interface Props {
 		/** Accessible name of the terminal region ("Shell on the device") */
 		label: string;
-		connect?: TerminalConnect;
-		/** A same-origin path, a ws(s) URL, or a function that finds one */
-		url?: string | (() => Promise<string>);
-		adapter?: SocketAdapter;
+		connect: TerminalConnect;
 		/** Treat \n as \r\n (devices that send bare newlines) */
 		convertEol?: boolean;
 		/** Focus the terminal as soon as the session is open */
@@ -52,15 +46,7 @@
 		onstatechange?: (state: TerminalState) => void;
 	}
 
-	let {
-		label,
-		connect,
-		url,
-		adapter,
-		convertEol = false,
-		focusOnOpen = false,
-		onstatechange
-	}: Props = $props();
+	let { label, connect, convertEol = false, focusOnOpen = false, onstatechange }: Props = $props();
 
 	// The colours of .terminal-box; ANSI red and yellow lightened to stay
 	// above 4.5:1 on that background
@@ -137,13 +123,8 @@
 		conn = null;
 		const g = ++gen;
 		setState('connecting');
-		const open = connect ?? (url && adapter ? socketConnect(url, adapter) : null);
-		if (!open) {
-			setState('error');
-			return;
-		}
 		try {
-			const c = await open(session(g));
+			const c = await connect(session(g));
 			if (g !== gen) c.close();
 			else conn = c;
 		} catch (err) {

@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import Terminal from '#lib/remote/terminal/Terminal.svelte';
-import { cdapAdapter, meshAdapter, socketUrl, type TerminalSession } from '#lib/remote/terminal/terminal.ts';
+import {
+	cdapAdapter,
+	meshAdapter,
+	socketConnect,
+	socketUrl,
+	type TerminalSession
+} from '#lib/remote/terminal/terminal.ts';
 
 type KeyHandler = (e: KeyboardEvent) => boolean;
 
@@ -157,8 +163,7 @@ async function openShell() {
 	const user = userEvent.setup();
 	const view = render(Terminal, {
 		label: 'Shell',
-		url: '/api/cdap/devices/dev1/terminal',
-		adapter: cdapAdapter()
+		connect: socketConnect('/api/cdap/devices/dev1/terminal', cdapAdapter())
 	});
 	await waitFor(() => expect(sockets).toHaveLength(1));
 	return { user, view, socket: sockets[0]! };
@@ -354,7 +359,10 @@ describe('terminal adapters', () => {
 	});
 
 	test('mesh: answers the relay with the protocol, then sends binary input and the size', async () => {
-		render(Terminal, { label: 'Mesh', url: async () => '/meshrelay.ashx?id=1', adapter: meshAdapter() });
+		render(Terminal, {
+			label: 'Mesh',
+			connect: socketConnect(async () => '/meshrelay.ashx?id=1', meshAdapter())
+		});
 		await waitFor(() => expect(sockets).toHaveLength(1));
 		const socket = sockets[0]!;
 		expect(socket.binaryType).toBe('arraybuffer');
@@ -377,7 +385,10 @@ describe('terminal adapters', () => {
 	});
 
 	test('mesh: a shell that waits for the person at the computer takes no keys, and says what they answered', async () => {
-		render(Terminal, { label: 'Mesh', url: async () => '/meshrelay.ashx?id=1', adapter: meshAdapter(true) });
+		render(Terminal, {
+			label: 'Mesh',
+			connect: socketConnect(async () => '/meshrelay.ashx?id=1', meshAdapter(true))
+		});
 		await waitFor(() => expect(sockets).toHaveLength(1));
 		const socket = sockets[0]!;
 		const ask = (state: string) =>
