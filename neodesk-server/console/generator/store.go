@@ -301,6 +301,7 @@ type Build struct {
 	GenerationID      string
 	ConfigFingerprint string
 	CreatedAt         store.Time
+	UpdatedAt         store.Time
 }
 
 // Key is platform/arch/format.
@@ -406,6 +407,8 @@ func (s *Service) builds(ctx context.Context, query string, args ...any) ([]*Bui
 				b.ArtifactSize = cellFromJSON(raw)
 			case "created_at":
 				b.CreatedAt = *dest[i].(*store.Time)
+			case "updated_at":
+				b.UpdatedAt = *dest[i].(*store.Time)
 			}
 		}
 		out = append(out, b)

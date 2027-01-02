@@ -497,6 +497,35 @@ func (s *Service) ReadyArtifact(ctx context.Context, brandingHash, platform, arc
 	return row, nil
 }
 
+// buildConfirm is how often a worker confirms the build it works on, and
+// buildLost after how long without one another console takes its worker for
+// stopped.
+const (
+	buildConfirm = time.Minute
+	buildLost    = 5 * buildConfirm
+)
+
+// confirmBuild confirms every buildConfirm that the row is being built,
+// until done closes.
+func (s *Service) confirmBuild(ctx context.Context, done <-chan struct{}, row *Build) {
+	wait.Every(done, buildConfirm, func() {
+		if _, err := s.opts.DB.Exec(ctx, `UPDATE agent_bundle_builds SET updated_at = `+store.NowSQL(s.opts.DB.Dialect())+`
+			WHERE branding_hash = ? AND platform = ? AND arch = ? AND format = ? AND status = 'building'`,
+			row.BrandingHash, row.Platform, row.Arch, row.Format); err != nil {
+			s.opts.Logger.Warn("[clientTemplateWorker] could not confirm the build "+row.Key()+":", err.Error())
+		}
+	})
+}
+
+// builtElsewhere reports whether another console is building the row.
+func (s *Service) builtElsewhere(row *Build) bool {
+	if !s.opts.Shared {
+		return false
+	}
+	confirmed, ok := row.UpdatedAt.Instant()
+	return ok && s.opts.Now().Sub(confirmed) < buildLost
+}
+
 // recoverInterruptedBuilds queues again what a stopped worker left
 // building.
 func (s *Service) recoverInterruptedBuilds(ctx context.Context) error {
@@ -511,7 +540,7 @@ func (s *Service) recoverInterruptedBuilds(ctx context.Context) error {
 			return err
 		}
 		for _, build := range builds {
-			if build.Status != "building" {
+			if build.Status != "building" || s.builtElsewhere(build) {
 				continue
 			}
 			commit := build.ClientCommit
@@ -568,7 +597,17 @@ func (s *Service) Run(ctx context.Context) {
 		s.worker.startupReady = false
 		s.worker.mu.Unlock()
 	}()
-	wait.Every(ctx.Done(), interval, func() { s.Tick(ctx) })
+	recovered := s.opts.Now()
+	wait.Every(ctx.Done(), interval, func() {
+		// Another console may have stopped while it was building
+		if s.opts.Shared && s.opts.Now().Sub(recovered) >= buildConfirm {
+			recovered = s.opts.Now()
+			if err := s.recoverInterruptedBuilds(ctx); err != nil {
+				s.opts.Logger.Error("[clientTemplateWorker] recovery error:", err.Error())
+			}
+		}
+		s.Tick(ctx)
+	})
 }
 
 // Tick claims and builds one queued build, unless one is running, the
@@ -604,6 +643,11 @@ func (s *Service) Tick(ctx context.Context) {
 		w.lastFinished = s.opts.Now()
 		w.mu.Unlock()
 	}()
+	if s.opts.Shared {
+		done := make(chan struct{})
+		defer close(done)
+		go s.confirmBuild(ctx, done, claimed.build)
+	}
 	if err := s.runEmbeddedOne(ctx, claimed); err != nil {
 		s.opts.Logger.Error("[clientTemplateWorker] build crashed:", err.Error())
 	}

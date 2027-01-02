@@ -229,8 +229,8 @@ type Config struct {
 	CompanionBuildWorker bool
 	// CompanionBuildPoll and CompanionBuildCooldown are AGENT_BUILD_POLL_MS
 	// (default 5000) and AGENT_BUILD_COOLDOWN_MS (default 1000). A poll
-	// value that is zero, negative or no number is one millisecond, as a
-	// timer took it; a cooldown like that is none.
+	// value that is zero, negative or no number is the default; a cooldown
+	// like that is none.
 	CompanionBuildPoll     time.Duration
 	CompanionBuildCooldown time.Duration
 	// CompanionArtifactDir is where the finished installers are kept
@@ -392,7 +392,7 @@ func load(getenv func(string) string, p probe) (*Config, error) {
 	cfg.ComposePath = filepath.Join(cfg.ConsoleDir, "..", "docker-compose.yml")
 	cfg.GeneratorEmbedded = strings.ToLower(strings.TrimSpace(cmp.Or(getenv("NEODESK_CLIENT_GENERATOR_MODE"), "download"))) == "embedded"
 	cfg.CompanionBuildWorker = envvar.SwitchOr(getenv("AGENT_BUILD_WORKER"), true)
-	cfg.CompanionBuildPoll = timerDelay(cmp.Or(getenv("AGENT_BUILD_POLL_MS"), "5000"))
+	cfg.CompanionBuildPoll = pollDelay(getenv("AGENT_BUILD_POLL_MS"))
 	if ms, ok := httpx.ParseJSInt64(cmp.Or(getenv("AGENT_BUILD_COOLDOWN_MS"), "1000")); ok && ms > 0 {
 		cfg.CompanionBuildCooldown = time.Duration(ms) * time.Millisecond
 	}
@@ -400,12 +400,12 @@ func load(getenv func(string) string, p probe) (*Config, error) {
 	return cfg, nil
 }
 
-// timerDelay is the delay setInterval made of parseInt(s, 10): one
-// millisecond for no number, zero, a negative one or one beyond 2^31-1.
-func timerDelay(s string) time.Duration {
+// pollDelay is the milliseconds in s, 5 seconds for no number, zero, a
+// negative one or one beyond 2^31-1.
+func pollDelay(s string) time.Duration {
 	ms, ok := httpx.ParseJSInt64(s)
 	if !ok || ms < 1 || ms > 1<<31-1 {
-		return time.Millisecond
+		return 5 * time.Second
 	}
 	return time.Duration(ms) * time.Millisecond
 }

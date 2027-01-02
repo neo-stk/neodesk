@@ -1,12 +1,15 @@
 package generator
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"github.com/neo-stk/neodesk/neodesk-server/humanize"
 	"github.com/neo-stk/neodesk/neodesk-server/internal/diskfree"
@@ -216,9 +219,10 @@ func minFreeMB(raw string) int64 {
 	return max(512, n)
 }
 
-// loadVisualStudioEnvironment would take the Visual Studio environment
-// from NEODESK_CLIENT_VSDEVCMD on Windows. The command shell is not on
-// the provider's list of tools, so the step refuses (BUGS).
+// loadVisualStudioEnvironment is env with what Visual Studio's command file
+// in NEODESK_CLIENT_VSDEVCMD sets for a build for this machine, on Windows.
+// The command shell runs here only, with this one command: it is not on the
+// provider's list of tools.
 func (b *localBuilder) loadVisualStudioEnvironment(ctx context.Context, env map[string]string) (map[string]string, error) {
 	if !b.windows {
 		return env, nil
@@ -233,19 +237,50 @@ func (b *localBuilder) loadVisualStudioEnvironment(ctx context.Context, env map[
 	if !files.Exists(vsDevCmd) {
 		return nil, codeError("local_builder_toolchain_invalid:NEODESK_CLIENT_VSDEVCMD")
 	}
-	shell := b.get("ComSpec")
-	if shell == "" {
-		shell = "cmd.exe"
+	arch := "amd64"
+	if b.s.opts.GOARCH == "arm64" {
+		arch = "arm64"
 	}
-	if _, err := b.run(ctx, shell, nil, filepath.Dir(vsDevCmd), env); err != nil {
+	// /u has set write UTF-16, so names and paths keep every letter
+	var out bytes.Buffer
+	res, err := b.s.opts.Run.Run(ctx, Command{
+		Name: "cmd.exe",
+		Args: []string{"/u", "/d", "/c", "call", vsDevCmd, "-no_logo", "-arch=" + arch, "-host_arch=" + arch, ">nul", "&&", "set"},
+		Dir:  filepath.Dir(vsDevCmd), Env: envList(env), Stdout: &out,
+	})
+	if err != nil {
 		return nil, err
 	}
-	return env, nil
+	loaded := environmentOf(out.Bytes())
+	if res.Code != 0 || len(loaded) == 0 {
+		return nil, codeError("local_builder_toolchain_invalid:NEODESK_CLIENT_VSDEVCMD")
+	}
+	return loaded, nil
+}
+
+// environmentOf reads the NAME=value lines cmd's set writes as UTF-16. The
+// search path is PATH, however Windows spells it.
+func environmentOf(raw []byte) map[string]string {
+	units := make([]uint16, len(raw)/2)
+	for i := range units {
+		units[i] = binary.LittleEndian.Uint16(raw[2*i:])
+	}
+	env := map[string]string{}
+	for line := range strings.Lines(string(utf16.Decode(units))) {
+		name, value, ok := strings.Cut(strings.TrimRight(line, "\r\n"), "=")
+		if !ok || name == "" {
+			continue
+		}
+		if strings.EqualFold(name, "PATH") {
+			name = "PATH"
+		}
+		env[name] = value
+	}
+	return env
 }
 
 // ensureFlutterRustBridge generates the Rust and Dart bridge files when
-// the source lacks them. The generator itself is not on the provider's
-// list of tools, so the last step refuses (BUGS).
+// the source lacks them.
 func (b *localBuilder) ensureFlutterRustBridge(ctx context.Context, sourceDir string, env map[string]string) error {
 	bridgeRust := filepath.Join(sourceDir, "src", "bridge_generated.rs")
 	bridgeDart := filepath.Join(sourceDir, "flutter", "lib", "generated_bridge.dart")
@@ -256,7 +291,8 @@ func (b *localBuilder) ensureFlutterRustBridge(ctx context.Context, sourceDir st
 	if codegenRoot == "" {
 		codegenRoot = filepath.Join(b.toolchainRoot(), "bridge-codegen")
 	}
-	codegen := b.toolPath("flutter_rust_bridge_codegen", filepath.Join(codegenRoot, "bin", "flutter_rust_bridge_codegen"))
+	installed := filepath.Join(codegenRoot, "bin", b.executableNames("flutter_rust_bridge_codegen")[0])
+	codegen := b.toolPath("flutter_rust_bridge_codegen", installed)
 	cargo := b.toolPath("cargo", env["NEODESK_CLIENT_CARGO"])
 	flutter := b.toolPath("flutter", env["NEODESK_CLIENT_FLUTTER"])
 	dart := b.toolPath("dart", filepath.Join(filepath.Dir(flutter), "cache", "dart-sdk", "bin", "dart"))
@@ -271,6 +307,7 @@ func (b *localBuilder) ensureFlutterRustBridge(ctx context.Context, sourceDir st
 		if install.Code != 0 {
 			return codeError("local_builder_bridge_codegen_install_failed:" + httpx.JSLast(install.Stderr, 4000))
 		}
+		codegen = installed
 	}
 	pub, err := b.run(ctx, flutter, []string{"pub", "get"}, filepath.Join(sourceDir, "flutter"), env)
 	if err != nil {

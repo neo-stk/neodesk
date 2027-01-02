@@ -83,7 +83,7 @@
 //	                                               instead of using the downloaded templates.
 //	AGENT_BUILD_WORKER       (on)                  Off keeps the Companion build worker from starting.
 //	AGENT_BUILD_POLL_MS      5000                  How often the build worker looks for a queued build. Zero, a
-//	                                               negative number or no number: every millisecond.
+//	                                               negative number or no number: the default.
 //	AGENT_BUILD_COOLDOWN_MS  1000                  Pause after a build. Zero, negative or no number: none.
 //	AGENT_ARTIFACT_DIR       DATA_DIR/agent-builds  Where the finished installers are kept.
 //

@@ -839,3 +839,33 @@ func TestGithubActionsBuildOutlastsAMomentWithoutGitHub(t *testing.T) {
 		}
 	}
 }
+
+// A console that starts leaves a build alone that another one confirms,
+// and takes it back once that one has stopped. A console of its own takes
+// back every build.
+func TestStartingLeavesAnotherConsolesBuild(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		s := queueService(db, t.TempDir())
+		readyBuilder(t, s, queueCommit)
+		bundle := newBundle(t, s, goapi.NewObject("server_host", "h.example"), queueCommit)
+		must(t, s.EnqueueBuildsForHash(ctx, bundle.BrandingHash, false, nil, false))
+		for _, c := range []struct {
+			shared bool
+			later  time.Duration
+			want   string
+		}{{true, 0, "building"}, {true, buildLost + time.Minute, "queued"}, {false, 0, "queued"}} {
+			claimed, err := s.claimNextBuild(ctx)
+			must(t, err)
+			if claimed == nil {
+				t.Fatal("no build to claim")
+			}
+			s.opts.Shared = c.shared
+			s.opts.Now = func() time.Time { return time.Now().Add(c.later) }
+			must(t, s.recoverInterruptedBuilds(ctx))
+			if row := buildsByKey(t, s, bundle.BrandingHash)[claimed.build.Key()]; row.Status != c.want {
+				t.Errorf("shared %v, %v later: %s, want %s", c.shared, c.later, row.Status, c.want)
+			}
+		}
+	})
+}
