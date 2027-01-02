@@ -5435,18 +5435,12 @@ function Do-Validate {
     Write-Host "Checking ports..." -ForegroundColor White
     Write-Host ""
     
+    $serverProcess = if ($script:SERVER_TYPE -eq "rust") { "hbbs|hbbr" } else { "neodesk-server" }
     $consoleProcess = if (Test-GoOnlyInstall) { "neodesk-server" } else { "node" }
-    $ports = @(
-        @{Port=[int]$script:GO_API_PORT; Desc="Go API"; Expected="neodesk-server"},
-        @{Port=[int]$script:CLIENT_API_PORT; Desc="Client API"; Expected=$consoleProcess},
-        @{Port=21115; Desc="NAT Test"; Expected="hbbs"},
-        @{Port=21116; Desc="ID Server"; Expected="hbbs"},
-        @{Port=21117; Desc="Relay"; Expected="hbbr"},
-        @{Port=[int](Get-ConsoleHttpPort); Desc="Web Console"; Expected=$consoleProcess}
-    )
-    foreach ($p in $ports) {
-        $status = Check-PortStatus -Port $p.Port -Protocol "TCP" -ExpectedService $p.Expected
-        Write-Host "  Port $($p.Port) ($($p.Desc)): " -NoNewline
+    foreach ($p in @(Get-ServerPorts)) {
+        $expected = if ($p.Name -match '^NeoDesk (client API|web console)') { $consoleProcess } else { $serverProcess }
+        $status = Check-PortStatus -Port $p.Port -Protocol $p.Proto -ExpectedService $expected
+        Write-Host "  Port $($p.Port)/$($p.Proto) ($($p.Name)): " -NoNewline
         if ($status.Listening) {
             if ($status.Conflict) {
                 Write-Host "[!] CONFLICT - $($status.ProcessName) (PID $($status.PID))" -ForegroundColor Red
@@ -5468,15 +5462,13 @@ function Do-Validate {
     $firewallProfile = Get-NetFirewallProfile -ErrorAction SilentlyContinue
     $activeProfiles = $firewallProfile | Where-Object { $_.Enabled -eq $true }
     if ($activeProfiles) {
-        # Ports that must be reachable for clients. The panel (3375/5443) is deliberately
-        # absent: it is a local port and exposing it to WAN defeats the reverse-proxy setup.
+        # Ports that must be reachable for clients. The console's are deliberately
+        # absent: exposing them to WAN defeats the reverse-proxy setup.
         # See https://neode.sk/docs/operations/ports.
-        $fwPorts = @(21116, 21117, [int]$script:GO_API_PORT)
         $fwMissing = 0
         $filters = Get-AllowedInboundPortFilters
-        foreach ($fwPort in $fwPorts) {
-            if (-not (Test-PortAllowed -Filters $filters -Port $fwPort -Proto 'TCP')) { $fwMissing++ }
-            if ($fwPort -eq 21116 -and -not (Test-PortAllowed -Filters $filters -Port $fwPort -Proto 'UDP')) { $fwMissing++ }
+        foreach ($p in @(Get-FirewallPorts | Where-Object { $_.Name -notlike 'NeoDesk web console*' })) {
+            if (-not (Test-PortAllowed -Filters $filters -Port $p.Port -Proto $p.Proto)) { $fwMissing++ }
         }
         if ($fwMissing -gt 0) {
             Write-Host "  Firewall: $fwMissing rule(s) missing" -ForegroundColor Yellow
@@ -5708,13 +5700,30 @@ function Get-FirewallPorts {
     if (-not $control) { $control = "21123" }
     if ($control -ne "0") { $ports += @{Port = [int]$control; Proto = "TCP"; Name = "NeoDesk relay node control"} }
     if (Test-BehindProxy) { return $ports }
-    $http = Get-ConsoleEnvValue -Key "CONSOLE_PORT"
-    if (-not $http) { $http = "3375" }
+    $http = Get-ConsoleHttpPort
     if ($http -ne "0") { $ports += @{Port = [int]$http; Proto = "TCP"; Name = "NeoDesk web console"} }
     if ((Get-ConsoleEnvValue -Key "HTTPS_ENABLED") -eq "true") {
         $https = Get-ConsoleEnvValue -Key "HTTPS_PORT"
         if (-not $https) { $https = "5443" }
         $ports += @{Port = [int]$https; Proto = "TCP"; Name = "NeoDesk web console HTTPS"}
+    }
+    return $ports
+}
+
+# The ports neodesk-server listens on: those of the firewall, the console's
+# also when a reverse proxy in front of it is what the firewall lets in, and
+# the API's where it has one of its own. With the console off
+# (CONSOLE_PORT=0) there is no client API port and no HTTPS port.
+function Get-ServerPorts {
+    $ports = @(Get-FirewallPorts)
+    $consolePort = [int](Get-ConsoleHttpPort)
+    if ($consolePort -eq 0) {
+        $ports = @($ports | Where-Object { $_.Name -notmatch '^NeoDesk (client API|web console)' })
+    } elseif (-not ($ports | Where-Object { $_.Port -eq $consolePort })) {
+        $ports += @{Port = $consolePort; Proto = "TCP"; Name = "NeoDesk web console"}
+    }
+    if (-not ($ports | Where-Object { $_.Port -eq [int]$script:GO_API_PORT })) {
+        $ports += @{Port = [int]$script:GO_API_PORT; Proto = "TCP"; Name = "NeoDesk API"}
     }
     return $ports
 }
@@ -5934,14 +5943,7 @@ conn.close()
     Write-Host "=== Port Diagnostics ===" -ForegroundColor White
     Write-Host ""
     
-    # The ports of the settings, and the console's also when a reverse proxy
-    # in front of it is what the firewall lets in
-    $portDefs = @(Get-FirewallPorts)
-    $consolePort = [int](Get-ConsoleHttpPort)
-    if ($consolePort -ne 0 -and -not ($portDefs | Where-Object { $_.Port -eq $consolePort })) {
-        $portDefs += @{Port = $consolePort; Proto = "TCP"; Name = "NeoDesk web console"}
-    }
-
+    $portDefs = @(Get-ServerPorts)
     $portIssues = 0
     foreach ($pd in $portDefs) {
         $status = Check-PortStatus -Port $pd.Port -Protocol $pd.Proto -ExpectedService "neodesk-server"

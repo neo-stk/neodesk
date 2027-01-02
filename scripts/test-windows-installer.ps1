@@ -2918,6 +2918,44 @@ function Test-SelfSignedCertificateFromTheMenu {
     }
 }
 
+# The validation and the diagnostics look at the ports the settings name,
+# and neodesk-server is the program that should hold each: a healthy install
+# has no problem. Another program on one of them is an error. With the
+# console off its ports and the client API's are not expected.
+function Test-ValidationTakesThePortsOfTheSettings {
+    $dir = New-TestInstall
+    Use-RealServerBinaryPath
+    $envFile = Join-Path $script:CONSOLE_PATH '.env'
+    $script:DB_PATH = Join-Path $script:RUSTDESK_PATH 'db_v2.sqlite3'
+    Set-Content -Path (Join-Path $script:RUSTDESK_PATH 'neodesk-server.exe'), $script:DB_PATH, (Join-Path $script:RUSTDESK_PATH 'id_ed25519.pub') -Value 'x'
+    Set-Content -Path $envFile -Value @('API_PORT=21121', 'SIGNAL_PORT=31116', 'RELAY_PORT=31117', 'CONSOLE_PORT=8080', 'CDAP_ENABLED=N', 'TRUST_PROXY=Y')
+    $script:fakeService = [pscustomobject]@{ PathName = '"neodesk-server.exe" -mode all'; Environment = @('NEODESK_SUPERVISOR=windows-service') }
+    $script:holders = @{}
+    foreach ($port in 31114, 31115, 31116, 31117, 21121, 21123, 8080, 21114) { $script:holders[$port] = 'neodesk-server' }
+    function Print-Header { }
+    function Press-Enter { }
+    function Get-Service { param($Name, $ErrorAction) [pscustomobject]@{ Name = $Name; Status = 'Running' } }
+    function Get-NetTCPConnection { param($LocalPort, $State, $ErrorAction) if ($script:holders[$LocalPort]) { [pscustomobject]@{ OwningProcess = $LocalPort } } }
+    function Get-NetUDPEndpoint { param($LocalPort, $ErrorAction) if ($script:holders[$LocalPort]) { [pscustomobject]@{ OwningProcess = $LocalPort } } }
+    function Get-Process { param($Id, $Name, $ErrorAction) if ($Id) { [pscustomobject]@{ ProcessName = $script:holders[$Id] } } }
+    function Get-NetFirewallProfile { param($ErrorAction) [pscustomobject]@{ Name = 'Public'; Enabled = $true } }
+    Configure-Firewall *> $null
+    $out = (Do-Validate 6>&1 | Out-String -Width 4096)
+    if ($out -notmatch 'no problems found') { Fail "the validation of a healthy install: $out" }
+    if ($out -notmatch '31116/UDP') { Fail "the validation does not look at the signal port of .env: $out" }
+    $script:holders[31117] = 'other'
+    $out = (Do-Validate 6>&1 | Out-String -Width 4096)
+    if ($out -notmatch 'CONFLICT - other' -or $out -notmatch 'Found 1 error') { Fail "another program on the relay port: $out" }
+    $script:holders[31117] = 'neodesk-server'
+    $script:fwRules = @($script:fwRules | Where-Object { $_.DisplayName -ne 'NeoDesk - NeoDesk relay' })
+    $out = (Do-Validate 6>&1 | Out-String -Width 4096)
+    if ($out -notmatch '1 rule\(s\) missing') { Fail "the validation misses the closed relay port: $out" }
+    Set-Content -Path $envFile -Value @('CONSOLE_PORT=0', 'HTTPS_ENABLED=true', 'CDAP_ENABLED=N')
+    $got = (Get-ServerPorts | ForEach-Object { "$($_.Port)/$($_.Proto)" }) -join ' '
+    if ($got -ne '21114/TCP 21115/TCP 21116/TCP 21116/UDP 21117/TCP 21123/TCP') { Fail "the ports of a server without its console: $got" }
+    Remove-Item -Recurse -Force $dir
+}
+
 Test-HeaderAndColours
 Test-MenuColours
 Test-InstallMakesTheWindowsService
@@ -2976,6 +3014,7 @@ Test-InstallerNamesTheVersionItInstalls
 Test-PostgresPasswordIsNotShown
 Test-HelpDownloadsAndWording
 Test-SelfSignedCertificateFromTheMenu
+Test-ValidationTakesThePortsOfTheSettings
 if ($script:failures -gt 0) { exit 1 }
 Write-Host 'Windows installer checks passed'
 # The stand-ins set LASTEXITCODE, and a caller such as GitHub's pwsh step
