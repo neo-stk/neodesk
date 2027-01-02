@@ -832,6 +832,7 @@ CASES
     POSTGRESQL_USER=nd POSTGRESQL_DB=nd POSTGRESQL_HOST=localhost POSTGRESQL_PORT=5432 POSTGRESQL_PASS="s3/cr@t"
     setup_postgresql_database > /dev/null 2>&1 < /dev/null || fail "setting up the database failed"
     no_password "setting up the database"
+    [ "$POSTGRESQL_URI" = 'postgres://nd:s3%2Fcr%40t@localhost:5432/nd?sslmode=disable' ] || fail "the server gets the address $POSTGRESQL_URI"
     grep -qF "CREATE USER \"nd\" WITH PASSWORD 's3/cr@t'" "$temp_dir/sql" || fail "CREATE USER did not reach psql: $(cat "$temp_dir/sql")"
 )
 

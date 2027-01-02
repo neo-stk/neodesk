@@ -423,22 +423,311 @@ test_kill_stale_processes() (
     load
     print_warning() { :; }
     mkdir -p "$TEST_DIR/bin"
-    cp "$(command -v sleep)" "$TEST_DIR/bin/neodesk-server"
-    "$TEST_DIR/bin/neodesk-server" 60 &
+    # A copy of bash runs under any name, one of Ubuntu's sleep does not
+    cp "$(command -v bash)" "$TEST_DIR/bin/neodesk-server"
+    "$TEST_DIR/bin/neodesk-server" -c 'sleep 60; :' &
     local server=$!
     bash -c 'sleep 60; : --binary /dist/neodesk-server-linux-amd64' &
     local installer=$!
+    # A relay node on the same machine is a neodesk-server too
+    NODE_INSTALL_DIR="$TEST_DIR/relay-node"
+    mkdir "$NODE_INSTALL_DIR"
+    cp "$TEST_DIR/bin/neodesk-server" "$NODE_INSTALL_DIR/"
+    "$NODE_INSTALL_DIR/neodesk-server" -c 'sleep 60; :' &
+    local node=$!
     sleep 0.5
+    kill -0 "$server" && kill -0 "$node" || fail "the stand-ins for the server and the relay node don't run"
     kill_stale_processes "neodesk-server"
     if kill -0 "$server" 2>/dev/null; then
-        kill "$server" "$installer" 2>/dev/null || true
+        kill "$server" "$installer" "$node" 2>/dev/null || true
         fail "the stale neodesk-server kept running"
     fi
     if ! kill -0 "$installer" 2>/dev/null; then
         fail "a process that only names neodesk-server in its arguments was killed"
     fi
-    kill "$installer" 2>/dev/null || true
+    kill -0 "$node" 2>/dev/null || { kill "$installer"; fail "the relay node was killed as a stale server"; }
+    if is_neodesk_process "$node"; then
+        kill "$installer" "$node"
+        fail "the relay node counts as a leftover of the server"
+    fi
+    kill "$installer" "$node" 2>/dev/null || true
     wait 2>/dev/null || true
+    rm -rf "$TEST_DIR"
+)
+
+# The folders given for a first install are used, a later run finds them by
+# the unit, and a wrong one does not hide the install that is there.
+test_given_folders_are_used() (
+    load
+    COMMON_RUSTDESK_PATHS=("$TEST_DIR/usual")
+    COMMON_CONSOLE_PATHS=("$TEST_DIR/usual-console")
+    local server="$TEST_DIR/srv" console="$TEST_DIR/srv-console"
+    RUSTDESK_PATH="$server" CONSOLE_PATH="$console"
+    auto_detect_paths > /dev/null
+    [ "$RUSTDESK_PATH $CONSOLE_PATH $DB_PATH" = "$server $console $server/db_v2.sqlite3" ] || fail "a first install goes to $RUSTDESK_PATH and $CONSOLE_PATH"
+    mkdir "$server" "$console"
+    : > "$server/neodesk-server"
+    : > "$console/.env"
+    write_server_unit "-mode all" ""
+    RUSTDESK_PATH="" CONSOLE_PATH=""
+    auto_detect_paths > /dev/null
+    [ "$RUSTDESK_PATH $CONSOLE_PATH" = "$server $console" ] || fail "the next run looks in $RUSTDESK_PATH and $CONSOLE_PATH"
+    RUSTDESK_PATH="$TEST_DIR/typo" CONSOLE_PATH="$TEST_DIR/typo"
+    auto_detect_paths > /dev/null
+    [ "$RUSTDESK_PATH $CONSOLE_PATH" = "$server $console" ] || fail "a wrong folder hides the install: $RUSTDESK_PATH and $CONSOLE_PATH"
+    rm -rf "$TEST_DIR"
+)
+
+# The installer hands the files in its folders to the service account and the
+# uninstall removes the folders, so one that holds other files is refused, as
+# is a path that isn't whole; an empty folder and one with an install are taken.
+test_a_folder_with_other_files_is_refused() (
+    load
+    COMMON_RUSTDESK_PATHS=("$TEST_DIR/usual")
+    COMMON_CONSOLE_PATHS=("$TEST_DIR/usual-console")
+    local other="$TEST_DIR/srv" bad
+    mkdir "$other" "$TEST_DIR/empty"
+    : > "$other/photos"
+    : > "$TEST_DIR/a-file"
+    for bad in "$other" "$TEST_DIR/a-file" / /etc/.. srv/neodesk; do
+        if (RUSTDESK_PATH="$bad" CONSOLE_PATH="" auto_detect_paths) > "$TEST_DIR/out" 2>&1; then
+            fail "a first install goes into $bad: $(cat "$TEST_DIR/out")"
+        fi
+        grep -q "RUSTDESK_PATH ($bad) can't be used" "$TEST_DIR/out" || fail "$bad is refused without a word: $(cat "$TEST_DIR/out")"
+        if (RUSTDESK_PATH="" CONSOLE_PATH="$bad" auto_detect_paths) > "$TEST_DIR/out" 2>&1; then
+            fail "a first install puts the console into $bad: $(cat "$TEST_DIR/out")"
+        fi
+    done
+    own_folder "$TEST_DIR/empty" || fail "an empty folder is refused"
+    : > "$other/neodesk-server"
+    own_folder "$other" || fail "a folder with the server is refused"
+    # Somebody else's project has a .env and a server.js too
+    local shop="$TEST_DIR/shop" entry kind asked
+    mkdir "$shop"
+    printf 'PORT=3000\nSESSION_SECRET=x\nDATABASE_URL=postgres://shop\n' > "$shop/.env"
+    printf '{\n  "name": "shop"\n}\n' > "$shop/package.json"
+    : > "$shop/server.js"
+    rm "$other/neodesk-server"
+    for bad in "$other" "$shop"; do
+        if (RUSTDESK_PATH="$bad" CONSOLE_PATH="" auto_detect_paths) > /dev/null 2>&1; then
+            fail "a first install goes into $bad"
+        fi
+        if (RUSTDESK_PATH="" CONSOLE_PATH="$bad" auto_detect_paths) > /dev/null 2>&1; then
+            fail "a first install puts the console into $bad"
+        fi
+        # The menu asks for both folders
+        for entry in 2 3; do
+            menu_choose() { asked=$((asked + 1)); [ "$asked" = 1 ] && MENU_CHOICE=$entry || MENU_CHOICE=0; }
+            press_enter() { :; }
+            asked=0 RUSTDESK_PATH=/opt/neodesk CONSOLE_PATH=/opt/NeoDeskConsole
+            configure_paths <<< "$bad" > "$TEST_DIR/out" 2>&1 || true
+            [ "$RUSTDESK_PATH $CONSOLE_PATH" = "/opt/neodesk /opt/NeoDeskConsole" ] || fail "the menu takes $bad: $(cat "$TEST_DIR/out")"
+        done
+    done
+    # Ours are taken: the .env of the first versions and of today's, and the
+    # Node.js console
+    for kind in old new node; do mkdir "$TEST_DIR/$kind"; : > "$TEST_DIR/$kind/other"; done
+    printf 'PORT=5000\nRUSTDESK_PATH=/opt/rustdesk\nAPI_PORT=21114\n' > "$TEST_DIR/old/.env"
+    printf 'PORT=3375\nRUSTDESK_DIR=/opt/neodesk\n' > "$TEST_DIR/new/.env"
+    printf '{\n  "name": "betterdesk-console"\n}\n' > "$TEST_DIR/node/package.json"
+    : > "$TEST_DIR/node/server.js"
+    for kind in old new node; do
+        own_folder "$TEST_DIR/$kind" || fail "the folder of our $kind console is refused"
+        (
+            RUSTDESK_PATH="" CONSOLE_PATH="$TEST_DIR/$kind"
+            auto_detect_paths > "$TEST_DIR/out" 2>&1
+            [ "$CONSOLE_PATH" = "$TEST_DIR/$kind" ] && holds_console "$CONSOLE_PATH"
+        ) || fail "the $kind console is not found in the folder given: $(cat "$TEST_DIR/out")"
+    done
+    rm -rf "$TEST_DIR"
+)
+
+# q or Esc in a menu goes back, and a menu without Back says so to its caller.
+# The SSL menu changes nothing then, and not after Enter alone either.
+test_cancel_in_a_menu_goes_back() (
+    load
+    tui_available() { return 0; }
+    tui_select() { TUI_RESULT=""; return 2; }
+    local _menu_items=(One Back) _menu_returns=( 1 0 )
+    menu_choose Title ""
+    [ "$MENU_CHOICE" = 0 ] || fail "q in a menu gives $MENU_CHOICE"
+    _menu_returns=( 1 2 )
+    if menu_choose Title ""; then fail "q in a menu without Back chose $MENU_CHOICE"; fi
+    print_header() { :; }
+    press_enter() { :; }
+    do_configure_reverse_proxy() { fail "q in the SSL menu sets up the reverse proxy"; }
+    confirm() { fail "q in the SSL menu goes on: $1"; }
+    : > "$CONSOLE_PATH/.env"
+    do_configure_ssl > /dev/null
+    tui_available() { return 1; }
+    do_configure_ssl > /dev/null <<< ""
+    rm -rf "$TEST_DIR"
+)
+
+# Where iptables can't add rules (a container without NET_ADMIN) the install
+# goes on and names the ports.
+test_refused_iptables_rules_do_not_end_the_install() (
+    load
+    ufw_active() { return 1; }
+    firewall-cmd() { :; }
+    systemctl() { return 3; }
+    iptables_is_the_firewall() { return 0; }
+    iptables() { return 4; }
+    iptables-save() { return 4; }
+    firewall_ports() { printf '21116/tcp\n21116/udp\n'; }
+    node_forward_ports() { firewall_ports; }
+    configure_firewall_rules > "$TEST_DIR/out" 2>&1
+    open_node_forward_ports >> "$TEST_DIR/out" 2>&1
+    [ "$(grep -c 'refused the rules for 21116/tcp 21116/udp' "$TEST_DIR/out")" = 2 ] || fail "the ports are not named: $(cat "$TEST_DIR/out")"
+    rm -rf "$TEST_DIR"
+)
+
+# The network check before a build asks the proxy GOPROXY names.
+test_module_check_asks_the_given_proxy() (
+    load
+    _go_probe_https() { echo "$1" >> "$TEST_DIR/asked"; case "$1" in *golang.org*) return 1 ;; esac; }
+    curl() { echo "${!#}" >> "$TEST_DIR/asked"; }
+    export GOPROXY GOSUMDB=sum.golang.org
+    GOPROXY='https://me:secret@mirror.example/go/|direct'
+    _go_module_network_preflight > "$TEST_DIR/out" 2>&1 || fail "a build with a mirror stops: $(cat "$TEST_DIR/out")"
+    if grep -q golang.org "$TEST_DIR/asked" || grep -q secret "$TEST_DIR/out"; then fail "asked: $(cat "$TEST_DIR/asked" "$TEST_DIR/out")"; fi
+    GOPROXY=off _go_module_network_preflight > /dev/null 2>&1 || fail "a build without a proxy stops"
+    if GOPROXY=https://proxy.golang.org,direct _go_module_network_preflight > /dev/null 2>&1; then fail "an unreachable proxy.golang.org is not noticed"; fi
+    rm -rf "$TEST_DIR"
+)
+
+# A download that is stopped puts IPv6 back as it was.
+test_stopped_download_restores_ipv6() (
+    load
+    echo 0 > "$TEST_DIR/all"
+    echo 0 > "$TEST_DIR/default"
+    sysctl() {
+        local key="${2#net.ipv6.conf.}"
+        case "$1" in
+            -n) cat "$TEST_DIR/${key%%.*}" ;;
+            -w) echo "${2#*=}" > "$TEST_DIR/${key%%.*}" ;;
+        esac
+    }
+    _go_clear_stale_module_partials() { :; }
+    mkdir "$TEST_DIR/path"
+    printf '#!/bin/sh\nexec sleep 20\n' > "$TEST_DIR/path/go"
+    chmod +x "$TEST_DIR/path/go"
+    PATH="$TEST_DIR/path:$PATH"
+    GO_FORCE_IPV4=1
+    _run_go_mod_download_bounded > /dev/null 2>&1 &
+    local run=$! waited=0
+    until [ "$(cat "$TEST_DIR/default")" = 1 ] || [ "$waited" -ge 50 ]; do sleep 0.1; waited=$((waited + 1)); done
+    [ "$(cat "$TEST_DIR/all" "$TEST_DIR/default" | tr '\n' ' ')" = "1 1 " ] || fail "IPv6 was not switched off"
+    kill -TERM "$run"
+    wait "$run" 2>/dev/null || true
+    [ "$(cat "$TEST_DIR/all" "$TEST_DIR/default" | tr '\n' ' ')" = "0 0 " ] || fail "IPv6 stays off after a stopped download"
+    rm -rf "$TEST_DIR"
+)
+
+# A rebuilt server that does not come up gives way to the one before.
+test_failed_rebuild_goes_back() (
+    load
+    print_header() { :; }
+    press_enter() { :; }
+    detect_installation() { INSTALL_STATUS=complete; }
+    detect_architecture() { :; }
+    graceful_stop_services() { :; }
+    journalctl() { :; }
+    systemctl() { :; }
+    room_for_binary() { :; }
+    put_binary_back() { mv "$1" "$RUSTDESK_PATH/neodesk-server"; }
+    install_staged_binary() { mv "$RUSTDESK_PATH/neodesk-server" "$RUSTDESK_PATH/neodesk-server$1"; cp "$STAGED_SERVER_BINARY" "$RUSTDESK_PATH/neodesk-server"; }
+    start_services_with_verification() { [ "$(cat "$RUSTDESK_PATH/neodesk-server")" = before ]; }
+    GO_SERVER_SOURCE="$TEST_DIR/source"
+    mkdir "$GO_SERVER_SOURCE"
+    compile_go_server() { echo broken > "$GO_SERVER_SOURCE/neodesk-server"; }
+    echo before > "$RUSTDESK_PATH/neodesk-server"
+    do_rebuild_go_server > "$TEST_DIR/out" 2>&1
+    [ "$(cat "$RUSTDESK_PATH/neodesk-server")" = before ] || fail "the broken server stays: $(cat "$TEST_DIR/out")"
+    grep -q 'Rollback successful' "$TEST_DIR/out" || fail "the way back is not reported: $(cat "$TEST_DIR/out")"
+    rm -rf "$TEST_DIR"
+)
+
+# A repair step that fails leaves the next ones and the menu running; a
+# mistyped update channel changes nothing.
+test_menu_goes_on_after_a_failure() (
+    load
+    print_header() { :; }
+    print_status() { :; }
+    press_enter() { :; }
+    detect_installation() { INSTALL_STATUS=complete; }
+    check_le_folder() { :; }
+    check_management_capabilities() { :; }
+    preserve_database_config() { :; }
+    local step
+    for step in binaries services permissions https_tls; do eval "repair_$step() { echo $step >> '$TEST_DIR/steps'; }"; done
+    repair_database() { echo database >> "$TEST_DIR/steps"; return 1; }
+    menu_choose() { MENU_CHOICE=6; }
+    do_repair > "$TEST_DIR/out" 2>&1
+    [ "$(tr '\n' ' ' < "$TEST_DIR/steps")" = "binaries database services permissions https_tls " ] || fail "the full repair ran $(tr '\n' ' ' < "$TEST_DIR/steps")"
+    grep -q 'steps failed: database\.' "$TEST_DIR/out" || fail "the failed step is not named: $(cat "$TEST_DIR/out")"
+    menu_choose() { MENU_CHOICE=2; }
+    do_repair > /dev/null 2>&1
+
+    for step in devel ""; do
+        echo UPDATE_GITHUB_BRANCH=dev > "$CONSOLE_PATH/.env"
+        menu_choose() { MENU_CHOICE="$step"; }
+        switch_update_channel > /dev/null 2>&1
+        grep -qx UPDATE_GITHUB_BRANCH=dev "$CONSOLE_PATH/.env" || fail "the answer '$step' switched the update channel"
+    done
+    rm -rf "$TEST_DIR"
+)
+
+# With other signal and relay ports in .env the checks look at those.
+test_checks_take_the_given_ports() (
+    load
+    printf 'SIGNAL_PORT=22116\nRELAY_PORT=22117\nHTTPS_ENABLED=false\n' > "$CONSOLE_PATH/.env"
+    printf '[Service]\nEnvironment=NEODESK_SUPERVISOR=systemd\n' > "$SERVER_UNIT"
+    systemctl() { :; }
+    journalctl() { :; }
+    curl() { return 7; }
+    ss() { printf 'LISTEN 0 1 *:22116 *:*\nLISTEN 0 1 *:22117 *:*\n'; }
+    verify_service_health() { [ "$2" = 22116 ]; }
+    run_protocol_tests > "$TEST_DIR/out" 2>&1 || true
+    grep -q 'listening on signal port :22116' "$TEST_DIR/out" && grep -q 'Listener present on TCP :22117' "$TEST_DIR/out" \
+        && grep -q 'go_signal=22116 go_relay=22117' "$TEST_DIR/out" || fail "the protocol tests look at other ports: $(cat "$TEST_DIR/out")"
+    rm -rf "$TEST_DIR"
+)
+
+# Enterprise TLS makes a self-signed certificate, which RustDesk clients
+# refuse, so the client API port stays on HTTP.
+test_enterprise_tls_keeps_the_client_api_on_http() (
+    load
+    print_header() { :; }
+    press_enter() { :; }
+    menu_choose() { MENU_CHOICE=5; }
+    get_public_ip() { echo 203.0.113.7; }
+    ip() { :; }
+    openssl() { :; }
+    run_as_service_user() { "$@"; }
+    deploy_ssl_material_to_rustdesk_dir() { :; }
+    sync_go_server_signal_relay_tls() { :; }
+    maybe_offer_standard_https_port() { :; }
+    confirm() { return 1; }
+    : > "$CONSOLE_PATH/.env"
+    do_configure_ssl > "$TEST_DIR/out" 2>&1 <<< "" || fail "Enterprise TLS failed: $(cat "$TEST_DIR/out")"
+    grep -qx 'RUSTDESK_API_TLS=false' "$CONSOLE_PATH/.env" || fail "the client API port takes the self-signed certificate: $(cat "$CONSOLE_PATH/.env")"
+    rm -rf "$TEST_DIR"
+)
+
+# An option without its value is named, and --from finds the 32-bit ARM file.
+test_options_without_a_value() (
+    load
+    local option out
+    for option in --relay-servers --relay --pg-uri; do
+        out=$(bash -c 'installer="$1"; set -- "$2"; source "$installer"' _ "$SCRIPT_ROOT/install/neodesk.sh" "$option" 2>&1) && fail "$option without a value is taken"
+        case "$out" in *"ERROR: $option needs"*) ;; *) fail "$option without a value says: $out" ;; esac
+    done
+    FROM_DIR="$TEST_DIR/files" ARCH=armv7l
+    mkdir "$FROM_DIR"
+    printf '#!/bin/sh\n# upgrade-env --from FILE\necho neodesk-server 4.3.4\n' > "$FROM_DIR/neodesk-server-linux-armv7"
+    (cd "$FROM_DIR" && sha256sum neodesk-server-linux-armv7 > neodesk-server-linux-armv7.sha256)
+    out=$(obtain_server_binary 2>&1) || fail "--from on 32-bit ARM: $out"
     rm -rf "$TEST_DIR"
 )
 
@@ -3674,6 +3963,17 @@ test_no_upgrade_from_the_node_console
 test_failed_update_puts_the_previous_binary_back
 test_update_on_a_small_disk
 test_kill_stale_processes
+test_given_folders_are_used
+test_a_folder_with_other_files_is_refused
+test_cancel_in_a_menu_goes_back
+test_refused_iptables_rules_do_not_end_the_install
+test_module_check_asks_the_given_proxy
+test_stopped_download_restores_ipv6
+test_failed_rebuild_goes_back
+test_menu_goes_on_after_a_failure
+test_checks_take_the_given_ports
+test_enterprise_tls_keeps_the_client_api_on_http
+test_options_without_a_value
 test_fresh_env_admin_password
 test_database_url_only
 test_update_channel_in_env

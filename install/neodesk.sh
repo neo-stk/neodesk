@@ -328,14 +328,23 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         --relay-servers|--relay)
+            if [ $# -lt 2 ]; then
+                echo "ERROR: $1 needs the address clients reach this server at"
+                exit 1
+            fi
             RELAY_SERVERS="$2"
             shift 2
             ;;
         --protocol)
             echo "NOTE: --protocol does nothing; switch HTTP and HTTPS with sudo neodesk-setup, Toggle HTTP/HTTPS"
-            shift 2
+            shift
+            [ $# -eq 0 ] || shift
             ;;
         --pg-uri)
+            if [ $# -lt 2 ]; then
+                echo "ERROR: --pg-uri needs the address of a PostgreSQL database (postgres://user:password@host:5432/database)"
+                exit 1
+            fi
             POSTGRESQL_URI="$2"
             USE_POSTGRESQL=true
             shift 2
@@ -1311,7 +1320,7 @@ tui_select() {
         printf '%b' "$buf"
 
         # Read a single keypress (with escape-sequence handling)
-        IFS= read -rsn1 key 2>/dev/null
+        IFS= read -rsn1 key 2>/dev/null || key=q
         if [[ "$key" == $'\033' ]]; then
             read -rsn2 -t 0.05 rest 2>/dev/null
             key+="$rest"
@@ -1356,8 +1365,8 @@ ui_panel_header() {
 # Caller must pre-populate two parallel arrays:
 #   _menu_items=( "Label\tDescription" ... )   # what the user sees
 #   _menu_returns=( "1" "2" ... "0" )          # value returned for each entry
-# The chosen value is stored in MENU_CHOICE. On cancel (q/Esc) the LAST entry's
-# value is returned (by convention the final item is "Back"/"Exit").
+# The chosen value is stored in MENU_CHOICE. On cancel (q/Esc) that is 0, the
+# value of the last entry, "Back"; a menu without one returns 1.
 # Uses the arrow-key TUI when available, otherwise a styled numeric menu.
 MENU_CHOICE=""
 menu_choose() {
@@ -1367,12 +1376,12 @@ menu_choose() {
     [ "$last_idx" -lt 0 ] && last_idx=0
 
     if tui_available; then
-        tui_select "$title" "$subtitle" "${_menu_items[@]}"
-        local rc=$?
-        if [ "$rc" -eq 0 ] && [ -n "$TUI_RESULT" ]; then
+        if tui_select "$title" "$subtitle" "${_menu_items[@]}" && [ -n "$TUI_RESULT" ]; then
             MENU_CHOICE="${_menu_returns[$TUI_RESULT]}"
+        elif [ "${_menu_returns[$last_idx]}" = 0 ]; then
+            MENU_CHOICE=0
         else
-            MENU_CHOICE="${_menu_returns[$last_idx]}"
+            return 1
         fi
         return 0
     fi
@@ -1683,10 +1692,17 @@ port_listener_pids() {
     ss -ltnpH "sport = :$1" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u
 }
 
+# is_relay_node PID: a relay node of this machine, which is a neodesk-server
+# of its own that a server install leaves running.
+is_relay_node() {
+    [[ "$(tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null)" == "$NODE_INSTALL_DIR/"* ]]
+}
+
 # is_neodesk_process PID: the server, the old Rust servers, or the old
 # Node.js console of this install.
 is_neodesk_process() {
     local comm args
+    ! is_relay_node "$1" || return 1
     comm=$(cat "/proc/$1/comm" 2>/dev/null) || return 1
     args=$(tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null)
     case "$comm" in
@@ -1723,6 +1739,15 @@ kill_processes_holding_ports() {
     return 0
 }
 
+# stale_pids PATTERN: the processes whose command line matches PATTERN,
+# without a relay node
+stale_pids() {
+    local pid
+    for pid in $(pgrep -f "$1" 2>/dev/null || true); do
+        is_relay_node "$pid" || echo "$pid"
+    done
+}
+
 kill_stale_processes() {
     local process_name="$1"
     # The program itself, as the first word of the command line: a process
@@ -1732,7 +1757,7 @@ kill_stale_processes() {
 
     # Find and kill any remaining processes
     local pids
-    pids=$(pgrep -f "$pattern" 2>/dev/null || true)
+    pids=$(stale_pids "$pattern")
 
     if [ -n "$pids" ]; then
         print_warning "Found stale $process_name processes: $pids"
@@ -1744,7 +1769,7 @@ kill_stale_processes() {
         sleep 2
 
         # Force kill if still running
-        pids=$(pgrep -f "$pattern" 2>/dev/null || true)
+        pids=$(stale_pids "$pattern")
         if [ -n "$pids" ]; then
             for pid in $pids; do
                 kill -9 "$pid" 2>/dev/null || true
@@ -2744,8 +2769,8 @@ EOF
 NeoDesk firewall notes — every port is described at https://neode.sk/docs/operations/ports
 
 WAN (clients reach these directly — cannot be HTTP-proxied):
-  - 21116/tcp + 21116/udp  Signal (registration, hole punching)
-  - 21117/tcp              Relay data
+  - $(signal_port)/tcp + $(signal_port)/udp  Signal (registration, hole punching)
+  - $(relay_port)/tcp              Relay data
 
 Client API (needed for branding, enrollment, short-code pairing):
   - Through the proxy: https://${panel_host}/client-api (the console's port carries it)
@@ -2762,9 +2787,9 @@ Localhost only (never expose):
 
 Example (ufw), recommended profile with a reverse proxy:
   sudo ufw allow 443/tcp
-  sudo ufw allow 21116/tcp
-  sudo ufw allow 21116/udp
-  sudo ufw allow 21117/tcp
+  sudo ufw allow $(signal_port)/tcp
+  sudo ufw allow $(signal_port)/udp
+  sudo ufw allow $(relay_port)/tcp
   # Keep 21114 off WAN when the proxy reaches it on loopback:
   sudo ufw deny 21114/tcp
 
@@ -2866,7 +2891,7 @@ do_configure_reverse_proxy() {
     else
         print_info "  TRUSTED_PROXIES: 127.0.0.1/32,::1/128 (same-host)"
     fi
-    print_info "  Signal/Relay:   TCP :21116 / :21117 (direct — not HTTP-proxied)"
+    print_info "  Signal/Relay:   TCP :$(signal_port) / :$(relay_port) (direct — not HTTP-proxied)"
     echo ""
     print_info "Copy proxy snippet from $RUSTDESK_PATH/reverse-proxy/ into Caddy/Nginx, then reload the proxy."
 }
@@ -2941,20 +2966,22 @@ prepare_console_after_update() {
 start_services_with_verification() {
     print_step "Starting neodesk-server with health verification..."
 
-    local has_errors=false
+    local has_errors=false signal relay
+    signal=$(signal_port)
+    relay=$(relay_port)
     if ! systemctl is-active --quiet "$SERVER_SERVICE" 2>/dev/null; then
-        if ! check_port_available "21116"; then
-            print_error "Port 21116 (ID server) is not available"
+        if ! check_port_available "$signal"; then
+            print_error "Port $signal (ID server) is not available"
             has_errors=true
         fi
-        if ! check_port_available "21117"; then
-            print_error "Port 21117 (relay) is not available"
+        if ! check_port_available "$relay"; then
+            print_error "Port $relay (relay) is not available"
             has_errors=true
         fi
     fi
     if [ "$has_errors" = true ]; then
         print_error "Cannot start neodesk-server - ports are in use"
-        print_info "Try: sudo lsof -i :21116 and sudo lsof -i :21117 to find conflicts"
+        print_info "Try: sudo lsof -i :$signal and sudo lsof -i :$relay to find conflicts"
         return 1
     fi
 
@@ -3223,20 +3250,66 @@ detect_os() {
     fi
 }
 
+# holds_console DIR: the console's settings or the old Node.js console are in
+# DIR. Other programs have a .env and a server.js too, so the file has to
+# carry a name that every version's installer has written, and the program the
+# name of ours.
+holds_console() {
+    grep -qsE '^(RUSTDESK_DIR|RUSTDESK_PATH|HBBS_API_URL)=' "$1/.env" \
+        || { [ -f "$1/server.js" ] && grep -qs '"name": *"betterdesk-console"' "$1/package.json"; }
+}
+
+# own_folder DIR: a folder NeoDesk can have for itself, one that isn't there
+# yet, is empty, or holds the server or the console already. An install hands
+# the files in its folders to the service account, and an uninstall removes
+# the folders with everything in them.
+own_folder() {
+    local f
+    [[ "$1" == /* ]] && [ "$(readlink -m -- "$1")" != / ] || return 1
+    [ -e "$1" ] || [ -L "$1" ] || return 0
+    [ -d "$1" ] || return 1
+    [ -n "$(ls -A -- "$1")" ] || return 0
+    for f in neodesk-server hbbs hbbs-v8-api db_v2.sqlite3; do
+        [ ! -f "$1/$f" ] || return 0
+    done
+    holds_console "$1"
+}
+
+# say_no_own_folder WHAT DIR: why DIR is refused, and what to give
+say_no_own_folder() {
+    if [[ "$2" != /* ]]; then
+        print_error "$1 ($2) can't be used: give the whole path, starting with /"
+        return
+    fi
+    print_error "$1 ($2) can't be used: NeoDesk needs a folder of its own, and this one holds other files or is no folder."
+    print_info "An install changes who owns the files in it, and an uninstall removes it. Give a new or empty folder, such as ${2%/}/neodesk"
+}
+
 # Auto-detect RustDesk installation path
 auto_detect_paths() {
-    local found=false
-    
+    # Folders given (RUSTDESK_PATH, CONSOLE_PATH) that hold no install yet are
+    # the ones of a first install, unless this machine has an install already
+    local given_server="" given_console="" unit_folder installed=true
+
     # If RUSTDESK_PATH is already set (via env var), validate it
     if [ -n "$RUSTDESK_PATH" ]; then
         if [ -d "$RUSTDESK_PATH" ] && { [ -f "$RUSTDESK_PATH/neodesk-server" ] || [ -f "$RUSTDESK_PATH/hbbs" ] || [ -f "$RUSTDESK_PATH/hbbs-v8-api" ]; }; then
             print_info "Using the configured server folder: $RUSTDESK_PATH"
         else
-            print_warning "Configured RUSTDESK_PATH ($RUSTDESK_PATH) is invalid"
+            given_server="$RUSTDESK_PATH"
             RUSTDESK_PATH=""
         fi
     fi
     
+    # The server's unit names the folder the installer put it in
+    if [ -z "$RUSTDESK_PATH" ] && is_go_only_install; then
+        unit_folder=$(sed -n 's/^WorkingDirectory=//p' "$SERVER_UNIT" | head -n 1)
+        if [ -n "$unit_folder" ] && [ -f "$unit_folder/neodesk-server" ]; then
+            RUSTDESK_PATH="$unit_folder"
+            print_success "Detected the server folder: $RUSTDESK_PATH"
+        fi
+    fi
+
     # Auto-detect if not found
     if [ -z "$RUSTDESK_PATH" ]; then
         for path in "${COMMON_RUSTDESK_PATHS[@]}"; do
@@ -3248,20 +3321,28 @@ auto_detect_paths() {
         done
     fi
     
-    # If still not found, use default for new installations
+    # If still not found, use the folder given or the default for new installations
     if [ -z "$RUSTDESK_PATH" ]; then
-        RUSTDESK_PATH="/opt/neodesk"
-        print_info "No installation detected. Default path: $RUSTDESK_PATH"
+        if [ -n "$given_server" ] && ! own_folder "$given_server"; then
+            say_no_own_folder RUSTDESK_PATH "$given_server"
+            exit 1
+        fi
+        RUSTDESK_PATH="${given_server:-/opt/neodesk}"
+        installed=false
+        print_info "No installation detected. Server folder: $RUSTDESK_PATH"
+    elif [ -n "$given_server" ]; then
+        print_warning "RUSTDESK_PATH ($given_server) holds no server; the install in $RUSTDESK_PATH is used"
     fi
     
     # Auto-detect the console's folder (its .env and data) and type
     CONSOLE_TYPE="none"
 
     if [ -n "$CONSOLE_PATH" ]; then
-        if [ -d "$CONSOLE_PATH" ] && { [ -f "$CONSOLE_PATH/.env" ] || [ -f "$CONSOLE_PATH/server.js" ]; }; then
+        if holds_console "$CONSOLE_PATH" \
+            || { [ "$installed" = true ] && { [ -f "$CONSOLE_PATH/.env" ] || [ -f "$CONSOLE_PATH/server.js" ]; }; }; then
             print_info "Using configured console path: $CONSOLE_PATH"
         else
-            print_warning "Configured CONSOLE_PATH ($CONSOLE_PATH) is invalid"
+            given_console="$CONSOLE_PATH"
             CONSOLE_PATH=""
         fi
     fi
@@ -3302,9 +3383,15 @@ auto_detect_paths() {
         CONSOLE_TYPE="nodejs"
     fi
     
-    # Default Console path if not found
+    # The folder given or the default if not found
     if [ -z "$CONSOLE_PATH" ]; then
-        CONSOLE_PATH="/opt/NeoDeskConsole"
+        if [ -n "$given_console" ] && ! own_folder "$given_console"; then
+            say_no_own_folder CONSOLE_PATH "$given_console"
+            exit 1
+        fi
+        CONSOLE_PATH="${given_console:-/opt/NeoDeskConsole}"
+    elif [ -n "$given_console" ]; then
+        print_warning "CONSOLE_PATH ($given_console) holds no console; the one in $CONSOLE_PATH is used"
     fi
     
     # Update DB_PATH based on detected RUSTDESK_PATH
@@ -3340,7 +3427,9 @@ configure_paths() {
             echo -n "Enter the server folder (e.g., /opt/neodesk): "
             read -r new_path
             if [ -n "$new_path" ]; then
-                if [ -d "$new_path" ]; then
+                if ! own_folder "$new_path"; then
+                    say_no_own_folder "The server folder" "$new_path"
+                elif [ -d "$new_path" ]; then
                     RUSTDESK_PATH="$new_path"
                     DB_PATH="$RUSTDESK_PATH/db_v2.sqlite3"
                     print_success "Server folder set to: $RUSTDESK_PATH"
@@ -3362,7 +3451,9 @@ configure_paths() {
             echo -n "Enter Console path (e.g., /opt/NeoDeskConsole): "
             read -r new_path
             if [ -n "$new_path" ]; then
-                if [ -d "$new_path" ]; then
+                if ! own_folder "$new_path"; then
+                    say_no_own_folder "The console's folder" "$new_path"
+                elif [ -d "$new_path" ]; then
                     CONSOLE_PATH="$new_path"
                     print_success "Console path set to: $CONSOLE_PATH"
                 else
@@ -3684,11 +3775,12 @@ _go_ipv4_force_begin() {
     GO_IPV4_SAVED_ALL=$(_go_sysctl_get net.ipv6.conf.all.disable_ipv6)
     GO_IPV4_SAVED_DEFAULT=$(_go_sysctl_get net.ipv6.conf.default.disable_ipv6)
 
+    GO_IPV4_APPLIED=1
     if sysctl -w net.ipv6.conf.all.disable_ipv6=1 >/dev/null 2>&1 \
         && sysctl -w net.ipv6.conf.default.disable_ipv6=1 >/dev/null 2>&1; then
-        GO_IPV4_APPLIED=1
         print_info "Temporarily disabled IPv6 for Go module download (broken IPv6 path detected)"
     else
+        _go_ipv4_force_end
         print_warning "Could not disable IPv6 via sysctl; Go may still hang on AAAA dials"
     fi
 }
@@ -3722,15 +3814,38 @@ _go_clear_stale_module_partials() {
     fi
 }
 
-# Fail fast when proxy.golang.org / sum.golang.org are unreachable.
+# _go_proxy_url: the first module proxy GOPROXY names, nothing when it names
+# none (direct, off or a folder).
+_go_proxy_url() {
+    local entry
+    for entry in $(printf '%s' "${GOPROXY:-https://proxy.golang.org}" | tr ',|' '  '); do
+        case "$entry" in
+            http://*|https://*) printf '%s\n' "${entry%/}"; return 0 ;;
+        esac
+    done
+}
+
+# Fail fast when the module proxy (the first one in GOPROXY) or
+# sum.golang.org are unreachable. With a proxy other than proxy.golang.org or
+# GOSUMDB=off, sum.golang.org is not asked: the proxy can pass the sums on.
 # Prefer IPv4 probes; set GO_FORCE_IPV4=1 when IPv6 is broken but IPv4 works.
 _go_module_network_preflight() {
     local limit="${GO_MODULE_PREFLIGHT_TIMEOUT}"
     local probe_status=0
     local ipv4_ok=0
     local ipv6_ok=0
+    local proxy host ask_sums=true
 
     GO_FORCE_IPV4=0
+    proxy=$(_go_proxy_url)
+    if [ -z "$proxy" ]; then
+        print_info "GOPROXY names no module proxy; skipping the network check"
+        return 0
+    fi
+    # Without a sign-in the address may carry
+    host="${proxy#*://}"
+    host="${host##*@}"
+    if [ "$proxy" != https://proxy.golang.org ] || [ "${GOSUMDB:-}" = off ]; then ask_sums=false; fi
     print_info "Checking HTTPS reachability of Go module endpoints (${limit}s)..."
 
     if ! command -v curl &> /dev/null && ! command -v wget &> /dev/null; then
@@ -3739,19 +3854,19 @@ _go_module_network_preflight() {
     fi
 
     if command -v curl &> /dev/null; then
-        if _go_probe_https "https://proxy.golang.org/" "$limit" "-4"; then
+        if _go_probe_https "$proxy/" "$limit" "-4"; then
             ipv4_ok=1
-            print_success "Reachable via IPv4: proxy.golang.org"
+            print_success "Reachable via IPv4: $host"
         else
-            print_error "Cannot reach https://proxy.golang.org/ via IPv4 within ${limit}s"
+            print_error "Cannot reach $host via IPv4 within ${limit}s"
         fi
 
         # Short IPv6 probe — failure here is common on GCP and is not fatal if IPv4 works.
-        if _go_probe_https "https://proxy.golang.org/" 5 "-6"; then
+        if _go_probe_https "$proxy/" 5 "-6"; then
             ipv6_ok=1
-            print_success "Reachable via IPv6: proxy.golang.org"
+            print_success "Reachable via IPv6: $host"
         else
-            print_warning "IPv6 path to proxy.golang.org failed (will prefer IPv4 for Go if IPv4 works)"
+            print_warning "IPv6 path to $host failed (will prefer IPv4 for Go if IPv4 works)"
         fi
 
         if [ "$ipv4_ok" -eq 1 ] && [ "$ipv6_ok" -eq 0 ]; then
@@ -3761,14 +3876,16 @@ _go_module_network_preflight() {
 
         if [ "$ipv4_ok" -ne 1 ]; then
             # Last resort: dual-stack (some hosts lack curl -4).
-            if _go_probe_https "https://proxy.golang.org/" "$limit"; then
-                print_success "Reachable (dual-stack): proxy.golang.org"
+            if _go_probe_https "$proxy/" "$limit"; then
+                print_success "Reachable (dual-stack): $host"
             else
                 probe_status=1
             fi
         fi
 
-        if ! _go_probe_https "https://sum.golang.org/" "$limit" "-4" \
+        if [ "$ask_sums" = false ]; then
+            :
+        elif ! _go_probe_https "https://sum.golang.org/" "$limit" "-4" \
             && ! _go_probe_https "https://sum.golang.org/" "$limit"; then
             print_error "Cannot reach https://sum.golang.org/ within ${limit}s"
             probe_status=1
@@ -3780,7 +3897,7 @@ _go_module_network_preflight() {
         if [ "$probe_status" -eq 0 ]; then
             print_info "Probing Go module proxy GET (sample @v/list)..."
             if ! curl -4 -sS -o /dev/null --connect-timeout "$limit" --max-time 30 \
-                "https://proxy.golang.org/github.com/google/uuid/@v/list"; then
+                "$proxy/github.com/google/uuid/@v/list"; then
                 print_error "Go module proxy GET probe failed within 30s"
                 print_error "HEAD may work while module downloads hang — check firewall/DPI/IPv6"
                 probe_status=1
@@ -3789,13 +3906,15 @@ _go_module_network_preflight() {
             fi
         fi
     else
-        if ! _go_probe_https "https://proxy.golang.org/" "$limit"; then
-            print_error "Cannot reach https://proxy.golang.org/ within ${limit}s"
+        if ! _go_probe_https "$proxy/" "$limit"; then
+            print_error "Cannot reach $host within ${limit}s"
             probe_status=1
         else
-            print_success "Reachable: proxy.golang.org"
+            print_success "Reachable: $host"
         fi
-        if ! _go_probe_https "https://sum.golang.org/" "$limit"; then
+        if [ "$ask_sums" = false ]; then
+            :
+        elif ! _go_probe_https "https://sum.golang.org/" "$limit"; then
             print_error "Cannot reach https://sum.golang.org/ within ${limit}s"
             probe_status=1
         else
@@ -3926,6 +4045,9 @@ _run_go_mod_download_bounded() {
     local elapsed=0
     local heartbeat_pid=""
 
+    # Stopped with Ctrl+C, the download ends and IPv6 comes back
+    # shellcheck disable=SC2064,SC2086
+    trap 'trap - INT TERM HUP; kill $heartbeat_pid $download_pid 2>/dev/null; _go_ipv4_force_end; exit 130' INT TERM HUP
     _go_ipv4_force_begin
     _go_clear_stale_module_partials
 
@@ -3986,6 +4108,7 @@ _run_go_mod_download_bounded() {
     fi
 
     _go_ipv4_force_end
+    trap - INT TERM HUP
     return "$status"
 }
 
@@ -4291,7 +4414,7 @@ setup_postgresql_database() {
     fi
 
     # Build connection URI
-    POSTGRESQL_URI="postgres://$POSTGRESQL_USER:$POSTGRESQL_PASS@$POSTGRESQL_HOST:$POSTGRESQL_PORT/$POSTGRESQL_DB?sslmode=disable"
+    POSTGRESQL_URI="postgres://$(url_encode "$POSTGRESQL_USER"):$(url_encode "$POSTGRESQL_PASS")@$POSTGRESQL_HOST:$POSTGRESQL_PORT/$POSTGRESQL_DB?sslmode=disable"
     
     # Test connection
     print_step "Testing PostgreSQL connection..."
@@ -4349,7 +4472,8 @@ choose_database_type() {
         $'PostgreSQL (production)\tPooled SQL DB, multi-server / >100 devices / HA'
     )
     local _menu_returns=( 1 2 )
-    menu_choose "Select Database Type" "SQLite is recommended for most installs"
+    menu_choose "Select Database Type" "SQLite is recommended for most installs" \
+        || { print_info "Nothing was installed."; return 1; }
     local db_choice="${MENU_CHOICE:-1}"
     
     case $db_choice in
@@ -4362,7 +4486,7 @@ choose_database_type() {
                 $'An existing database\tOn this or another machine, given as a connection URI'
             )
             local _menu_returns=( 1 2 )
-            menu_choose "PostgreSQL" "Where the database is"
+            menu_choose "PostgreSQL" "Where the database is" || { choose_database_type; return; }
             if [ "${MENU_CHOICE:-1}" = 2 ]; then
                 local pg_uri=""
                 while [ -z "$pg_uri" ]; do
@@ -5071,6 +5195,7 @@ obtain_server_binary() {
         case "$arch_name" in
             x86_64|amd64) arch_name="amd64" ;;
             aarch64|arm64) arch_name="arm64" ;;
+            armv7l|armhf) arch_name="armv7" ;;
         esac
         for f in "$FROM_DIR"/neodesk-server-*-linux-"$arch_name" "$FROM_DIR"/neodesk-server-linux-"$arch_name"; do
             if [ -f "$f" ]; then
@@ -6934,7 +7059,7 @@ switch_update_channel() {
     )
     local _menu_returns=( main dev 0 )
     menu_choose "Update Channel" "Stable is recommended for production servers"
-    case "${MENU_CHOICE:-main}" in
+    case "${MENU_CHOICE:-0}" in
         0) return ;;
         main)
             write_update_github_branch_to_env "main"
@@ -6944,7 +7069,9 @@ switch_update_channel() {
             write_update_github_branch_to_env "dev"
             ;;
         *)
-            write_update_github_branch_to_env "main"
+            print_warning "Invalid option; the update channel stays $UPDATE_GITHUB_BRANCH"
+            press_enter
+            return
             ;;
     esac
     print_info "The next update (Settings > Backups & updates > Updates in the console, or Update here) installs the channel's release."
@@ -7166,7 +7293,7 @@ do_repair() {
     echo ""
     
     detect_installation
-    prepare_service_account || { press_enter; return 1; }
+    prepare_service_account || { press_enter; return; }
     check_le_folder
     check_management_capabilities || print_warning "Repair will report permission blockers before changing protected files"
     
@@ -7198,19 +7325,23 @@ do_repair() {
         fi
     fi
 
+    # A step that fails has said why; the next ones and the menu go on
+    local step failed=""
     case $repair_choice in
-        1) repair_binaries ;;
-        2) repair_database ;;
-        3) repair_services ;;
-        4) repair_permissions ;;
-        5) repair_https_tls ;;
+        1) repair_binaries || true ;;
+        2) repair_database || true ;;
+        3) repair_services || true ;;
+        4) repair_permissions || true ;;
+        5) repair_https_tls || true ;;
         6) 
-            repair_binaries
-            repair_database
-            repair_services
-            repair_permissions
-            repair_https_tls
-            print_success "Full repair completed!"
+            for step in binaries database services permissions https_tls; do
+                "repair_$step" || failed="${failed:+$failed, }${step/https_tls/HTTPS / TLS}"
+            done
+            if [ -z "$failed" ]; then
+                print_success "Full repair completed!"
+            else
+                print_error "These repair steps failed: $failed. The reasons are above."
+            fi
             ;;
         0) return ;;
     esac
@@ -7420,7 +7551,10 @@ do_validate() {
     if [ "$(env_database_type "$CONSOLE_PATH/.env")" = "postgres" ]; then
         local pg_uri
         pg_uri=$(env_database_url "$CONSOLE_PATH/.env")
-        if [ -n "$pg_uri" ] && PGCONNECT_TIMEOUT=3 with_postgres "$pg_uri" psql {} -c "SELECT 1" &>/dev/null 2>&1; then
+        if [ -n "$pg_uri" ] && ! command -v psql >/dev/null 2>&1; then
+            echo -e "${YELLOW}! PostgreSQL, not checked (psql is not installed here)${NC}"
+            warnings=$((warnings + 1))
+        elif [ -n "$pg_uri" ] && PGCONNECT_TIMEOUT=3 with_postgres "$pg_uri" psql {} -c "SELECT 1" &>/dev/null 2>&1; then
             echo -e "${GREEN}✓ PostgreSQL${NC}"
             # Check tables in PostgreSQL
             echo -n "    - Table peers: "
@@ -7446,9 +7580,9 @@ do_validate() {
         
         # Check tables (Go uses 'peers', legacy uses 'peer')
         echo -n "    - Table peers: "
-        if run_as_service_user sqlite3 "$DB_PATH" "SELECT 1 FROM peers LIMIT 1" 2>/dev/null; then
+        if run_as_service_user sqlite3 "$DB_PATH" "SELECT 1 FROM peers LIMIT 1" &>/dev/null; then
             echo -e "${GREEN}✓${NC}"
-        elif run_as_service_user sqlite3 "$DB_PATH" "SELECT 1 FROM peer LIMIT 1" 2>/dev/null; then
+        elif run_as_service_user sqlite3 "$DB_PATH" "SELECT 1 FROM peer LIMIT 1" &>/dev/null; then
             echo -e "${YELLOW}! Legacy schema (peer)${NC}"
             warnings=$((warnings + 1))
         else
@@ -7457,7 +7591,7 @@ do_validate() {
         fi
         
         echo -n "    - Table users: "
-        if run_as_service_user sqlite3 "$DB_PATH" "SELECT 1 FROM users LIMIT 1" 2>/dev/null; then
+        if run_as_service_user sqlite3 "$DB_PATH" "SELECT 1 FROM users LIMIT 1" &>/dev/null; then
             echo -e "${GREEN}✓${NC}"
         else
             echo -e "${YELLOW}! Empty or not found (will be created on first start)${NC}"
@@ -7549,7 +7683,7 @@ do_validate() {
     echo -e "${WHITE}Checking ports...${NC}"
     echo ""
 
-    for port in "${GO_API_PORT:-21114}" "${CLIENT_API_PORT:-21121}" 21115 21116 21117 "$(resolve_panel_http_port)"; do
+    for port in "${GO_API_PORT:-21114}" "${CLIENT_API_PORT:-21121}" "$(($(signal_port) - 1))" "$(signal_port)" "$(relay_port)" "$(resolve_panel_http_port)"; do
         echo -n "  Port $port: "
         if ss -tlnp 2>/dev/null | grep -q ":$port " || netstat -tlnp 2>/dev/null | grep -q ":$port "; then
             local pname=$(ss -tlnp 2>/dev/null | grep ":$port " | grep -oP 'users:\(\("\K[^"]+' 2>/dev/null | head -1)
@@ -7994,7 +8128,7 @@ do_install_build_toolchain() {
         print_error "Toolchain installer not found: $toolchain_script"
         print_info "Pull the latest repository and try again."
         press_enter
-        return 1
+        return
     fi
 
     if [ "$AUTO_MODE" != true ]; then
@@ -8007,10 +8141,9 @@ do_install_build_toolchain() {
         fi
     fi
 
+    local rc=0
     BUILD_USER="${SUDO_USER:-${BUILD_USER:-neodesk}}" \
-        bash "$toolchain_script"
-
-    local rc=$?
+        bash "$toolchain_script" || rc=$?
     if [ $rc -eq 0 ]; then
         print_success "Build toolchain installed."
         print_info "Restart the server to pick up the new PATH:"
@@ -8019,7 +8152,6 @@ do_install_build_toolchain() {
         print_error "Toolchain installer exited with code $rc"
     fi
     press_enter
-    return $rc
 }
 
 do_build() {
@@ -8108,9 +8240,7 @@ do_rebuild_go_server() {
 
     # Step 5: Start services and verify
     print_step "[5/5] Starting services..."
-    start_services_with_verification
-
-    if systemctl is-active --quiet neodesk-server 2>/dev/null; then
+    if start_services_with_verification; then
         echo ""
         print_success "Go server rebuilt and deployed successfully!"
         echo ""
@@ -8121,10 +8251,9 @@ do_rebuild_go_server() {
         echo ""
         echo -e "${YELLOW}Rolling back to previous binary...${NC}"
         if [ -f "${installed_binary}.backup.${ts}" ]; then
-            put_binary_back "${installed_binary}.backup.${ts}"
-            systemctl start neodesk-server 2>/dev/null || true
-            sleep 2
-            if systemctl is-active --quiet neodesk-server 2>/dev/null; then
+            systemctl stop neodesk-server 2>/dev/null || true
+            put_binary_back "${installed_binary}.backup.${ts}" || true
+            if start_services_with_verification; then
                 print_success "Rollback successful — previous binary restored"
             else
                 print_error "Rollback also failed. Check: journalctl -u neodesk-server -n 50"
@@ -8231,6 +8360,7 @@ iptables_is_the_firewall() {
 # machine needs.
 configure_firewall_rules() {
     local entries entry created=0
+    local -a refused=()
     mapfile -t entries < <(firewall_ports)
     if ufw_active; then
         print_info "Opening the NeoDesk ports in ufw..."
@@ -8246,9 +8376,12 @@ configure_firewall_rules() {
     elif iptables_is_the_firewall; then
         print_info "Opening the NeoDesk ports with iptables..."
         for entry in "${entries[@]}"; do
-            iptables -C INPUT -p "${entry#*/}" --dport "${entry%/*}" -j ACCEPT 2>/dev/null \
-                || iptables -A INPUT -p "${entry#*/}" --dport "${entry%/*}" -j ACCEPT 2>/dev/null
-            created=$((created + 1))
+            if iptables -C INPUT -p "${entry#*/}" --dport "${entry%/*}" -j ACCEPT 2>/dev/null \
+                || iptables -A INPUT -p "${entry#*/}" --dport "${entry%/*}" -j ACCEPT 2>/dev/null; then
+                created=$((created + 1))
+            else
+                refused+=("$entry")
+            fi
         done
         if command -v iptables-save &>/dev/null; then
             iptables-save > /etc/iptables/rules.v4 2>/dev/null || \
@@ -8257,7 +8390,11 @@ configure_firewall_rules() {
     else
         print_info "No firewall is active on this machine"
     fi
-    [ "$created" -gt 0 ] && print_success "Open: ${entries[*]}"
+    if [ "${#refused[@]}" -gt 0 ]; then
+        print_warning "iptables refused the rules for ${refused[*]} (a container needs NET_ADMIN for them). Open these ports yourself if a firewall blocks them."
+    elif [ "$created" -gt 0 ]; then
+        print_success "Open: ${entries[*]}"
+    fi
     print_info "A firewall outside this machine (your cloud provider's) needs the same ports: ${entries[*]}"
     return 0
 }
@@ -8591,7 +8728,7 @@ do_diagnostics() {
             print_info "Testing external port accessibility..."
             echo ""
             
-            for port in 21115 21116 21117; do
+            for port in $(firewall_ports | sed -n 's#/tcp$##p'); do
                 printf "  Port %s: " "$port"
                 if timeout 3 bash -c "echo >/dev/tcp/$server_ip/$port" 2>/dev/null; then
                     echo -e "${GREEN}REACHABLE${NC}"
@@ -8755,12 +8892,14 @@ do_configure_ssl() {
         $'Disable SSL\tRevert the console to plain HTTP'
         $'Enterprise TLS\tPanel + signal + relay TLS (API stays HTTP)'
         $'External reverse proxy\tTLS at Caddy/Nginx — console HTTP on localhost'
+        $'Back\tReturn without changes'
     )
-    local _menu_returns=( 1 2 3 4 5 6 )
+    local _menu_returns=( 1 2 3 4 5 6 0 )
     menu_choose "SSL Certificate Configuration" "HTTPS for the console, or TLS at an external reverse proxy"
     local ssl_choice="$MENU_CHOICE"
 
-    case "${ssl_choice:-1}" in
+    case "${ssl_choice:-0}" in
+        0) return ;;
         1)
             echo ""
             read -p "Enter your domain name (e.g., neodesk.example.com): " domain
@@ -8934,7 +9073,7 @@ do_configure_ssl() {
                 return
             fi
 
-            apply_console_protocol_mode https "$ssl_dir/neodesk.crt" "$ssl_dir/neodesk.key" true true
+            apply_console_protocol_mode https "$ssl_dir/neodesk.crt" "$ssl_dir/neodesk.key" false true
             ssl_tls_active="yes"
 
             print_success "Enterprise TLS configured successfully!"
@@ -8944,8 +9083,8 @@ do_configure_ssl() {
             [ -n "$lan_ip" ] && [ "$lan_ip" != "$server_ip" ] && print_info "LAN IP: $lan_ip"
             echo ""
             print_info "  Console HTTPS: :$(resolve_panel_https_port)"
-            print_info "  Signal TLS:  :21116"
-            print_info "  Relay TLS:   :21117"
+            print_info "  Signal TLS:  :$(signal_port)"
+            print_info "  Relay TLS:   :$(relay_port)"
             print_info "  Go API HTTP: :${GO_API_PORT:-21114} (RustDesk client compatibility)"
             ;;
         6)
@@ -8971,7 +9110,7 @@ do_configure_ssl() {
         ensure_console_tls_material_readable 2>/dev/null || true
         systemctl restart neodesk-server 2>/dev/null || true
         print_success "NeoDesk services restarted"
-        verify_service_health "neodesk-server" "21116" 15 >/dev/null 2>&1 || true
+        verify_service_health "neodesk-server" "$(signal_port)" 15 >/dev/null 2>&1 || true
         verify_go_install 60 >/dev/null 2>&1 || true
         run_protocol_tests
     fi
@@ -8988,7 +9127,9 @@ do_configure_ssl() {
 run_protocol_tests() {
     local go_svc_file="$SERVER_UNIT"
     local ssl_dir="$RUSTDESK_PATH/ssl"
-    local pass=0 fail=0 warn=0
+    local pass=0 fail=0 warn=0 signal relay
+    signal=$(signal_port)
+    relay=$(relay_port)
 
     echo ""
     echo -e "${WHITE}${BOLD}═══ Post-configuration tests ═══${NC}"
@@ -9015,12 +9156,12 @@ run_protocol_tests() {
 
     # ── 1b. Wait for Go signal port (post-restart boot delay) ──
     if systemctl is-active --quiet neodesk-server 2>/dev/null; then
-        if verify_service_health "neodesk-server" "21116" 15 >/dev/null 2>&1; then
-            _test_ok "Go server listening on signal port :21116"
+        if verify_service_health "neodesk-server" "$signal" 15 >/dev/null 2>&1; then
+            _test_ok "Go server listening on signal port :$signal"
         elif journalctl -u neodesk-server --no-pager -n 40 2>/dev/null | grep -q "listen tcp :$(resolve_panel_http_port)"; then
             _test_fail "Go server tried signal on :$(resolve_panel_http_port) (conflicts with console redirect) — Repair → Repair HTTPS/TLS"
         else
-            _test_fail "Go server not listening on :21116 yet (journalctl -u neodesk-server)"
+            _test_fail "Go server not listening on :$signal yet (journalctl -u neodesk-server)"
         fi
     fi
 
@@ -9203,11 +9344,11 @@ run_protocol_tests() {
 
     # ── 5. Signal / Relay listeners ──
     local p
-    for p in 21116 21117; do
+    for p in "$signal" "$relay"; do
         if ss -tlnH 2>/dev/null | grep -q ":${p} "; then
             _test_ok "Listener present on TCP :${p}"
         else
-            _test_warn "No TCP listener detected on :${p} (UDP-only signal is normal for :21116)"
+            _test_warn "No TCP listener detected on :${p} (UDP-only signal is normal for :$signal)"
         fi
     done
 
@@ -9245,19 +9386,16 @@ run_protocol_tests() {
         fi
 
         if [ "$tls_active" = "yes" ]; then
-            if echo | timeout 5 openssl s_client -connect "127.0.0.1:21116" 2>/dev/null | grep -q 'BEGIN CERTIFICATE'; then
-                _test_ok "TLS handshake succeeded on signal :21116"
+            if echo | timeout 5 openssl s_client -connect "127.0.0.1:$signal" 2>/dev/null | grep -q 'BEGIN CERTIFICATE'; then
+                _test_ok "TLS handshake succeeded on signal :$signal"
             else
-                _test_warn "Could not complete TLS handshake on :21116 (dual-mode listener may still accept plain TCP)"
+                _test_warn "Could not complete TLS handshake on :$signal (dual-mode listener may still accept plain TCP)"
             fi
         fi
     fi
 
     echo ""
-    local go_signal_port relay_port
-    go_signal_port=$(grep -m1 '^Environment=SIGNAL_PORT=' "$go_svc_file" 2>/dev/null | cut -d= -f2- || echo "21116")
-    relay_port=$(grep -m1 '^Environment=RELAY_PORT=' "$go_svc_file" 2>/dev/null | cut -d= -f2- || echo "21117")
-    echo -e "  ${DIM}Effective config: HTTPS_ENABLED=${https_enabled} console=${panel_scheme}:${panel_port} redirect=${http_redirect} client_api_tls=${api_tls_mode} go_signal=${go_signal_port} go_relay=${relay_port}${NC}"
+    echo -e "  ${DIM}Effective config: HTTPS_ENABLED=${https_enabled} console=${panel_scheme}:${panel_port} redirect=${http_redirect} client_api_tls=${api_tls_mode} go_signal=${signal} go_relay=${relay}${NC}"
     echo ""
     echo -e "  ${GREEN}${pass} passed${NC}   ${YELLOW}${warn} warnings${NC}   ${RED}${fail} failed${NC}"
     if [ "$fail" -gt 0 ]; then
@@ -9326,8 +9464,8 @@ do_toggle_protocol() {
             print_success "Switched to HTTP mode"
             echo ""
             print_info "  Console:         HTTP :$(resolve_panel_http_port)"
-            print_info "  Signal:        TCP  :21116"
-            print_info "  Relay:         TCP  :21117"
+            print_info "  Signal:        TCP  :$(signal_port)"
+            print_info "  Relay:         TCP  :$(relay_port)"
             print_info "  Go API:        HTTP :${GO_API_PORT:-21114}"
             print_info "  Client API:    HTTP :${CLIENT_API_PORT:-21121}"
             echo ""
@@ -9496,8 +9634,8 @@ do_toggle_protocol() {
             echo ""
             print_info "  Console:         HTTPS :$(resolve_panel_https_port)"
             print_info "  Redirect:      HTTP :$(resolve_panel_http_port) → HTTPS :$(resolve_panel_https_port)"
-            print_info "  Signal:        TLS   :21116"
-            print_info "  Relay:         TLS   :21117"
+            print_info "  Signal:        TLS   :$(signal_port)"
+            print_info "  Relay:         TLS   :$(relay_port)"
             print_info "  Go API:        HTTP  :${GO_API_PORT:-21114} (RustDesk client + REST)"
             if [ "$api_tls" = "true" ]; then
                 print_info "  Client API:    HTTPS :${CLIENT_API_PORT:-21121}"
@@ -9519,7 +9657,7 @@ do_toggle_protocol() {
         repair_https_stuck_state yes
         ensure_console_tls_material_readable 2>/dev/null || true
         systemctl restart neodesk-server 2>/dev/null || true
-        verify_service_health "neodesk-server" "21116" 15 >/dev/null 2>&1 || true
+        verify_service_health "neodesk-server" "$(signal_port)" 15 >/dev/null 2>&1 || true
         verify_go_install 60 >/dev/null 2>&1 || true
         print_success "NeoDesk services restarted"
         run_protocol_tests
@@ -9822,9 +9960,7 @@ do_migrate_database() {
             migration_can_use r "$src_db" && migration_can_use w "$(dirname "$src_db")" || return
 
             print_step "Creating backup..."
-            "$migrate_bin" -mode backup -src "$src_db" 2>&1
-
-            if [ $? -eq 0 ]; then
+            if "$migrate_bin" -mode backup -src "$src_db" 2>&1; then
                 print_success "Backup created successfully!"
             else
                 print_error "Backup failed."
@@ -10086,6 +10222,7 @@ node_forward_ports() {
 # configure_firewall_rules does for a server
 open_node_forward_ports() {
     local entries entry created=0
+    local -a refused=()
     mapfile -t entries < <(node_forward_ports)
     if ufw_active; then
         for entry in "${entries[@]}"; do
@@ -10098,16 +10235,21 @@ open_node_forward_ports() {
         firewall-cmd --reload >/dev/null 2>&1 || true
     elif iptables_is_the_firewall; then
         for entry in "${entries[@]}"; do
-            iptables -C INPUT -p "${entry#*/}" --dport "${entry%/*}" -j ACCEPT 2>/dev/null \
-                || iptables -A INPUT -p "${entry#*/}" --dport "${entry%/*}" -j ACCEPT 2>/dev/null
-            created=$((created + 1))
+            if iptables -C INPUT -p "${entry#*/}" --dport "${entry%/*}" -j ACCEPT 2>/dev/null \
+                || iptables -A INPUT -p "${entry#*/}" --dport "${entry%/*}" -j ACCEPT 2>/dev/null; then
+                created=$((created + 1))
+            else
+                refused+=("$entry")
+            fi
         done
         if command -v iptables-save &>/dev/null; then
             iptables-save > /etc/iptables/rules.v4 2>/dev/null || \
             iptables-save > /etc/sysconfig/iptables 2>/dev/null || true
         fi
     fi
-    if [ "$created" -gt 0 ]; then
+    if [ "${#refused[@]}" -gt 0 ]; then
+        print_warning "iptables refused the rules for ${refused[*]} (a container needs NET_ADMIN for them). Open these ports yourself if a firewall blocks them."
+    elif [ "$created" -gt 0 ]; then
         print_success "Open for the site's devices: ${entries[*]}"
     else
         print_info "The site's devices reach the node on: ${entries[*]}"
