@@ -809,6 +809,7 @@ func (pg *PostgresDB) Migrate() error {
 		// peers: CDAP device type and linked peer (added in v2.5.0)
 		`ALTER TABLE peers ADD COLUMN IF NOT EXISTS device_type TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE peers ADD COLUMN IF NOT EXISTS linked_peer_id TEXT NOT NULL DEFAULT ''`,
+		`CREATE INDEX IF NOT EXISTS idx_peers_linked_peer ON peers(linked_peer_id) WHERE linked_peer_id != ''`,
 		// peers: display_name alias (added in v2.6.0)
 		`ALTER TABLE peers ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT ''`,
 		// users: server admin flag (RBAC Phase 52)
@@ -938,32 +939,6 @@ func (pg *PostgresDB) Migrate() error {
 	for _, ddl := range slices.Concat(columnMigrations, auditRecordIndexes, auditViewIndexes) {
 		if _, err := pg.pool.Exec(pg.ctx, ddl); err != nil {
 			return fmt.Errorf("db: PostgreSQL column migration failed: %w\nStatement: %s", err, ddl)
-		}
-	}
-
-	// Deferred indexes — must run AFTER column migrations so that columns
-	// like linked_peer_id exist on databases created before v2.5.0.
-	// We use PL/pgSQL DO blocks to safely check column existence first.
-	// NOTE: Must use current_schema() to avoid cross-schema false positives.
-	// Exception handler catches "column does not exist" if timing race occurs.
-	deferredIndexes := []string{
-		// linked_peer_id index — check column exists before creating
-		`DO $$
-		BEGIN
-			IF EXISTS (
-				SELECT 1 FROM information_schema.columns 
-				WHERE table_schema = current_schema() AND table_name = 'peers' AND column_name = 'linked_peer_id'
-			) THEN
-				CREATE INDEX IF NOT EXISTS idx_peers_linked_peer ON peers(linked_peer_id) WHERE linked_peer_id != '';
-			END IF;
-		EXCEPTION WHEN undefined_column THEN
-			-- Column doesn't exist yet, skip index creation silently
-			NULL;
-		END $$`,
-	}
-	for _, idx := range deferredIndexes {
-		if _, err := pg.pool.Exec(pg.ctx, idx); err != nil {
-			return fmt.Errorf("db: PostgreSQL deferred index failed: %w\nStatement: %s", err, idx)
 		}
 	}
 
