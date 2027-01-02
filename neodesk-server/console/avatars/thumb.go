@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/jpeg"
 	"image/png"
 
@@ -106,13 +107,7 @@ func shrink(src image.Image, side int) (*image.RGBA, bool) {
 // onWhite puts a picture with see-through pixels on white, for a JPEG.
 func onWhite(img *image.RGBA) *image.RGBA {
 	out := image.NewRGBA(img.Bounds())
-	for i := 0; i+3 < len(img.Pix); i += 4 {
-		a := uint32(img.Pix[i+3])
-		for c := 0; c < 3; c++ {
-			// premultiplied: the colour plus white behind what is see-through
-			out.Pix[i+c] = uint8(uint32(img.Pix[i+c]) + 255 - a)
-		}
-		out.Pix[i+3] = 255
-	}
+	draw.Draw(out, out.Bounds(), image.White, image.Point{}, draw.Src)
+	draw.Draw(out, out.Bounds(), img, img.Bounds().Min, draw.Over)
 	return out
 }
