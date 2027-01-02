@@ -36,9 +36,8 @@ type DeviceGroupACL struct {
 	AllowedUserGroups []string `json:"allowed_user_groups"` // user group GUIDs
 }
 
-// PanelGroupStore is the write side of panel device grouping. Implemented by
-// both database engines; kept separate from Database so the interface stays
-// readable.
+// PanelGroupStore is the write side of panel device grouping, a part of
+// Database.
 type PanelGroupStore interface {
 	// Membership: peer IDs in a device group.
 	ListDeviceGroupPeerIDs(groupGUID string) ([]string, error)
@@ -70,9 +69,3 @@ type PanelGroupStore interface {
 
 // ErrDeviceGroupNotFound is a write to a device group that does not exist.
 var ErrDeviceGroupNotFound = errors.New("device group not found")
-
-// Compile-time checks: both engines must satisfy the store.
-var (
-	_ PanelGroupStore = (*SQLiteDB)(nil)
-	_ PanelGroupStore = (*PostgresDB)(nil)
-)

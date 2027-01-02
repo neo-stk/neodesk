@@ -1112,6 +1112,9 @@ type Database interface {
 	// Custom roles (custom_roles, their permissions in role_permissions)
 	CustomRoleStore
 
+	// The write side of the console's device grouping.
+	PanelGroupStore
+
 	// Org-scoped device queries (RBAC Phase 52 — data scoping)
 	ListPeersForOrg(orgID string, includeDeleted bool) ([]*Peer, error)
 	ListPeersForOrgPaginated(orgID string, includeDeleted bool, limit, offset int) ([]*Peer, int, error)

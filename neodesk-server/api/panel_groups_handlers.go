@@ -40,27 +40,6 @@ import (
 	"github.com/neo-stk/neodesk/neodesk-server/db"
 )
 
-// panelGroupStore returns the write store for the active database.
-func (s *Server) panelGroupStore() (db.PanelGroupStore, error) {
-	store, ok := s.db.(db.PanelGroupStore)
-	if !ok {
-		return nil, fmt.Errorf("the selected database does not support the console's grouping")
-	}
-	return store, nil
-}
-
-// requirePanelGroupStore answers 503 (not 500) when the database cannot store
-// panel grouping, so the console can fall back to its own writer during a
-// staged rollout instead of showing a crash.
-func (s *Server) requirePanelGroupStore(w http.ResponseWriter) (db.PanelGroupStore, bool) {
-	store, err := s.panelGroupStore()
-	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": err.Error()})
-		return nil, false
-	}
-	return store, true
-}
-
 // panelGroupView is the JSON shape the console renders.
 type panelGroupView struct {
 	GUID       string `json:"guid"`
@@ -85,10 +64,6 @@ type panelGroupView struct {
 // the groups open to it and counts only the members it sees, as the
 // console lists them (L425).
 func (s *Server) handlePanelDeviceGroupsList(w http.ResponseWriter, r *http.Request) {
-	store, ok := s.requirePanelGroupStore(w)
-	if !ok {
-		return
-	}
 	groups, err := s.db.ListDeviceGroups()
 	if err != nil {
 		writeInternalError(w, err, "ListDeviceGroups")
@@ -107,7 +82,7 @@ func (s *Server) handlePanelDeviceGroupsList(w http.ResponseWriter, r *http.Requ
 	out := make([]panelGroupView, 0, len(groups))
 	var viewer *devicefields.Viewer
 	for _, g := range groups {
-		acl, err := store.GetDeviceGroupACL(g.GUID)
+		acl, err := s.db.GetDeviceGroupACL(g.GUID)
 		if err != nil {
 			writeInternalError(w, err, "GetDeviceGroupACL")
 			return
@@ -129,7 +104,7 @@ func (s *Server) handlePanelDeviceGroupsList(w http.ResponseWriter, r *http.Requ
 			view.TagFilter, view.FieldFilter, view.FieldFilterHidden = s.fieldFilterView(r, &viewer, g.TagFilter)
 			view.FilterLocked = view.FieldFilterHidden > 0
 		}
-		peers, err := store.ListDeviceGroupPeerIDs(g.GUID)
+		peers, err := s.db.ListDeviceGroupPeerIDs(g.GUID)
 		if err != nil {
 			writeInternalError(w, err, "ListDeviceGroupPeerIDs")
 			return
@@ -179,10 +154,6 @@ func accessList(list *[]string, csv *string) (names []string, sent bool) {
 
 // handlePanelDeviceGroupsSave creates or updates a group and its ACL.
 func (s *Server) handlePanelDeviceGroupsSave(w http.ResponseWriter, r *http.Request) {
-	store, ok := s.requirePanelGroupStore(w)
-	if !ok {
-		return
-	}
 	var body panelGroupBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
@@ -281,7 +252,7 @@ func (s *Server) handlePanelDeviceGroupsSave(w http.ResponseWriter, r *http.Requ
 		if body.TeamID == nil {
 			teamID = existing.TeamID
 		}
-		acl, err := store.GetDeviceGroupACL(body.GUID)
+		acl, err := s.db.GetDeviceGroupACL(body.GUID)
 		if err != nil {
 			writeInternalError(w, err, "GetDeviceGroupACL")
 			return
@@ -319,7 +290,7 @@ func (s *Server) handlePanelDeviceGroupsSave(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
-	if err := store.SetDeviceGroupACL(body.GUID, &db.DeviceGroupACL{
+	if err := s.db.SetDeviceGroupACL(body.GUID, &db.DeviceGroupACL{
 		AllowedUsers:      users,
 		AllowedUserGroups: groups,
 	}); err != nil {
@@ -328,7 +299,7 @@ func (s *Server) handlePanelDeviceGroupsSave(w http.ResponseWriter, r *http.Requ
 	}
 	// The answer lists what the ACL stored: only existing accounts and
 	// user groups
-	stored, err := store.GetDeviceGroupACL(body.GUID)
+	stored, err := s.db.GetDeviceGroupACL(body.GUID)
 	if err != nil {
 		writeInternalError(w, err, "GetDeviceGroupACL")
 		return
@@ -385,15 +356,11 @@ func (s *Server) handlePanelDeviceGroupsDelete(w http.ResponseWriter, r *http.Re
 }
 
 func (s *Server) handlePanelDeviceGroupPeersGet(w http.ResponseWriter, r *http.Request) {
-	store, ok := s.requirePanelGroupStore(w)
-	if !ok {
-		return
-	}
 	guid := strings.TrimSpace(r.PathValue("guid"))
 	if !s.panelGroupOpenTo(w, r, guid) {
 		return
 	}
-	peers, err := store.ListDeviceGroupPeerIDs(guid)
+	peers, err := s.db.ListDeviceGroupPeerIDs(guid)
 	if err != nil {
 		writeInternalError(w, err, "ListDeviceGroupPeerIDs")
 		return
@@ -408,10 +375,6 @@ func (s *Server) handlePanelDeviceGroupPeersGet(w http.ResponseWriter, r *http.R
 }
 
 func (s *Server) handlePanelDeviceGroupPeersPut(w http.ResponseWriter, r *http.Request) {
-	store, ok := s.requirePanelGroupStore(w)
-	if !ok {
-		return
-	}
 	guid := strings.TrimSpace(r.PathValue("guid"))
 	var body struct {
 		Peers []string `json:"peers"`
@@ -436,20 +399,20 @@ func (s *Server) handlePanelDeviceGroupPeersPut(w http.ResponseWriter, r *http.R
 			return
 		}
 	}
-	before, err := store.ListDeviceGroupPeerIDs(guid)
+	before, err := s.db.ListDeviceGroupPeerIDs(guid)
 	if err != nil {
 		writeInternalError(w, err, "ListDeviceGroupPeerIDs")
 		return
 	}
-	if err := store.SetDeviceGroupPeers(guid, body.Peers); err != nil {
+	if err := s.db.SetDeviceGroupPeers(guid, body.Peers); err != nil {
 		writeInternalError(w, err, "SetDeviceGroupPeers")
 		return
 	}
-	if err := s.leaveOtherGroups(r, store, guid, before, body.Peers); err != nil {
+	if err := s.leaveOtherGroups(r, guid, before, body.Peers); err != nil {
 		writeInternalError(w, err, "leave the other device groups")
 		return
 	}
-	peers, err := store.ListDeviceGroupPeerIDs(guid)
+	peers, err := s.db.ListDeviceGroupPeerIDs(guid)
 	if err != nil {
 		writeInternalError(w, err, "ListDeviceGroupPeerIDs")
 		return
@@ -462,7 +425,7 @@ func (s *Server) handlePanelDeviceGroupPeersPut(w http.ResponseWriter, r *http.R
 // peers that were not among before) out of the other manual groups open to the
 // caller: a device is in one manual group, as when it is dropped on another one
 // in the console. Its groups closed to the caller stay.
-func (s *Server) leaveOtherGroups(r *http.Request, store db.PanelGroupStore, guid string, before, peers []string) error {
+func (s *Server) leaveOtherGroups(r *http.Request, guid string, before, peers []string) error {
 	if s.panelStore == nil {
 		return nil
 	}
@@ -489,7 +452,7 @@ func (s *Server) leaveOtherGroups(r *http.Request, store db.PanelGroupStore, gui
 		if id = strings.TrimSpace(id); id == "" || slices.Contains(before, id) {
 			continue
 		}
-		if err := store.SetDeviceManualGroup(id, open, guid); err != nil {
+		if err := s.db.SetDeviceManualGroup(id, open, guid); err != nil {
 			return err
 		}
 	}
@@ -502,10 +465,6 @@ func (s *Server) leaveOtherGroups(r *http.Request, store db.PanelGroupStore, gui
 // caller decides about, in one transaction. Its other groups stay. A guid
 // that names no group is 404 and changes nothing.
 func (s *Server) handlePanelDeviceManualGroup(w http.ResponseWriter, r *http.Request) {
-	store, ok := s.requirePanelGroupStore(w)
-	if !ok {
-		return
-	}
 	peerID := strings.TrimSpace(r.PathValue("id"))
 	if peerID == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "device id is required"})
@@ -525,7 +484,7 @@ func (s *Server) handlePanelDeviceManualGroup(w http.ResponseWriter, r *http.Req
 			return
 		}
 	}
-	err := store.SetDeviceManualGroup(peerID, body.Groups, guid)
+	err := s.db.SetDeviceManualGroup(peerID, body.Groups, guid)
 	if errors.Is(err, db.ErrDeviceGroupNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "group not found"})
 		return
@@ -538,15 +497,11 @@ func (s *Server) handlePanelDeviceManualGroup(w http.ResponseWriter, r *http.Req
 }
 
 func (s *Server) handlePanelDeviceGroupACLGet(w http.ResponseWriter, r *http.Request) {
-	store, ok := s.requirePanelGroupStore(w)
-	if !ok {
-		return
-	}
 	guid := strings.TrimSpace(r.PathValue("guid"))
 	if !s.panelGroupOpenTo(w, r, guid) {
 		return
 	}
-	acl, err := store.GetDeviceGroupACL(guid)
+	acl, err := s.db.GetDeviceGroupACL(guid)
 	if err != nil {
 		writeInternalError(w, err, "GetDeviceGroupACL")
 		return
@@ -559,10 +514,6 @@ func (s *Server) handlePanelDeviceGroupACLGet(w http.ResponseWriter, r *http.Req
 }
 
 func (s *Server) handlePanelDeviceGroupACLPut(w http.ResponseWriter, r *http.Request) {
-	store, ok := s.requirePanelGroupStore(w)
-	if !ok {
-		return
-	}
 	guid := strings.TrimSpace(r.PathValue("guid"))
 	var body db.DeviceGroupACL
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -579,11 +530,11 @@ func (s *Server) handlePanelDeviceGroupACLPut(w http.ResponseWriter, r *http.Req
 	if !s.panelGroupOpenTo(w, r, guid) || !s.mayChangeAccessLists(w, r) {
 		return
 	}
-	if err := store.SetDeviceGroupACL(guid, &body); err != nil {
+	if err := s.db.SetDeviceGroupACL(guid, &body); err != nil {
 		writeInternalError(w, err, "SetDeviceGroupACL")
 		return
 	}
-	acl, err := store.GetDeviceGroupACL(guid)
+	acl, err := s.db.GetDeviceGroupACL(guid)
 	if err != nil {
 		writeInternalError(w, err, "GetDeviceGroupACL")
 		return
@@ -594,17 +545,13 @@ func (s *Server) handlePanelDeviceGroupACLPut(w http.ResponseWriter, r *http.Req
 // ── Folders ───────────────────────────────────────────────────────────
 
 func (s *Server) handlePanelFoldersList(w http.ResponseWriter, r *http.Request) {
-	store, ok := s.requirePanelGroupStore(w)
-	if !ok {
-		return
-	}
-	folders, err := store.ListPanelFolders()
+	folders, err := s.db.ListPanelFolders()
 	if err != nil {
 		writeInternalError(w, err, "ListPanelFolders")
 		return
 	}
 	folders = nonNil(folders)
-	assignments, err := store.ListPanelDeviceFolderAssignments()
+	assignments, err := s.db.ListPanelDeviceFolderAssignments()
 	if err != nil {
 		writeInternalError(w, err, "ListPanelDeviceFolderAssignments")
 		return
@@ -627,10 +574,6 @@ func (s *Server) handlePanelFoldersList(w http.ResponseWriter, r *http.Request) 
 }
 
 func (s *Server) handlePanelFoldersCreate(w http.ResponseWriter, r *http.Request) {
-	store, ok := s.requirePanelGroupStore(w)
-	if !ok {
-		return
-	}
 	var body db.Folder
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
@@ -647,7 +590,7 @@ func (s *Server) handlePanelFoldersCreate(w http.ResponseWriter, r *http.Request
 	if body.Icon == "" {
 		body.Icon = "folder"
 	}
-	if err := store.CreatePanelFolder(&body); err != nil {
+	if err := s.db.CreatePanelFolder(&body); err != nil {
 		writeInternalError(w, err, "CreatePanelFolder")
 		return
 	}
@@ -655,10 +598,6 @@ func (s *Server) handlePanelFoldersCreate(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) handlePanelFoldersUpdate(w http.ResponseWriter, r *http.Request) {
-	store, ok := s.requirePanelGroupStore(w)
-	if !ok {
-		return
-	}
 	id, ok := parsePanelID(w, r.PathValue("id"))
 	if !ok {
 		return
@@ -676,7 +615,7 @@ func (s *Server) handlePanelFoldersUpdate(w http.ResponseWriter, r *http.Request
 	if !s.panelFolderOpenTo(w, r, id) {
 		return
 	}
-	if err := store.UpdatePanelFolder(id, &body); err != nil {
+	if err := s.db.UpdatePanelFolder(id, &body); err != nil {
 		writeInternalError(w, err, "UpdatePanelFolder")
 		return
 	}
@@ -685,10 +624,6 @@ func (s *Server) handlePanelFoldersUpdate(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) handlePanelFoldersDelete(w http.ResponseWriter, r *http.Request) {
-	store, ok := s.requirePanelGroupStore(w)
-	if !ok {
-		return
-	}
 	id, ok := parsePanelID(w, r.PathValue("id"))
 	if !ok {
 		return
@@ -696,7 +631,7 @@ func (s *Server) handlePanelFoldersDelete(w http.ResponseWriter, r *http.Request
 	if !s.panelFolderOpenTo(w, r, id) || !s.mayDropAccessList(w, r, fmt.Sprintf("folder_%d", id)) {
 		return
 	}
-	if err := store.DeletePanelFolder(id); err != nil {
+	if err := s.db.DeletePanelFolder(id); err != nil {
 		writeInternalError(w, err, "DeletePanelFolder")
 		return
 	}
@@ -707,10 +642,6 @@ func (s *Server) handlePanelFoldersDelete(w http.ResponseWriter, r *http.Request
 // Both the folder and the one the device is in now have to be open to the
 // caller: a device that leaves a folder leaves its access list.
 func (s *Server) handlePanelDeviceFolder(w http.ResponseWriter, r *http.Request) {
-	store, ok := s.requirePanelGroupStore(w)
-	if !ok {
-		return
-	}
 	peerID := strings.TrimSpace(r.PathValue("id"))
 	if peerID == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "device id is required"})
@@ -726,7 +657,7 @@ func (s *Server) handlePanelDeviceFolder(w http.ResponseWriter, r *http.Request)
 	if body.FolderID > 0 && !s.panelFolderOpenTo(w, r, body.FolderID) {
 		return
 	}
-	assignments, err := store.ListPanelDeviceFolderAssignments()
+	assignments, err := s.db.ListPanelDeviceFolderAssignments()
 	if err != nil {
 		writeInternalError(w, err, "ListPanelDeviceFolderAssignments")
 		return
@@ -734,7 +665,7 @@ func (s *Server) handlePanelDeviceFolder(w http.ResponseWriter, r *http.Request)
 	if now := assignments[peerID]; now > 0 && !s.panelFolderOpenTo(w, r, now) {
 		return
 	}
-	if err := store.SetDevicePanelFolder(peerID, body.FolderID); err != nil {
+	if err := s.db.SetDevicePanelFolder(peerID, body.FolderID); err != nil {
 		writeInternalError(w, err, "SetDevicePanelFolder")
 		return
 	}
@@ -744,15 +675,11 @@ func (s *Server) handlePanelDeviceFolder(w http.ResponseWriter, r *http.Request)
 // ── Per-user grants ───────────────────────────────────────────────────
 
 func (s *Server) handlePanelUserGrantsGet(w http.ResponseWriter, r *http.Request) {
-	store, ok := s.requirePanelGroupStore(w)
-	if !ok {
-		return
-	}
 	id, ok := parsePanelID(w, r.PathValue("id"))
 	if !ok {
 		return
 	}
-	grants, err := store.ListPanelUserPeerGrants(id)
+	grants, err := s.db.ListPanelUserPeerGrants(id)
 	if err != nil {
 		writeInternalError(w, err, "ListPanelUserPeerGrants")
 		return
@@ -762,10 +689,6 @@ func (s *Server) handlePanelUserGrantsGet(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) handlePanelUserGrantsPut(w http.ResponseWriter, r *http.Request) {
-	store, ok := s.requirePanelGroupStore(w)
-	if !ok {
-		return
-	}
 	id, ok := parsePanelID(w, r.PathValue("id"))
 	if !ok {
 		return
@@ -789,11 +712,11 @@ func (s *Server) handlePanelUserGrantsPut(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
 		return
 	}
-	if err := store.SetUserPeerGrants(id, body.Peers); err != nil {
+	if err := s.db.SetUserPeerGrants(id, body.Peers); err != nil {
 		writeInternalError(w, err, "SetUserPeerGrants")
 		return
 	}
-	grants, err := store.ListPanelUserPeerGrants(id)
+	grants, err := s.db.ListPanelUserPeerGrants(id)
 	if err != nil {
 		writeInternalError(w, err, "ListPanelUserPeerGrants")
 		return
@@ -931,13 +854,9 @@ func (s *Server) retagOpen(w http.ResponseWriter, r *http.Request, peerID, tags 
 // guid (a folder's is folder_<id>): a group with an access list asks what
 // changing the list asks (mayChangeAccessLists), because its devices open
 // to everyone when the list goes, and is refused with 403. A group without
-// a list, or a database without access lists, passes.
+// a list passes.
 func (s *Server) mayDropAccessList(w http.ResponseWriter, r *http.Request, guid string) bool {
-	store, err := s.panelGroupStore()
-	if err != nil {
-		return true
-	}
-	acl, err := store.GetDeviceGroupACL(guid)
+	acl, err := s.db.GetDeviceGroupACL(guid)
 	if err != nil {
 		writeInternalError(w, err, "GetDeviceGroupACL")
 		return false
