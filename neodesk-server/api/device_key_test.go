@@ -68,6 +68,10 @@ func TestAResetComputerRejoinsOnceTheNewKeyIsApproved(t *testing.T) {
 		if status != http.StatusOK || !strings.Contains(raw, `"hostname":"ndlab-win11"`) || !strings.Contains(raw, `"fingerprint":"`+keyFingerprint(newPK)+`"`) {
 			t.Fatalf("key request: %d %s", status, raw)
 		}
+		// The signal server refuses the new key too (signal: refuseKey)
+		if err := srv.db.SetConfig(keyRefusedNote+"289485454", "198.51.100.7"); err != nil {
+			t.Fatal(err)
+		}
 
 		if status, raw := asConsole(t, srv, http.MethodPost, "/api/onboard/devices/289485454/key-request/approve", `{"key":"`+keyHash(newPK)+`","actor":"admin"}`); status != http.StatusOK {
 			t.Fatalf("approve: %d %s", status, raw)
@@ -83,6 +87,9 @@ func TestAResetComputerRejoinsOnceTheNewKeyIsApproved(t *testing.T) {
 		}
 		if req := srv.loadDeviceKeyRequest("289485454"); req != nil {
 			t.Error("the approved request is still there")
+		}
+		if srv.keyRefused("289485454") {
+			t.Error("the approved key still counts as refused")
 		}
 
 		// The computer proves the new key with its join (a known ID)

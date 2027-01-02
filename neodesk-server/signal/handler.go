@@ -4394,12 +4394,12 @@ const keyRefusedConfigPrefix = "device_key_refused_"
 
 // refuseKey notes that a RegisterPk from addr carried another key than the
 // one stored for id. Only a RegisterPk from the peer's own address counts
-// (peer.Map.RefuseKey): the peer then takes no session and is not online
-// until it registers with the stored key or an administrator approves the
-// new one.
+// (peer.Map.RefuseKey, awayAt): the peer then takes no session and is not
+// online until it registers with the stored key or an administrator approves
+// the new one.
 func (s *Server) refuseKey(id, addr string) {
 	ip := net.ParseIP(clientaddr.Host(addr))
-	if s.peers.KeyRefused(id) || !s.peers.RefuseKey(id, ip) {
+	if s.peers.KeyRefused(id) || !s.peers.RefuseKey(id, ip) && !s.awayAt(id, ip) {
 		return
 	}
 	log.Printf("[signal] %s is not online while its key is refused", id)
@@ -4411,6 +4411,23 @@ func (s *Server) refuseKey(id, addr string) {
 	// online from before the refusal, so an administrator would see a
 	// reinstalled computer as reachable while every session fails (#1420).
 	s.markOffline([]string{id})
+}
+
+// awayAt reports whether the device isn't live here and was last heard of at
+// ip. A computer that joined and then lost its key never gets a live entry: its
+// heartbeats over HTTP alone would keep it online while every session fails.
+// A RegisterPk with another uuid than the device's is refused before, so a
+// neighbour behind the same router doesn't get here; without a uuid to compare
+// it might be one. False once the refusal is noted.
+func (s *Server) awayAt(id string, ip net.IP) bool {
+	if ip == nil || s.db == nil || s.peers.IsOnline(id, config.RegTimeout) || s.keyRefusedStored(id) {
+		return false
+	}
+	device, err := s.db.GetPeer(id)
+	if err != nil || device == nil || device.UUID == "" {
+		return false
+	}
+	return ip.Equal(net.ParseIP(clientaddr.Host(device.IP)))
 }
 
 // acceptKey forgets a refused key of id once a RegisterPk with the stored
