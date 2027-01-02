@@ -83,6 +83,7 @@ func TestTokenPresetsAreCheckedAndStored(t *testing.T) {
 		status           int
 	}{
 		{"global_admin", `{"name":"x","org_id":"acme","field_presets":{"price":"abc"}}`, "device_field_value_misfit", 400},
+		{"global_admin", `{"name":"x","org_id":"acme","field_presets":{"customer":{"a":1}}}`, "device_field_value_misfit", 400},
 		{"global_admin", `{"name":"x","org_id":"acme","field_presets":{"nosuch":"a"}}`, "device_field_unknown_field", 400},
 		{"global_admin", `{"name":"x","org_id":"acme","field_presets":{"globex_room":"2.14"}}`, "device_field_preset_other_org", 400},
 		{"global_admin", `{"name":"x","field_presets":{"acme_site":"Berlin"}}`, "device_field_preset_other_org", 400},
