@@ -501,14 +501,44 @@ test_a_folder_with_other_files_is_refused() (
     own_folder "$TEST_DIR/empty" || fail "an empty folder is refused"
     : > "$other/neodesk-server"
     own_folder "$other" || fail "a folder with the server is refused"
+    # Somebody else's project has a .env and a server.js too
+    local shop="$TEST_DIR/shop" entry kind asked
+    mkdir "$shop"
+    printf 'PORT=3000\nSESSION_SECRET=x\nDATABASE_URL=postgres://shop\n' > "$shop/.env"
+    printf '{\n  "name": "shop"\n}\n' > "$shop/package.json"
+    : > "$shop/server.js"
     rm "$other/neodesk-server"
-    # The menu asks for a folder too
-    local asked=0
-    menu_choose() { asked=$((asked + 1)); [ "$asked" = 1 ] && MENU_CHOICE=2 || MENU_CHOICE=0; }
-    press_enter() { :; }
-    RUSTDESK_PATH=/opt/neodesk
-    configure_paths <<< "$other" > "$TEST_DIR/out" 2>&1 || true
-    [ "$RUSTDESK_PATH" = /opt/neodesk ] || fail "the menu takes $RUSTDESK_PATH: $(cat "$TEST_DIR/out")"
+    for bad in "$other" "$shop"; do
+        if (RUSTDESK_PATH="$bad" CONSOLE_PATH="" auto_detect_paths) > /dev/null 2>&1; then
+            fail "a first install goes into $bad"
+        fi
+        if (RUSTDESK_PATH="" CONSOLE_PATH="$bad" auto_detect_paths) > /dev/null 2>&1; then
+            fail "a first install puts the console into $bad"
+        fi
+        # The menu asks for both folders
+        for entry in 2 3; do
+            menu_choose() { asked=$((asked + 1)); [ "$asked" = 1 ] && MENU_CHOICE=$entry || MENU_CHOICE=0; }
+            press_enter() { :; }
+            asked=0 RUSTDESK_PATH=/opt/neodesk CONSOLE_PATH=/opt/NeoDeskConsole
+            configure_paths <<< "$bad" > "$TEST_DIR/out" 2>&1 || true
+            [ "$RUSTDESK_PATH $CONSOLE_PATH" = "/opt/neodesk /opt/NeoDeskConsole" ] || fail "the menu takes $bad: $(cat "$TEST_DIR/out")"
+        done
+    done
+    # Ours are taken: the .env of the first versions and of today's, and the
+    # Node.js console
+    for kind in old new node; do mkdir "$TEST_DIR/$kind"; : > "$TEST_DIR/$kind/other"; done
+    printf 'PORT=5000\nRUSTDESK_PATH=/opt/rustdesk\nAPI_PORT=21114\n' > "$TEST_DIR/old/.env"
+    printf 'PORT=3375\nRUSTDESK_DIR=/opt/neodesk\n' > "$TEST_DIR/new/.env"
+    printf '{\n  "name": "betterdesk-console"\n}\n' > "$TEST_DIR/node/package.json"
+    : > "$TEST_DIR/node/server.js"
+    for kind in old new node; do
+        own_folder "$TEST_DIR/$kind" || fail "the folder of our $kind console is refused"
+        (
+            RUSTDESK_PATH="" CONSOLE_PATH="$TEST_DIR/$kind"
+            auto_detect_paths > "$TEST_DIR/out" 2>&1
+            [ "$CONSOLE_PATH" = "$TEST_DIR/$kind" ] && holds_console "$CONSOLE_PATH"
+        ) || fail "the $kind console is not found in the folder given: $(cat "$TEST_DIR/out")"
+    done
     rm -rf "$TEST_DIR"
 )
 

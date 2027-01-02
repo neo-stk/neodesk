@@ -3250,6 +3250,15 @@ detect_os() {
     fi
 }
 
+# holds_console DIR: the console's settings or the old Node.js console are in
+# DIR. Other programs have a .env and a server.js too, so the file has to
+# carry a name that every version's installer has written, and the program the
+# name of ours.
+holds_console() {
+    grep -qsE '^(RUSTDESK_DIR|RUSTDESK_PATH|HBBS_API_URL)=' "$1/.env" \
+        || { [ -f "$1/server.js" ] && grep -qs '"name": *"betterdesk-console"' "$1/package.json"; }
+}
+
 # own_folder DIR: a folder NeoDesk can have for itself, one that isn't there
 # yet, is empty, or holds the server or the console already. An install hands
 # the files in its folders to the service account, and an uninstall removes
@@ -3260,10 +3269,10 @@ own_folder() {
     [ -e "$1" ] || [ -L "$1" ] || return 0
     [ -d "$1" ] || return 1
     [ -n "$(ls -A -- "$1")" ] || return 0
-    for f in neodesk-server hbbs hbbs-v8-api db_v2.sqlite3 .env server.js; do
+    for f in neodesk-server hbbs hbbs-v8-api db_v2.sqlite3; do
         [ ! -f "$1/$f" ] || return 0
     done
-    return 1
+    holds_console "$1"
 }
 
 # say_no_own_folder WHAT DIR: why DIR is refused, and what to give
@@ -3280,7 +3289,7 @@ say_no_own_folder() {
 auto_detect_paths() {
     # Folders given (RUSTDESK_PATH, CONSOLE_PATH) that hold no install yet are
     # the ones of a first install, unless this machine has an install already
-    local given_server="" given_console="" unit_folder
+    local given_server="" given_console="" unit_folder installed=true
 
     # If RUSTDESK_PATH is already set (via env var), validate it
     if [ -n "$RUSTDESK_PATH" ]; then
@@ -3319,6 +3328,7 @@ auto_detect_paths() {
             exit 1
         fi
         RUSTDESK_PATH="${given_server:-/opt/neodesk}"
+        installed=false
         print_info "No installation detected. Server folder: $RUSTDESK_PATH"
     elif [ -n "$given_server" ]; then
         print_warning "RUSTDESK_PATH ($given_server) holds no server; the install in $RUSTDESK_PATH is used"
@@ -3328,7 +3338,8 @@ auto_detect_paths() {
     CONSOLE_TYPE="none"
 
     if [ -n "$CONSOLE_PATH" ]; then
-        if [ -d "$CONSOLE_PATH" ] && { [ -f "$CONSOLE_PATH/.env" ] || [ -f "$CONSOLE_PATH/server.js" ]; }; then
+        if holds_console "$CONSOLE_PATH" \
+            || { [ "$installed" = true ] && { [ -f "$CONSOLE_PATH/.env" ] || [ -f "$CONSOLE_PATH/server.js" ]; }; }; then
             print_info "Using configured console path: $CONSOLE_PATH"
         else
             given_console="$CONSOLE_PATH"
