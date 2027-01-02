@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
 	"github.com/neo-stk/neodesk/neodesk-server/console/ticketsync"
 )
@@ -134,10 +135,7 @@ func (a *apiClient) httpError(resp *http.Response, body []byte) error {
 }
 
 func classifyHTTPError(resp *http.Response, body []byte) error {
-	excerpt := strings.TrimSpace(string(body))
-	if len(excerpt) > 500 {
-		excerpt = excerpt[:500]
-	}
+	excerpt := httpx.CutBytes(strings.TrimSpace(string(body)), 500)
 	msg := fmt.Sprintf("Zammad answered HTTP %d", resp.StatusCode)
 	var apiErr struct {
 		Error string `json:"error"`

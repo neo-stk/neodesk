@@ -573,3 +573,27 @@ func TestInternalNoteModesAndAutoDisable(t *testing.T) {
 		}
 	})
 }
+
+// A failure is noted whatever the ticket system's answer holds: PostgreSQL
+// refuses a NUL in a text, and the failure would be neither shown nor counted.
+func TestAFailureIsNotedWhateverTheAnswerHolds(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(`{"error":"down\u0000 gr\u00fc\u00dfe"}`))
+		}))
+		defer srv.Close()
+		ft := newFakeTickets()
+		ft.tickets[1] = &ticketsync.LocalTicket{ID: 1, Title: "Test", Status: "open", Priority: "medium"}
+		svc := newTestService(t, db, ft, time.Now)
+		c, _, err := svc.Create(t.Context(), ticketsync.Input{Kind: zammad.Kind, Name: strPtr("Zammad"), URL: strPtr(srv.URL),
+			Secrets: &map[string]string{"api_token": "tok"}}, "admin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = svc.SyncTicket(t.Context(), c.ID, 1)
+		if got, err := svc.Get(t.Context(), c.ID); err != nil || got.Failures != 1 || got.LastError != "Zammad HTTP 500: down gr\u00fc\u00dfe" {
+			t.Errorf("after one failure: %+v %v", got, err)
+		}
+	})
+}

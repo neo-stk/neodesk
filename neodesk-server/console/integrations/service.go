@@ -906,15 +906,12 @@ func (s *Service) Prune(ctx context.Context) {
 // ExcerptBytes is how much of an answer the delivery log keeps.
 const ExcerptBytes = 1000
 
+// clip is a text of another server as the delivery log keeps it: at most n
+// bytes that end with a whole letter, and nothing PostgreSQL refuses in a
+// text, such as bytes that aren't UTF-8 or a NUL. Without that the delivery
+// couldn't be recorded, and would be sent again and again.
 func clip(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	cut := n
-	for cut > 0 && cut < len(s) && s[cut]&0xC0 == 0x80 {
-		cut--
-	}
-	return s[:cut]
+	return httpx.CutBytes(strings.ReplaceAll(strings.ToValidUTF8(s, "\uFFFD"), "\x00", ""), n)
 }
 
 func newID() string { return uuid.NewString() }
