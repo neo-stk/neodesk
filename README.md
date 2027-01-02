@@ -1,15 +1,25 @@
 <p align="center">
-  <a href="https://neode.sk"><img src="docs/assets/readme/hero.png" alt="NeoDesk: your own remote desktop server" width="100%"></a>
+  <a href="https://neode.sk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/logo-on-dark.svg"><img src="docs/assets/readme/logo-on-light.svg" alt="NeoDesk" height="56"></picture></a>
 </p>
 
-NeoDesk is a remote desktop server you run yourself, with a web console and
-apps of its own. It speaks the RustDesk protocol, so the RustDesk client you
-already have connects to it too. Your data stays on your server: NeoDesk sends
-us no analytics, crash reports or [usage data](https://docs.neode.sk/project/privacy/).
+<p align="center">
+  Your own remote desktop server, with a web console and apps.<br>
+  The RustDesk client you already have connects to it too.
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/session-dark.png">
+    <img src="docs/assets/readme/session-light.png" alt="A remote session with a Windows computer in the browser, with the files of both computers next to it" width="100%">
+  </picture>
+</p>
 
 Try the [demo](https://demo.neode.sk), a console with the computers and people
 of a made-up company. Questions go to the [Discord](https://discord.gg/nwERSawufr)
 or to [GitHub Discussions](https://github.com/neo-stk/neodesk/discussions).
+
+Your data stays on your server: NeoDesk sends us no analytics, crash reports or
+[usage data](https://docs.neode.sk/project/privacy/).
 
 ## You send a link, they click Allow
 
@@ -22,24 +32,10 @@ Someone calls because something broke. You make a link and mail it to them.
 They see who is asking and tick what you may do. Nothing gets installed, and
 the link works once.
 
-## Now you share a screen
+Then you use their mouse and keyboard, chat, and send files across, in your
+browser, in NeoDesk Desktop for Windows, macOS and Linux, or in RustDesk.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/session-dark.png">
-  <img src="docs/assets/readme/session-light.png" alt="A remote session with a Windows computer in the browser, with the files of both computers next to it" width="100%">
-</picture>
-
-Use their mouse and keyboard, chat, and send files across. It works in your
-browser, in NeoDesk Desktop for Windows, macOS and Linux, and in RustDesk.
-
-## They write to you, you keep the list
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/tickets-dark.png">
-  <img src="docs/assets/readme/tickets-light.png" alt="On the left the ticket list in the console with status and priority. On the right the form in NeoDesk Companion: the printer prints nothing, with a picture of the screen." width="100%">
-</picture>
-
-NeoDesk Companion stays on their computer if you both want that. Next time they
+If you both want that, NeoDesk Companion stays on their computer. Next time they
 say what is wrong and add a picture, and the ticket is in your console.
 
 For a team that shares a server:
