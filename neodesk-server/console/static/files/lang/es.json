@@ -5201,6 +5201,11 @@
       "what": "No puede abrir los archivos de {name}.",
       "why": "Su rol solo abre archivos en un dispositivo sin escritorio, o en un Mac administrado mientras nadie tenga la sesión iniciada. También necesita un usuario del shell y debe permitir la transferencia de archivos.",
       "todo": "Pida a un administrador el permiso para conectarse a este equipo."
+    },
+    "address_busy": {
+      "what": "El servidor no acepta más conexiones en este momento.",
+      "why": "Ya hay abiertas tantas sesiones como permite desde una misma dirección.",
+      "todo": "Cierre las sesiones que no necesite y vuelva a conectarse. Si no basta, pida a un administrador que aumente el límite."
     }
   },
   "file_transfer": {

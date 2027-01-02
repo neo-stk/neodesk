@@ -5207,6 +5207,11 @@
       "what": "Et voi avata laitteen {name} tiedostoja.",
       "why": "Roolisi avaa tiedostoja vain laitteessa, jossa ei ole työpöytää, tai hallitussa Macissa, kun kukaan ei ole kirjautuneena sisään. Laitteella on myös oltava komentotulkin käyttäjä, ja sen on sallittava tiedostonsiirto.",
       "todo": "Pyydä ylläpitäjältä oikeutta yhdistää tähän tietokoneeseen."
+    },
+    "address_busy": {
+      "what": "Palvelin ei ota juuri nyt vastaan enempää yhteyksiä.",
+      "why": "Yhdestä osoitteesta on jo avoinna niin monta istuntoa kuin palvelin sallii.",
+      "todo": "Sulje istunnot, joita et tarvitse, ja yhdistä uudelleen. Jos se ei riitä, pyydä järjestelmänvalvojaa nostamaan rajaa."
     }
   },
   "file_transfer": {

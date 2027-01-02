@@ -5224,6 +5224,11 @@
       "what": "Soubory zařízení {name} nemůžete otevřít.",
       "why": "Vaše role otevírá soubory jen na zařízení bez plochy nebo na spravovaném Macu, dokud na něm není nikdo přihlášen. Zařízení také potřebuje uživatele shellu a musí povolovat přenos souborů.",
       "todo": "Požádejte administrátora o právo připojit se k tomuto počítači."
+    },
+    "address_busy": {
+      "what": "Server teď nepřijímá další připojení.",
+      "why": "Z jedné adresy je už otevřeno tolik relací, kolik server povoluje.",
+      "todo": "Zavřete relace, které nepotřebujete, a připojte se znovu. Pokud to nestačí, požádejte administrátora o zvýšení limitu."
     }
   },
   "file_transfer": {

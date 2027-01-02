@@ -113,6 +113,11 @@ export const FAILURE_TEXTS = {
 		why: 'The number of sessions is at the limit of its license.',
 		todo: 'Wait until another session ends, or ask an administrator.'
 	},
+	address_busy: {
+		what: 'The server takes no more connections right now.',
+		why: 'As many sessions as it allows from one address are already open.',
+		todo: "Close sessions you don't need, then reconnect. If that isn't enough, ask an administrator to raise the limit."
+	},
 	billing_blocked: {
 		what: 'The server does not allow sessions to {name} right now.',
 		why: 'The contract of this computer does not allow sessions.',

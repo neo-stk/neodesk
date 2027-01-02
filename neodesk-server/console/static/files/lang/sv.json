@@ -5207,6 +5207,11 @@
       "what": "Du kan inte öppna filerna på {name}.",
       "why": "Din roll öppnar bara filer på en enhet utan skrivbord, eller på en hanterad Mac medan ingen är inloggad. Enheten behöver också en skalanvändare och måste tillåta filöverföring.",
       "todo": "Be en administratör om rätten att ansluta till den här datorn."
+    },
+    "address_busy": {
+      "what": "Servern tar inte emot fler anslutningar just nu.",
+      "why": "Det är redan så många sessioner öppna som den tillåter från en adress.",
+      "todo": "Stäng sessioner du inte behöver och anslut igen. Om det inte räcker ber du en administratör att höja gränsen."
     }
   },
   "file_transfer": {

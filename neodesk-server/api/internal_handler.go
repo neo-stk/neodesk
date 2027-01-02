@@ -35,9 +35,23 @@ type identityCtxKey struct{}
 
 type internalCtxKey struct{}
 
-// internalBodyLimit is the longest body of the internal API: 1,048,576
-// bytes, a cap no text names.
+// internalBodyLimit is the longest body of most requests, on the listener
+// and the internal API: 1,048,576 bytes, a cap no text names.
 const internalBodyLimit = 1 << 20
+
+// requestBodyLimit is the longest body of a request in bytes:
+// internalBodyLimit, or more for a route whose handler takes more.
+func requestBodyLimit(r *http.Request) int64 {
+	if r.Method == http.MethodPost {
+		switch r.URL.Path {
+		case "/api/branding":
+			return brandingMaxSaveBytes
+		case "/api/fleet/software":
+			return fleetSoftwareMaxBytes
+		}
+	}
+	return internalBodyLimit
+}
 
 // WithIdentity returns a context that carries id for InternalHandler.
 func WithIdentity(ctx context.Context, id Identity) context.Context {
@@ -106,9 +120,9 @@ func (m *sharedMux) get(s *Server) *http.ServeMux {
 // The handlers see what they see behind authMiddleware for that caller:
 // role, username, organization and the user row in the context on every
 // path that needs a credential, nothing on the paths that need none, and a
-// body capped at 1 MB. Left out is what belongs to the listener: the
-// request log, the HTTPS requirement, the credential lookup and the secure
-// envelope. Limits that count per address still count, by the RemoteAddr
+// capped body (requestBodyLimit). Left out is what belongs to the listener:
+// the request log, the HTTPS requirement, the credential lookup and the
+// secure envelope. Limits that count per address still count, by the RemoteAddr
 // the caller sets on the request.
 //
 // The route table is built on the first call to this method or to Start,
@@ -129,7 +143,7 @@ func (s *Server) InternalHandler() http.Handler {
 		}
 		if needsNoCredential(r.Method, r.URL.Path) {
 			r = r.WithContext(ctx)
-			r.Body = http.MaxBytesReader(w, body, internalBodyLimit)
+			r.Body = http.MaxBytesReader(w, body, requestBodyLimit(r))
 			mux.ServeHTTP(w, r)
 			return
 		}
@@ -147,7 +161,7 @@ func (s *Server) InternalHandler() http.Handler {
 			ctx = context.WithValue(ctx, ctxKeyUser, user)
 		}
 		r = r.WithContext(ctx)
-		r.Body = http.MaxBytesReader(w, body, internalBodyLimit)
+		r.Body = http.MaxBytesReader(w, body, requestBodyLimit(r))
 		mux.ServeHTTP(w, r)
 	})
 }

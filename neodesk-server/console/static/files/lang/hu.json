@@ -5207,6 +5207,11 @@
       "what": "Nem nyithatja meg a(z) {name} fájljait.",
       "why": "A szerepköre csak asztal nélküli eszközön nyit meg fájlokat, vagy felügyelt Macen, amíg ott senki sincs bejelentkezve. Az eszköznek parancssori felhasználó is kell, és engedélyeznie kell a fájlátvitelt.",
       "todo": "Kérjen egy rendszergazdától jogot a csatlakozáshoz ehhez a számítógéphez."
+    },
+    "address_busy": {
+      "what": "A kiszolgáló most nem fogad több kapcsolatot.",
+      "why": "Már annyi munkamenet van nyitva, amennyit egy címről engedélyez.",
+      "todo": "Zárja be a felesleges munkameneteket, majd csatlakozzon újra. Ha ez nem elég, kérjen meg egy rendszergazdát, hogy emelje meg a korlátot."
     }
   },
   "file_transfer": {

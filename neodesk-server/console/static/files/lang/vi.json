@@ -5207,6 +5207,11 @@
       "what": "Bạn không thể mở tệp của {name}.",
       "why": "Vai trò của bạn chỉ mở tệp trên thiết bị không có màn hình nền, hoặc trên máy Mac được quản lý khi không có ai đăng nhập. Thiết bị cũng cần có người dùng shell và phải cho phép truyền tệp.",
       "todo": "Hãy xin quản trị viên quyền kết nối tới máy tính này."
+    },
+    "address_busy": {
+      "what": "Máy chủ hiện không nhận thêm kết nối.",
+      "why": "Số phiên đang mở đã bằng mức máy chủ cho phép từ một địa chỉ.",
+      "todo": "Đóng các phiên bạn không cần rồi kết nối lại. Nếu vẫn chưa đủ, hãy nhờ quản trị viên tăng giới hạn."
     }
   },
   "file_transfer": {

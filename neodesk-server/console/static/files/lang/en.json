@@ -5201,6 +5201,11 @@
             "what": "You can't open the files of {name}.",
             "why": "Your role opens files only on a device without a desktop, or on a managed Mac while nobody is signed in. It also needs a shell user and has to allow file transfer.",
             "todo": "Ask an administrator for the right to connect to this computer."
+        },
+        "address_busy": {
+            "what": "The server takes no more connections right now.",
+            "why": "As many sessions as it allows from one address are already open.",
+            "todo": "Close sessions you don't need, then reconnect. If that isn't enough, ask an administrator to raise the limit."
         }
     },
     "file_transfer": {
