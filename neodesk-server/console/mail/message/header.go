@@ -3,6 +3,7 @@ package message
 import (
 	"encoding/base64"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
 )
@@ -179,7 +180,7 @@ func splitQEncoded(text string, maxLength int) []string {
 // or a tab, the only characters a reader takes for a folded line. A word
 // that does not fit stays in one piece on a line of its own.
 func foldLines(line string) string {
-	units := utf16Units(line)
+	units := utf16.Encode([]rune(line))
 	space := func(u uint16) bool { return u == ' ' || u == '\t' }
 	result := make([]uint16, 0, len(units)+len(units)/maxHeaderLine*2+2)
 	for pos := 0; pos < len(units); {
@@ -217,7 +218,7 @@ func foldLines(line string) string {
 			result = append(result, '\r', '\n')
 		}
 	}
-	return unitsString(result)
+	return string(utf16.Decode(result))
 }
 
 // lineBreakEnd returns the position after the first line break in the
