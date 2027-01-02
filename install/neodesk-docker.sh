@@ -2553,8 +2553,8 @@ do_set_config() {
         "$(image_ref)" config set "${MANAGED_CONFIG_CHANGES[@]}" || die "The settings were refused (output above)."
     sync_firewall
     compose_quiet up -d || die "docker compose up failed (output above)."
-    wait_healthy || die "NeoDesk did not get healthy after the change."
-    remember_applied "Its log: cd $NEODESK_DIR && docker compose logs neodesk"
+    wait_healthy || die "NeoDesk did not get healthy after the change." "Its log: cd $NEODESK_DIR && docker compose logs neodesk"
+    remember_applied
     ok "Settings applied"
 }
 
