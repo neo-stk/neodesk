@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -227,6 +228,33 @@ func factLabels(m brandmail.Mail) []string {
 		out = append(out, f.Label)
 	}
 	return out
+}
+
+// TestAdminsReadHalfwayAddTheAlertAddress: when the list of admins ends
+// before its last one, the alert address gets the mail too, so an alert
+// doesn't miss whoever was left out.
+func TestAdminsReadHalfwayAddTheAlertAddress(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		prepare(t, db)
+		for _, stmt := range []string{
+			`ALTER TABLE users RENAME TO kept_users`,
+			`CREATE VIEW users AS SELECT id, username, role, disabled, CASE WHEN username = 'ops' THEN CAST(` + db.Pick(
+				`abs(id - id - 9223372036854775807 - 1)`, `1 / (id - id)`) + ` AS TEXT) ELSE email END AS email FROM kept_users`,
+		} {
+			if _, err := db.Exec(t.Context(), stmt); err != nil {
+				t.Fatalf("%s: %v", stmt, err)
+			}
+		}
+		log := &logLines{}
+		s := newService(db, &clock{t: start}, &fakeMail{ready: true, alert: "alerts@example.com"}, log, nil)
+		to := s.recipients(t.Context())
+		if !slices.ContainsFunc(to, func(r recipient) bool { return r.email == "alerts@example.com" }) {
+			t.Errorf("the alert address isn't among %+v", to)
+		}
+		if len(log.lines) != 1 {
+			t.Errorf("logged %q, want one line", log.lines)
+		}
+	})
 }
 
 // TestNewDevicesBurstIsOneDigest: 50 devices that register within a

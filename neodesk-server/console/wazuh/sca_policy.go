@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/neo-stk/neodesk/neodesk-server/logging"
 	"github.com/neo-stk/neodesk/neodesk-server/policy/unattended"
 )
 
@@ -700,8 +701,8 @@ func policyDiffers(f rolloutFacts) bool {
 // policyNames are the names of the policies the devices should have,
 // by device: none while the connection's switch is off. One policy is
 // generated per kind of device. known is false when the switch is on but
-// this installation's ID server or key can't be read now: then no
-// device is judged by its policy this run (W93).
+// this installation's ID server or key, or the devices' access policies,
+// can't be read now: then no device is judged by its policy this run (W93).
 func (s *Service) policyNames(ctx context.Context, c *Connection, ids []string, orgs map[string][]string, osTexts []string, fleet map[string]FleetFacts) (map[string]string, bool) {
 	out := map[string]string{}
 	if !c.SCAPolicy || len(ids) == 0 {
@@ -712,22 +713,31 @@ func (s *Service) policyNames(ctx context.Context, c *Connection, ids []string, 
 		return out, false
 	}
 	access := map[string]bool{}
-	_ = inSets(ids, func(marks string, args []any) error {
+	err := inSets(ids, func(marks string, args []any) error {
 		rows, err := s.o.DB.Query(ctx, `SELECT peer_id, unattended_enabled FROM access_policies WHERE `+accessSavedSQL+` AND peer_id IN (`+marks+`)`, args...)
 		if err != nil {
-			// A server without the table has no access policies
-			return nil
+			if noTable(err) {
+				return nil // a server without the table has no access policies
+			}
+			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
 			var id string
-			var on bool
-			if rows.Scan(&id, &on) == nil {
-				access[id] = on
+			var on sql.NullBool
+			if err := rows.Scan(&id, &on); err != nil {
+				return err
+			}
+			if on.Valid {
+				access[id] = on.Bool
 			}
 		}
-		return nil
+		return rows.Err()
 	})
+	if err != nil {
+		logging.Logf("Wazuh", "%s: the devices' access policies could not be read, this run leaves the policies as they are: %v", Label(c), err)
+		return out, false
+	}
 	modes := map[string][]orgModeOf{}
 	names := map[string]string{}
 	for i, id := range ids {

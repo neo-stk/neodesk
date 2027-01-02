@@ -805,6 +805,9 @@ func (s *Service) renameLegacyPermissions(ctx context.Context) error {
 		changes = append(changes, change{id, string(b)})
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("read admin_tokens: %w", err)
+	}
 	for _, c := range changes {
 		if _, err := s.db.Exec(ctx, `UPDATE admin_tokens SET permissions = ? WHERE id = ?`, c.perms, c.id); err != nil {
 			return fmt.Errorf("rename the permissions of a token: %w", err)

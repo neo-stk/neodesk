@@ -157,3 +157,27 @@ func TestAnAccessListReadHalfwayIsAnError(t *testing.T) {
 		}
 	})
 }
+
+// TestAChatReadHalfwayIsAnError: a chat whose oldest message can't be read
+// is an error and not a shorter chat. PostgreSQL answers the query before
+// it reads the rows; SQLite fails at the query.
+func TestAChatReadHalfwayIsAnError(t *testing.T) {
+	store := openTestPostgres(t, pgTestDSN(t, pgFreshDatabase(t), nil))
+	for _, text := range []string{"one", "two"} {
+		if _, err := store.SaveChatMessage(&ChatMessage{ConversationID: "DEV1", FromID: "DEV1", ToID: "ann", Text: text}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, stmt := range []string{
+		`ALTER TABLE chat_messages RENAME TO kept_messages`,
+		`CREATE VIEW chat_messages AS SELECT id, conversation_id, from_id, from_name, to_id, read, created_at,
+			CASE WHEN text = 'one' THEN CAST(1/(id-id) AS TEXT) ELSE text END AS text FROM kept_messages`,
+	} {
+		if _, err := store.pool.Exec(context.Background(), stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	if msgs, err := store.GetChatHistory("DEV1", 10); err == nil {
+		t.Errorf("%d messages without an error", len(msgs))
+	}
+}

@@ -483,5 +483,10 @@ func (h *handlers) scheduleRecipients(w http.ResponseWriter, r *http.Request) {
 			out = append(out, recipientAccount{Username: name, HasEmail: strings.TrimSpace(email.String) != ""})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		h.log.Error("schedule recipients error:", err)
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to read the accounts")
+		return
+	}
 	kit.JSON(w, r, http.StatusOK, out)
 }

@@ -130,6 +130,9 @@ func (s *Service) resumeSnoozes(ctx context.Context, now time.Time) {
 		}
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		s.logError("Paused rules not read:", err)
+	}
 	for _, sz := range due {
 		res, err := s.o.DB.Exec(ctx, `DELETE FROM maintenance_snoozes WHERE id = ?`, sz.ID)
 		if err != nil {

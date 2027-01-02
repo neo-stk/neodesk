@@ -993,6 +993,9 @@ func (s *Service) rolloutFacts(ctx context.Context, c *Connection, r *Rollout, a
 		jobs[j.DeviceID] = j
 	}
 	jrows.Close()
+	if err := jrows.Err(); err != nil {
+		return nil, err
+	}
 	linked, err := loadAgents(ctx, s.o.DB, `connection_id = ? AND gone_ms = 0 AND device_id <> ''`, c.ID)
 	if err != nil {
 		return nil, err

@@ -1087,6 +1087,9 @@ func (s *Service) removeOwnEarlier(ctx context.Context, c *Connection, cl Client
 		list = append(list, r)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return false, err
+	}
 	if len(list) == 0 {
 		return false, nil
 	}

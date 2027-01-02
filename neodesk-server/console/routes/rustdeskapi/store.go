@@ -172,7 +172,7 @@ func (s *clientStore) copyPeer(ctx context.Context, id string) error {
 		id, uuid, pk, hostname, os, version, ip, user, status, lastOnline, createdAt, banned, bannedAt, banReason, tags any
 	}
 	found := rows.Next()
-	if found {
+	if err = rows.Err(); err == nil && found {
 		dest := []any{&g.id, &g.uuid, &g.pk, &g.hostname, &g.os, &g.version, &g.ip, &g.user, &g.status, &g.lastOnline, &g.createdAt, &g.banned, &g.bannedAt, &g.banReason}
 		if !s.db.IsPostgres() {
 			dest = append(dest, &g.tags)

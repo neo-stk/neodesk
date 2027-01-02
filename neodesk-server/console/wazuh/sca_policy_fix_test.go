@@ -143,6 +143,48 @@ func TestAKeyMissingForARunChangesNoPolicy(t *testing.T) {
 	})
 }
 
+// A run that can't read every device's access policy judges no device by
+// its policy: one whose row is missing from the read is not taken for a
+// device without one.
+func TestAccessPoliciesReadHalfwayChangeNoPolicy(t *testing.T) {
+	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		b := newRolloutBench(t, db, 2)
+		b.s.o.ClientServers = func(context.Context) ClientServers { return testServers }
+		b.ro.products = map[string]string{dev(1): ProductDesktop, dev(2): ProductDesktop}
+		b.exec(`UPDATE wazuh_connections SET sca_policy = 1 WHERE id = ?`, b.c.ID)
+		off := false
+		for i := 1; i <= 2; i++ {
+			b.exec(`INSERT INTO access_policies (peer_id, unattended_enabled, updated_at) VALUES (?, ?, ?)`,
+				dev(i), off, time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC))
+		}
+		want, err := GeneratePolicy(testServers, "", PolicyTarget{OS: "linux", Product: ProductDesktop, Format: "deb", Unattended: &off})
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.on(RolloutInput{})
+		b.run()
+		for i := 1; i <= 2; i++ {
+			b.succeed(dev(i))
+		}
+		b.connectAll()
+		b.next()
+		for i := 1; i <= 2; i++ {
+			b.reportPolicy(dev(i), &want.Name)
+		}
+		if plan := b.run(); len(plan.Queue) != 0 {
+			t.Fatalf("with every policy in place the run queued %v", queuedIDs(plan))
+		}
+		before := len(b.ro.jobs)
+		b.exec(`ALTER TABLE access_policies RENAME TO kept_access_policies`)
+		b.exec(`CREATE VIEW access_policies AS SELECT peer_id, CASE WHEN peer_id = '` + dev(2) + `' THEN ` + db.Pick(
+			`abs(length(peer_id) - length(peer_id) - 9223372036854775807 - 1)`, `1 / (length(peer_id) - length(peer_id)) = 1`) +
+			` ELSE unattended_enabled END AS unattended_enabled, updated_at FROM kept_access_policies`)
+		if plan := b.run(); len(plan.Queue) != 0 || len(b.ro.jobs) != before {
+			t.Errorf("the run that read one policy of two queued %v", queuedIDs(plan))
+		}
+	})
+}
+
 // The client's busy is no failure: it neither backs the device off nor
 // counts for the stop, and the next run tries again (W93).
 func TestABusyAnswerIsRetriedAtTheNextRun(t *testing.T) {
