@@ -287,11 +287,73 @@ func (s *Server) pendingEnrollment(peerID string) (bool, error) {
 	return err == nil && pending != "", err
 }
 
-// pendingEnrollmentIDs returns the ids in the managed approval queue, read
-// in one query, or nil when the mode is not managed or no peer in the
-// online bitmap states is online.
+// mustWaitForApproval reports whether a device still has to wait for an
+// administrator: the mode is managed, or the ID is one another device had. It
+// does not look at whether a request is on file. After an administrator
+// releases a former ID in open mode neither holds, so the device registers as
+// any new one and its request is closed; the same when the mode goes from
+// managed to open while a device waits.
+func (s *Server) mustWaitForApproval(peerID string) bool {
+	if s == nil || s.db == nil || peerID == "" {
+		return false
+	}
+	if s.cfg.EnrollmentMode == config.EnrollmentModeManaged {
+		return true
+	}
+	former, err := s.db.GetFormerPeerID(peerID)
+	return err == nil && former != nil
+}
+
+// idHeldForAnotherDevice reports whether id is reserved for another device and
+// has no live device row, so only an administrator gives it out again. Used to
+// drop a transport that lingers after its join was rejected, and to refuse such
+// an ID as a session initiator in every mode.
+func (s *Server) idHeldForAnotherDevice(id string) bool {
+	if s == nil || s.db == nil || id == "" {
+		return false
+	}
+	state, err := s.db.GetPeerIDState(id)
+	return err == nil && state == db.PeerIDFormer
+}
+
+// waitingEnrollment reports whether a device has a request on file AND still has
+// to wait for an administrator (mustWaitForApproval), and whether that request
+// still has no key noted. Unlike isPendingEnrollment it is not managed only: an
+// ID another device had waits in open mode too. A waiting device whose app
+// already trusts the server sends heartbeats, never RegisterPk, so the request
+// would never get a key and the approval would bind none (api approvedIdentity),
+// which is why the device could not come online on one approval. When needsKey
+// is true the heartbeat asks for the key once; notePendingRegisterPk then stores
+// it and needsKey turns false, so later heartbeats no longer ask.
+func (s *Server) waitingEnrollment(peerID string) (waiting, needsKey bool) {
+	if s == nil || s.db == nil || peerID == "" {
+		return false, false
+	}
+	raw, err := s.db.GetConfig("pending_device_" + peerID)
+	if err != nil || raw == "" {
+		return false, false
+	}
+	if !s.mustWaitForApproval(peerID) {
+		return false, false
+	}
+	request := map[string]any{}
+	if json.Unmarshal([]byte(raw), &request) != nil {
+		return true, false
+	}
+	noted := func(field string) bool {
+		text, _ := request[field].(string)
+		return strings.TrimSpace(text) != ""
+	}
+	return true, !noted("public_key") && !noted(pendingRegisterPKField)
+}
+
+// pendingEnrollmentIDs returns the ids of devices that wait for approval and
+// must not be advertised as online, read in one query, or nil when no peer in
+// the online bitmap states is online. In managed mode that is every queued id;
+// in open mode only an ID another device had waits (a retained transport keeps
+// it in memory), so each queued id is checked against mustWaitForApproval.
 func (s *Server) pendingEnrollmentIDs(states []byte) map[string]struct{} {
-	if s == nil || s.db == nil || s.cfg.EnrollmentMode != config.EnrollmentModeManaged {
+	if s == nil || s.db == nil {
 		return nil
 	}
 	anyOnline := false
@@ -309,10 +371,15 @@ func (s *Server) pendingEnrollmentIDs(states []byte) map[string]struct{} {
 		log.Printf("[signal] Pending enrollment lookup failed: %v", err)
 		return nil
 	}
+	managed := s.cfg.EnrollmentMode == config.EnrollmentModeManaged
 	ids := make(map[string]struct{}, len(rows))
 	for _, row := range rows {
-		if row.Value != "" {
-			ids[strings.TrimPrefix(row.Key, "pending_device_")] = struct{}{}
+		if row.Value == "" {
+			continue
+		}
+		id := strings.TrimPrefix(row.Key, "pending_device_")
+		if managed || s.mustWaitForApproval(id) {
+			ids[id] = struct{}{}
 		}
 	}
 	return ids
@@ -722,14 +789,22 @@ func (s *Server) handleRegisterPeer(msg *pb.RegisterPeer, raddr *net.UDPAddr) {
 		// request it again, so relay responses can be signed immediately.
 		livePK := s.peerPublicKey(id, existing)
 		requestPk := len(livePK) == 0
-		resp := &pb.RendezvousMessage{
-			Union: &pb.RendezvousMessage_RegisterPeerResponse{
-				RegisterPeerResponse: &pb.RegisterPeerResponse{
-					RequestPk: requestPk,
-				},
-			},
+		if requestPk {
+			// A transport held for a device that has no key of its own yet. While
+			// it still waits for approval, ask for its key only until its request
+			// has one, so the approval can bind it; once notePendingRegisterPk has
+			// it, stay quiet until the approval.
+			if waiting, needsKey := s.waitingEnrollment(id); waiting {
+				requestPk = needsKey
+			} else if s.idHeldForAnotherDevice(id) {
+				// The request is gone but the ID is still held for another device:
+				// its join was rejected. Drop the lingering transport so it cannot
+				// be used; the enrollment check keeps it out from here.
+				s.peers.Remove(id)
+				return
+			}
 		}
-		s.sendUDP(resp, raddr)
+		s.sendUDP(registerPeerResponse(requestPk), raddr)
 
 		// Debounce database status updates — only sync every 60s per peer (P1)
 		if s.peers.DBSyncDue(id, 60*time.Second) {
@@ -748,16 +823,13 @@ func (s *Server) handleRegisterPeer(msg *pb.RegisterPeer, raddr *net.UDPAddr) {
 		return
 	} else if !allowed {
 		s.enrollmentLogf(id, "Rejected new peer %s from %s (enrollment policy)", id, raddr.IP)
-		if s.isPendingEnrollment(id) {
-			// Keep the UDP endpoint registered, but do not request its key
-			// until approval. The next heartbeat after approval will request
-			// RegisterPk on the same live transport.
+		if waiting, needsKey := s.waitingEnrollment(id); waiting {
+			// Keep the UDP endpoint registered. Ask for the key once, while the
+			// request has none, so the approval can bind it and one approval
+			// brings the device online; once notePendingRegisterPk has it the
+			// heartbeat no longer asks.
 			s.retainPendingSignalPeer(id, raddr.String(), raddr, msg.Serial, peer.ConnUDP)
-			s.sendUDP(&pb.RendezvousMessage{
-				Union: &pb.RendezvousMessage_RegisterPeerResponse{
-					RegisterPeerResponse: &pb.RegisterPeerResponse{RequestPk: false},
-				},
-			}, raddr)
+			s.sendUDP(registerPeerResponse(needsKey), raddr)
 		}
 		s.auditRefusal(audit.ActionPeerRegistrationRejected, raddr.IP.String(), id, map[string]string{
 			"reason": "enrollment_policy",
@@ -865,7 +937,10 @@ func (s *Server) handleRegisterPk(msg *pb.RegisterPk, raddr *net.UDPAddr) {
 // mediator on a new socket and listens only on that one (#843). A TCP or
 // WebSocket transport stays as it is.
 func (s *Server) retainPendingRegisterPk(id string, uuid []byte, raddr *net.UDPAddr) {
-	if !s.isPendingEnrollment(id) {
+	// Hold the transport whenever the device genuinely waits (managed, or an ID
+	// another device had in open mode), not only in the managed queue, so the
+	// approval reaches it at once in every mode.
+	if waiting, _ := s.waitingEnrollment(id); !waiting {
 		return
 	}
 	held := s.peers.GetLocal(id)
@@ -1011,13 +1086,15 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 	}
 	if !allowed {
 		s.enrollmentLogf(id, "Rejected new peer PK registration: %s from %s (enrollment policy)", id, clientHost)
-		// A pending managed peer may already have a retained signal transport.
-		// Keep it so approval can authorize the existing connection; an
+		// A waiting peer (managed, or a former ID in open mode) may already have
+		// a retained signal transport. Keep it so approval can authorize the
+		// existing connection, and note its key so the approval binds it; an
 		// untracked registration is still removed as before.
-		if s.isPendingEnrollment(id) {
+		waiting, _ := s.waitingEnrollment(id)
+		if waiting {
 			s.notePendingRegisterPk(id, clientHost, msg.Uuid, msg.Pk)
 		}
-		if !s.isPendingEnrollment(id) || s.peers.Get(id) == nil {
+		if !waiting || s.peers.Get(id) == nil {
 			s.peers.Remove(id)
 		}
 		return registerPkResponse(pb.RegisterPkResponse_NOT_DEPLOYED)
@@ -3463,6 +3540,14 @@ func (s *Server) finalizeAuthorizedInitiator(initiatorID string, raddr *net.UDPA
 		}
 		if pending != "" {
 			s.logUnauthorizedInitiator(raddr, initiatorID, targetID, "initiator_pending_enrollment")
+			return "", false
+		}
+		// An ID another device gave up may not initiate until an administrator
+		// gives it out again, in every mode, even when a transport for it still
+		// lingers in memory after its join was rejected. A device that holds the
+		// ID again has a row, so it is not refused here.
+		if s.idHeldForAnotherDevice(initiatorID) {
+			s.logUnauthorizedInitiator(raddr, initiatorID, targetID, "initiator_former_id")
 			return "", false
 		}
 	}
