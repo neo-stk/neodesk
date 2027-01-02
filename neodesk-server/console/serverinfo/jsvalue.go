@@ -2,8 +2,6 @@ package serverinfo
 
 import (
 	"math"
-	"math/big"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -95,11 +93,6 @@ func jsString(v any) string {
 	return "[object Object]"
 }
 
-var (
-	decimalLiteral = regexp.MustCompile(`^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$`)
-	radixLiteral   = regexp.MustCompile(`^0([xXoObB])([0-9a-fA-F]+)$`)
-)
-
 // jsNumber is JavaScript's Number(v).
 func jsNumber(v any) float64 {
 	switch t := v.(type) {
@@ -119,37 +112,11 @@ func jsNumber(v any) float64 {
 	case int64:
 		return float64(t)
 	case string:
-		return stringToNumber(t)
+		return jsbind.ParseNumber(t)
 	case []any:
-		return stringToNumber(jsString(t))
+		return jsbind.ParseNumber(jsString(t))
 	}
 	return math.NaN()
-}
-
-func stringToNumber(text string) float64 {
-	s := httpx.TrimJS(text)
-	switch s {
-	case "":
-		return 0
-	case "Infinity", "+Infinity":
-		return math.Inf(1)
-	case "-Infinity":
-		return math.Inf(-1)
-	}
-	if m := radixLiteral.FindStringSubmatch(s); m != nil {
-		base := map[byte]int{'x': 16, 'o': 8, 'b': 2}[m[1][0]|0x20]
-		n, ok := new(big.Int).SetString(m[2], base)
-		if !ok {
-			return math.NaN()
-		}
-		f, _ := new(big.Float).SetInt(n).Float64()
-		return f
-	}
-	if !decimalLiteral.MatchString(s) {
-		return math.NaN()
-	}
-	f, _ := strconv.ParseFloat(s, 64)
-	return f
 }
 
 // jsParseInt is JavaScript's parseInt(text, 10): white space, a sign and

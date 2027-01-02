@@ -9,7 +9,6 @@ import (
 	"math"
 	"net/url"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -106,40 +105,7 @@ func (o *Object) Keys() []string {
 	if o == nil {
 		return nil
 	}
-	var indexes, names []string
-	for _, k := range o.keys {
-		if _, ok := arrayIndex(k); ok {
-			indexes = append(indexes, k)
-		} else {
-			names = append(names, k)
-		}
-	}
-	if len(indexes) == 0 {
-		return names
-	}
-	sort.Slice(indexes, func(i, j int) bool {
-		a, _ := arrayIndex(indexes[i])
-		b, _ := arrayIndex(indexes[j])
-		return a < b
-	})
-	return append(indexes, names...)
-}
-
-// arrayIndex reports whether key is a canonical array index (0 to 2^32-2).
-func arrayIndex(key string) (uint64, bool) {
-	if key == "" || len(key) > 10 || (len(key) > 1 && key[0] == '0') {
-		return 0, false
-	}
-	for i := 0; i < len(key); i++ {
-		if key[i] < '0' || key[i] > '9' {
-			return 0, false
-		}
-	}
-	n, err := strconv.ParseUint(key, 10, 64)
-	if err != nil || n > math.MaxUint32-1 {
-		return 0, false
-	}
-	return n, true
+	return jsjson.PropertyOrder(o.keys)
 }
 
 // Clone returns a copy that shares the values, like {...o} in JavaScript.

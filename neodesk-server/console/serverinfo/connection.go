@@ -194,7 +194,7 @@ func FallbackGiven(v any) bool {
 		if text == "" {
 			return false
 		}
-		n = stringToNumber(text)
+		n = jsbind.ParseNumber(text)
 	default:
 		return false
 	}

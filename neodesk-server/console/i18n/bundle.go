@@ -12,6 +12,7 @@ package i18n
 import (
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/uverror"
@@ -331,7 +332,7 @@ func deepMerge(base, overlay any) any {
 		// keep the list dense are taken over.
 		merged := append([]any(nil), list...)
 		entries(overlay, func(key string, value any) {
-			if !isArrayIndex(key) {
+			if _, index := jsjson.ArrayIndex(key); !index {
 				return
 			}
 			n, err := strconv.Atoi(key)
