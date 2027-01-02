@@ -1,7 +1,9 @@
 package api
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/neo-stk/neodesk/neodesk-server/audit"
 	"github.com/neo-stk/neodesk/neodesk-server/auth"
 	"github.com/neo-stk/neodesk/neodesk-server/db"
@@ -259,8 +262,13 @@ func (s *Server) handleUpdateRemoteTarget(w http.ResponseWriter, r *http.Request
 
 func (s *Server) handleDeleteRemoteTarget(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if err := s.db.DeleteRemoteTarget(id); err != nil {
+	err := s.db.DeleteRemoteTarget(id)
+	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, pgx.ErrNoRows) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "remote target not found"})
+		return
+	}
+	if err != nil {
+		writeInternalError(w, err, "DeleteRemoteTarget")
 		return
 	}
 	if s.auditLog != nil {

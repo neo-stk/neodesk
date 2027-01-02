@@ -342,6 +342,9 @@ func (s *Server) openTelemetryCommands(deviceID string, results []clientTelemetr
 	}
 	open, err := s.db.OpenTelemetryCommands(deviceID, ids)
 	if err != nil {
+		// Only failures: with many devices, one that works between two
+		// that don't would say so each time
+		s.failedReads.note("[api] read the commands a device answers, its results are dropped", err)
 		return nil
 	}
 	return open
@@ -359,6 +362,7 @@ func (s *Server) telemetryCommandsForDevice(deviceID string, whose commandFilter
 	for after := int64(0); len(commands) < telemetryCommandsAtOnce; {
 		found, err := s.db.PendingTelemetryCommandsAfter(deviceID, after, page)
 		if err != nil {
+			s.failedReads.note("[api] read the commands that wait for a device", err)
 			return nil
 		}
 		for _, command := range found {

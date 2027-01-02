@@ -411,7 +411,7 @@ func TestNamedTargetsGetAuditEntriesOnlyWithoutAScope(t *testing.T) {
 			return tg.ID
 		}
 		whole, scoped := create("whole", nil, nil), create("org", new(ScopeOrganization), new("org1"))
-		s.AddRouter(func(context.Context, Event) []string { return []string{whole, scoped} })
+		s.AddRouter(func(context.Context, Event) ([]string, error) { return []string{whole, scoped}, nil })
 		sink := &endpoints{s: s}
 		for ty, want := range map[Type]string{
 			AuditEntry:      whole,
@@ -570,7 +570,7 @@ func TestNamedTargetsGetAlertsOnlyInTheirScope(t *testing.T) {
 			return tg.ID
 		}
 		whole, scoped := create("whole", nil, nil), create("org", new(ScopeOrganization), new("org1"))
-		s.AddRouter(func(context.Context, Event) []string { return []string{whole, scoped} })
+		s.AddRouter(func(context.Context, Event) ([]string, error) { return []string{whole, scoped}, nil })
 		sink := &endpoints{s: s}
 		for _, tc := range []struct {
 			name string

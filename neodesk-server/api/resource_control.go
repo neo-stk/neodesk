@@ -558,7 +558,11 @@ func (s *Server) handleSetDefaultResources(w http.ResponseWriter, r *http.Reques
 			"kinds":  strings.Join(kinds, ","),
 		})
 	}
-	stored, _ := s.db.ResourcePolicies(db.ResourceScopeDefault, "")
+	stored, err := s.db.ResourcePolicies(db.ResourceScopeDefault, "")
+	if err != nil {
+		writeInternalError(w, err, "read default resource rules")
+		return
+	}
 	rules, updated := resourceRules(stored)
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "policy": policyOrNull(rules), "updated_at": httpx.StoredTime(updated)})
 }

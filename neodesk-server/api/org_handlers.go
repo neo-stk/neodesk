@@ -230,7 +230,12 @@ func (s *Server) handleUpdateOrg(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
 	org, err := s.db.GetOrganization(id)
-	if err != nil || org == nil {
+	if err != nil {
+		log.Printf("[org] GetOrganization error: %v", err)
+		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
+		return
+	}
+	if org == nil {
 		http.Error(w, `{"error":"not found"}`, http.StatusNotFound)
 		return
 	}
@@ -316,9 +321,7 @@ func (s *Server) handleCreateOrgUser(w http.ResponseWriter, r *http.Request) {
 	orgID := r.PathValue("id")
 
 	// Verify org exists
-	org, _ := s.db.GetOrganization(orgID)
-	if org == nil {
-		http.Error(w, `{"error":"organization not found"}`, http.StatusNotFound)
+	if !s.orgFound(w, orgID) {
 		return
 	}
 
@@ -1203,9 +1206,7 @@ func (s *Server) handleLinkUserToOrg(w http.ResponseWriter, r *http.Request) {
 	orgID := r.PathValue("id")
 
 	// Verify org exists
-	org, _ := s.db.GetOrganization(orgID)
-	if org == nil {
-		http.Error(w, `{"error":"organization not found"}`, http.StatusNotFound)
+	if !s.orgFound(w, orgID) {
 		return
 	}
 
@@ -1450,9 +1451,7 @@ func (s *Server) handleAssignUserToOrg(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Verify org exists
-	org, _ := s.db.GetOrganization(orgID)
-	if org == nil {
-		http.Error(w, `{"error":"organization not found"}`, http.StatusNotFound)
+	if !s.orgFound(w, orgID) {
 		return
 	}
 

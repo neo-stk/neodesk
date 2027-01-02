@@ -63,8 +63,8 @@ func (h *handlers) strategies(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := h.store.allStrategies(r.Context())
 	if err != nil {
-		h.strategyLog.Error("Error:", err.Error())
-		kit.JSON(w, r, http.StatusOK, listAnswer{Data: []any{}})
+		h.strategyLog.Error("List error:", err.Error())
+		kit.FailText(w, r, http.StatusInternalServerError, msgServerError)
 		return
 	}
 	list := make([]any, len(rows))

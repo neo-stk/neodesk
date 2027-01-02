@@ -52,7 +52,10 @@ func (h *handlers) createTask(d *kit.Deps) http.HandlerFunc {
 		}
 		data := resp.Data()
 		if obj, ok := data.(*goapi.Object); ok && resp.Status == http.StatusCreated {
-			if win := openWindowOf(r.Context(), d, textOf(obj.Get("id"))); win != nil {
+			taskID := textOf(obj.Get("id"))
+			if win, err := openWindowOf(r.Context(), d, taskID); err != nil {
+				holdFailed(d, taskID, "not read", err)
+			} else if win != nil {
 				obj.Set("maintenance_window", win)
 			}
 		}
@@ -61,20 +64,20 @@ func (h *handlers) createTask(d *kit.Deps) http.HandlerFunc {
 }
 
 // openWindowOf is the open window of a fleet task, nil for none.
-func openWindowOf(ctx context.Context, d *kit.Deps, taskID string) *maintenance.Window {
+func openWindowOf(ctx context.Context, d *kit.Deps, taskID string) (*maintenance.Window, error) {
 	if taskID == "" {
-		return nil
+		return nil, nil
 	}
 	windows, err := maintenance.ListWindows(ctx, d.Store)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	for _, win := range windows {
 		if win.Source == maintenance.SourceFleetTask && win.FleetTaskID == taskID && win.Schedule == maintenance.Once && win.EndMS == 0 {
-			return win
+			return win, nil
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 // OpenHold holds the alerts of the devices of a fleet task's run (#618):
@@ -88,7 +91,13 @@ func OpenHold(ctx context.Context, d *kit.Deps, taskID, taskName, creator string
 		return nil
 	}
 	now := time.Now()
-	if win := openWindowOf(ctx, d, taskID); win != nil {
+	win, err := openWindowOf(ctx, d, taskID)
+	if err != nil {
+		// A second window beside an open one would be nobody's to end
+		holdFailed(d, taskID, "not made", err)
+		return nil
+	}
+	if win != nil {
 		scope := strings.Split(win.Scope, "\n")
 		added := 0
 		for _, id := range devices {
@@ -102,7 +111,7 @@ func OpenHold(ctx context.Context, d *kit.Deps, taskID, taskName, creator string
 		}
 		win.Scope, win.UpdatedMS = strings.Join(scope, "\n"), httpx.MilliTime(now.UnixMilli())
 		if err := maintenance.UpdateWindow(ctx, d.Store, win); err != nil {
-			holdFailed(d, taskID, err)
+			holdFailed(d, taskID, "not made", err)
 			return nil
 		}
 		d.Maintenance.Invalidate()
@@ -121,7 +130,7 @@ func OpenHold(ctx context.Context, d *kit.Deps, taskID, taskName, creator string
 	if strings.TrimSpace(creator) == "" {
 		creator = "admin"
 	}
-	win := &maintenance.Window{
+	win = &maintenance.Window{
 		Name: name, Scope: strings.Join(devices, "\n"), Schedule: maintenance.Once,
 		StartMS: httpx.MilliTime(now.UnixMilli()), GraceMin: maintenance.DefaultGraceMin, Days: []string{},
 		Source: maintenance.SourceFleetTask, FleetTaskID: taskID,
@@ -131,7 +140,7 @@ func OpenHold(ctx context.Context, d *kit.Deps, taskID, taskName, creator string
 		win.GraceMin = graceMin
 	}
 	if err := maintenance.InsertWindow(ctx, d.Store, win); err != nil {
-		holdFailed(d, taskID, err)
+		holdFailed(d, taskID, "not made", err)
 		return nil
 	}
 	d.Maintenance.Invalidate()
@@ -143,9 +152,9 @@ func OpenHold(ctx context.Context, d *kit.Deps, taskID, taskName, creator string
 	return win
 }
 
-func holdFailed(d *kit.Deps, taskID string, err error) {
+func holdFailed(d *kit.Deps, taskID, what string, err error) {
 	if d.Log != nil {
-		d.Log.Child("Maintenance").Error("Window of fleet task "+taskID+" not made:", err)
+		d.Log.Child("Maintenance").Error("Window of fleet task "+taskID+" "+what+":", err)
 	}
 }
 

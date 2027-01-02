@@ -1338,16 +1338,15 @@ func (s *Server) handleFleetAgentTaskResult(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	var run *db.FleetRun
+	var err error
 	if runID, ok := body.number("run_id", 0); ok && runID > 0 {
-		runs, _ := s.fleetRunsOfDevice(deviceID, 0, int64(runID))
-		if len(runs) > 0 {
-			run = runs[0]
-		}
+		run, err = s.fleetRunOfDevice(deviceID, 0, int64(runID))
 	} else if taskID, ok := body.number("task_id", 0); ok && taskID > 0 {
-		runs, _ := s.fleetRunsOfDevice(deviceID, int64(taskID), 0)
-		if len(runs) > 0 {
-			run = runs[0]
-		}
+		run, err = s.fleetRunOfDevice(deviceID, int64(taskID), 0)
+	}
+	if err != nil {
+		writeInternalError(w, err, "find the run of a fleet result")
+		return
 	}
 	if run == nil || !run.Open() {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "No open run of this device"})
@@ -1374,9 +1373,9 @@ func (s *Server) handleFleetAgentTaskResult(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, http.StatusOK, map[string]any{"success": true})
 }
 
-// fleetRunsOfDevice finds a device's run by its id, or the device's run
-// in a task's last run.
-func (s *Server) fleetRunsOfDevice(deviceID string, taskID, runID int64) ([]*db.FleetRun, error) {
+// fleetRunOfDevice finds a device's run by its id, or the device's run in a
+// task's last run; nil when there is none.
+func (s *Server) fleetRunOfDevice(deviceID string, taskID, runID int64) (*db.FleetRun, error) {
 	fleet := s.db.Fleet()
 	if runID > 0 {
 		// The run's task is not known: look through the device's open runs
@@ -1385,10 +1384,13 @@ func (s *Server) fleetRunsOfDevice(deviceID string, taskID, runID int64) ([]*db.
 			return nil, err
 		}
 		for _, t := range tasks {
-			runs, _ := fleet.ListOpenFleetRuns(t.ID)
+			runs, err := fleet.ListOpenFleetRuns(t.ID)
+			if err != nil {
+				return nil, err
+			}
 			for _, run := range runs {
 				if run.ID == runID && run.DeviceID == deviceID {
-					return []*db.FleetRun{run}, nil
+					return run, nil
 				}
 			}
 		}
@@ -1400,7 +1402,7 @@ func (s *Server) fleetRunsOfDevice(deviceID string, taskID, runID int64) ([]*db.
 	}
 	for _, run := range runs {
 		if run.DeviceID == deviceID {
-			return []*db.FleetRun{run}, nil
+			return run, nil
 		}
 	}
 	return nil, nil

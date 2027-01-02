@@ -577,6 +577,7 @@ func (s *Server) fleetRunAnswer(deviceID string, commandID int64, status string,
 func (s *Server) sweepStaleFleetRuns() {
 	fleet := s.db.Fleet()
 	stale, err := fleet.ListStaleFleetRuns()
+	s.failedReads.note("[fleet] read the runs without an answer", err)
 	if err != nil || len(stale) == 0 {
 		return
 	}
@@ -1215,10 +1216,12 @@ func (s *Server) fleetComplianceAnswer(deviceID string, commandID int64, status 
 // for the devices that never had a scan asked for.
 func (s *Server) scheduleFleetScans(now time.Time, onlyNew bool) int {
 	devices, _, err := s.fleetOrgDevices("")
+	s.failedReads.note("[fleet] read the devices to scan", err)
 	if err != nil || len(devices) == 0 {
 		return 0
 	}
 	records, err := s.db.Fleet().ListFleetCompliance(devices)
+	s.failedReads.note("[fleet] read the last scans", err)
 	if err != nil {
 		return 0
 	}
@@ -1342,6 +1345,7 @@ func (s *Server) fleetTick(now time.Time) {
 // next time.
 func (s *Server) runDueFleetTasks(now time.Time) {
 	due, err := s.db.Fleet().ListDueFleetTasks(now)
+	s.failedReads.note("[fleet] read the due tasks", err)
 	if err != nil {
 		return
 	}

@@ -731,7 +731,12 @@ func (s *Server) handleListDevicePasswordPolicies(w http.ResponseWriter, r *http
 	out := []*devicePasswordPolicyWire{}
 	for _, p := range list {
 		if p.TargetType == db.DevicePasswordTargetDevice {
-			if visible, err := s.deviceVisible(r, p.TargetID); err != nil || !visible {
+			visible, err := s.deviceVisible(r, p.TargetID)
+			if err != nil {
+				writeInternalError(w, err, "device scope")
+				return
+			}
+			if !visible {
 				continue
 			}
 		} else if !s.devicePasswordTargetAllowed(r, p.TargetType, p.TargetID) {

@@ -26,7 +26,7 @@ func TestMaintenanceAndSummaryMessages(t *testing.T) {
 	if len(de.Facts) != 2 || de.Facts[0] != (Fact{"Geräte", "tag:servers, PC-7"}) || de.Facts[1].Value != "1.234" {
 		t.Errorf("facts: %#v", de.Facts)
 	}
-	if got := Router(nil)(context.Background(), integrations.Event{Type: integrations.AlertSummary}); got != nil {
-		t.Errorf("a summary without a rule: %v", got)
+	if got, err := Router(nil)(context.Background(), integrations.Event{Type: integrations.AlertSummary}); got != nil || err != nil {
+		t.Errorf("a summary without a rule: %v %v", got, err)
 	}
 }
