@@ -470,6 +470,14 @@ func (s *SQLiteDB) UpdateBillingSession(sess *BillingSession) error {
 	return err
 }
 
+func (s *SQLiteDB) CloseReportedBillingSession(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.db.Exec(`UPDATE billing_sessions SET status = 'closed', updated_at = datetime('now')
+		 WHERE id = ? AND status = 'pending_report' AND EXISTS (SELECT 1 FROM billing_work_reports WHERE session_id = billing_sessions.id)`, id)
+	return err
+}
+
 func (s *SQLiteDB) KeepBillingSessions(ids []string, at time.Time) error {
 	list, err := json.Marshal(ids)
 	if err != nil {

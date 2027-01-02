@@ -37380,7 +37380,7 @@
    "post": {
     "operationId": "billingSessionReport",
     "summary": "Write the report of a billed session",
-    "description": "The console passes the call on to the server API and answers with what it said, errors as {\"error\": \"...\"}. Saves the report and closes the session. Without user.edit you can only report your own sessions (the session's operator is your account); an account limited to some devices only sessions of its devices.",
+    "description": "The console passes the call on to the server API and answers with what it said, errors as {\"error\": \"...\"}. Saves the report and closes the session. A session that still runs goes on and closes when it ends. Without user.edit you can only report your own sessions (the session's operator is your account); an account limited to some devices only sessions of its devices.",
     "tags": [
      "billing"
     ],
@@ -86567,7 +86567,7 @@
    "post": {
     "operationId": "serverPostBillingSessionsIdReport",
     "summary": "Write the work report of a billed session",
-    "description": "Saves the report and closes the session. The report names the caller; when the server cannot tell who called, the X-Operator-Id header, else \"operator\". Without user.edit a caller files the report of its own sessions only: the ones that name it as the operator. A caller limited to some devices gets 403 for a session of any other device.",
+    "description": "Saves the report and closes the session. A session that still runs goes on and closes when it ends. The report names the caller; when the server cannot tell who called, the X-Operator-Id header, else \"operator\". Without user.edit a caller files the report of its own sessions only: the ones that name it as the operator. A caller limited to some devices gets 403 for a session of any other device.",
     "tags": [
      "server billing"
     ],

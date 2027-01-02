@@ -300,6 +300,12 @@ func (pg *PostgresDB) UpdateBillingSession(sess *BillingSession) error {
 	return err
 }
 
+func (pg *PostgresDB) CloseReportedBillingSession(id string) error {
+	_, err := pg.pool.Exec(pg.ctx, `UPDATE billing_sessions SET status = 'closed', updated_at = NOW()
+		 WHERE id = $1 AND status = 'pending_report' AND EXISTS (SELECT 1 FROM billing_work_reports WHERE session_id = billing_sessions.id)`, id)
+	return err
+}
+
 func (pg *PostgresDB) KeepBillingSessions(ids []string, at time.Time) error {
 	_, err := pg.pool.Exec(pg.ctx, `UPDATE billing_sessions SET updated_at = $1 WHERE ended_at IS NULL AND id = ANY($2)`, at, ids)
 	return err
