@@ -3241,18 +3241,29 @@ detect_os() {
 
 # Auto-detect RustDesk installation path
 auto_detect_paths() {
-    local found=false
-    
+    # Folders given (RUSTDESK_PATH, CONSOLE_PATH) that hold no install yet are
+    # the ones of a first install, unless this machine has an install already
+    local given_server="" given_console="" unit_folder
+
     # If RUSTDESK_PATH is already set (via env var), validate it
     if [ -n "$RUSTDESK_PATH" ]; then
         if [ -d "$RUSTDESK_PATH" ] && { [ -f "$RUSTDESK_PATH/neodesk-server" ] || [ -f "$RUSTDESK_PATH/hbbs" ] || [ -f "$RUSTDESK_PATH/hbbs-v8-api" ]; }; then
             print_info "Using the configured server folder: $RUSTDESK_PATH"
         else
-            print_warning "Configured RUSTDESK_PATH ($RUSTDESK_PATH) is invalid"
+            [[ "$RUSTDESK_PATH" != /* ]] || given_server="$RUSTDESK_PATH"
             RUSTDESK_PATH=""
         fi
     fi
     
+    # The server's unit names the folder the installer put it in
+    if [ -z "$RUSTDESK_PATH" ] && is_go_only_install; then
+        unit_folder=$(sed -n 's/^WorkingDirectory=//p' "$SERVER_UNIT" | head -n 1)
+        if [ -n "$unit_folder" ] && [ -f "$unit_folder/neodesk-server" ]; then
+            RUSTDESK_PATH="$unit_folder"
+            print_success "Detected the server folder: $RUSTDESK_PATH"
+        fi
+    fi
+
     # Auto-detect if not found
     if [ -z "$RUSTDESK_PATH" ]; then
         for path in "${COMMON_RUSTDESK_PATHS[@]}"; do
@@ -3264,10 +3275,12 @@ auto_detect_paths() {
         done
     fi
     
-    # If still not found, use default for new installations
+    # If still not found, use the folder given or the default for new installations
     if [ -z "$RUSTDESK_PATH" ]; then
-        RUSTDESK_PATH="/opt/neodesk"
-        print_info "No installation detected. Default path: $RUSTDESK_PATH"
+        RUSTDESK_PATH="${given_server:-/opt/neodesk}"
+        print_info "No installation detected. Server folder: $RUSTDESK_PATH"
+    elif [ -n "$given_server" ]; then
+        print_warning "RUSTDESK_PATH ($given_server) holds no server; the install in $RUSTDESK_PATH is used"
     fi
     
     # Auto-detect the console's folder (its .env and data) and type
@@ -3277,7 +3290,7 @@ auto_detect_paths() {
         if [ -d "$CONSOLE_PATH" ] && { [ -f "$CONSOLE_PATH/.env" ] || [ -f "$CONSOLE_PATH/server.js" ]; }; then
             print_info "Using configured console path: $CONSOLE_PATH"
         else
-            print_warning "Configured CONSOLE_PATH ($CONSOLE_PATH) is invalid"
+            [[ "$CONSOLE_PATH" != /* ]] || given_console="$CONSOLE_PATH"
             CONSOLE_PATH=""
         fi
     fi
@@ -3318,9 +3331,11 @@ auto_detect_paths() {
         CONSOLE_TYPE="nodejs"
     fi
     
-    # Default Console path if not found
+    # The folder given or the default if not found
     if [ -z "$CONSOLE_PATH" ]; then
-        CONSOLE_PATH="/opt/NeoDeskConsole"
+        CONSOLE_PATH="${given_console:-/opt/NeoDeskConsole}"
+    elif [ -n "$given_console" ]; then
+        print_warning "CONSOLE_PATH ($given_console) holds no console; the one in $CONSOLE_PATH is used"
     fi
     
     # Update DB_PATH based on detected RUSTDESK_PATH

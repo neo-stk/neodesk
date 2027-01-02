@@ -455,6 +455,29 @@ test_kill_stale_processes() (
     rm -rf "$TEST_DIR"
 )
 
+# The folders given for a first install are used, a later run finds them by
+# the unit, and a wrong one does not hide the install that is there.
+test_given_folders_are_used() (
+    load
+    COMMON_RUSTDESK_PATHS=("$TEST_DIR/usual")
+    COMMON_CONSOLE_PATHS=("$TEST_DIR/usual-console")
+    local server="$TEST_DIR/srv" console="$TEST_DIR/srv-console"
+    RUSTDESK_PATH="$server" CONSOLE_PATH="$console"
+    auto_detect_paths > /dev/null
+    [ "$RUSTDESK_PATH $CONSOLE_PATH $DB_PATH" = "$server $console $server/db_v2.sqlite3" ] || fail "a first install goes to $RUSTDESK_PATH and $CONSOLE_PATH"
+    mkdir "$server" "$console"
+    : > "$server/neodesk-server"
+    : > "$console/.env"
+    write_server_unit "-mode all" ""
+    RUSTDESK_PATH="" CONSOLE_PATH=""
+    auto_detect_paths > /dev/null
+    [ "$RUSTDESK_PATH $CONSOLE_PATH" = "$server $console" ] || fail "the next run looks in $RUSTDESK_PATH and $CONSOLE_PATH"
+    RUSTDESK_PATH="$TEST_DIR/typo" CONSOLE_PATH="$TEST_DIR/typo"
+    auto_detect_paths > /dev/null
+    [ "$RUSTDESK_PATH $CONSOLE_PATH" = "$server $console" ] || fail "a wrong folder hides the install: $RUSTDESK_PATH and $CONSOLE_PATH"
+    rm -rf "$TEST_DIR"
+)
+
 # Where iptables can't add rules (a container without NET_ADMIN) the install
 # goes on and names the ports.
 test_refused_iptables_rules_do_not_end_the_install() (
@@ -3729,6 +3752,7 @@ test_no_upgrade_from_the_node_console
 test_failed_update_puts_the_previous_binary_back
 test_update_on_a_small_disk
 test_kill_stale_processes
+test_given_folders_are_used
 test_refused_iptables_rules_do_not_end_the_install
 test_failed_rebuild_goes_back
 test_fresh_env_admin_password
