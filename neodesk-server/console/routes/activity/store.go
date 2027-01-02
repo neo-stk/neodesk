@@ -238,18 +238,14 @@ type summary struct {
 // summary of a report, which replaces the one of the same device and time
 // of report, with the time of arrival.
 func upsertActivitySummary(ctx context.Context, db *store.DB, device string, s summary) error {
-	query := db.Pick(`
+	const query = `
                 INSERT INTO activity_summaries (device_id, idle_seconds, session_count, total_active_secs, reported_at, received_at)
-                VALUES (?, ?, ?, ?, ?, datetime('now'))
+                VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
                 ON CONFLICT(device_id, reported_at) DO UPDATE SET
                     idle_seconds = excluded.idle_seconds,
                     session_count = excluded.session_count,
                     total_active_secs = excluded.total_active_secs,
-                    received_at = datetime('now')`, `
-                INSERT INTO activity_summaries (device_id, idle_seconds, session_count, total_active_secs, reported_at, received_at)
-                VALUES ($1, $2, $3, $4, $5, NOW())
-                ON CONFLICT(device_id, reported_at) DO UPDATE SET
-                    idle_seconds = $2, session_count = $3, total_active_secs = $4, received_at = NOW()`)
+                    received_at = CURRENT_TIMESTAMP`
 	args, err := jsbind.Args(db.Dialect(), 5, jsbind.String(device), s.IdleSeconds, s.SessionCount, s.TotalActiveSecs, s.ReportedAt)
 	if err == nil {
 		_, err = db.Exec(ctx, query, args...)

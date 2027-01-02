@@ -89,14 +89,7 @@ func createTenant(ctx context.Context, db *store.DB, data newTenant) (*tenant, e
 	if err != nil {
 		return nil, fmt.Errorf("create tenant: %w", err)
 	}
-	if db.IsPostgres() {
-		return oneTenant(store.SelectRow(ctx, db, insert+" RETURNING "+tenantColumns, args...), "create tenant")
-	}
-	res, err := db.Exec(ctx, insert, args...)
-	if err != nil {
-		return nil, fmt.Errorf("create tenant: %w", err)
-	}
-	id, err := res.LastInsertId()
+	id, err := db.Insert(ctx, insert, args...)
 	if err != nil {
 		return nil, fmt.Errorf("create tenant: %w", err)
 	}
@@ -129,9 +122,6 @@ func updateTenant(ctx context.Context, db *store.DB, id jsbind.Value, changes []
 		return nil, fmt.Errorf("update tenant %s: %w", id.ToString(), err)
 	}
 	update := "UPDATE tenants SET " + strings.Join(sets, ", ") + " WHERE id = ?"
-	if db.IsPostgres() {
-		return oneTenant(store.SelectRow(ctx, db, update+" RETURNING "+tenantColumns, args...), "update tenant "+id.ToString())
-	}
 	if _, err := db.Exec(ctx, update, args...); err != nil {
 		return nil, fmt.Errorf("update tenant %s: %w", id.ToString(), err)
 	}

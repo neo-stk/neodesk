@@ -408,7 +408,7 @@ func (h *handlers) createAccount(r *http.Request, inviting bool, extra func(ctx 
 		return nil, sayKey(r, http.StatusBadRequest, "users.invalid_username")
 	}
 	name := username.Str()
-	taken, err := usernameTaken(ctx, h.d.Store, name)
+	taken, err := nameTakenByOther(ctx, h.d.Store, 0, name)
 	if err != nil {
 		return nil, err
 	}

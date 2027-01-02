@@ -101,17 +101,6 @@ func accountByID(ctx context.Context, db *store.DB, id float64) (*account, error
 	return accounts[0], nil
 }
 
-// usernameTaken reports whether an account has the username, in any
-// letter case: "Admin" next to "admin" would look like the same person in
-// the lists and the audit log.
-func usernameTaken(ctx context.Context, db *store.DB, username string) (bool, error) {
-	found, err := db.Exists(ctx, `SELECT 1 FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1`, username)
-	if err != nil {
-		return false, fmt.Errorf("load user by name: %w", err)
-	}
-	return found, nil
-}
-
 // insertAccount stores a local account and returns its id as the users
 // table's id column sends it (createUser).
 func insertAccount(ctx context.Context, db *store.DB, username, passwordHash, role string) (store.Int64String, error) {
@@ -199,7 +188,9 @@ func deleteAccount(ctx context.Context, db *store.DB, id int64) error {
 }
 
 // nameTakenByOther reports whether another account than the one with the
-// id has the username, in any letter case (usernameTaken).
+// id has the username, in any letter case: "Admin" next to "admin" would
+// look like the same person in the lists and the audit log. No account has
+// the id 0.
 func nameTakenByOther(ctx context.Context, db *store.DB, id int64, username string) (bool, error) {
 	var n int64
 	if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM users WHERE LOWER(username) = LOWER(?) AND id <> ?`, username, id).Scan(&n); err != nil {

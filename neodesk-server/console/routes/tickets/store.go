@@ -267,21 +267,11 @@ func createTicket(ctx context.Context, db *store.DB, data newTicket) (jsbind.Cel
 			data.Title, data.Description, data.Priority, data.Category, data.DeviceID, data.CreatedBy, data.AssignedTo, data.SLADueAt,
 			jsbind.String(sourceDevice), data.Reporter.Or(jsbind.Null))
 	}
-	if data.Source == sourceMail {
-		return insertRow(ctx, db, "create ticket",
-			"INSERT INTO tickets (title, description, priority, category, device_id, created_by, assigned_to, sla_due_at, source, reporter, requester_email) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-			data.Title, data.Description, data.Priority, data.Category, data.DeviceID, data.CreatedBy, data.AssignedTo, data.SLADueAt,
-			jsbind.String(sourceMail), data.Reporter.Or(jsbind.Null), data.RequesterEmail.Or(jsbind.Null))
-	}
-	if data.Source == sourceSync {
-		return insertRow(ctx, db, "create ticket",
-			"INSERT INTO tickets (title, description, priority, category, device_id, created_by, assigned_to, sla_due_at, source, reporter, requester_email) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-			data.Title, data.Description, data.Priority, data.Category, data.DeviceID, data.CreatedBy, data.AssignedTo, data.SLADueAt,
-			jsbind.String(sourceSync), data.Reporter.Or(jsbind.Null), data.RequesterEmail.Or(jsbind.Null))
-	}
+	// The columns' defaults: source 'staff', no reporter, no address
 	return insertRow(ctx, db, "create ticket",
-		"INSERT INTO tickets (title, description, priority, category, device_id, created_by, assigned_to, sla_due_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-		data.Title, data.Description, data.Priority, data.Category, data.DeviceID, data.CreatedBy, data.AssignedTo, data.SLADueAt)
+		"INSERT INTO tickets (title, description, priority, category, device_id, created_by, assigned_to, sla_due_at, source, reporter, requester_email) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		data.Title, data.Description, data.Priority, data.Category, data.DeviceID, data.CreatedBy, data.AssignedTo, data.SLADueAt,
+		jsbind.String(data.Source), data.Reporter.Or(jsbind.Null), data.RequesterEmail.Or(jsbind.Null))
 }
 
 // change is one column an update sets.
@@ -438,13 +428,9 @@ func addComment(ctx context.Context, db *store.DB, ticketID jsbind.Value, author
 			flag = jsbind.Number(1)
 		}
 	}
-	insert := "INSERT INTO ticket_comments (ticket_id, author, body, is_internal) VALUES (?, ?, ?, ?)"
-	values := []jsbind.Value{ticketID, jsbind.String(author), jsbind.String(body), flag}
-	if from != sourceStaff {
-		insert = "INSERT INTO ticket_comments (ticket_id, author, body, is_internal, from_kind) VALUES (?, ?, ?, ?, ?)"
-		values = append(values, jsbind.String(from))
-	}
-	id, err := insertRow(ctx, db, "add a comment to ticket "+ticketID.ToString(), insert, values...)
+	id, err := insertRow(ctx, db, "add a comment to ticket "+ticketID.ToString(),
+		"INSERT INTO ticket_comments (ticket_id, author, body, is_internal, from_kind) VALUES (?, ?, ?, ?, ?)",
+		ticketID, jsbind.String(author), jsbind.String(body), flag, jsbind.String(from))
 	if err != nil {
 		return id, err
 	}
@@ -595,12 +581,7 @@ func attachmentByID(ctx context.Context, db *store.DB, id jsbind.Value) (*attach
 // addAttachment inserts the row of a stored file and returns its id.
 // commentID is the comment it came with, undefined for none.
 func addAttachment(ctx context.Context, db *store.DB, ticketID jsbind.Value, filename string, mimetype jsbind.Value, size int, storagePath, uploadedBy string, commentID jsbind.Value) (jsbind.Cell, error) {
-	if !commentID.IsUndefined() {
-		return insertRow(ctx, db, "add an attachment to ticket "+ticketID.ToString(),
-			"INSERT INTO ticket_attachments (ticket_id, filename, mimetype, size_bytes, storage_path, uploaded_by, comment_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
-			ticketID, jsbind.String(filename), mimetype, jsbind.Number(float64(size)), jsbind.String(storagePath), jsbind.String(uploadedBy), commentID)
-	}
 	return insertRow(ctx, db, "add an attachment to ticket "+ticketID.ToString(),
-		"INSERT INTO ticket_attachments (ticket_id, filename, mimetype, size_bytes, storage_path, uploaded_by) VALUES (?, ?, ?, ?, ?, ?)",
-		ticketID, jsbind.String(filename), mimetype, jsbind.Number(float64(size)), jsbind.String(storagePath), jsbind.String(uploadedBy))
+		"INSERT INTO ticket_attachments (ticket_id, filename, mimetype, size_bytes, storage_path, uploaded_by, comment_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		ticketID, jsbind.String(filename), mimetype, jsbind.Number(float64(size)), jsbind.String(storagePath), jsbind.String(uploadedBy), commentID.Or(jsbind.Null))
 }

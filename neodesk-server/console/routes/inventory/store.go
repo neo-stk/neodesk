@@ -439,18 +439,14 @@ func upsertInventory(ctx context.Context, db *store.DB, id string, hardware, sof
 	if software.Truthy() {
 		sw, _ = software.MarshalJSON()
 	}
-	query := db.Pick(`
+	const query = `
                 INSERT INTO device_inventory (device_id, hardware, software, collected_at, received_at)
-                VALUES (?, ?, ?, ?, datetime('now'))
+                VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
                 ON CONFLICT(device_id) DO UPDATE SET
                     hardware = excluded.hardware,
                     software = excluded.software,
                     collected_at = excluded.collected_at,
-                    received_at = datetime('now')`, `
-                INSERT INTO device_inventory (device_id, hardware, software, collected_at, received_at)
-                VALUES ($1, $2, $3, $4, NOW())
-                ON CONFLICT(device_id) DO UPDATE SET
-                    hardware = $2, software = $3, collected_at = $4, received_at = NOW()`)
+                    received_at = CURRENT_TIMESTAMP`
 	args, err := jsbind.Args(db.Dialect(), 4, jsbind.String(id), jsbind.String(string(hw)), jsbind.String(string(sw)), collectedAt)
 	if err == nil {
 		_, err = db.Exec(ctx, query, args...)
@@ -473,21 +469,16 @@ type deviceTelemetry struct {
 // number column, a fraction in an integer column), PostgreSQL refuses
 // what its column type cannot read.
 func upsertTelemetry(ctx context.Context, db *store.DB, id string, t deviceTelemetry) error {
-	query := db.Pick(`
+	const query = `
                 INSERT INTO device_telemetry (device_id, cpu_usage_percent, memory_used_bytes, memory_total_bytes, uptime_secs, timestamp, received_at)
-                VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+                VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
                 ON CONFLICT(device_id) DO UPDATE SET
                     cpu_usage_percent = excluded.cpu_usage_percent,
                     memory_used_bytes = excluded.memory_used_bytes,
                     memory_total_bytes = excluded.memory_total_bytes,
                     uptime_secs = excluded.uptime_secs,
                     timestamp = excluded.timestamp,
-                    received_at = datetime('now')`, `
-                INSERT INTO device_telemetry (device_id, cpu_usage_percent, memory_used_bytes, memory_total_bytes, uptime_secs, timestamp, received_at)
-                VALUES ($1, $2, $3, $4, $5, $6, NOW())
-                ON CONFLICT(device_id) DO UPDATE SET
-                    cpu_usage_percent = $2, memory_used_bytes = $3, memory_total_bytes = $4,
-                    uptime_secs = $5, timestamp = $6, received_at = NOW()`)
+                    received_at = CURRENT_TIMESTAMP`
 	args, err := jsbind.Args(db.Dialect(), 6, jsbind.String(id), t.CPUUsagePercent, t.MemoryUsedBytes, t.MemoryTotalBytes, t.UptimeSecs, t.Timestamp)
 	if err == nil {
 		_, err = db.Exec(ctx, query, args...)
