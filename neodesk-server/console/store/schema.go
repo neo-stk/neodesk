@@ -16,10 +16,10 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"github.com/google/uuid"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 	"github.com/neodeskapp/neodesk/neodesk-server/storedjson"
 )
@@ -1276,7 +1276,7 @@ func AllocateBundleSlug(preferred, name, fallbackID string, taken func(string) b
 		}
 	}
 	if base == "" && fallbackID != "" {
-		base = sliceUTF16(fallbackID, maxSlugLength)
+		base = httpx.JSFirst(fallbackID, maxSlugLength)
 	}
 	if base == "" {
 		var id [6]byte
@@ -1286,19 +1286,9 @@ func AllocateBundleSlug(preferred, name, fallbackID string, taken func(string) b
 	candidate := base
 	for suffix := 2; taken(candidate); suffix++ {
 		tail := fmt.Sprintf("-%d", suffix)
-		candidate = sliceUTF16(base, max(minSlugLength, maxSlugLength-len(tail))) + tail
+		candidate = httpx.JSFirst(base, max(minSlugLength, maxSlugLength-len(tail))) + tail
 	}
 	return candidate
-}
-
-// sliceUTF16 returns the first n UTF-16 units of s, the unit JavaScript
-// counts string length in.
-func sliceUTF16(s string, n int) string {
-	units := utf16.Encode([]rune(s))
-	if len(units) <= n {
-		return s
-	}
-	return string(utf16.Decode(units[:n]))
 }
 
 // savedReportUnits are the members of saved reports' payloads stored by

@@ -11,6 +11,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
@@ -212,7 +213,7 @@ func listTarget(w http.ResponseWriter, r *http.Request, path string, filters ...
 				return "", false
 			}
 		} else {
-			text = goapipath.Slice(text, maxFilterLength)
+			text = httpx.JSFirst(text, maxFilterLength)
 		}
 		sent = sent.With(f.key, jsjson.OfText(text))
 	}

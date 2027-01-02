@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The tests here replay testdata/vectors.json: what single parts of
@@ -176,8 +178,8 @@ func TestEhloVectors(t *testing.T) {
 			info.pipelining != slices.Contains(v.Extensions, "PIPELINING") || info.size != slices.Contains(v.Extensions, "SIZE") {
 			t.Errorf("#%d reply %q: extensions %+v, want %q", i, v.Reply, info, v.Extensions)
 		}
-		if jsNumber(info.maxSize) != v.MaxAllowedSize {
-			t.Errorf("#%d reply %q: size limit %s, want %s", i, v.Reply, jsNumber(info.maxSize), v.MaxAllowedSize)
+		if httpx.JSNumberString(info.maxSize) != v.MaxAllowedSize {
+			t.Errorf("#%d reply %q: size limit %s, want %s", i, v.Reply, httpx.JSNumberString(info.maxSize), v.MaxAllowedSize)
 		}
 		if !slices.Equal(info.lines, v.EhloLines) {
 			t.Errorf("#%d reply %q: lines %q, want %q", i, v.Reply, info.lines, v.EhloLines)

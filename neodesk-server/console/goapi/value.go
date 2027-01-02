@@ -452,7 +452,7 @@ func String(v any) string {
 	case bool:
 		return strconv.FormatBool(t)
 	case float64:
-		return jsNumberString(t)
+		return httpx.JSNumberString(t)
 	case int:
 		return strconv.Itoa(t)
 	case int64:
@@ -471,24 +471,6 @@ func String(v any) string {
 		return "[object Object]"
 	}
 	return fmt.Sprint(v)
-}
-
-func jsNumberString(f float64) string {
-	switch {
-	case math.IsNaN(f):
-		return "NaN"
-	case math.IsInf(f, 1):
-		return "Infinity"
-	case math.IsInf(f, -1):
-		return "-Infinity"
-	case f == 0:
-		return "0"
-	}
-	var buf bytes.Buffer
-	if err := encodePlain(&buf, f); err != nil {
-		return strconv.FormatFloat(f, 'g', -1, 64)
-	}
-	return buf.String()
 }
 
 // jsNumber is JavaScript's Number(v) for a parsed JSON value.

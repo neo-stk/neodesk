@@ -747,7 +747,7 @@ func isCramSuccess(reply string) bool {
 
 func (c *client) sendMessage() {
 	if c.ehlo.maxSize != 0 && float64(c.envelope.Size) > c.ehlo.maxSize {
-		c.finish(newError("Message size larger than allowed "+jsNumber(c.ehlo.maxSize), "EMESSAGE", "", "MAIL FROM"))
+		c.finish(newError("Message size larger than allowed "+httpx.JSNumberString(c.ehlo.maxSize), "EMESSAGE", "", "MAIL FROM"))
 		return
 	}
 	c.sending = true

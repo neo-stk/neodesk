@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -168,7 +167,7 @@ func (h *handlers) saveProfile(w http.ResponseWriter, r *http.Request) {
 			serverError(err)
 			return
 		}
-		values[name] = goapipath.Slice(text, 200)
+		values[name] = httpx.JSFirst(text, 200)
 	}
 	// A new address waits for its confirmation like one from Your account
 	// (package emailchange); the same address is written as it was
@@ -223,7 +222,7 @@ func (h *handlers) saveProfile(w http.ResponseWriter, r *http.Request) {
 	answer := saved{Success: true, Avatar: "unchanged"}
 	if avatarURL := field(r, "avatar_url"); avatarURL != branding.Undefined {
 		text, _ := nullishText(avatarURL)
-		next := goapipath.Slice(branding.Trim(text), 200)
+		next := httpx.JSFirst(branding.Trim(text), 200)
 		prev := ""
 		if before != nil {
 			prev = branding.Trim(cellText(before.AvatarURL))
@@ -321,7 +320,7 @@ func (h *handlers) operatorInfo(w http.ResponseWriter, r *http.Request) {
 		}
 		sessionID = text
 	}
-	sessionID = goapipath.Slice(sessionID, 128)
+	sessionID = httpx.JSFirst(sessionID, 128)
 	userID := kit.UserID(r)
 	if userID == 0 {
 		fail(w, r, http.StatusUnauthorized, "unauthorized")

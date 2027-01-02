@@ -4,6 +4,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // The rules JavaScript has for text and numbers, once for every package.
@@ -34,6 +35,49 @@ func JSLength(s string) int {
 		}
 	}
 	return n
+}
+
+// JSFirst is s.slice(0, n): the first n UTF-16 units of s. A character that
+// takes two and has room for one becomes U+FFFD, which is what half of it turns
+// into in a URL, in JSON and in a database; in a text that is cut, so does a
+// byte that is no UTF-8.
+func JSFirst(s string, n int) string {
+	units := 0
+	for i, r := range s {
+		width := 1
+		if r >= 0x10000 {
+			width = 2
+		}
+		if units+width > n {
+			if units < n {
+				return string([]rune(s[:i])) + string(utf8.RuneError)
+			}
+			return string([]rune(s[:i]))
+		}
+		units += width
+	}
+	return s
+}
+
+// JSLast is s.slice(-n): the last n UTF-16 units of s, cut like JSFirst.
+func JSLast(s string, n int) string {
+	units := 0
+	for i := len(s); i > 0; {
+		r, size := utf8.DecodeLastRuneInString(s[:i])
+		width := 1
+		if r >= 0x10000 {
+			width = 2
+		}
+		if units+width > n {
+			if units < n {
+				return string(utf8.RuneError) + string([]rune(s[i:]))
+			}
+			return string([]rune(s[i:]))
+		}
+		units += width
+		i -= size
+	}
+	return s
 }
 
 // LowerASCII lowers the letters A to Z and leaves every other byte as it is.

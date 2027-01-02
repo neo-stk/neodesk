@@ -5,7 +5,6 @@ import (
 	"math"
 	"regexp"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
@@ -126,28 +125,7 @@ func sanitize(v any, maxLen int) string {
 	if !ok {
 		return ""
 	}
-	return cutUTF16(controlChars.ReplaceAllString(text, ""), maxLen)
-}
-
-// cutUTF16 is s.substring(0, n). A character cut in half (the first half
-// of a surrogate pair) is stored as U+FFFD, which is what the database
-// drivers wrote for it.
-func cutUTF16(s string, n int) string {
-	units := 0
-	for i, r := range s {
-		width := 1
-		if r > 0xFFFF {
-			width = 2
-		}
-		if units+width > n {
-			if units < n {
-				return s[:i] + string(utf8.RuneError)
-			}
-			return s[:i]
-		}
-		units += width
-	}
-	return s
+	return httpx.JSFirst(controlChars.ReplaceAllString(text, ""), maxLen)
 }
 
 // deviceIDPattern is the form of a device id the client API accepts.

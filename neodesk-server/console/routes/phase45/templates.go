@@ -8,7 +8,6 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/admintoken"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -82,7 +81,7 @@ func (h *handlers) createTemplate(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusInternalServerError, branding.Message(err))
 		return
 	}
-	name = goapipath.Slice(branding.Trim(name), 100)
+	name = httpx.JSFirst(branding.Trim(name), 100)
 	if name == "" {
 		fail(w, r, http.StatusBadRequest, "name_required")
 		return
@@ -92,7 +91,7 @@ func (h *handlers) createTemplate(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusInternalServerError, branding.Message(err))
 		return
 	}
-	description = goapipath.Slice(description, 500)
+	description = httpx.JSFirst(description, 500)
 	config := field(r, "config")
 	switch config.(type) {
 	case *branding.Object, []any:
@@ -169,7 +168,7 @@ func (h *handlers) enroll(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusInternalServerError, branding.Message(err))
 		return
 	}
-	token, device = goapipath.Slice(token, 64), goapipath.Slice(device, 64)
+	token, device = httpx.JSFirst(token, 64), httpx.JSFirst(device, 64)
 	if token == "" || device == "" {
 		fail(w, r, http.StatusBadRequest, "missing_fields")
 		return

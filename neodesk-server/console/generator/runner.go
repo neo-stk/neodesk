@@ -11,7 +11,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-	"unicode/utf16"
 	"unicode/utf8"
 )
 
@@ -168,16 +167,4 @@ func decodeUTF8(b []byte) string {
 		return string(b)
 	}
 	return strings.ToValidUTF8(string(b), string(utf8.RuneError))
-}
-
-// lastChars is text.slice(-n) for n UTF-16 code units.
-func lastChars(text string, n int) string {
-	if len(text) <= n {
-		return text
-	}
-	us := utf16.Encode([]rune(text))
-	if len(us) <= n {
-		return text
-	}
-	return string(utf16.Decode(us[len(us)-n:]))
 }

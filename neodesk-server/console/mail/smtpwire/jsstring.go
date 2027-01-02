@@ -1,8 +1,6 @@
 package smtpwire
 
 import (
-	"math"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -79,17 +77,6 @@ func jsonQuote(s string) string {
 	}
 	b.WriteByte('"')
 	return b.String()
-}
-
-// jsNumber prints a non-negative number as JavaScript does.
-func jsNumber(f float64) string {
-	if math.IsInf(f, 1) {
-		return "Infinity"
-	}
-	if f < 1e21 {
-		return strconv.FormatFloat(f, 'f', -1, 64)
-	}
-	return strconv.FormatFloat(f, 'e', -1, 64)
 }
 
 func hasNonASCII(s string) bool {

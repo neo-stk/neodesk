@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 )
 
@@ -71,7 +71,7 @@ func checkURL(t *weburl.URL, ok, private bool) error {
 // the first "?" or "#" and what comes before an "@" after "://".
 func addressForLog(address string) string {
 	if t, ok := weburl.Parse(address); ok && (t.Protocol == "http:" || t.Protocol == "https:") {
-		return goapipath.Slice(t.Protocol+"//"+hostPort(t)+t.Pathname, 200)
+		return httpx.JSFirst(t.Protocol+"//"+hostPort(t)+t.Pathname, 200)
 	}
 	if i := strings.IndexAny(address, "?#"); i >= 0 {
 		address = address[:i]
@@ -82,5 +82,5 @@ func addressForLog(address string) string {
 			address = scheme + "://" + rest[i+1:]
 		}
 	}
-	return goapipath.Slice(address, 200)
+	return httpx.JSFirst(address, 200)
 }

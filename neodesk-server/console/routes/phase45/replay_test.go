@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/replay"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/stepup"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -297,7 +297,7 @@ func newAddressRefused(t *testing.T, w *replay.World, step replay.Step, got repl
 	if err != nil {
 		t.Fatalf("step %q: %v", step.Name, err)
 	}
-	address := goapipath.Slice(text, 200)
+	address := httpx.JSFirst(text, 200)
 	if want := map[bool]string{false: "email_change_needs_mail", true: stepup.PasswordRequired}[address == ""]; answer.Code != want {
 		t.Errorf("step %q: refused %q with %s, want %s", step.Name, address, answer.Code, want)
 	}
