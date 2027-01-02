@@ -353,14 +353,10 @@ func urlUnescape(s string) (string, error) {
 	s = strings.ReplaceAll(s, "+", " ")
 	var b strings.Builder
 	for i := 0; i < len(s); i++ {
-		if s[i] == '%' && i+2 < len(s) {
-			hi, ok1 := unhex(s[i+1])
-			lo, ok2 := unhex(s[i+2])
-			if ok1 && ok2 {
-				b.WriteByte(hi<<4 | lo)
-				i += 2
-				continue
-			}
+		if s[i] == '%' && i+2 < len(s) && httpx.IsHex(s[i+1]) && httpx.IsHex(s[i+2]) {
+			b.WriteByte(httpx.HexValue(s[i+1])<<4 | httpx.HexValue(s[i+2]))
+			i += 2
+			continue
 		}
 		b.WriteByte(s[i])
 	}

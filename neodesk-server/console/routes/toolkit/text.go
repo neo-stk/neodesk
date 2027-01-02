@@ -234,7 +234,7 @@ func (h *handlers) urlencode(w http.ResponseWriter, r *http.Request) {
 	decode, back := mode(r)
 	var result string
 	if decode {
-		result, ok = decodeURIComponent(text)
+		result, ok = httpx.DecodeComponent(text)
 	} else {
 		result, ok = encodeURIComponent(text)
 	}
@@ -264,74 +264,6 @@ func encodeURIComponent(s string) (string, bool) {
 			b.WriteByte(upperHex[c>>4])
 			b.WriteByte(upperHex[c&0xF])
 		}
-	}
-	return b.String(), true
-}
-
-func unhex(c byte) (byte, bool) {
-	switch {
-	case c >= '0' && c <= '9':
-		return c - '0', true
-	case c >= 'a' && c <= 'f':
-		return c - 'a' + 10, true
-	case c >= 'A' && c <= 'F':
-		return c - 'A' + 10, true
-	}
-	return 0, false
-}
-
-// decodeURIComponent turns every %XX run into the character its bytes
-// are the UTF-8 of. ok is false for a % without two hex digits and for
-// bytes that are no UTF-8.
-func decodeURIComponent(s string) (string, bool) {
-	escaped := func(i int) (byte, bool) {
-		if i+2 >= len(s) || s[i] != '%' {
-			return 0, false
-		}
-		hi, ok1 := unhex(s[i+1])
-		lo, ok2 := unhex(s[i+2])
-		return hi<<4 | lo, ok1 && ok2
-	}
-	var b strings.Builder
-	for i := 0; i < len(s); {
-		if s[i] != '%' {
-			b.WriteByte(s[i])
-			i++
-			continue
-		}
-		first, ok := escaped(i)
-		if !ok {
-			return "", false
-		}
-		i += 3
-		if first < utf8.RuneSelf {
-			b.WriteByte(first)
-			continue
-		}
-		size := 0
-		switch {
-		case first&0xE0 == 0xC0:
-			size = 2
-		case first&0xF0 == 0xE0:
-			size = 3
-		case first&0xF8 == 0xF0:
-			size = 4
-		default:
-			return "", false
-		}
-		sequence := []byte{first}
-		for len(sequence) < size {
-			next, ok := escaped(i)
-			if !ok || next&0xC0 != 0x80 {
-				return "", false
-			}
-			sequence = append(sequence, next)
-			i += 3
-		}
-		if !utf8.Valid(sequence) {
-			return "", false
-		}
-		b.Write(sequence)
 	}
 	return b.String(), true
 }

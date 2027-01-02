@@ -132,9 +132,9 @@ func TestDecodingMatchesNode(t *testing.T) {
 	atLeast(t, len(vectors), 2000)
 	failures := 0
 	for _, v := range vectors {
-		got, ok := decodeURIComponent(v.In)
+		got, ok := httpx.DecodeComponent(v.In)
 		if ok != (v.Component != nil) || ok && got != *v.Component {
-			t.Errorf("decodeURIComponent(%q) = %q, %v; Node gives %s", v.In, got, ok, show(v.Component))
+			t.Errorf("DecodeComponent(%q) = %q, %v; Node gives %s", v.In, got, ok, show(v.Component))
 		}
 		got, ok = decodeURI(v.In)
 		if ok != (v.URI != nil) || ok && got != *v.URI {

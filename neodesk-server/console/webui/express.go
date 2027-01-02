@@ -2,8 +2,8 @@ package webui
 
 import (
 	"net/http"
+	"regexp"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
@@ -31,94 +31,14 @@ func parseRequest(r *http.Request) request {
 	return request{original: original, path: path, query: query}
 }
 
-// uriReserved are the characters decodeURI leaves percent-encoded.
-const uriReserved = ";/?:@&=+$,#"
+// reservedEscape is an escape of a character decodeURI leaves percent-encoded:
+// one of ;/?:@&=+$,#
+var reservedEscape = regexp.MustCompile(`%(3[ABDFabdf]|2[346BCFbcf]|40)`)
 
-// decodeURIComponent decodes percent escapes as JavaScript does. It fails
-// on a "%" without two hex digits and on escapes that are not UTF-8.
-func decodeURIComponent(s string) (string, bool) {
-	return decodeEscapes(s, "")
-}
-
-// decodeURI is decodeURIComponent, but an escape of a reserved character
-// stays as written.
+// decodeURI decodes percent escapes as JavaScript's decodeURI does: an
+// escape of a reserved character stays as written.
 func decodeURI(s string) (string, bool) {
-	return decodeEscapes(s, uriReserved)
-}
-
-func decodeEscapes(s, keep string) (string, bool) {
-	if !strings.Contains(s, "%") {
-		return s, true
-	}
-	var b strings.Builder
-	b.Grow(len(s))
-	for i := 0; i < len(s); {
-		if s[i] != '%' {
-			b.WriteByte(s[i])
-			i++
-			continue
-		}
-		first, ok := escapedByte(s, i)
-		if !ok {
-			return "", false
-		}
-		if first < utf8.RuneSelf {
-			if strings.IndexByte(keep, first) >= 0 {
-				b.WriteString(s[i : i+3])
-			} else {
-				b.WriteByte(first)
-			}
-			i += 3
-			continue
-		}
-		size := 0
-		switch {
-		case first&0xE0 == 0xC0:
-			size = 2
-		case first&0xF0 == 0xE0:
-			size = 3
-		case first&0xF8 == 0xF0:
-			size = 4
-		default:
-			return "", false
-		}
-		var buf [4]byte
-		buf[0] = first
-		for n := 1; n < size; n++ {
-			next, ok := escapedByte(s, i+3*n)
-			if !ok || next&0xC0 != 0x80 {
-				return "", false
-			}
-			buf[n] = next
-		}
-		if !utf8.Valid(buf[:size]) {
-			return "", false
-		}
-		b.Write(buf[:size])
-		i += 3 * size
-	}
-	return b.String(), true
-}
-
-func escapedByte(s string, i int) (byte, bool) {
-	if i+2 >= len(s) || s[i] != '%' || !isHex(s[i+1]) || !isHex(s[i+2]) {
-		return 0, false
-	}
-	return unhex(s[i+1])<<4 | unhex(s[i+2]), true
-}
-
-func isHex(c byte) bool {
-	return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
-}
-
-func unhex(c byte) byte {
-	switch {
-	case c >= 'a':
-		return c - 'a' + 10
-	case c >= 'A':
-		return c - 'A' + 10
-	}
-	return c - '0'
+	return httpx.DecodeComponent(reservedEscape.ReplaceAllString(s, "%25$1"))
 }
 
 // Extname is the extension of the last name in a slash-separated path, as

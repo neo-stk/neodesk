@@ -16,7 +16,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/poweredby"
 )
@@ -316,7 +315,8 @@ func (q *staticRequest) serve() {
 	s := q.s
 	decoded, ok := q.sub, true
 	if !q.plain {
-		decoded, ok = decodeURIComponent(q.sub)
+		// Outside an escape a byte above 0x7f counts as a Latin-1 letter
+		decoded, ok = DecodeComponent(Latin1(q.sub))
 	}
 	if !ok || strings.IndexByte(decoded, 0) >= 0 {
 		q.fail(http.StatusBadRequest, nil)
@@ -762,71 +762,6 @@ func parseByteRanges(size int64, header string) ([]byteRange, int) {
 		}
 	}
 	return ranges[:j+1], rangeOK
-}
-
-// decodeURIComponent undoes percent-encoding the way JavaScript does. It
-// fails on a % without two hex digits and on escaped bytes that are not
-// UTF-8. A byte above 0x7f that is not escaped counts as a Latin-1 letter.
-func decodeURIComponent(s string) (string, bool) {
-	out := make([]byte, 0, len(s))
-	escaped := func(i int) (byte, bool) {
-		if i+2 >= len(s) || s[i] != '%' {
-			return 0, false
-		}
-		hi, ok1 := unhex(s[i+1])
-		lo, ok2 := unhex(s[i+2])
-		return hi<<4 | lo, ok1 && ok2
-	}
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c != '%' {
-			out = utf8.AppendRune(out, rune(c))
-			continue
-		}
-		first, ok := escaped(i)
-		if !ok {
-			return "", false
-		}
-		i += 2
-		size := 1
-		switch {
-		case first < 0x80:
-		case first >= 0xc2 && first <= 0xdf:
-			size = 2
-		case first >= 0xe0 && first <= 0xef:
-			size = 3
-		case first >= 0xf0 && first <= 0xf4:
-			size = 4
-		default:
-			return "", false
-		}
-		seq := []byte{first}
-		for len(seq) < size {
-			next, ok := escaped(i + 1)
-			if !ok {
-				return "", false
-			}
-			seq = append(seq, next)
-			i += 3
-		}
-		if !utf8.Valid(seq) {
-			return "", false
-		}
-		out = append(out, seq...)
-	}
-	return string(out), true
-}
-
-func unhex(c byte) (byte, bool) {
-	switch {
-	case c >= '0' && c <= '9':
-		return c - '0', true
-	case c >= 'a' && c <= 'f':
-		return c - 'a' + 10, true
-	case c >= 'A' && c <= 'F':
-		return c - 'A' + 10, true
-	}
-	return 0, false
 }
 
 // nodeNormalize cleans a slash path like path.Clean and keeps one trailing

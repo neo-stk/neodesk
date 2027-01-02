@@ -47,17 +47,13 @@ func parseForm(body string) []formField {
 	return fields
 }
 
-func isHexByte(c byte) bool {
-	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
-}
-
 // formDecode decodes one key or value. Text without a valid %XX is taken
 // as it is, apart from + for space.
 func formDecode(s string) string {
 	s = strings.ReplaceAll(s, "+", " ")
 	escaped := false
 	for i := 0; i+2 < len(s); i++ {
-		if s[i] == '%' && isHexByte(s[i+1]) && isHexByte(s[i+2]) {
+		if s[i] == '%' && httpx.IsHex(s[i+1]) && httpx.IsHex(s[i+2]) {
 			escaped = true
 			break
 		}
@@ -65,7 +61,7 @@ func formDecode(s string) string {
 	if !escaped {
 		return s
 	}
-	if decoded, ok := decodeURIComponent(s); ok {
+	if decoded, ok := httpx.DecodeComponent(s); ok {
 		return decoded
 	}
 	// The lenient way for text JavaScript's decodeURIComponent refuses:
@@ -75,7 +71,7 @@ func formDecode(s string) string {
 	out := make([]byte, 0, len(s))
 	for i := 0; i < len(s); {
 		c := s[i]
-		if c == '%' && i+2 < len(s) && isHexByte(s[i+1]) && isHexByte(s[i+2]) {
+		if c == '%' && i+2 < len(s) && httpx.IsHex(s[i+1]) && httpx.IsHex(s[i+2]) {
 			out = append(out, httpx.HexValue(s[i+1])<<4|httpx.HexValue(s[i+2]))
 			i += 3
 			continue
@@ -94,54 +90,4 @@ func formDecode(s string) string {
 		i += size
 	}
 	return httpx.DecodeUTF8(out)
-}
-
-// decodeURIComponent decodes %XX the way JavaScript does and fails where
-// JavaScript throws: at a % without two hex digits, and at escaped bytes
-// that are not one well-formed UTF-8 sequence.
-func decodeURIComponent(s string) (string, bool) {
-	out := make([]byte, 0, len(s))
-	escapedAt := func(i int) (byte, bool) {
-		if i+2 >= len(s) || s[i] != '%' || !isHexByte(s[i+1]) || !isHexByte(s[i+2]) {
-			return 0, false
-		}
-		return httpx.HexValue(s[i+1])<<4 | httpx.HexValue(s[i+2]), true
-	}
-	for i := 0; i < len(s); i++ {
-		if s[i] != '%' {
-			out = append(out, s[i])
-			continue
-		}
-		first, ok := escapedAt(i)
-		if !ok {
-			return "", false
-		}
-		i += 2
-		size := 1
-		switch {
-		case first < 0x80:
-		case first >= 0xc2 && first <= 0xdf:
-			size = 2
-		case first >= 0xe0 && first <= 0xef:
-			size = 3
-		case first >= 0xf0 && first <= 0xf4:
-			size = 4
-		default:
-			return "", false
-		}
-		seq := []byte{first}
-		for len(seq) < size {
-			next, ok := escapedAt(i + 1)
-			if !ok {
-				return "", false
-			}
-			seq = append(seq, next)
-			i += 3
-		}
-		if !utf8.Valid(seq) {
-			return "", false
-		}
-		out = append(out, seq...)
-	}
-	return string(out), true
 }

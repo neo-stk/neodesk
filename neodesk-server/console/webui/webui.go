@@ -152,7 +152,7 @@ func (h *Host) Handle(w http.ResponseWriter, r *http.Request) bool {
 
 	if h.base == "" {
 		if rest, ok := matchOldBase(req.path); ok {
-			if _, decodes := decodeURIComponent(rest); !decodes {
+			if _, decodes := httpx.DecodeComponent(rest); !decodes {
 				failure = decodeFailure(rest)
 			} else if read {
 				httpx.Redirect(w, r, http.StatusMovedPermanently, withoutOldBase(req.original))
@@ -162,7 +162,7 @@ func (h *Host) Handle(w http.ResponseWriter, r *http.Request) bool {
 	}
 
 	if rest, ok := h.matchImmutable(req.path); ok && failure == nil {
-		if _, decodes := decodeURIComponent(rest); !decodes {
+		if _, decodes := httpx.DecodeComponent(rest); !decodes {
 			failure = decodeFailure(rest)
 		} else if read {
 			answered, err := h.serveImmutable(w, r, req.path[len(h.base):])
@@ -178,7 +178,7 @@ func (h *Host) Handle(w http.ResponseWriter, r *http.Request) bool {
 
 	if failure == nil && read {
 		if sub, ok := h.underBase(req.path); ok {
-			decoded, decodes := decodeURIComponent(sub)
+			decoded, decodes := httpx.DecodeComponent(sub)
 			if !decodes {
 				endEmpty(w, r, http.StatusBadRequest)
 				return true
@@ -197,7 +197,7 @@ func (h *Host) Handle(w http.ResponseWriter, r *http.Request) bool {
 	}
 
 	if rest, ok := h.matchPage(req.path); ok && failure == nil {
-		if _, decodes := decodeURIComponent(rest); !decodes {
+		if _, decodes := httpx.DecodeComponent(rest); !decodes {
 			failure = decodeFailure(rest)
 		} else if read && h.servePage(w, r, req) {
 			return true

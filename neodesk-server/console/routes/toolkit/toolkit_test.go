@@ -722,13 +722,13 @@ func FuzzTextTools(f *testing.F) {
 			if !ok {
 				t.Fatalf("encodeURIComponent(%q) refuses valid text", text)
 			}
-			back, ok := decodeURIComponent(escaped)
+			back, ok := httpx.DecodeComponent(escaped)
 			if !ok || back != text {
-				t.Fatalf("decodeURIComponent(%q) = %q, %v, want %q", escaped, back, ok, text)
+				t.Fatalf("DecodeComponent(%q) = %q, %v, want %q", escaped, back, ok, text)
 			}
 		}
-		if decoded, ok := decodeURIComponent(text); ok && utf8.ValidString(text) && !utf8.ValidString(decoded) {
-			t.Fatalf("decodeURIComponent(%q) = %q, not UTF-8", text, decoded)
+		if decoded, ok := httpx.DecodeComponent(text); ok && utf8.ValidString(text) && !utf8.ValidString(decoded) {
+			t.Fatalf("DecodeComponent(%q) = %q, not UTF-8", text, decoded)
 		}
 
 		// JSON: valid means the same as for encoding/json, and what is

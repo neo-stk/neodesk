@@ -584,7 +584,7 @@ func extendedValue(s string, i int) (string, int, bool) {
 	for i < len(s) {
 		c := s[i]
 		if c == '%' {
-			if i+2 >= len(s) || !isHexByte(s[i+1]) || !isHexByte(s[i+2]) {
+			if i+2 >= len(s) || !httpx.IsHex(s[i+1]) || !httpx.IsHex(s[i+2]) {
 				return "", 0, false
 			}
 			b = append(b, httpx.HexValue(s[i+1])<<4|httpx.HexValue(s[i+2]))
