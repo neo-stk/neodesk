@@ -542,6 +542,36 @@ test_failed_rebuild_goes_back() (
     rm -rf "$TEST_DIR"
 )
 
+# A repair step that fails leaves the next ones and the menu running; a
+# mistyped update channel changes nothing.
+test_menu_goes_on_after_a_failure() (
+    load
+    print_header() { :; }
+    print_status() { :; }
+    press_enter() { :; }
+    detect_installation() { INSTALL_STATUS=complete; }
+    check_le_folder() { :; }
+    check_management_capabilities() { :; }
+    preserve_database_config() { :; }
+    local step
+    for step in binaries services permissions https_tls; do eval "repair_$step() { echo $step >> '$TEST_DIR/steps'; }"; done
+    repair_database() { echo database >> "$TEST_DIR/steps"; return 1; }
+    menu_choose() { MENU_CHOICE=6; }
+    do_repair > "$TEST_DIR/out" 2>&1
+    [ "$(tr '\n' ' ' < "$TEST_DIR/steps")" = "binaries database services permissions https_tls " ] || fail "the full repair ran $(tr '\n' ' ' < "$TEST_DIR/steps")"
+    grep -q 'steps failed: database\.' "$TEST_DIR/out" || fail "the failed step is not named: $(cat "$TEST_DIR/out")"
+    menu_choose() { MENU_CHOICE=2; }
+    do_repair > /dev/null 2>&1
+
+    for step in devel ""; do
+        echo UPDATE_GITHUB_BRANCH=dev > "$CONSOLE_PATH/.env"
+        menu_choose() { MENU_CHOICE="$step"; }
+        switch_update_channel > /dev/null 2>&1
+        grep -qx UPDATE_GITHUB_BRANCH=dev "$CONSOLE_PATH/.env" || fail "the answer '$step' switched the update channel"
+    done
+    rm -rf "$TEST_DIR"
+)
+
 # Enterprise TLS makes a self-signed certificate, which RustDesk clients
 # refuse, so the client API port stays on HTTP.
 test_enterprise_tls_keeps_the_client_api_on_http() (
@@ -3799,6 +3829,7 @@ test_given_folders_are_used
 test_cancel_in_a_menu_goes_back
 test_refused_iptables_rules_do_not_end_the_install
 test_failed_rebuild_goes_back
+test_menu_goes_on_after_a_failure
 test_enterprise_tls_keeps_the_client_api_on_http
 test_fresh_env_admin_password
 test_database_url_only

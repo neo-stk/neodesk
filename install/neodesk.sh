@@ -7200,7 +7200,7 @@ do_repair() {
     echo ""
     
     detect_installation
-    prepare_service_account || { press_enter; return 1; }
+    prepare_service_account || { press_enter; return; }
     check_le_folder
     check_management_capabilities || print_warning "Repair will report permission blockers before changing protected files"
     
@@ -7232,19 +7232,23 @@ do_repair() {
         fi
     fi
 
+    # A step that fails has said why; the next ones and the menu go on
+    local step failed=""
     case $repair_choice in
-        1) repair_binaries ;;
-        2) repair_database ;;
-        3) repair_services ;;
-        4) repair_permissions ;;
-        5) repair_https_tls ;;
+        1) repair_binaries || true ;;
+        2) repair_database || true ;;
+        3) repair_services || true ;;
+        4) repair_permissions || true ;;
+        5) repair_https_tls || true ;;
         6) 
-            repair_binaries
-            repair_database
-            repair_services
-            repair_permissions
-            repair_https_tls
-            print_success "Full repair completed!"
+            for step in binaries database services permissions https_tls; do
+                "repair_$step" || failed="${failed:+$failed, }${step/https_tls/HTTPS / TLS}"
+            done
+            if [ -z "$failed" ]; then
+                print_success "Full repair completed!"
+            else
+                print_error "These repair steps failed: $failed. The reasons are above."
+            fi
             ;;
         0) return ;;
     esac
@@ -8028,7 +8032,7 @@ do_install_build_toolchain() {
         print_error "Toolchain installer not found: $toolchain_script"
         print_info "Pull the latest repository and try again."
         press_enter
-        return 1
+        return
     fi
 
     if [ "$AUTO_MODE" != true ]; then
@@ -8041,10 +8045,9 @@ do_install_build_toolchain() {
         fi
     fi
 
+    local rc=0
     BUILD_USER="${SUDO_USER:-${BUILD_USER:-neodesk}}" \
-        bash "$toolchain_script"
-
-    local rc=$?
+        bash "$toolchain_script" || rc=$?
     if [ $rc -eq 0 ]; then
         print_success "Build toolchain installed."
         print_info "Restart the server to pick up the new PATH:"
@@ -8053,7 +8056,6 @@ do_install_build_toolchain() {
         print_error "Toolchain installer exited with code $rc"
     fi
     press_enter
-    return $rc
 }
 
 do_build() {
@@ -9863,9 +9865,7 @@ do_migrate_database() {
             migration_can_use r "$src_db" && migration_can_use w "$(dirname "$src_db")" || return
 
             print_step "Creating backup..."
-            "$migrate_bin" -mode backup -src "$src_db" 2>&1
-
-            if [ $? -eq 0 ]; then
+            if "$migrate_bin" -mode backup -src "$src_db" 2>&1; then
                 print_success "Backup created successfully!"
             else
                 print_error "Backup failed."
