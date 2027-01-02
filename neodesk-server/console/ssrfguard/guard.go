@@ -157,12 +157,19 @@ func normalizeHostname(host string) string {
 	if strings.HasPrefix(h, "[") && strings.HasSuffix(h, "]") && len(h) >= 2 {
 		h = h[1 : len(h)-1]
 	}
-	if !strings.Contains(h, "%") && strings.ContainsFunc(h, func(r rune) bool { return r >= utf8.RuneSelf }) {
+	if !strings.Contains(h, "%") && International(h) {
 		if name, ok := weburl.Host(h); ok {
 			return name
 		}
 	}
 	return h
+}
+
+// International reports whether a host has letters outside ASCII. SafeHostname
+// answers such a name with "xn--" labels when it is a host name; who judges or
+// hands on a name takes that form, never the typed one.
+func International(host string) bool {
+	return strings.ContainsFunc(host, func(r rune) bool { return r >= utf8.RuneSelf })
 }
 
 // SafeHostname checks a host name or address without resolving it

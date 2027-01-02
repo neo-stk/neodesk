@@ -164,6 +164,16 @@ func (h *handlers) whois(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	clean := lowerDomain(cleanTarget(domain))
+	// An international name is judged and asked for in the form the guard
+	// looks it up in, which is ASCII
+	if ssrfguard.International(clean) {
+		name, err := ssrfguard.SafeHostname(clean, networkTools(r))
+		if err != nil {
+			kit.Fail(w, r, http.StatusBadRequest, refusalText(err, "Invalid domain"))
+			return
+		}
+		clean = name
+	}
 	if clean == "" || len(clean) > 253 || !domainPattern.MatchString(clean) {
 		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.invalid_domain", nil))
 		return

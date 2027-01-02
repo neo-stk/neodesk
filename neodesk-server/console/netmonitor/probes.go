@@ -169,8 +169,16 @@ func timerDuration(ms Number, name string) (time.Duration, string) {
 
 // check asks the guard about the host of a ping or TCP check or a lookup.
 // What follows goes to an address the guard checked, never to the name,
-// which could answer with another address the second time.
+// which could answer with another address the second time. An international
+// name is judged in the form the guard looks it up in, which is ASCII.
 func (p *prober) check(ctx context.Context, host string) (ssrfguard.Host, error) {
+	if ssrfguard.International(host) {
+		name, err := ssrfguard.SafeHostname(host, guardOptions(ctx))
+		if err != nil {
+			return ssrfguard.Host{}, err
+		}
+		host = name
+	}
 	if !isValidHost(host) {
 		return ssrfguard.Host{}, errors.New(invalidHost)
 	}

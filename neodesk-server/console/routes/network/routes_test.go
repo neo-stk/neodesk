@@ -388,6 +388,11 @@ var stepDifferences = map[string]struct {
 	"resolve: 10.255.255.1":  {status: 500, text: `{"error":"Blocked IP address: 10.255.255.1"}`},
 	"resolve: FD00::1":       {status: 500, text: `{"error":"Blocked IP address: fd00::1"}`},
 	"resolve: internal.corp": {status: 500, text: `{"error":"Hostname internal.corp resolves to blocked address 10.1.2.3"}`},
+	// A name with letters outside ASCII is looked up in its xn-- form, where
+	// Node called it no host
+	"ping: not ASCII":    {status: 200, text: `{"host":"münchen.de","success":false,"rtt_ms":null,"error":"spawn ping ENOENT"}`},
+	"tcp: not ASCII":     {status: 200, text: `{"host":"münchen.de","port":9,"success":false,"rtt_ms":null,"error":"connect ECONNREFUSED 192.0.2.1:9"}`},
+	"resolve: not ASCII": {status: 200, text: `{"host":"münchen.de","ip":"192.0.2.1"}`},
 	// NM13: the history's limit is a whole number from 1 written in digits,
 	// given once and held at 500, and the list's check_type one text;
 	// anything else is 400 on both databases. A limit too large for the

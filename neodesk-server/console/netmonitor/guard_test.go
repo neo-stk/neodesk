@@ -254,6 +254,11 @@ func TestNodeResolveHost(t *testing.T) {
 	changed := differences{}
 	for _, row := range v.Resolve {
 		host := decode[string](t, row[0])
+		if ssrfguard.International(host) {
+			// Node called them no hosts (TestChecksTakeInternationalNames)
+			changed["letters outside ASCII"]++
+			continue
+		}
 		address, err := p.resolveHost(context.Background(), host)
 		changed.compare(t, "resolveHost "+string(row[0]), decode[outcome](t, row[1]), address, err, true)
 	}
@@ -293,6 +298,61 @@ func TestChecksRefuseEverySpellingOfLoopback(t *testing.T) {
 		if res := m.CheckHTTP(ctx, url, 1000); res.Error == nil || *res.Error != want {
 			t.Errorf("http %s: %s, want %q", url, errText(res), want)
 		}
+	}
+}
+
+// A name with letters outside ASCII is judged and looked up in its xn-- form,
+// and the checks go to the address. What isn't a plain host name then is
+// refused, also where a command's line could read it as something else.
+func TestChecksTakeInternationalNames(t *testing.T) {
+	resolver := &tableResolver{names: map[string][]string{"xn--bcher-kva.example": {"93.184.216.34"}}, errors: map[string]string{}}
+	var dialed, pinged []string
+	no := false
+	m := New(Options{Resolver: resolver, Windows: &no,
+		Dialer: dialerFunc(func(_ context.Context, _, address string) (net.Conn, error) {
+			dialed = append(dialed, address)
+			return nil, errors.New("no connection in this test")
+		}),
+		Ping: func(_ context.Context, _ string, args ...string) ([]byte, int, error) {
+			pinged = append(pinged, strings.Join(args, " "))
+			return []byte("time=1.5 ms"), 0, nil
+		}})
+	ctx := context.Background()
+	if address, err := m.ResolveHost(ctx, "B\u00dccher.example"); err != nil || address != "93.184.216.34" {
+		t.Errorf("resolve: %q %v", address, err)
+	}
+	if res := m.PingHost(ctx, "b\u00fccher.example", 1000); !res.Success {
+		t.Errorf("ping: %s", errText(res))
+	}
+	_ = m.CheckTCPPort(ctx, "b\u00fccher.example", 443, 1000)
+	if strings.Join(pinged, "|") != "-c 1 -W 1 93.184.216.34" || strings.Join(dialed, "|") != "93.184.216.34:443" {
+		t.Errorf("pinged %q, dialed %q, want the address alone", pinged, dialed)
+	}
+
+	pinged, dialed = nil, nil
+	asked := len(resolver.lookups)
+	for host, want := range map[string]string{
+		"\uff11\uff12\uff17.0.0.1":   "Blocked IP address: 127.0.0.1",
+		"\uff4cocalhost":             "Blocked hostname: localhost",
+		"b\u00fccher.example;id":     "Invalid host format",
+		"b\u00fccher.example$(id)":   "Invalid host format",
+		"b\u00fccher.example -f":     "Invalid host format",
+		"-b\u00fccher.example|id":    "Invalid host format",
+		"a\u200d.example":            "Invalid host format", // no host name
+		"b\u00fccher.example/\u00e4": "Invalid host format",
+	} {
+		if res := m.PingHost(ctx, host, 1000); errText(res) != want {
+			t.Errorf("ping %q: %s, want %q", host, errText(res), want)
+		}
+		if res := m.CheckTCPPort(ctx, host, 443, 1000); errText(res) != want {
+			t.Errorf("tcp %q: %s, want %q", host, errText(res), want)
+		}
+		if _, err := m.ResolveHost(ctx, host); err == nil || err.Error() != want {
+			t.Errorf("resolve %q: %v, want %q", host, err, want)
+		}
+	}
+	if len(pinged) != 0 || len(dialed) != 0 || len(resolver.lookups) != asked {
+		t.Errorf("a refused name was used: pinged %q, dialed %q, looked up %q", pinged, dialed, resolver.lookups[asked:])
 	}
 }
 
