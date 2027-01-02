@@ -574,6 +574,8 @@ func (s *Service) billSession(a *activeSession, now time.Time) {
 	}
 	sess.Status = status
 	_ = s.db.UpdateBillingSession(sess)
+	// Its report can be there already, written while it ran
+	_ = s.db.CloseReportedBillingSession(a.ID)
 	_ = s.db.InsertBillingLedgerEntry(&db.BillingSessionLedger{
 		SessionID: a.ID,
 		EventType: LedgerSessionEnd,
@@ -602,9 +604,10 @@ func (s *Service) billStretch(sess *db.BillingSession, a *activeSession, package
 	s.applyUsageToPeriod(a.ContractID, packageID, a.Currency, from, 0, minutes-included, overage, limit)
 }
 
-// SubmitWorkReport attaches a technician report and closes the session.
+// SubmitWorkReport attaches a technician report and closes the session. A
+// session that still runs goes on, and closes when it ends.
 func (s *Service) SubmitWorkReport(sessionID, operatorID, summary, category, ticketRef string) error {
-	summary = httpx.CutBytes(summary, 8000)
+	summary = httpx.CutBytes(strings.TrimSpace(summary), 8000)
 	if summary == "" {
 		return errors.New("summary required")
 	}
@@ -616,6 +619,7 @@ func (s *Service) SubmitWorkReport(sessionID, operatorID, summary, category, tic
 		return errors.New("session already closed")
 	}
 	if _, err := s.db.GetBillingWorkReportBySession(sessionID); err == nil {
+		_ = s.db.CloseReportedBillingSession(sessionID)
 		return errors.New("report already submitted")
 	}
 	if err := s.db.CreateBillingWorkReport(&db.BillingWorkReport{
@@ -627,8 +631,7 @@ func (s *Service) SubmitWorkReport(sessionID, operatorID, summary, category, tic
 	}); err != nil {
 		return err
 	}
-	sess.Status = StatusClosed
-	return s.db.UpdateBillingSession(sess)
+	return s.db.CloseReportedBillingSession(sessionID)
 }
 
 // deviceName is the name the console shows for a device: the alias set in

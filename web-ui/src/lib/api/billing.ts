@@ -211,12 +211,19 @@ export type BillingSession = v.InferOutput<typeof BillingSession>;
 export interface SessionFilter {
 	org_id?: string;
 	status?: string;
+	/** Part of a device's ID or name */
 	device_id?: string;
 }
 
+const sessionQuery = ({ org_id, status, device_id }: SessionFilter) => ({
+	org_id,
+	status,
+	device: device_id
+});
+
 export function listSessions(filter: SessionFilter = {}, signal?: AbortSignal) {
 	return api(listIn(BillingSession, 'sessions'), '/api/panel/billing/sessions', {
-		query: { ...filter },
+		query: sessionQuery(filter),
 		signal
 	});
 }
@@ -342,7 +349,7 @@ export async function smtpConfigured(signal?: AbortSignal): Promise<boolean> {
 /** Download URLs (the server answers a file; needs billing.export) */
 export function sessionsExportUrl(filter: SessionFilter): string {
 	const q = new URLSearchParams({ format: 'csv' });
-	for (const [k, val] of Object.entries(filter)) if (val) q.set(k, String(val));
+	for (const [k, val] of Object.entries(sessionQuery(filter))) if (val) q.set(k, val);
 	return `/api/panel/billing/sessions/export?${q.toString()}`;
 }
 

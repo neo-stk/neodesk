@@ -177,7 +177,7 @@ func TestAPoolChangedByHandCountsInItsMonth(t *testing.T) {
 			}
 			contract := mustContract(t, database)
 			contract.RemainingMinutes = c.pool
-			if err := database.UpdateBillingContract(contract); err != nil {
+			if err := database.UpdateBillingContract(contract, true); err != nil {
 				t.Fatal(err)
 			}
 			svc.tickActive()
@@ -285,6 +285,30 @@ func TestASessionChargesItsContractOnce(t *testing.T) {
 		}
 		if included, overage := monthOf(t, database, "2036-03"); included != 40 || overage != 0 {
 			t.Errorf("March: %d included and %d over, want 40 and 0", included, overage)
+		}
+	})
+}
+
+// TestAnEditKeepsTheMinutesASessionTook: an administrator saves a contract's
+// rate while a session ends. The minutes the session took stay taken, and the
+// month it began stays; minutes the administrator sets count.
+func TestAnEditKeepsTheMinutesASessionTook(t *testing.T) {
+	started := time.Date(2026, 3, 10, 9, 0, 0, 0, time.UTC)
+	eachDatabase(t, func(t *testing.T, database db.Database) {
+		svc, a := startAmountSession(t, database, "EUR", 60, 0, 6000, started, started.Add(40*time.Minute))
+		edited := mustContract(t, database)
+		svc.finalizeSession(a)
+		edited.HourlyRateMinor, edited.CurrentPeriodYM = 999, "2026-02"
+		for _, want := range []struct {
+			pool bool
+			left int
+		}{{false, 20}, {true, 60}} {
+			if err := database.UpdateBillingContract(edited, want.pool); err != nil {
+				t.Fatal(err)
+			}
+			if c := mustContract(t, database); c.RemainingMinutes != want.left || c.HourlyRateMinor != 999 || c.CurrentPeriodYM != "2026-03" {
+				t.Errorf("minutes set %v: %+v, want %d left in 2026-03 and the new rate", want.pool, c, want.left)
+			}
 		}
 	})
 }

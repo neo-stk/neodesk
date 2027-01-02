@@ -172,9 +172,12 @@ type BillingSessionFilter struct {
 	// DeviceIDs keeps the sessions of these devices: nil is every device,
 	// an empty list none.
 	DeviceIDs []string
-	Status    string
-	Limit     int
-	Offset    int
+	// Device keeps the sessions of devices whose ID or name contains it, in
+	// any case.
+	Device string
+	Status string
+	Limit  int
+	Offset int
 }
 
 // BillingIncludedUse is a session's stretch in a billing month that asks for

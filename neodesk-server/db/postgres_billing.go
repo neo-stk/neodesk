@@ -228,12 +228,12 @@ func (pg *PostgresDB) ListBillingContracts(filter BillingContractFilter) ([]*Bil
 	return out, rows.Err()
 }
 
-func (pg *PostgresDB) UpdateBillingContract(c *BillingContract) error {
+func (pg *PostgresDB) UpdateBillingContract(c *BillingContract, pool bool) error {
 	_, err := pg.pool.Exec(pg.ctx,
-		`UPDATE billing_contracts SET status = $1, remaining_minutes = $2, overage_rate_minor = $3, hourly_rate_minor = $4,
-		 valid_from = $5, valid_until = $6, current_period_ym = $7, updated_at = NOW() WHERE id = $8`,
+		`UPDATE billing_contracts SET status = $1, remaining_minutes = CASE WHEN $7 THEN $2 ELSE remaining_minutes END, overage_rate_minor = $3, hourly_rate_minor = $4,
+		 valid_from = $5, valid_until = $6, updated_at = NOW() WHERE id = $8`,
 		c.Status, c.RemainingMinutes, c.OverageRateMinor, c.HourlyRateMinor,
-		c.ValidFrom, c.ValidUntil, c.CurrentPeriodYM, c.ID,
+		c.ValidFrom, c.ValidUntil, pool, c.ID,
 	)
 	return err
 }
@@ -300,6 +300,12 @@ func (pg *PostgresDB) UpdateBillingSession(sess *BillingSession) error {
 	return err
 }
 
+func (pg *PostgresDB) CloseReportedBillingSession(id string) error {
+	_, err := pg.pool.Exec(pg.ctx, `UPDATE billing_sessions SET status = 'closed', updated_at = NOW()
+		 WHERE id = $1 AND status = 'pending_report' AND EXISTS (SELECT 1 FROM billing_work_reports WHERE session_id = billing_sessions.id)`, id)
+	return err
+}
+
 func (pg *PostgresDB) KeepBillingSessions(ids []string, at time.Time) error {
 	_, err := pg.pool.Exec(pg.ctx, `UPDATE billing_sessions SET updated_at = $1 WHERE ended_at IS NULL AND id = ANY($2)`, at, ids)
 	return err
@@ -347,6 +353,11 @@ func (pg *PostgresDB) ListBillingSessions(filter BillingSessionFilter) ([]*Billi
 	if filter.DeviceIDs != nil {
 		conds = append(conds, "device_id = ANY($"+itoa(idx)+")")
 		args = append(args, filter.DeviceIDs)
+		idx++
+	}
+	if filter.Device != "" {
+		conds = append(conds, "strpos(lower(device_id || ' ' || COALESCE(device_name, '')), lower($"+itoa(idx)+")) > 0")
+		args = append(args, filter.Device)
 		idx++
 	}
 

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/httpx"
+	"github.com/neo-stk/neodesk/neodesk-server/internal/sqliteuri"
 	"github.com/neo-stk/neodesk/neodesk-server/money"
 )
 
@@ -305,13 +306,13 @@ func (s *SQLiteDB) ListBillingContracts(filter BillingContractFilter) ([]*Billin
 	return out, rows.Err()
 }
 
-func (s *SQLiteDB) UpdateBillingContract(c *BillingContract) error {
+func (s *SQLiteDB) UpdateBillingContract(c *BillingContract, pool bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, err := s.db.Exec(
-		`UPDATE billing_contracts SET status=?, remaining_minutes=?, overage_rate_minor=?, hourly_rate_minor=?, valid_from=?, valid_until=?, current_period_ym=?, updated_at=datetime('now') WHERE id=?`,
-		c.Status, c.RemainingMinutes, c.OverageRateMinor, c.HourlyRateMinor,
-		formatSQLiteTimePtr(c.ValidFrom.Std()), formatSQLiteTimePtr(c.ValidUntil.Std()), c.CurrentPeriodYM, c.ID,
+		`UPDATE billing_contracts SET status=?, remaining_minutes=CASE WHEN ? THEN ? ELSE remaining_minutes END, overage_rate_minor=?, hourly_rate_minor=?, valid_from=?, valid_until=?, updated_at=datetime('now') WHERE id=?`,
+		c.Status, pool, c.RemainingMinutes, c.OverageRateMinor, c.HourlyRateMinor,
+		formatSQLiteTimePtr(c.ValidFrom.Std()), formatSQLiteTimePtr(c.ValidUntil.Std()), c.ID,
 	)
 	return err
 }
@@ -469,6 +470,14 @@ func (s *SQLiteDB) UpdateBillingSession(sess *BillingSession) error {
 	return err
 }
 
+func (s *SQLiteDB) CloseReportedBillingSession(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.db.Exec(`UPDATE billing_sessions SET status = 'closed', updated_at = datetime('now')
+		 WHERE id = ? AND status = 'pending_report' AND EXISTS (SELECT 1 FROM billing_work_reports WHERE session_id = billing_sessions.id)`, id)
+	return err
+}
+
 func (s *SQLiteDB) KeepBillingSessions(ids []string, at time.Time) error {
 	list, err := json.Marshal(ids)
 	if err != nil {
@@ -524,6 +533,10 @@ func (s *SQLiteDB) ListBillingSessions(filter BillingSessionFilter) ([]*BillingS
 		}
 		conds = append(conds, "device_id IN (SELECT value FROM json_each(?))")
 		args = append(args, string(list))
+	}
+	if filter.Device != "" {
+		conds = append(conds, "instr("+sqliteuri.FoldCase+"(device_id || ' ' || COALESCE(device_name, '')), ?) > 0")
+		args = append(args, strings.ToLower(filter.Device))
 	}
 	query := `SELECT ` + billingSessionCols + ` FROM billing_sessions`
 	if len(conds) > 0 {

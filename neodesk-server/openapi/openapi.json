@@ -37042,6 +37042,14 @@
       }
      },
      {
+      "name": "device",
+      "in": "query",
+      "description": "Only sessions of devices whose ID or name contains this, ignoring case",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
       "name": "limit",
       "in": "query",
       "description": "Most sessions to answer, newest first. Default 100; a value above 500, 0 or below gives 100.",
@@ -37109,6 +37117,27 @@
       "name": "org_id",
       "in": "query",
       "description": "Only rows of this organization",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "description": "Only sessions with this status",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "active",
+        "pending_report",
+        "closed"
+       ]
+      }
+     },
+     {
+      "name": "device",
+      "in": "query",
+      "description": "Only sessions of devices whose ID or name contains this, ignoring case",
       "schema": {
        "type": "string"
       }
@@ -37351,7 +37380,7 @@
    "post": {
     "operationId": "billingSessionReport",
     "summary": "Write the report of a billed session",
-    "description": "The console passes the call on to the server API and answers with what it said, errors as {\"error\": \"...\"}. Saves the report and closes the session. Without user.edit you can only report your own sessions (the session's operator is your account); an account limited to some devices only sessions of its devices.",
+    "description": "The console passes the call on to the server API and answers with what it said, errors as {\"error\": \"...\"}. Saves the report and closes the session. A session that still runs goes on and closes when it ends. Without user.edit you can only report your own sessions (the session's operator is your account); an account limited to some devices only sessions of its devices.",
     "tags": [
      "billing"
     ],
@@ -86109,6 +86138,14 @@
       }
      },
      {
+      "name": "device",
+      "in": "query",
+      "description": "Only sessions of devices whose ID or name contains this, ignoring case",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
       "name": "limit",
       "in": "query",
       "description": "Most sessions to answer, newest first. Default 100; a value above 500, 0 or below gives 100.",
@@ -86202,6 +86239,27 @@
       "name": "org_id",
       "in": "query",
       "description": "Only rows of this organization",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "description": "Only sessions with this status",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "active",
+        "pending_report",
+        "closed"
+       ]
+      }
+     },
+     {
+      "name": "device",
+      "in": "query",
+      "description": "Only sessions of devices whose ID or name contains this, ignoring case",
       "schema": {
        "type": "string"
       }
@@ -86509,7 +86567,7 @@
    "post": {
     "operationId": "serverPostBillingSessionsIdReport",
     "summary": "Write the work report of a billed session",
-    "description": "Saves the report and closes the session. The report names the caller; when the server cannot tell who called, the X-Operator-Id header, else \"operator\". Without user.edit a caller files the report of its own sessions only: the ones that name it as the operator. A caller limited to some devices gets 403 for a session of any other device.",
+    "description": "Saves the report and closes the session. A session that still runs goes on and closes when it ends. The report names the caller; when the server cannot tell who called, the X-Operator-Id header, else \"operator\". Without user.edit a caller files the report of its own sessions only: the ones that name it as the operator. A caller limited to some devices gets 403 for a session of any other device.",
     "tags": [
      "server billing"
     ],
@@ -124787,13 +124845,15 @@
       "description": "Devices in the package's device groups"
      },
      "included_limit": {
-      "type": "integer"
+      "type": "integer",
+      "description": "The included minutes of the month, added up over the contracts: each has its own"
      },
      "included_minutes_used": {
       "type": "integer"
      },
      "remaining_minutes": {
-      "type": "integer"
+      "type": "integer",
+      "description": "What each contract has left of its included minutes, added up"
      },
      "overage_minutes": {
       "type": "integer"

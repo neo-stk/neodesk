@@ -1176,7 +1176,10 @@ type Database interface {
 	// connections, so it must not be skipped for a group or org contract).
 	GetActiveBillingContract(targetType, targetKey string) (*BillingContract, error)
 	ListBillingContracts(filter BillingContractFilter) ([]*BillingContract, error)
-	UpdateBillingContract(c *BillingContract) error
+	// UpdateBillingContract stores what an administrator edits. The remaining
+	// minutes are stored only with pool: sessions take from them meanwhile.
+	// The billing month is RollBillingPeriod's.
+	UpdateBillingContract(c *BillingContract, pool bool) error
 	// RollBillingPeriod starts the billing month to of a contract with its
 	// included minutes, when the contract is still in the month from. It
 	// reports whether it did: of two callers one starts it. The total of the
@@ -1196,6 +1199,9 @@ type Database interface {
 	GetBillingSession(id string) (*BillingSession, error)
 	GetBillingSessionByRelayUUID(relayUUID string) (*BillingSession, error)
 	UpdateBillingSession(s *BillingSession) error
+	// CloseReportedBillingSession closes a session that ended and waits for
+	// its work report, when the report is there. It leaves any other as it is.
+	CloseReportedBillingSession(id string) error
 	// KeepBillingSessions notes at as the last tick of running sessions, in
 	// their updated_at.
 	KeepBillingSessions(ids []string, at time.Time) error

@@ -239,7 +239,7 @@ export function usageRows(
 
 /* ── Sessions ── */
 
-/** The server ignores device_id, so the list is narrowed here as well */
+/** The sessions whose device ID or name holds the text, in any case, as the server finds them */
 export function filterByDevice<T extends Pick<BillingSession, 'device_id' | 'device_name'>>(
 	list: readonly T[],
 	q: string

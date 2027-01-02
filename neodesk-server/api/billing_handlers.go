@@ -262,10 +262,11 @@ func (s *Server) handleUpdateBillingContract(w http.ResponseWriter, r *http.Requ
 			existing.Status = status
 		}
 	}
+	pool := false
 	if raw, ok := patch["remaining_minutes"]; ok {
 		var mins int
 		if err := json.Unmarshal(raw, &mins); err == nil {
-			existing.RemainingMinutes = mins
+			existing.RemainingMinutes, pool = mins, true
 		}
 	}
 	if raw, ok := patch["overage_rate_minor"]; ok {
@@ -307,7 +308,7 @@ func (s *Server) handleUpdateBillingContract(w http.ResponseWriter, r *http.Requ
 			existing.ValidUntil = httpx.TimePtr(t)
 		}
 	}
-	if err := s.db.UpdateBillingContract(existing); err != nil {
+	if err := s.db.UpdateBillingContract(existing, pool); err != nil {
 		writeInternalError(w, err, "UpdateBillingContract")
 		return
 	}
@@ -338,9 +339,16 @@ func (s *Server) handleBillingStats(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// GET /api/billing/sessions
+// billingSessionFilter reads what narrows the sessions of a list or an
+// export: an organization, a status, and a text in the device's ID or name.
+func billingSessionFilter(r *http.Request) db.BillingSessionFilter {
+	q := r.URL.Query()
+	return db.BillingSessionFilter{OrgID: q.Get("org_id"), Status: q.Get("status"), Device: strings.TrimSpace(q.Get("device"))}
+}
+
+// GET /api/billing/sessions?org_id=&status=&device=&limit=
 func (s *Server) handleListBillingSessions(w http.ResponseWriter, r *http.Request) {
-	filter := db.BillingSessionFilter{OrgID: r.URL.Query().Get("org_id"), Status: r.URL.Query().Get("status")}
+	filter := billingSessionFilter(r)
 	if v := r.URL.Query().Get("limit"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			filter.Limit = n
@@ -581,21 +589,23 @@ func (s *Server) handleExportBillingReports(w http.ResponseWriter, r *http.Reque
 	w.Write(data)
 }
 
-// GET /api/billing/sessions/export?format=csv&org_id=&device_ids=
+// GET /api/billing/sessions/export?format=csv&org_id=&status=&device=&device_ids=
 func (s *Server) handleExportBillingSessions(w http.ResponseWriter, r *http.Request) {
 	format := strings.ToLower(r.URL.Query().Get("format"))
 	if format != "csv" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "only csv supported"})
 		return
 	}
-	orgID := r.URL.Query().Get("org_id")
+	filter := billingSessionFilter(r)
 	devices, err := s.billingDevices(r, idsInQuery(r, "device_ids"))
 	if err != nil {
 		writeInternalError(w, err, "device scope")
 		return
 	}
+	filter.DeviceIDs = devices
 	sessions, more, err := exportPages(func(limit, offset int) ([]*db.BillingSession, error) {
-		return s.db.ListBillingSessions(db.BillingSessionFilter{OrgID: orgID, DeviceIDs: devices, Limit: limit, Offset: offset})
+		filter.Limit, filter.Offset = limit, offset
+		return s.db.ListBillingSessions(filter)
 	}, func(sess *db.BillingSession) string { return sess.ID })
 	if err != nil {
 		writeInternalError(w, err, "ListBillingSessions")
@@ -676,27 +686,39 @@ func (s *Server) handleBillingPackagePreview(w http.ResponseWriter, r *http.Requ
 	includedUsed := 0
 	overageMin := 0
 	var overage money.Totals
-	limitSnapshot := pkg.IncludedMinutes
+	limit, remaining, counted := 0, 0, 0
 	isCurrent := period == current
 
 	for _, c := range contracts {
 		if c.PackageID != id || named != nil && !named[c.ID] {
 			continue
 		}
+		// The minutes belong to the contract: each has the month's limit for
+		// itself, and the package's month is their sum
+		own, used := pkg.IncludedMinutes, 0
 		pt, _ := s.db.GetBillingPeriodTotal(c.ID, period)
 		if pt != nil {
-			includedUsed += pt.IncludedMinutesUsed
+			used = pt.IncludedMinutesUsed
 			overageMin += pt.OverageMinutes
 			overage.Add(pt.Currency, pt.AmountOverageMinor)
 			if pt.IncludedLimitSnapshot > 0 {
-				limitSnapshot = pt.IncludedLimitSnapshot
+				own = pt.IncludedLimitSnapshot
 			}
-		} else if isCurrent {
-			used := pkg.IncludedMinutes - c.RemainingMinutes
-			if used < 0 {
-				used = 0
+		}
+		left := own - used
+		// A contract still in an earlier month gets its minutes anew with its
+		// next session
+		if isCurrent && (c.CurrentPeriodYM == "" || c.CurrentPeriodYM == period) {
+			left = c.RemainingMinutes
+			if pt == nil {
+				used = max(own-left, 0)
 			}
-			includedUsed += used
+		}
+		includedUsed += used
+		if pt != nil || isCurrent || string(billing.PeriodYMAt(c.CreatedAt.Time, loc)) <= period {
+			limit += own
+			remaining += max(left, 0)
+			counted++
 		}
 
 		gi := groupInfo{
@@ -750,12 +772,9 @@ func (s *Server) handleBillingPackagePreview(w http.ResponseWriter, r *http.Requ
 		periodList = append(periodList, p.PeriodYM)
 	}
 
-	remaining := limitSnapshot - includedUsed
-	if remaining < 0 {
-		remaining = 0
-	}
-	if isCurrent && len(groups) == 1 {
-		remaining = groups[0].Remaining
+	// A month without a contract shows what the package includes
+	if counted == 0 {
+		limit, remaining = pkg.IncludedMinutes, pkg.IncludedMinutes
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -765,7 +784,7 @@ func (s *Server) handleBillingPackagePreview(w http.ResponseWriter, r *http.Requ
 		"companies":             uniqueStrings(companyNames),
 		"groups":                groups,
 		"device_count":          len(deviceSet),
-		"included_limit":        limitSnapshot,
+		"included_limit":        limit,
 		"included_minutes_used": includedUsed,
 		"remaining_minutes":     remaining,
 		"overage_minutes":       overageMin,

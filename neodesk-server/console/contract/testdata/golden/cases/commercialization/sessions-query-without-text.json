@@ -248,7 +248,7 @@
        "raw_seconds": 5297,
        "relay_uuid": "demo-relay-bs-9",
        "started_at": "<volatile>",
-       "status": "closed",
+       "status": "pending_report",
        "transport": "rustdesk",
        "updated_at": "<volatile>"
       },

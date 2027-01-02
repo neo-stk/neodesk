@@ -87,7 +87,7 @@ func TestSuspendedContractRefusesConnections(t *testing.T) {
 		}
 
 		contract.Status = ContractActive
-		if err := database.UpdateBillingContract(contract); err != nil {
+		if err := database.UpdateBillingContract(contract, false); err != nil {
 			t.Fatal(err)
 		}
 		if check := svc.CheckConnection("SUSPDEV1"); !check.Allowed || !check.HasBilling {

@@ -99,3 +99,41 @@ func TestBillingPackagePreviewKeepsAPastMonthsLimit(t *testing.T) {
 		}
 	}
 }
+
+// Included minutes belong to a contract. What the contracts of a package have
+// left is added up: one that used up its own takes nothing from another.
+func TestBillingPackagePreviewAddsUpItsContracts(t *testing.T) {
+	srv, database := newInternalServer(t, nil)
+	now := time.Now().UTC()
+	srv.now = func() time.Time { return now }
+	t.Cleanup(serverzone.Swap(time.UTC))
+	month := now.Format("2006-01")
+	previewPackage(t, database)
+	for id, used := range map[string]int{"c-one": 400, "c-two": 400, "c-full": 600, "c-unused": 0} {
+		if err := database.CreateBillingContract(&db.BillingContract{ID: id, TargetType: db.BillingTargetDevice, TargetKey: id, PackageID: "pkg-preview", Status: "active", RemainingMinutes: 600}); err != nil {
+			t.Fatal(err)
+		}
+		// c-unused is still in an earlier month, with what was left then
+		from, left := month, 600
+		if used == 0 {
+			from, left = "2020-01", 5
+		}
+		if _, err := database.RollBillingPeriod(id, "", from, "UTC", left); err != nil {
+			t.Fatal(err)
+		}
+		if used > 0 {
+			if _, err := database.TakeBillingIncluded(db.BillingIncludedUse{ContractID: id, PackageID: "pkg-preview", PeriodYM: month, Timezone: "UTC", Currency: "EUR", Minutes: used, Limit: 600}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := database.UpsertBillingPeriodTotal(&db.BillingPeriodTotal{ContractID: id, PackageID: "pkg-preview", PeriodYM: "2025-03", Timezone: "UTC", IncludedMinutesUsed: used / 2, IncludedLimitSnapshot: 300, Currency: "EUR"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for period, want := range map[string][3]float64{month: {2400, 1400, 1000}, "2025-03": {1200, 700, 500}, "2025-02": {600, 0, 600}} {
+		_, out := previewCall(t, srv, "/api/billing/packages/pkg-preview/preview?period="+period)
+		if got := [3]any{out["included_limit"], out["included_minutes_used"], out["remaining_minutes"]}; got != [3]any{want[0], want[1], want[2]} {
+			t.Errorf("%s: limit, used and left are %v, want %v", period, got, want)
+		}
+	}
+}
