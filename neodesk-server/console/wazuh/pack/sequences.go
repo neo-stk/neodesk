@@ -58,15 +58,12 @@ type ClockCase struct {
 	Vector
 }
 
-// buildSequences makes the sequences of the active correlation rules,
+// buildSequences makes the sequences of the correlation rules,
 // each step with the full expectation of its rule.
 func buildSequences(rules []rule) ([]Sequence, error) {
 	at := rulesByOffset(rules, "sequences")
 	var out []Sequence
 	for _, c := range catalogue.Correlations() {
-		if !c.Active() {
-			continue
-		}
 		if _, err := at(c.Offset); err != nil {
 			return nil, err
 		}

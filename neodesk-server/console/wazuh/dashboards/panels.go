@@ -155,7 +155,7 @@ func correlationSeries(category catalogue.Category) (bucket, condition) {
 	var series []seriesLabel
 	var descriptions []string
 	for _, rule := range catalogue.Correlations() {
-		if rule.Active() && (category == "" || rule.Category == category) {
+		if category == "" || rule.Category == category {
 			description := "NeoDesk: " + rule.Description
 			series = append(series, seriesLabel{description, labels[rule.Key]})
 			descriptions = append(descriptions, description)

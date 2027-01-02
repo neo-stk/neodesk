@@ -752,12 +752,10 @@ func (s *Service) noteOutcome(ctx context.Context, targetID string, ok bool, now
 // countOutcome keeps a target's run of failures and switches it off when
 // the run is long enough, or at once when it answered 410 Gone.
 func (s *Service) countOutcome(ctx context.Context, targetID string, a Attempt, now time.Time) {
+	s.noteOutcome(ctx, targetID, a.OK, now)
 	if a.OK {
-		_, _ = s.o.DB.Exec(ctx, `UPDATE integration_targets SET failures = 0, failing_since_ms = 0, last_success_ms = ? WHERE id = ?`, ms(now), targetID)
 		return
 	}
-	_, _ = s.o.DB.Exec(ctx, `UPDATE integration_targets SET failures = failures + 1, last_failure_ms = ?,
-		failing_since_ms = CASE WHEN failing_since_ms = 0 THEN ? ELSE failing_since_ms END WHERE id = ?`, ms(now), ms(now), targetID)
 	if a.Disable {
 		s.switchOff(ctx, targetID, "gone")
 		return

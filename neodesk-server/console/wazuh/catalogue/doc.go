@@ -163,13 +163,11 @@
 // and a list (correlation.go): what it hangs on (On, written as if_sid on
 // the rules of those rows and, with Ref.Children, the rows under them),
 // what it counts (Frequency, Counts, CountGroup, Timeframe, Same,
-// Different), the rule it follows (After), the lists it looks up and the
-// manager's clock. Each states its thresholds with their reason
+// Different), the group it follows (FollowsGroup), the lists it looks up
+// and the manager's clock. Each states its thresholds with their reason
 // (Constants), what it catches and misses, and its Sequences: events in
 // order with the rule each must raise, one sequence that ends in the rule
-// and near misses that must not. A rule whose rows aren't in the
-// catalogue yet is Pending: it keeps its offset in the ledger and the
-// pack writes it when the rows come.
+// and near misses that must not.
 //
 // What Wazuh 4.x does with them, measured on 4.14.11 (the content job
 // proves 4.10 too): a frequency rule fires on the Frequency-th event,

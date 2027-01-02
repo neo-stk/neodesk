@@ -65,7 +65,7 @@ func TestCorrelationRowsAreWellFormed(t *testing.T) {
 		}
 		// Every counting rule is scoped to one NeoDesk server; an endpoint
 		// rule to one Wazuh agent, which Wazuh does by itself
-		if (c.Frequency > 0 || c.After != NoParent) && !c.Endpoint && !slices.Contains(c.Same, instance) {
+		if c.Frequency > 0 && !c.Endpoint && !slices.Contains(c.Same, instance) {
 			t.Errorf("%s: counts without same_field %s", what, instance)
 		}
 		for _, m := range c.MITRE {
@@ -108,14 +108,12 @@ func TestCorrelationRowsAreWellFormed(t *testing.T) {
 				t.Errorf("%s: hangs on group %s, which is not on exactly the rows of On", what, c.OnGroup)
 			}
 		}
-		counts := c.Frequency > 0 || c.CountGroup != "" || len(c.Counts) > 0 || c.After != NoParent || c.FollowsGroup != ""
+		counts := c.Frequency > 0 || c.CountGroup != "" || len(c.Counts) > 0 || c.FollowsGroup != ""
 		switch {
 		case c.Frequency == 1 || c.Frequency < 0:
 			t.Errorf("%s: frequency %d", what, c.Frequency)
 		case c.Frequency > 0 && len(c.Counts) == 0:
 			t.Errorf("%s: frequency without counted rows", what)
-		case len(c.Counts) > 0 && c.After != NoParent:
-			t.Errorf("%s: counts rows and follows a rule", what)
 		case counts && c.Timeframe <= 0:
 			t.Errorf("%s: counts without a time frame", what)
 		case !counts && (c.Timeframe != 0 || len(c.Same) > 0 || len(c.Different) > 0):
@@ -129,11 +127,9 @@ func TestCorrelationRowsAreWellFormed(t *testing.T) {
 					carried++
 				}
 			}
-			if carried == 0 || c.After != NoParent || len(c.Counts) > 0 || c.Frequency > 0 {
+			if carried == 0 || len(c.Counts) > 0 || c.Frequency > 0 {
 				t.Errorf("%s: follows group %s, which %d rows carry", what, c.FollowsGroup, carried)
 			}
-		} else if c.After != NoParent && (c.After >= c.Offset || !offsets[c.After]) {
-			t.Errorf("%s: follows %d, which is no earlier correlation rule", what, c.After)
 		}
 		if on, _ := Resolve(c.Counts); len(on) > 1 && c.CountGroup == "" {
 			t.Errorf("%s: counts %d rules without a group (if_matched_sid takes one id)", what, len(on))
@@ -195,9 +191,6 @@ func TestCorrelationRowsAreWellFormed(t *testing.T) {
 // meant to: its events are none of the rule's.
 func TestCorrelationRulesAreReachable(t *testing.T) {
 	for _, c := range Correlations() {
-		if !c.Active() {
-			continue
-		}
 		parents, _ := Resolve(c.On)
 		on := map[int]bool{}
 		for _, p := range parents {
@@ -211,7 +204,7 @@ func TestCorrelationRulesAreReachable(t *testing.T) {
 			}
 		}
 		if len(parents) == 0 && len(c.Stock) == 0 {
-			t.Errorf("%s: active, but hangs on no rule", c.Key)
+			t.Errorf("%s: hangs on no rule", c.Key)
 		}
 	}
 }
@@ -250,23 +243,7 @@ func TestCountGroupsAreOnTheCountedRows(t *testing.T) {
 	}
 }
 
-// A rule is pending only for rows the catalogue lacks: the event types of
-// plan A2 not merged yet. When they come, the rule and its sequences are
-// written.
-func TestPendingCorrelations(t *testing.T) {
-	for _, c := range Correlations() {
-		for _, p := range c.Pending {
-			if _, ok := Lookup(p.Kind, p.Key); ok {
-				t.Errorf("%s: pending on %s %s, which has a row", c.Key, p.Kind, p.Key)
-			}
-		}
-		if c.Active() != (len(c.Sequences) > 0) {
-			t.Errorf("%s: active %v with %d sequences", c.Key, c.Active(), len(c.Sequences))
-		}
-	}
-}
-
-// Every active rule has a sequence that ends in it and near misses that
+// Every rule has a sequence that ends in it and near misses that
 // don't; every step's event passes the field table and expects a rule
 // the pack has.
 func TestSequences(t *testing.T) {
@@ -285,9 +262,6 @@ func TestSequences(t *testing.T) {
 		listed[l.Name] = true
 	}
 	for _, c := range Correlations() {
-		if !c.Active() {
-			continue
-		}
 		var fires, quiet int
 		names := map[string]bool{}
 		for _, s := range c.Sequences {
@@ -332,7 +306,7 @@ func TestSequences(t *testing.T) {
 			}
 			raises := false
 			for _, st := range s.Steps {
-				raises = raises || st.Offset == c.Offset || slices.Contains(clockStrings(st, c.Offset), "x")
+				raises = raises || st.Offset == c.Offset || slices.ContainsFunc(st.Clocks, func(cc ClockCase) bool { return cc.Offset == c.Offset })
 			}
 			if raises != s.Fires {
 				t.Errorf("%s: fires %v, but a step raising the rule: %v", what, s.Fires, raises)
@@ -353,17 +327,6 @@ func clockOffsets(s Step) []int {
 	var out []int
 	for _, c := range s.Clocks {
 		out = append(out, c.Offset)
-	}
-	return out
-}
-
-// clockStrings marks with "x" a clock case that names offset.
-func clockStrings(s Step, offset int) []string {
-	var out []string
-	for _, c := range s.Clocks {
-		if c.Offset == offset {
-			out = append(out, "x")
-		}
 	}
 	return out
 }

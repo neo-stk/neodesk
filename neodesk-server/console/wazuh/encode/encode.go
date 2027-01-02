@@ -1,14 +1,13 @@
 package encode
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
 	"strings"
 	"sync/atomic"
 
+	"github.com/neo-stk/neodesk/neodesk-server/console/devicefields"
 	"github.com/neo-stk/neodesk/neodesk-server/console/integrations"
 	"github.com/neo-stk/neodesk/neodesk-server/console/wazuh/catalogue"
 )
@@ -299,10 +298,12 @@ func (e *event) device() {
 	if !e.in.SendFields {
 		return
 	}
-	fields := normalize(e.in.Fields)
+	// as JSON gives them back: a value typed in the process reads the same
+	// as one decoded
+	fields := integrations.Event{Data: e.in.Fields}.ExactData()
 	keys := make([]string, 0, len(fields))
 	for k, v := range fields {
-		if _, ok := fieldValue(v); ok && customKey(k) {
+		if _, ok := fieldValue(v); ok && devicefields.ValidKey(k) {
 			keys = append(keys, k)
 		}
 	}
@@ -322,21 +323,6 @@ func (e *event) device() {
 	}
 }
 
-// customKey is the catalogue's form of a custom device field's key
-// (devicefields.ValidKey).
-func customKey(k string) bool {
-	if len(k) == 0 || len(k) > 40 || k[0] < 'a' || k[0] > 'z' {
-		return false
-	}
-	for i := 0; i < len(k); i++ {
-		c := k[i]
-		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_') {
-			return false
-		}
-	}
-	return true
-}
-
 // fieldValue is a custom field's value as text: text as it is, a number
 // as its digits, true and false as yes and no. Lists and objects are left
 // out.
@@ -345,26 +331,6 @@ func fieldValue(v any) (string, bool) {
 		return YesNo(b), true
 	}
 	return text(v)
-}
-
-// normalize gives values as JSON gives them back, numbers as json.Number:
-// a value typed in the process reads the same as one decoded. A value
-// JSON can't hold is left out.
-func normalize(data map[string]any) map[string]any {
-	out := make(map[string]any, len(data))
-	for k, v := range data {
-		b, err := json.Marshal(v)
-		if err != nil {
-			continue
-		}
-		dec := json.NewDecoder(bytes.NewReader(b))
-		dec.UseNumber()
-		var x any
-		if dec.Decode(&x) == nil {
-			out[k] = x
-		}
-	}
-	return out
 }
 
 // get reads a value of the data by its path of keys; nil when it isn't
