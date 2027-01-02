@@ -57,46 +57,33 @@ var ErrSharedAddressBookChanged = errors.New("shared address book changed meanwh
 // The tables of shared address books. They have no foreign keys:
 // DeleteSharedAddressBook removes the members itself, the same way on
 // both databases.
-var sqliteSharedAddressBookSchema = []string{
-	`CREATE TABLE IF NOT EXISTS shared_address_books (
+var (
+	sqliteSharedAddressBookSchema   = sharedAddressBookSchema("INTEGER", "TEXT", "(datetime('now'))", "INTEGER NOT NULL DEFAULT 0")
+	postgresSharedAddressBookSchema = sharedAddressBookSchema("BIGINT", "TIMESTAMPTZ", "NOW()", "BOOLEAN NOT NULL DEFAULT FALSE")
+)
+
+// sharedAddressBookSchema is the tables with one database's types of a
+// number, a time and a switch, and its time of now.
+func sharedAddressBookSchema(number, stamp, now, flag string) []string {
+	return []string{
+		`CREATE TABLE IF NOT EXISTS shared_address_books (
 		guid TEXT PRIMARY KEY,
 		name TEXT NOT NULL,
 		note TEXT NOT NULL DEFAULT '',
-		owner_id INTEGER NOT NULL DEFAULT 0,
+		owner_id ` + number + ` NOT NULL DEFAULT 0,
 		data TEXT NOT NULL DEFAULT '{}',
-		rev INTEGER NOT NULL DEFAULT 0,
-		created_at TEXT NOT NULL DEFAULT (datetime('now')),
-		updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-		self_join INTEGER NOT NULL DEFAULT 0
+		rev ` + number + ` NOT NULL DEFAULT 0,
+		created_at ` + stamp + ` NOT NULL DEFAULT ` + now + `,
+		updated_at ` + stamp + ` NOT NULL DEFAULT ` + now + `,
+		self_join ` + flag + `
 	)`,
-	`CREATE UNIQUE INDEX IF NOT EXISTS idx_shared_address_books_name ON shared_address_books(LOWER(name))`,
-	`CREATE TABLE IF NOT EXISTS shared_address_book_members (
+		`CREATE UNIQUE INDEX IF NOT EXISTS idx_shared_address_books_name ON shared_address_books(LOWER(name))`,
+		`CREATE TABLE IF NOT EXISTS shared_address_book_members (
 		guid TEXT NOT NULL,
-		user_id INTEGER NOT NULL,
+		user_id ` + number + ` NOT NULL,
 		rule INTEGER NOT NULL,
 		PRIMARY KEY (guid, user_id)
 	)`,
-	`CREATE INDEX IF NOT EXISTS idx_shared_address_book_members_user ON shared_address_book_members(user_id)`,
-}
-
-var postgresSharedAddressBookSchema = []string{
-	`CREATE TABLE IF NOT EXISTS shared_address_books (
-		guid       TEXT PRIMARY KEY,
-		name       TEXT NOT NULL,
-		note       TEXT NOT NULL DEFAULT '',
-		owner_id   BIGINT NOT NULL DEFAULT 0,
-		data       TEXT NOT NULL DEFAULT '{}',
-		rev        BIGINT NOT NULL DEFAULT 0,
-		created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-		updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-		self_join  BOOLEAN NOT NULL DEFAULT FALSE
-	)`,
-	`CREATE UNIQUE INDEX IF NOT EXISTS idx_shared_address_books_name ON shared_address_books(LOWER(name))`,
-	`CREATE TABLE IF NOT EXISTS shared_address_book_members (
-		guid    TEXT NOT NULL,
-		user_id BIGINT NOT NULL,
-		rule    INTEGER NOT NULL,
-		PRIMARY KEY (guid, user_id)
-	)`,
-	`CREATE INDEX IF NOT EXISTS idx_shared_address_book_members_user ON shared_address_book_members(user_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_shared_address_book_members_user ON shared_address_book_members(user_id)`,
+	}
 }
