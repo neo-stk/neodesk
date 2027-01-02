@@ -113,7 +113,8 @@ type member struct {
 	token  string
 	// what the user may: Support chat, Team chat, assign, delete anyone's
 	support, team, assign, admin bool
-	status                       string
+	// status is guarded by the hub's mu once the socket joined
+	status string
 
 	// scope remembers which devices the user sees, for a minute
 	scopeMu   sync.Mutex
@@ -265,7 +266,9 @@ func (h *Hub) DeviceConnected(device string) bool {
 func (h *Hub) Online() map[int64]string {
 	rank := map[string]int{"online": 3, "busy": 2, "away": 1}
 	out := map[int64]string{}
-	for _, m := range h.all() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for m := range h.members {
 		if m.user == nil {
 			continue
 		}
@@ -274,6 +277,12 @@ func (h *Hub) Online() map[int64]string {
 		}
 	}
 	return out
+}
+
+func (h *Hub) setStatus(m *member, status string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	m.status = status
 }
 
 // sees reports whether a user sees a device, remembered for a minute

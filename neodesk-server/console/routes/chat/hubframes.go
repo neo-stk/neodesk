@@ -118,7 +118,7 @@ func (h *Hub) handle(ctx context.Context, m *member, f map[string]json.RawMessag
 		}
 		switch s := str(f, "status"); s {
 		case "online", "away", "busy":
-			m.status = s
+			h.setStatus(m, s)
 			h.presence(ctx, m)
 		}
 	}

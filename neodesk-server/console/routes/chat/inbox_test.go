@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/access"
@@ -290,4 +291,24 @@ func TestLinkTakesOnlyATicketTheAccountReads(t *testing.T) {
 			t.Errorf("the conversation links ticket %d (%v), want 3", c.TicketID, err)
 		}
 	})
+}
+
+// The status of a socket is written while others read who is online.
+func TestStatusWhileOthersReadIt(t *testing.T) {
+	hub, anna := NewHub(HubOptions{}), scopeAccounts["anna"]
+	m := &member{user: &anna, status: "online"}
+	hub.members[m] = struct{}{}
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		for range 100 {
+			hub.Online()
+		}
+	})
+	for range 100 {
+		hub.setStatus(m, "away")
+	}
+	wg.Wait()
+	if got := hub.Online()[anna.ID]; got != "away" {
+		t.Errorf("status %q", got)
+	}
 }
