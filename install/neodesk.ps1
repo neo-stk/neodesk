@@ -1057,25 +1057,28 @@ function Get-ServerServiceInfo {
     return [pscustomobject]@{ PathName = [string]$svc.PathName; StartName = [string]$svc.StartName }
 }
 
-# Gives the service a new command line. Win32_Service.Change takes the
-# quotes around the binary as they are, which sc.exe binPath= does not get
-# through Windows PowerShell. $false when Windows refused.
-function Set-ServerServicePath {
-    param([string]$PathName)
+# Win32_Service.Change with these arguments; $false when there is no
+# service or Windows refused.
+function Edit-ServerService {
+    param([hashtable]$Change)
     $svc = Get-CimInstance -ClassName Win32_Service -Filter "Name='$($script:SERVER_SERVICE)'" -ErrorAction SilentlyContinue
     if (-not $svc) { return $false }
-    $result = Invoke-CimMethod -InputObject $svc -MethodName Change -Arguments @{ PathName = $PathName }
-    return ($result.ReturnValue -eq 0)
+    return ((Invoke-CimMethod -InputObject $svc -MethodName Change -Arguments $Change).ReturnValue -eq 0)
 }
 
-# Gives the service this account through Win32_Service.Change, which takes
-# a virtual account's empty password as it is. $false when Windows refused.
+# Gives the service a new command line. Change takes the quotes around the
+# binary as they are, which sc.exe binPath= does not get through Windows
+# PowerShell.
+function Set-ServerServicePath {
+    param([string]$PathName)
+    return (Edit-ServerService @{ PathName = $PathName })
+}
+
+# Gives the service this account. Change takes a virtual account's empty
+# password as it is.
 function Set-ServerServiceAccount {
     param([string]$Account)
-    $svc = Get-CimInstance -ClassName Win32_Service -Filter "Name='$($script:SERVER_SERVICE)'" -ErrorAction SilentlyContinue
-    if (-not $svc) { return $false }
-    $result = Invoke-CimMethod -InputObject $svc -MethodName Change -Arguments @{ StartName = $Account; StartPassword = "" }
-    return ($result.ReturnValue -eq 0)
+    return (Edit-ServerService @{ StartName = $Account; StartPassword = "" })
 }
 
 # sc.exe with these arguments; returns its exit code.
