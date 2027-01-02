@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/neo-stk/neodesk/neodesk-server/console/avatars"
 )
@@ -58,22 +57,9 @@ func sniff(head []byte) string {
 	return t
 }
 
-// originalName is the name the client gave the file. The upload reads a
-// UTF-8 name as one Latin-1 letter per byte (middleware.UploadedFile), so
-// such a name gets its bytes back. A name without any is "file".
+// originalName is the name the client gave the file, without any folder. A
+// name without any is "file".
 func originalName(name string) string {
-	b := make([]byte, 0, len(name))
-	latin1 := true
-	for _, r := range name {
-		if r > 0xff {
-			latin1 = false
-			break
-		}
-		b = append(b, byte(r))
-	}
-	if latin1 && utf8.Valid(b) {
-		name = string(b)
-	}
 	name = strings.TrimSpace(filepath.Base(strings.ReplaceAll(name, "\\", "/")))
 	if name == "" || name == "." || name == "/" {
 		return "file"
