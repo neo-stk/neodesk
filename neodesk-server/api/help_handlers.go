@@ -112,15 +112,28 @@ func (s *Server) handleCreateHelpRequest(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	req := &db.HelpRequest{Hostname: body.Hostname, Message: body.Message, Status: db.HelpStatusPending}
-	if err := req.SetDevice(s.db, body.DeviceID); err != nil {
-		log.Printf("[help] organizations of %s: %v", body.DeviceID, err)
+	req, ok := s.storeHelpRequest(w, body.DeviceID, body.Hostname, body.Message, "CreateHelpRequest")
+	if !ok {
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(req)
+}
+
+// storeHelpRequest stores a pending request of the device and publishes its
+// event. When it can't be stored it answers 500, logs the error after what
+// and reports false.
+func (s *Server) storeHelpRequest(w http.ResponseWriter, deviceID, hostname, message, what string) (*db.HelpRequest, bool) {
+	req := &db.HelpRequest{Hostname: hostname, Message: message, Status: db.HelpStatusPending}
+	if err := req.SetDevice(s.db, deviceID); err != nil {
+		log.Printf("[help] organizations of %s: %v", deviceID, err)
 	}
 	id, err := s.db.CreateHelpRequest(req)
 	if err != nil {
-		log.Printf("[help] CreateHelpRequest error: %v", err)
+		log.Printf("[help] %s error: %v", what, err)
 		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
-		return
+		return nil, false
 	}
 	req.ID = id
 
@@ -137,9 +150,7 @@ func (s *Server) handleCreateHelpRequest(w http.ResponseWriter, r *http.Request)
 			},
 		})
 	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(req)
+	return req, true
 }
 
 // handleDeviceSelfHelpRequest lets an enrolled device raise a help request over
@@ -177,34 +188,13 @@ func (s *Server) handleDeviceSelfHelpRequest(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	req := &db.HelpRequest{Hostname: body.Hostname, Message: message, Status: db.HelpStatusPending}
-	if err := req.SetDevice(s.db, body.DeviceID); err != nil {
-		log.Printf("[help] organizations of %s: %v", body.DeviceID, err)
-	}
-	id, err := s.db.CreateHelpRequest(req)
-	if err != nil {
-		log.Printf("[help] device self CreateHelpRequest error: %v", err)
-		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
+	req, ok := s.storeHelpRequest(w, body.DeviceID, body.Hostname, message, "device self CreateHelpRequest")
+	if !ok {
 		return
-	}
-	req.ID = id
-
-	if s.eventBus != nil {
-		s.eventBus.Publish(events.Event{
-			Type: "help_request",
-			Data: map[string]string{
-				"id":        strconv.FormatInt(id, 10),
-				"device_id": req.DeviceID,
-				"hostname":  req.Hostname,
-				"org_id":    req.OrgID,
-				"message":   req.Message,
-				"status":    req.Status,
-			},
-		})
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{"id": id, "status": req.Status})
+	json.NewEncoder(w).Encode(map[string]any{"id": req.ID, "status": req.Status})
 }
 
 // handleGetHelpRequest returns a single help request by ID.
@@ -273,30 +263,24 @@ func (s *Server) updateHelpRequestStatus(w http.ResponseWriter, r *http.Request,
 	// A status the request has already is no change: the time of the last
 	// change stays, which is when a resolved request was resolved
 	if req.Status == status {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{
-			"id":         id,
-			"status":     status,
-			"handled_by": req.HandledBy,
-		})
-		return
-	}
-	if err := s.db.UpdateHelpRequestStatus(id, status, operator); err != nil {
-		log.Printf("[help] UpdateHelpRequestStatus error: %v", err)
-		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
-		return
-	}
-
-	if s.eventBus != nil {
-		s.eventBus.Publish(events.Event{
-			Type: "help_request",
-			Data: map[string]string{
-				"id":         strconv.FormatInt(id, 10),
-				"device_id":  req.DeviceID,
-				"status":     status,
-				"handled_by": operator,
-			},
-		})
+		operator = req.HandledBy
+	} else {
+		if err := s.db.UpdateHelpRequestStatus(id, status, operator); err != nil {
+			log.Printf("[help] UpdateHelpRequestStatus error: %v", err)
+			http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
+			return
+		}
+		if s.eventBus != nil {
+			s.eventBus.Publish(events.Event{
+				Type: "help_request",
+				Data: map[string]string{
+					"id":         strconv.FormatInt(id, 10),
+					"device_id":  req.DeviceID,
+					"status":     status,
+					"handled_by": operator,
+				},
+			})
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
